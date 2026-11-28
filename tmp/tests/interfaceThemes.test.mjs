@@ -135,7 +135,8 @@ test('desktop Settings polish preserves mobile decorative layers and existing in
   const css = readFileSync(new URL('../src/screens/SettingsTypography.css', import.meta.url), 'utf8');
   const profileCss = readFileSync(new URL('../src/components/profile/PlayerPassportDesktop.css', import.meta.url), 'utf8');
   assert.match(css, /@media \(min-width: 1024px\)\s*\{\s*\.settings-fixed-workspace \.settings-command-center \{ display: none !important; \}/);
-  assert.match(settings, /<SettingsCommandCenter language=\{language\} \/>/, 'mobile command center remains in original DOM position');
+  assert.match(settings, /matchMedia\('\(max-width: 767px\)'\)/);
+  assert.match(settings, /\{!isMobile && <SettingsCommandCenter language=\{language\} \/>\}/, 'the command center is omitted only below the mobile breakpoint');
   assert.equal((settings.match(/className="settings-mobile-decor /g) || []).length, 2);
   assert.match(css, /\.settings-fixed-workspace \.settings-mobile-decor \{ display: none; \}/);
   assert.match(css, /max-height: clamp\(132px, 22dvh, 220px\)/);

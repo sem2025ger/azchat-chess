@@ -2198,29 +2198,6 @@ aside nav{padding-top:20px!important}
     [data-mobile-app-nav] [data-mobile-schach-treff-icon] > path:first-of-type { stroke: currentColor; }
     [data-mobile-app-nav] [data-mobile-schach-treff-icon] > path:last-of-type { fill: currentColor; }
   }
-  [data-mobile-app-nav] .site-nav-link[href="/chat"]::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    pointer-events: none;
-    background: linear-gradient(115deg, transparent 27%, #29343F 43%, #66717C 50%, #29343F 57%, transparent 73%);
-    transform: translate3d(-110%, 0, 0);
-    opacity: 0;
-  }
-}
-@media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
-  [data-mobile-app-nav] .site-nav-link[href="/chat"]::before {
-    animation: chessazMobileChatSheen 8s ease-in-out infinite;
-  }
-  @keyframes chessazMobileChatSheen {
-    0%, 15% { transform: translate3d(-110%, 0, 0); opacity: 0; }
-    30%, 65% { opacity: .16; }
-    80%, 100% { transform: translate3d(110%, 0, 0); opacity: 0; }
-  }
-}
-@media (max-width: 767px) and (prefers-reduced-motion: reduce) {
-  [data-mobile-app-nav] .site-nav-link[href="/chat"]::before { animation: none; opacity: 0; }
 }
 @media(max-width:767px){[data-mobile-app-nav] .site-nav-link[href="/spieltag"] .site-nav-label{letter-spacing:-.04em;white-space:normal;max-width:100%}}
 [data-mobile-app-nav]{gap:2px}

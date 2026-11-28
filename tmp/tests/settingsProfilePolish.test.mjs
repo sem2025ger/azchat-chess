@@ -150,7 +150,7 @@ test('Settings/Profile browser geometry and mobile Settings baseline pixel ident
      }
     }
     if(width===1366||width===1920&&height===880||width===390){
-     // Normalize the approved 1px frame change and piece-picker entry only.
+     // Apply only the approved changes to the historical Settings reference.
      if(width===390) await evaluate(`(() => {
        const piece = document.querySelectorAll('.settings-mobile-view .settings-mobile-card button')[1];
        if (!piece?.textContent.includes('Шахматные фигуры')) throw Error('Missing Settings piece picker');
@@ -159,11 +159,27 @@ test('Settings/Profile browser geometry and mobile Settings baseline pixel ident
          frame.style.background = 'transparent';
          frame.style.outline = 'none';
        }
+       const center = document.querySelector('.settings-command-center');
+       const reset = document.querySelector('.settings-mobile-view .settings-restore-defaults');
+       if (${JSON.stringify(phase)} === 'before') {
+         if (!center?.getClientRects().length) throw Error('Missing mobile Settings reference command center');
+         center.remove();
+         reset.style.color = '#DFE3E8';
+         reset.style.background = '#282A2E';
+         reset.style.border = '1px solid rgba(195, 203, 213, .50)';
+       } else {
+         if (center) throw Error('Mobile Settings still mounts the command center');
+         const style = getComputedStyle(reset);
+         if (style.color !== 'rgb(223, 227, 232)' || style.backgroundColor !== 'rgb(40, 42, 46)' ||
+             style.borderTopColor !== 'rgba(195, 203, 213, 0.5)' || style.borderTopWidth !== '1px') {
+           throw Error('Mobile Settings reset does not have the approved style');
+         }
+       }
        return true;
      })()`);
      const image=width===390?await captureRoute(phase,'settings-390x844'):(await cdp('Page.captureScreenshot',{format:'png',captureBeyondViewport:false})).data;
      if(capture)await writeFile(join(capture,phase+'-settings-'+width+'x'+height+'.png'),Buffer.from(image,'base64'));
-     if(width===390){if(phase==='before')baselineMobile=image;else assert.equal(image,baselineMobile,'mobile Settings differs outside the approved piece picker and frames');}
+     if(width===390){if(phase==='before')baselineMobile=image;else assert.equal(image,baselineMobile,'mobile Settings differs outside the approved changes');}
     }
     if(width>=1024||width===390){
      await evaluate("window.qaNavigate('/profile')");
@@ -197,6 +213,7 @@ test('Settings/Profile browser geometry and mobile Settings baseline pixel ident
      await cdp('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: width < 768 });
      await cdp('Page.navigate', { url });
      await wait("document.documentElement?.lang === 'ru' && !!document.querySelector('.settings-fixed-workspace')");
+     assert.equal(await evaluate("!!document.querySelector('.settings-command-center')"), width >= 768, 'command center mount at ' + width + 'px');
      assert.equal(await evaluate(`(${visibleGroups}).length + (${visibleSettingsLinks}).length`), 1, `${width}px`);
      if (width < 1024) continue;
      const controls = await evaluate(`(${visibleGroups})[0] && [...(${visibleGroups})[0].querySelectorAll('button')].map(button => {

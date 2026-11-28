@@ -91,16 +91,15 @@ test('Chess Arena keeps its default surface and overrides it only for the unifie
   assert.doesNotMatch(home.match(/className=\{`mobile-home-arena[^\n]+/)[0], /\bbg-/);
 });
 
-test('mobile Schach-Treff uses its own knight bubble, without a decorative dot', () => {
+test('mobile Schach-Treff keeps its static knight bubble without a decorative dot', () => {
   const layout = fs.readFileSync(new URL('../src/components/Layout.tsx', import.meta.url), 'utf8');
   assert.match(layout, /<MobileNavItem to="\/chat" icon=\{<MobileSchachTreffIcon \/>\} label="Schach-Treff"/);
   assert.match(layout, /<svg data-mobile-schach-treff-icon width="20" height="20"/);
   assert.match(layout, /to !== '\/chat' && <Circle/);
   assert.match(layout, /<NavItem to="\/chat" icon=\{<MessageSquare/);
   assert.match(layout, /id="mobile-chat-titanium"/);
-  assert.match(css, /linear-gradient\(115deg, transparent 27%, #29343F 43%, #66717C 50%, #29343F 57%, transparent 73%\)/);
-  assert.match(css, /animation: chessazMobileChatSheen 8s ease-in-out infinite/);
-  assert.match(css, /prefers-reduced-motion: reduce\) \{\s*\[data-mobile-app-nav\] \.site-nav-link\[href="\/chat"\]::before \{ animation: none; opacity: 0; \}/);
+  assert.match(css, /background: linear-gradient\(145deg, #23272B, #14171C 58%, #29343F\)/);
+  assert.doesNotMatch(css, /chessazMobileChatSheen|\[data-mobile-app-nav\] \.site-nav-link\[href="\/chat"\]::before/);
 });
 
 test('mobile Home board has the approved bronze frame and tall-screen lift only', () => {

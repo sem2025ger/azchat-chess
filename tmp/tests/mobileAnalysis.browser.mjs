@@ -176,6 +176,26 @@ try {
     assert.equal(bounds.labelSize, bounds.tabSize, 'Engine label matches tab typography');
     assert.ok(bounds.details.top >= bounds.header.bottom - 1 && bounds.board.top >= bounds.details.bottom - 1, 'Two engine rows sit between header and board');
     assert.ok(bounds.controls.every(button=>button.width >= 44 && button.height >= 44), 'Five controls keep 44px touch targets');
+    const appearance = await evaluate(`(() => {
+      const style = (selector, keys) => {
+        const styles = getComputedStyle(document.querySelector(selector));
+        return keys.map(key => styles[key]);
+      };
+      return {
+        enabled: style('[data-mobile-move-navigation] button:not(:disabled)', ['backgroundImage', 'borderTopColor', 'color']),
+        disabled: style('[data-mobile-move-navigation] button:disabled', ['backgroundColor', 'borderTopColor', 'color', 'opacity']),
+        active: style('.mobile-analysis-tabs button[aria-pressed=true]', ['backgroundImage', 'borderTopColor', 'color']),
+        inactive: style('.mobile-analysis-tabs button[aria-pressed=false]', ['color']),
+        container: style('.mobile-analysis-tabs', ['backgroundColor']),
+      };
+    })()`);
+    assert.deepEqual(appearance, {
+      enabled: ['linear-gradient(rgb(43, 45, 49), rgb(30, 32, 35))', 'rgba(190, 198, 208, 0.4)', 'rgb(226, 230, 234)'],
+      disabled: ['rgb(27, 28, 30)', 'rgba(255, 255, 255, 0.07)', 'rgb(128, 134, 141)', '1'],
+      active: ['linear-gradient(rgb(47, 50, 55), rgb(35, 37, 41))', 'rgba(195, 203, 213, 0.45)', 'rgb(240, 242, 244)'],
+      inactive: ['rgb(170, 174, 173)'],
+      container: ['rgb(22, 23, 24)'],
+    }, 'Mobile analysis uses the approved steel and graphite colors');
     assert.ok(bounds.moves.top - bounds.board.bottom >= 12 && bounds.moves.top - bounds.board.bottom <= 16, 'Board and controls retain a 14px gap: ' + JSON.stringify(bounds));
     if (height > width) {
       assert.ok(bounds.moves.top >= 0 && bounds.moves.bottom <= bounds.dock.top && bounds.details.bottom <= bounds.board.top,
@@ -474,7 +494,7 @@ try {
         const script=await cdp('Page.addScriptToEvaluateOnNewDocument',{source:"localStorage.setItem('app-language',"+JSON.stringify(language)+");"});
         try{
           await cdp('Page.navigate',{url:base+'/play?mobile-qa=arena'});
-          await waitFor("document.documentElement.lang === "+JSON.stringify(language==='ua'?'uk':language)+" && !!document.querySelector('.mobile-arena-footer button')");
+          await waitFor("document.documentElement?.lang === "+JSON.stringify(language==='ua'?'uk':language)+" && !!document.querySelector('.mobile-arena-footer button')");
           await assertFriendLabel(language);
         }finally{await cdp('Page.removeScriptToEvaluateOnNewDocument',{identifier:script.identifier});}
       }
