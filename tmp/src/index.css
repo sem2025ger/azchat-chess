@@ -2170,6 +2170,29 @@ aside nav{padding-top:20px!important}
 [data-mobile-app-nav] .site-nav-link .site-nav-label{display:block;min-width:0;width:auto;max-width:none;font-size:clamp(9.5px,2.65vw,.85rem);line-height:1.2;text-align:center;white-space:nowrap;overflow:visible;text-overflow:clip;overflow-wrap:normal;word-break:normal;hyphens:manual}
 @media (max-width: 767px) {
   [data-mobile-app-nav] .site-nav-link:not([aria-current="page"]):not([href="/chat"]):not(:hover) { color: #AAAAAA; }
+  [data-mobile-app-nav] .site-nav-link[aria-current="page"]:not([href="/chat"]) {
+    position: relative;
+    background: #1E2023;
+    color: #D5DAE0;
+    box-shadow: none;
+    animation: none;
+    transition: none;
+  }
+  [data-mobile-app-nav] .site-nav-link[aria-current="page"]:not([href="/chat"])::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border: 1px solid rgba(190, 198, 208, .28);
+    border-radius: inherit;
+    pointer-events: none;
+  }
+  [data-mobile-app-nav] .site-nav-link[aria-current="page"]:not([href="/chat"]) .site-nav-label {
+    color: #E8EBEE;
+  }
+  [data-mobile-app-nav] .site-nav-link[aria-current="page"]:not([href="/chat"]):focus-visible {
+    outline: 2px solid #C3CBD5;
+    outline-offset: -2px;
+  }
   [data-mobile-app-nav] .site-nav-link[href="/chat"] {
     position: relative;
     isolation: isolate;
