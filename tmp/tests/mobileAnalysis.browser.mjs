@@ -196,6 +196,16 @@ try {
       inactive: ['rgb(170, 174, 173)'],
       container: ['rgb(22, 23, 24)'],
     }, 'Mobile analysis uses the approved steel and graphite colors');
+    const dockAppearance = await evaluate(`(() => {
+      const active = document.querySelector('[data-mobile-app-nav] a[href="/game"][aria-current="page"]');
+      const style = getComputedStyle(active);
+      return [style.backgroundColor, style.backgroundImage, style.boxShadow, style.animationName,
+        getComputedStyle(active, '::before').borderTopColor,
+        getComputedStyle(active.querySelector('.site-nav-label')).color,
+        getComputedStyle(active.querySelector('svg')).color];
+    })()`);
+    assert.deepEqual(dockAppearance, ['rgb(30, 32, 35)', 'none', 'none', 'none',
+      'rgba(190, 198, 208, 0.28)', 'rgb(232, 235, 238)', 'rgb(213, 218, 224)']);
     assert.ok(bounds.moves.top - bounds.board.bottom >= 12 && bounds.moves.top - bounds.board.bottom <= 16, 'Board and controls retain a 14px gap: ' + JSON.stringify(bounds));
     if (height > width) {
       assert.ok(bounds.moves.top >= 0 && bounds.moves.bottom <= bounds.dock.top && bounds.details.bottom <= bounds.board.top,

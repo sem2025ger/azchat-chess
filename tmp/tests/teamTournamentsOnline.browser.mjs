@@ -232,6 +232,19 @@ export async function checkOnlineTeamTournaments({ cdp, evaluate, wait }) {
   });
   const select = (lang, theme) => evaluate('window.fixtureSelect(' + JSON.stringify(lang) + ',' + JSON.stringify(theme) + ')');
   const navigate = mode => evaluate('window.fixtureNav(' + JSON.stringify('/spieltag?mode=' + mode) + ')');
+  const assertQuietNav = async path => {
+    const palette = await evaluate(`(() => {
+      const active = document.querySelector('[data-mobile-app-nav] a[aria-current="page"]');
+      const style = getComputedStyle(active);
+      const frame = getComputedStyle(active, '::before');
+      const label = getComputedStyle(active.querySelector('.site-nav-label'));
+      const icon = getComputedStyle(active.querySelector('svg'));
+      return [active.getAttribute('href'), style.backgroundColor, style.backgroundImage, style.boxShadow,
+        style.animationName, frame.borderTopWidth, frame.borderTopColor, label.color, icon.color];
+    })()`);
+    assert.deepEqual(palette, [path, 'rgb(30, 32, 35)', 'none', 'none', 'none',
+      '1px', 'rgba(190, 198, 208, 0.28)', 'rgb(232, 235, 238)', 'rgb(213, 218, 224)']);
+  };
   const navMetrics = () => evaluate(`(() => {
     const nav = document.querySelector('[data-mobile-app-nav]');
     const bounds = nav.getBoundingClientRect();
@@ -293,6 +306,34 @@ export async function checkOnlineTeamTournaments({ cdp, evaluate, wait }) {
           // Real Home, Profile and Settings, synthetic auth only. Exercise both flag states.
           await evaluate("window.fixtureHomeMode='guest';window.fixtureHomeNav('/home')");
           await wait("!!document.querySelector('.home-screen-root .chess-arena-reference-title')");
+          await assertQuietNav('/home');
+          const playRow = '.home-screen-root .home-board-column .home-board + nav';
+          const arrows = JSON.stringify(playRow + ' > button');
+          const play = await evaluate(`(() => {
+            const link = document.querySelector(${JSON.stringify(playRow + ' > .mobile-home-play')});
+            const edge = getComputedStyle(link);
+            return [edge.borderTopWidth, edge.borderTopColor, getComputedStyle(link, '::before').animationName,
+              getComputedStyle(link, '::after').animationName];
+          })()`);
+          assert.deepEqual(play, ['1px', 'rgba(200, 208, 218, 0.7)', 'mobilePlayGoldWave', 'mobilePlayVioletWave']);
+          const arrowPalette = () => evaluate(`[...document.querySelectorAll(${arrows})].map(button => {
+            const style = getComputedStyle(button);
+            const icon = getComputedStyle(button.querySelector('svg'));
+            const rect = button.getBoundingClientRect();
+            return [button.disabled, style.backgroundColor, style.borderTopColor, icon.color, style.opacity,
+              rect.width >= 44 && rect.height >= 44];
+          })`);
+          const disabled = [true, 'rgb(28, 29, 31)', 'rgba(255, 255, 255, 0.07)', 'rgb(128, 134, 141)', '1', true];
+          assert.deepEqual(await arrowPalette(), [disabled, disabled]);
+          const move = square => evaluate('document.querySelector(".home-board.mobile-home-board-frame [data-square='+square+']").click()');
+          await move('e2');
+          await move('e4');
+          await wait(`!document.querySelector(${arrows}).disabled && getComputedStyle(document.querySelector(${arrows})).borderTopColor === 'rgba(190, 198, 208, 0.3)'`);
+          assert.deepEqual(await arrowPalette(), [
+            [false, 'rgb(28, 29, 31)', 'rgba(190, 198, 208, 0.3)', 'rgb(185, 192, 200)', '1', true], disabled,
+          ]);
+          await evaluate(`document.querySelector(${arrows}).click()`);
+          await wait(`document.querySelector(".home-board.mobile-home-board-frame [data-piece-square=e2]")`);
           const state = enabled ? 'on' : 'off';
           const expected = enabled ? ['/home','/game','/chat','/spieltag','/profile'] : ['/home','/game','/chat','/profile','/settings'];
           for (const [width,height] of [[360,640],[360,780],[390,844],[430,932]]) {
@@ -356,6 +397,7 @@ export async function checkOnlineTeamTournaments({ cdp, evaluate, wait }) {
           assert.ok((await evaluate("getComputedStyle(document.querySelector('[data-mobile-app-nav] a[href=\"/chat\"]')).boxShadow")).includes('rgb(155, 170, 186)'));
           await evaluate("window.fixtureHomeNav('/profile')");
           await wait("!!document.querySelector('[data-guest-settings]')");
+          await assertQuietNav('/profile');
           for(const [locale,word] of Object.entries({ru:'Настройки',de:'Einstellungen',en:'Settings',az:'Ayarlar',tr:'Ayarlar',ua:'Налаштування'})){
             await evaluate("window.fixtureHomeLanguage("+JSON.stringify(locale)+")");
             const guest=await evaluate("(()=>{const a=document.querySelector('[data-guest-settings]'),r=a.getBoundingClientRect();return{text:a.textContent.trim(),height:r.height,href:a.getAttribute('href'),visible:r.bottom<=document.querySelector('[data-mobile-app-nav]').getBoundingClientRect().top}})()");
@@ -369,6 +411,7 @@ export async function checkOnlineTeamTournaments({ cdp, evaluate, wait }) {
           await evaluate("document.documentElement.style.fontSize='21.25px'");
           await evaluate("document.querySelector('[data-guest-settings]').click()");
           await wait("!!document.querySelector('.settings-mobile-view')");
+          if (!enabled) await assertQuietNav('/settings');
           await evaluate("window.fixtureHomeMode='signed-in';window.fixtureHomeNav('/profile')");
           await wait("!!document.querySelector('button[aria-label=\"Меню профиля\"]')");
           await evaluate("document.querySelector('button[aria-label=\"Меню профиля\"]').click()");
@@ -377,6 +420,7 @@ export async function checkOnlineTeamTournaments({ cdp, evaluate, wait }) {
           await wait("!!document.querySelector('.settings-mobile-view')");
           await evaluate("window.fixtureHomeMode=undefined;window.fixtureHomeNav('/spieltag');document.documentElement.style.fontSize=''");
           await wait("document.body.innerText.includes('Bochum Cup')");
+          if (enabled) await assertQuietNav('/spieltag');
           console.log('PASS mobile Home/nav/Profile flag '+state+': 4 viewports, 2 root font sizes, 6 locales');
         }
         if (onlinePlay) {

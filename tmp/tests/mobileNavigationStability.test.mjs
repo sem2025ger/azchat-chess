@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 const layout = fs.readFileSync(new URL('../src/components/Layout.tsx', import.meta.url), 'utf8');
-test('all five mobile tabs keep navigation targets and distinct active accents', () => {
+test('mobile tabs keep navigation targets and the existing accent classes', () => {
   assert.match(layout, /<MobileNavItem to="\/home"[^\n]*premiumHome/);
   for (const [route, accent] of [['game','analysis'],['chat','chat'],['profile','profile'],['settings','settings']]) {
     assert.ok(layout.includes('to="/'+route+'"') && layout.includes('accent="'+accent+'"'), 'missing '+route);
