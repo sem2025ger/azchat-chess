@@ -168,13 +168,13 @@ export function MembersPanel({ members, messages, me, onlineIds, onPlayer, onMes
 }
 
 type Reply = { id: string; author_id: string; body: string | null; created_at: string; deleted_at?: string | null; fen?: string | null };
-export function ThreadPanel({ clubId, root, people, onClose, onChanged, revision = 0, rootFen, renderPosition, scrollToEnd = false, onScrolled }: {
+export function ThreadPanel({ clubId, root, people, onClose, onChanged, revision = 0, rootFen, renderPosition, scrollToEnd = false, onScrolled, mobile = false }: {
   clubId: string; root: { id: string; author_id: string; body: string | null };
   people: Person[]; onClose: () => void; onChanged: () => void;
   /** Stage 2: bump to reload after a position reply; positions of the root and replies are drawn by renderPosition. */
   revision?: number; rootFen?: string; renderPosition?: (fen: string) => ReactNode;
   /** After the next load, scroll the panel to the newest reply (set by the parent after sending a position reply). */
-  scrollToEnd?: boolean; onScrolled?: () => void;
+  scrollToEnd?: boolean; onScrolled?: () => void; mobile?: boolean;
 }) {
   const copy = useV2Copy();
   const t = useSchachTreffCopy();
@@ -186,6 +186,7 @@ export function ThreadPanel({ clubId, root, people, onClose, onChanged, revision
   const [error, setError] = useState('');
   const version = useRef(0);
   const panel = useRef<HTMLElement>(null);
+  const content = useRef<HTMLDivElement>(null);
   const justLoaded = useRef(false);
   async function load() {
     const current = ++version.current;
@@ -215,10 +216,11 @@ export function ThreadPanel({ clubId, root, people, onClose, onChanged, revision
   useEffect(() => {
     if (!justLoaded.current) return;
     justLoaded.current = false;
-    if (!scrollToEnd || !panel.current) return;
-    panel.current.scrollTop = panel.current.scrollHeight;
+    const scroller = mobile ? content.current : panel.current;
+    if (!scrollToEnd || !scroller) return;
+    scroller.scrollTop = scroller.scrollHeight;
     onScrolled?.();
-  }, [replies, scrollToEnd, onScrolled]);
+  }, [replies, scrollToEnd, onScrolled, mobile]);
   const name = (id: string) => people.find(person => person.id === id)?.username ?? names[id] ?? '…';
   async function send(event: FormEvent) {
     event.preventDefault();
@@ -235,18 +237,20 @@ export function ThreadPanel({ clubId, root, people, onClose, onChanged, revision
       <h2 className="st2-side-title">{copy.thread}</h2>
       <button type="button" className="st2-icon-button" aria-label={copy.closeThread} onClick={onClose}><X size={18} aria-hidden="true" /></button>
     </div>
-    <blockquote className="st2-thread-root" style={nameStyle(root.author_id)}>
-      <strong>{name(root.author_id)}</strong><p>{root.body ?? t.deleted}</p>
-      {rootFen && renderPosition?.(rootFen)}
-    </blockquote>
-    <p className="st2-thread-count">{replies.length ? copy.replies(replies.length) : copy.noReplies}</p>
-    <ol className="st2-thread-list">{replies.map(reply => <li key={reply.id} style={nameStyle(reply.author_id)}>
-      <span className="st2-thread-author">{name(reply.author_id)}</span>
-      <time dateTime={reply.created_at}>{new Date(reply.created_at).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}</time>
-      <p>{reply.deleted_at ? t.deleted : reply.body}</p>
-      {!reply.deleted_at && reply.fen && renderPosition && <div className="st2-thread-position">{renderPosition(reply.fen)}</div>}
-    </li>)}</ol>
-    {error && <p role="alert">{error}</p>}
+    <div ref={content} className="st2-thread-content">
+      <blockquote className="st2-thread-root" style={nameStyle(root.author_id)}>
+        <strong>{name(root.author_id)}</strong><p>{root.body ?? t.deleted}</p>
+        {rootFen && renderPosition?.(rootFen)}
+      </blockquote>
+      <p className="st2-thread-count">{replies.length ? copy.replies(replies.length) : copy.noReplies}</p>
+      <ol className="st2-thread-list">{replies.map(reply => <li key={reply.id} style={nameStyle(reply.author_id)}>
+        <span className="st2-thread-author">{name(reply.author_id)}</span>
+        <time dateTime={reply.created_at}>{new Date(reply.created_at).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}</time>
+        <p>{reply.deleted_at ? t.deleted : reply.body}</p>
+        {!reply.deleted_at && reply.fen && renderPosition && <div className="st2-thread-position">{renderPosition(reply.fen)}</div>}
+      </li>)}</ol>
+      {error && <p role="alert">{error}</p>}
+    </div>
     <form className="st2-thread-form" onSubmit={send}>
       <input aria-label={copy.replyPlaceholder} placeholder={copy.replyPlaceholder} value={body} maxLength={1200}
         onChange={event => setBody(event.target.value)} />

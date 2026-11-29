@@ -170,11 +170,20 @@
   #root :has(> main > [data-route-scroll] > .st-mobile-v2){height:var(--st-visible-height,100dvh);min-height:0;max-height:var(--st-visible-height,100dvh);overflow:clip}
   #root main:has(> [data-route-scroll] > .st-mobile-v2){min-height:0;min-width:0;padding-bottom:0;overflow:clip}
   #root [data-route-scroll]:has(> .st-mobile-v2){min-height:0;min-width:0;overflow:clip}
-  .st-mobile-page.st-mobile-v2{box-sizing:border-box;height:var(--st-visible-height,100dvh);min-height:0;max-height:100%;padding-bottom:0;overflow:clip;flex:1 1 0}
+  /* Allow for the feed avatar and card padding so all three position boards share a size. */
+  .st-mobile-page.st-mobile-v2{box-sizing:border-box;height:var(--st-visible-height,100dvh);min-height:0;max-height:100%;padding-bottom:0;overflow:clip;flex:1 1 0;--st-position-board-size:clamp(0px,calc(100vw - 136px),248px)}
   [data-route-scroll]>.st-mobile-page.st-mobile-v2{height:100%;flex:1 1 0}
   .st-mobile-page.st-mobile-v2>.schach-treff.st-v2{height:100%;min-height:0;max-height:100%;padding:0;margin:0;overflow:clip;flex:1 1 0}
   .st-mobile-v2 .st-mobile-v2-top{flex:0 0 auto}
   .st-mobile-v2 .schach-treff.st-v2 .st-columns{min-height:0;flex:1 1 0;overflow:clip}
+  .st-mobile-v2 .st-columns:has(>.st2-thread){position:relative}
+  .st-mobile-v2 .schach-treff.st-v2 .st-columns>.st2-thread{position:absolute;inset:0;z-index:6;height:auto;min-height:0;padding:10px;gap:8px;border-radius:14px;overflow:hidden}
+  .st-mobile-v2 .st2-thread-head,.st-mobile-v2 .st2-thread-form{flex:none}
+  .st-mobile-v2 .st2-thread-content{display:flex;flex:1 1 0;flex-direction:column;gap:10px;min-height:0;overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere}
+  .st-mobile-v2 .st2-thread-form input{font-size:16px}
+  .st-mobile-v2 .st2-thread-form .st-send{min-height:44px}
+  .st-mobile-v2 .st2-thread .st2-position{width:auto}
+  .st-mobile-v2 .schach-treff .st2-position .st2-board{width:var(--st-position-board-size)!important}
   .st-mobile-v2 .schach-treff.st-v2 .st-columns>.st-chat{height:auto;min-height:0;max-height:100%;flex:1 1 0;padding-bottom:0;overflow:clip}
   .st-mobile-v2 .schach-treff.st-v2 .st-chat .st-composer{box-sizing:border-box;flex:0 0 auto;min-height:0;margin:0}
   /* Keep room selection and play available, but prioritize the conversation. */
@@ -207,8 +216,12 @@
   .st-mobile-v2 .schach-treff.st-v2 dialog.st2-modal:has(.st2-position-form){width:min(480px,calc(100vw - 20px));max-width:100%;max-height:calc(var(--st-visible-height,100dvh) - 20px);padding:12px;overflow:auto;overscroll-behavior:contain}
   .st-mobile-v2 .st2-modal:has(.st2-position-form) .st2-modal-head{align-items:center;gap:6px;margin-bottom:8px}
   .st-mobile-v2 .st2-modal:has(.st2-position-form) h2{min-width:0;font-size:clamp(17px,5vw,21px);line-height:1.3;white-space:normal;overflow-wrap:normal;word-break:normal;hyphens:manual}
-  .st-mobile-v2 .schach-treff .st2-modal .st2-position-form{display:flex;flex-direction:column;flex-wrap:nowrap;gap:10px;min-width:0}
-  .st-mobile-v2 .st2-position-form .st2-position-preview{width:min(100%,420px);max-width:100%;align-self:center;min-width:0}
+  .st-mobile-v2 .schach-treff.st-v2 dialog.st2-modal[open]:has(.st2-position-form){display:flex;flex-direction:column}
+  .st-mobile-v2 .st2-modal:has(.st2-position-form) .st2-modal-head{flex:none}
+  .st-mobile-v2 .schach-treff .st2-modal .st2-position-form{display:flex;flex-direction:column;flex-wrap:nowrap;gap:10px;min-width:0;min-height:0}
+  .st-mobile-v2 .st2-position-content{display:flex;flex-direction:column;gap:10px;min-height:0;overflow:auto;overscroll-behavior:contain}
+  .st-mobile-v2 .st2-position-form>.st2-primary{flex:none;width:100%}
+  .st-mobile-v2 .st2-position-form .st2-position-preview{width:min(100%,var(--st-position-board-size));max-width:100%;align-self:center;min-width:0;flex:none}
   .st-mobile-v2 .st2-position-preview .st2-board{box-sizing:border-box;width:100%!important;height:auto!important;aspect-ratio:1}
   .st-mobile-v2 .st2-position-form .st2-position-fields{flex:none;width:100%;min-width:0}
   .st-mobile-v2 .st2-position-form input{box-sizing:border-box;width:100%;min-width:0}

@@ -310,7 +310,7 @@ export default function SchachTreffDesktop({ hideRooms = false }: { hideRooms?: 
     {error && (v2Enabled ? <Toast message={error} closeLabel={t.close} onClose={() => setError('')} /> : <p role="alert">{error}</p>)}
     {(loading || isLoading) ? <p role="status">{t.loading}</p> : !clubId ? <p>{t.noClub}</p> : !member ? <div className="st-surface"><p>{t.joinHint}</p>{user ? <button disabled={busy} onClick={() => void perform(() => supabase.from('chess_club_members').insert({ club_id: clubId, user_id: user.id, role: 'member' }))}>{t.join}</button> : <Link to="/profile?returnTo=%2Fchat">{t.login}</Link>}</div> :
     <div className={hideRooms && v2Enabled ? 'st-columns st2-no-rooms' : seekInRooms ? 'st-columns st2-seek-in-rooms' : 'st-columns'}>{!hideRooms && <aside className="st-surface st-rooms"><GeneralRoomLink label={t.general} search={window.location.search} className="st-general-link" /><ClubRooms currentClubId={clubId} heading={v2Enabled ? copy1.myClubs : undefined} />{v2Enabled && <DirectList currentClubId={clubId} />}{seekInRooms && <div className="st2-rooms-seek"><SeekButton /></div>}</aside>}
-      <section className="st-surface st-chat">
+      <section className="st-surface st-chat" inert={mobileV2 && Boolean(thread && v2?.reactions)}>
         {(mobileV2 ? hasChatActions || Boolean(dmChat) || canInvite : isClub || hasChatActions || v2Enabled) && <div className="st-chat-header">
           {/* The rooms column already says "General chat": the feed headline is the room's motto (owner, 13 Nov). */}
           {!mobileV2 && v2Enabled && !isClub && <div className="st2-general-heading">
@@ -387,7 +387,7 @@ export default function SchachTreffDesktop({ hideRooms = false }: { hideRooms?: 
       </section>
       {v2Enabled && (thread && v2?.reactions
         ? <ThreadPanel key={thread.id} clubId={clubId} root={thread} people={profiles} onClose={() => setThread(null)} onChanged={() => void refresh()}
-            revision={threadRevision} rootFen={v2.fens.get(thread.id)} scrollToEnd={threadScroll} onScrolled={threadScrolled}
+            mobile={mobileV2} revision={threadRevision} rootFen={v2.fens.get(thread.id)} scrollToEnd={threadScroll} onScrolled={threadScrolled}
             renderPosition={fen => <PositionMessage fen={fen} size={200} onReply={() => setComposer({ fen, root: thread })} />} />
         : mobileV2 ? null : hideRooms ? <details className="st-mobile-members" key={clubId}>
             <summary>{copy1.members}</summary>
@@ -396,7 +396,7 @@ export default function SchachTreffDesktop({ hideRooms = false }: { hideRooms?: 
           </details>
         : <MembersPanel members={members} messages={messages} me={user?.id} onlineIds={onlineIds} onPlayer={setPlayer}
             onMessage={direct.available ? person => void dmOpen.open(person.id) : undefined} />)}
-      {v2Enabled && composer && <PositionDialog initialFen={composer.fen} reply={Boolean(composer.root)} onSend={sendPosition} onClose={() => setComposer(null)} />}
+      {v2Enabled && composer && <PositionDialog mobile={mobileV2} initialFen={composer.fen} reply={Boolean(composer.root)} onSend={sendPosition} onClose={() => setComposer(null)} />}
       {v2Enabled && viewing && <GameViewer game={viewing} onClose={() => setViewing(null)} />}
     </div>}
     <dialog ref={dialog} className={v2Enabled && player ? 'st2-player-dialog' : mobileV2 ? 'st-mobile-sheet' : undefined} aria-labelledby={player ? 'st-player-name' : undefined} onCancel={() => { setPanel(null); setPlayer(null); }} onClose={event => { if (!event.currentTarget.open) { setPanel(null); setPlayer(null); } }}>

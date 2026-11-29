@@ -71,8 +71,8 @@ export function PositionMessage({ fen, onReply, size }: { fen: string; onReply: 
  * The one position composer: a new position (reply=false) or a reply to a shared position (reply=true).
  * A reply starts from the referenced position; the player continues it with legal moves and/or a comment.
  */
-export function PositionDialog({ initialFen, reply = false, onSend, onClose }: {
-  initialFen: string; reply?: boolean; onSend: (fen: string, body: string) => Promise<boolean>; onClose: () => void;
+export function PositionDialog({ initialFen, reply = false, mobile = false, onSend, onClose }: {
+  initialFen: string; reply?: boolean; mobile?: boolean; onSend: (fen: string, body: string) => Promise<boolean>; onClose: () => void;
 }) {
   const copy = useV2Copy2();
   const t = useSchachTreffCopy();
@@ -114,31 +114,35 @@ export function PositionDialog({ initialFen, reply = false, onSend, onClose }: {
     setBusy(false);
     if (sent) onClose();
   }
+  const sendButton = <button type="submit" className="st-send st2-primary" disabled={!valid || busy || unchanged}>{copy.sendPosition}</button>;
   return <dialog ref={dialog} className="st2-modal" aria-labelledby="st2-position-title" onClose={onClose} onCancel={onClose}>
     <div className="st2-modal-head">
       <h2 id="st2-position-title">{reply ? copy.replyTitle : copy.positionTitle}</h2>
       <button type="button" className="st2-icon-button" aria-label={t.close} onClick={onClose}><X size={18} aria-hidden="true" /></button>
     </div>
     <form className="st2-position-form" onSubmit={submit}>
-      <div className="st2-position-preview">
-        {valid ? <MiniBoard fen={valid} label={`${copy.position}: ${copy.sideToMove(sideToMoveIsWhite(valid))}`} size={224} onSquare={pick} selected={selected} />
-          : <div className="st2-board st2-board-empty" style={{ width: 224, height: 224 }}><span>{copy.invalidFen}</span></div>}
-        <div className="st2-line">
-          <span>{moves || copy.boardHint}</span>
-          <button type="button" className="st2-icon-button" aria-label={copy.undoMove} title={copy.undoMove} disabled={!line.length} onClick={() => { setLine(line.slice(0, -1)); setSelected(null); }}><Undo2 size={16} aria-hidden="true" /></button>
-          <button type="button" className="st2-icon-button" aria-label={copy.resetPosition} title={copy.resetPosition} disabled={!line.length} onClick={() => load(base)}><RotateCcw size={16} aria-hidden="true" /></button>
+      <div className="st2-position-content">
+        <div className="st2-position-preview">
+          {valid ? <MiniBoard fen={valid} label={`${copy.position}: ${copy.sideToMove(sideToMoveIsWhite(valid))}`} size={224} onSquare={pick} selected={selected} />
+            : <div className="st2-board st2-board-empty" style={{ width: 224, height: 224 }}><span>{copy.invalidFen}</span></div>}
+          <div className="st2-line">
+            <span>{moves || copy.boardHint}</span>
+            <button type="button" className="st2-icon-button" aria-label={copy.undoMove} title={copy.undoMove} disabled={!line.length} onClick={() => { setLine(line.slice(0, -1)); setSelected(null); }}><Undo2 size={16} aria-hidden="true" /></button>
+            <button type="button" className="st2-icon-button" aria-label={copy.resetPosition} title={copy.resetPosition} disabled={!line.length} onClick={() => load(base)}><RotateCcw size={16} aria-hidden="true" /></button>
+          </div>
+        </div>
+        <div className="st2-position-fields">
+          {!reply && <>
+            <div className="st2-card-actions"><button type="button" className="st2-secondary" onClick={fromAnalysis}>{copy.fromAnalysis}</button></div>
+            {note && <p role="status" className="st2-note">{note}</p>}
+            <label>{copy.fenLabel}<input value={fen} maxLength={100} spellCheck={false} onChange={event => load(event.target.value)} aria-invalid={!valid} /></label>
+          </>}
+          <label>{copy.caption}<input value={caption} maxLength={1200} placeholder={copy.captionPlaceholder} onChange={event => setCaption(event.target.value)} /></label>
+          {unchanged && <p role="status" className="st2-note">{copy.replyNeedsChange}</p>}
+          {!mobile && sendButton}
         </div>
       </div>
-      <div className="st2-position-fields">
-        {!reply && <>
-          <div className="st2-card-actions"><button type="button" className="st2-secondary" onClick={fromAnalysis}>{copy.fromAnalysis}</button></div>
-          {note && <p role="status" className="st2-note">{note}</p>}
-          <label>{copy.fenLabel}<input value={fen} maxLength={100} spellCheck={false} onChange={event => load(event.target.value)} aria-invalid={!valid} /></label>
-        </>}
-        <label>{copy.caption}<input value={caption} maxLength={1200} placeholder={copy.captionPlaceholder} onChange={event => setCaption(event.target.value)} /></label>
-        {unchanged && <p role="status" className="st2-note">{copy.replyNeedsChange}</p>}
-        <button className="st-send st2-primary" disabled={!valid || busy || unchanged}>{copy.sendPosition}</button>
-      </div>
+      {mobile && sendButton}
     </form>
   </dialog>;
 }
