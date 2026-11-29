@@ -273,6 +273,23 @@ export async function checkRoomLayout(moderation = false, polish = false){
    await cdp('Page.navigate',{url:base+'&positionFixture=1'});
    await wait("document.querySelector('.st-chat .st2-position .st2-board')");
    const feedBoardWidth=await evaluate("document.querySelector('.st-chat .st2-position .st2-board').getBoundingClientRect().width");
+   const boardCoordinates=selector=>evaluate(`(()=>{
+     const board=document.querySelector(${JSON.stringify(selector)});
+     const labels=className=>Array.from(board.querySelectorAll(className),label=>label.textContent).join('');
+     return [labels('.st2-file'),labels('.st2-rank')];
+   })()`);
+   const whiteCoordinates=['abcdefgh','87654321'];
+   const blackCoordinates=['hgfedcba','12345678'];
+   const feedBoard='.st-chat .st2-position .st2-board';
+   const flipInFeed='.st-chat .st2-position .st2-flip-board';
+   const dialogBoard='dialog[open] .st2-board-play';
+   const flipInDialog='dialog[open] .st2-flip-board';
+   assert.deepEqual(await boardCoordinates(feedBoard),whiteCoordinates);
+   await click(flipInFeed);
+   assert.deepEqual(await boardCoordinates(feedBoard),blackCoordinates);
+   assert.equal(await evaluate(`document.querySelector(${JSON.stringify(feedBoard)}).getAttribute('aria-label')`),'Позиция: Ход чёрных');
+   await click(flipInFeed);
+   assert.deepEqual(await boardCoordinates(feedBoard),whiteCoordinates);
    await click('.st-chat .st2-replies');
    await wait("document.querySelector('.st2-thread-root .st2-board')");
    const threadGeometry=await evaluate(`(()=>{
@@ -325,7 +342,15 @@ export async function checkRoomLayout(moderation = false, polish = false){
      assert.equal(await evaluate(`document.querySelector('${send}').disabled`),!sendsAfterReset);
      await move();
    };
+   assert.deepEqual(await boardCoordinates(dialogBoard),blackCoordinates);
+   const replyBeforeFlip=await positionGeometry();
+   await click(flipInDialog);
+   assert.deepEqual(await boardCoordinates(dialogBoard),whiteCoordinates);
+   assert.deepEqual(await positionGeometry(),replyBeforeFlip);
+   assert.equal(await evaluate("document.querySelector('dialog[open] button[type=submit]').disabled"),true);
+   await click(flipInDialog);
    await stableFirstMove('e7','e5',false);
+   assert.deepEqual(await boardCoordinates(dialogBoard),blackCoordinates);
    await click('dialog[open] button[type=submit]');
    await wait("window.fixturePositionWrite?.parent_id==='message-27'&&window.fixturePositionWrite?.fen?.includes(' w ')&&document.querySelector('.st2-thread-list .st2-board')&&!document.querySelector('dialog[open]')");
    await settle();
@@ -333,11 +358,18 @@ export async function checkRoomLayout(moderation = false, polish = false){
    await capture('thread-position-reply');
    await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
    await click('.st2-thread-list .st2-card-actions .st2-secondary');
+   assert.deepEqual(await boardCoordinates(dialogBoard),whiteCoordinates);
    await stableFirstMove('g1','f3',false);
    await closeSheet();
    await click('.st2-thread-head button');
    await click('.st2-position-trigger');
+   assert.deepEqual(await boardCoordinates(dialogBoard),whiteCoordinates);
+   const fenBeforeFlip=await evaluate("document.querySelector('dialog[open] .st2-position-fields input').value");
+   await click(flipInDialog);
+   assert.deepEqual(await boardCoordinates(dialogBoard),blackCoordinates);
+   assert.equal(await evaluate("document.querySelector('dialog[open] .st2-position-fields input').value"),fenBeforeFlip);
    await stableFirstMove('e2','e4',true);
+   assert.deepEqual(await boardCoordinates(dialogBoard),blackCoordinates);
    await click('dialog[open] .st2-line button:last-child');
    await click('dialog[open] button[type=submit]');
    await wait("window.fixturePositionWrite?.fen?.startsWith('rnbqkbnr/pppppppp/8/8/8/')&&!window.fixturePositionWrite?.parent_id&&!document.querySelector('dialog[open]')");

@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Crown, RotateCcw, Settings2, Undo2, X } from 'lucide-react';
+import { ArrowUpDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Crown, RotateCcw, Settings2, Undo2, X } from 'lucide-react';
 import { DEFAULT_POSITION } from 'chess.js';
 import { supabase } from '../../../services/supabase';
 import { useAuth } from '../../../context/AuthContext';
+import { useRegionalCopy } from '../../../i18n/regionalCopy';
 import { analysisFromPgn, validateAnalysisFen } from '../../../utils/analysisWorkspace';
 import { loadAnalysisSession, saveAnalysisSession } from '../../../utils/analysisSession';
 import { moderationEnabled, UnreadBadge } from '../unread';
@@ -15,8 +16,9 @@ import { nameStyle } from './Parts';
 const PIECE: Record<string, string> = { k: 'K', q: 'Q', r: 'R', b: 'B', n: 'N', p: 'P' };
 
 /** Board for chat messages and the game viewer. Read-only unless onSquare is given (position composer). */
-export function MiniBoard({ fen, label, size = 248, onSquare, selected }: {
+export function MiniBoard({ fen, label, size = 248, onSquare, selected, flipped = false, coordinates = false }: {
   fen: string; label: string; size?: number; onSquare?: (square: string) => void; selected?: string | null;
+  flipped?: boolean; coordinates?: boolean;
 }) {
   const rows = fen.split(' ')[0].split('/');
   const cells: { key: string; square: string; light: boolean; piece: string | null }[] = [];
@@ -28,13 +30,25 @@ export function MiniBoard({ fen, label, size = 248, onSquare, selected }: {
     }
   });
   const image = (piece: string | null) => piece && <img src={`/pieces/classic/${piece}.svg`} alt="" draggable={false} />;
+  if (flipped) cells.reverse();
+  const labels = (square: string, index: number) => coordinates && <>
+    {index % 8 === 0 && <span className="st2-coordinate st2-rank" aria-hidden="true">{square[1]}</span>}
+    {index >= 56 && <span className="st2-coordinate st2-file" aria-hidden="true">{square[0]}</span>}
+  </>;
   if (onSquare) return <div className="st2-board st2-board-play" role="group" aria-label={label} style={{ width: size, height: size }}>
-    {cells.map(cell => <button type="button" key={cell.key} aria-label={cell.square} aria-pressed={selected === cell.square}
-      data-light={cell.light || undefined} onClick={() => onSquare(cell.square)}>{image(cell.piece)}</button>)}
+    {cells.map((cell, index) => <button type="button" key={cell.key} aria-label={cell.square} aria-pressed={selected === cell.square}
+      data-light={cell.light || undefined} onClick={() => onSquare(cell.square)}>{image(cell.piece)}{labels(cell.square, index)}</button>)}
   </div>;
   return <div className="st2-board" role="img" aria-label={label} style={{ width: size, height: size }}>
-    {cells.map(cell => <span key={cell.key} data-light={cell.light || undefined}>{image(cell.piece)}</span>)}
+    {cells.map((cell, index) => <span key={cell.key} data-light={cell.light || undefined}>{image(cell.piece)}{labels(cell.square, index)}</span>)}
   </div>;
+}
+
+function FlipPositionBoard({ flipped, onClick }: { flipped: boolean; onClick: () => void }) {
+  const t = useRegionalCopy();
+  const label = t('Brett drehen');
+  return <button type="button" className="st2-icon-button st2-flip-board" aria-label={label} title={label}
+    aria-pressed={flipped} onClick={onClick}><ArrowUpDown size={18} aria-hidden="true" /></button>;
 }
 
 export function sideToMoveIsWhite(fen: string) { return fen.split(' ')[1] !== 'b'; }
@@ -56,10 +70,14 @@ export function useOpenAnalysis() {
 export function PositionMessage({ fen, onReply, size }: { fen: string; onReply: (fen: string) => void; size?: number }) {
   const copy = useV2Copy2();
   const open = useOpenAnalysis();
+  const [flipped, setFlipped] = useState(false);
   const caption = copy.sideToMove(sideToMoveIsWhite(fen));
   return <div className="st2-position">
-    <MiniBoard fen={fen} label={`${copy.position}: ${caption}`} size={size} />
-    <small>{caption}</small>
+    <MiniBoard fen={fen} label={`${copy.position}: ${caption}`} size={size} flipped={flipped} coordinates />
+    <div className="st2-position-status">
+      <small>{caption}</small>
+      <FlipPositionBoard flipped={flipped} onClick={() => setFlipped(value => !value)} />
+    </div>
     <div className="st2-card-actions">
       <button type="button" className="st2-secondary" onClick={() => onReply(fen)}>{copy.replyWithPosition}</button>
       <button type="button" className="st2-bronze-outline" onClick={() => open({ fen })}>{copy.openInAnalysis}</button>
@@ -78,6 +96,7 @@ export function PositionDialog({ initialFen, reply = false, mobile = false, onSe
   const t = useSchachTreffCopy();
   const dialog = useRef<HTMLDialogElement>(null);
   const [base, setBase] = useState(initialFen);
+  const [flipped, setFlipped] = useState(() => reply && !sideToMoveIsWhite(initialFen));
   const [line, setLine] = useState<{ fen: string; san: string }[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
   const [caption, setCaption] = useState('');
@@ -118,12 +137,13 @@ export function PositionDialog({ initialFen, reply = false, mobile = false, onSe
   return <dialog ref={dialog} className="st2-modal" aria-labelledby="st2-position-title" onClose={onClose} onCancel={onClose}>
     <div className="st2-modal-head">
       <h2 id="st2-position-title">{reply ? copy.replyTitle : copy.positionTitle}</h2>
+      <FlipPositionBoard flipped={flipped} onClick={() => setFlipped(value => !value)} />
       <button type="button" className="st2-icon-button" aria-label={t.close} onClick={onClose}><X size={18} aria-hidden="true" /></button>
     </div>
     <form className="st2-position-form" onSubmit={submit}>
       <div className="st2-position-content">
         <div className="st2-position-preview">
-          {valid ? <MiniBoard fen={valid} label={`${copy.position}: ${copy.sideToMove(sideToMoveIsWhite(valid))}`} size={224} onSquare={pick} selected={selected} />
+          {valid ? <MiniBoard fen={valid} label={`${copy.position}: ${copy.sideToMove(sideToMoveIsWhite(valid))}`} size={224} onSquare={pick} selected={selected} flipped={flipped} coordinates />
             : <div className="st2-board st2-board-empty" style={{ width: 224, height: 224 }}><span>{copy.invalidFen}</span></div>}
           <div className="st2-line">
             {mobile ? <span className="st2-line-text">
