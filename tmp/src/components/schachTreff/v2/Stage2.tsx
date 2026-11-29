@@ -126,7 +126,10 @@ export function PositionDialog({ initialFen, reply = false, mobile = false, onSe
           {valid ? <MiniBoard fen={valid} label={`${copy.position}: ${copy.sideToMove(sideToMoveIsWhite(valid))}`} size={224} onSquare={pick} selected={selected} />
             : <div className="st2-board st2-board-empty" style={{ width: 224, height: 224 }}><span>{copy.invalidFen}</span></div>}
           <div className="st2-line">
-            <span>{moves || copy.boardHint}</span>
+            {mobile ? <span className="st2-line-text">
+              <span aria-hidden={moves ? true : undefined}>{copy.boardHint}</span>
+              {moves && <span className="st2-line-moves" tabIndex={0}>{moves}</span>}
+            </span> : <span>{moves || copy.boardHint}</span>}
             <button type="button" className="st2-icon-button" aria-label={copy.undoMove} title={copy.undoMove} disabled={!line.length} onClick={() => { setLine(line.slice(0, -1)); setSelected(null); }}><Undo2 size={16} aria-hidden="true" /></button>
             <button type="button" className="st2-icon-button" aria-label={copy.resetPosition} title={copy.resetPosition} disabled={!line.length} onClick={() => load(base)}><RotateCcw size={16} aria-hidden="true" /></button>
           </div>
@@ -138,7 +141,7 @@ export function PositionDialog({ initialFen, reply = false, mobile = false, onSe
             <label>{copy.fenLabel}<input value={fen} maxLength={100} spellCheck={false} onChange={event => load(event.target.value)} aria-invalid={!valid} /></label>
           </>}
           <label>{copy.caption}<input value={caption} maxLength={1200} placeholder={copy.captionPlaceholder} onChange={event => setCaption(event.target.value)} /></label>
-          {unchanged && <p role="status" className="st2-note">{copy.replyNeedsChange}</p>}
+          {(unchanged || (mobile && reply)) && <p role="status" className="st2-note st2-reply-note" aria-hidden={unchanged ? undefined : true}>{copy.replyNeedsChange}</p>}
           {!mobile && sendButton}
         </div>
       </div>

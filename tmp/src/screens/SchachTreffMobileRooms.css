@@ -224,6 +224,11 @@
   .st-mobile-v2 .st2-position-form>.st2-primary{flex:none;width:100%}
   .st-mobile-v2 .st2-position-form .st2-position-preview{width:min(100%,var(--st-position-board-size));max-width:100%;align-self:center;min-width:0;flex:none}
   .st-mobile-v2 .st2-position-preview .st2-board{box-sizing:border-box;width:100%!important;height:auto!important;aspect-ratio:1}
+  /* Keep the centered dialog at the same height when the move line or reply hint changes. */
+  .st-mobile-v2 .st2-line-text{position:relative;display:grid;align-items:center;min-height:44px}
+  .st-mobile-v2 .st2-line-moves{position:absolute;inset:0;align-content:safe center;overflow:auto;overscroll-behavior:contain}
+  .st-mobile-v2 .st2-line-text>[aria-hidden=true],
+  .st-mobile-v2 .st2-reply-note[aria-hidden=true]{visibility:hidden}
   .st-mobile-v2 .st2-position-form .st2-position-fields{flex:none;width:100%;min-width:0}
   .st-mobile-v2 .st2-position-form input{box-sizing:border-box;width:100%;min-width:0}
   .st-mobile-v2 .schach-treff.st-v2 dialog.st-mobile-sheet{max-height:min(90dvh,var(--st-visible-height,100dvh))}

@@ -295,15 +295,50 @@ export async function checkRoomLayout(moderation = false, polish = false){
    const replyWidth=await evaluate("document.querySelector('dialog[open] .st2-board-play').getBoundingClientRect().width");
    assert.ok(Math.abs(replyWidth-feedBoardWidth)<=1,JSON.stringify({replyWidth,feedBoardWidth}));
    assert.equal(await evaluate("document.querySelector('dialog[open] button[type=submit]').disabled"),true);
-   await click('dialog[open] .st2-board-play [aria-label=e7]');
-   await click('dialog[open] .st2-board-play [aria-label=e5]');
+   const positionGeometry=()=>evaluate(`(()=>{
+     const dialog=document.querySelector('dialog[open]:has(.st2-position-form)');
+     const rect=element=>{
+       const {x,y,width,height}=element.getBoundingClientRect();
+       return {x,y,width,height};
+     };
+     return {dialog:rect(dialog),board:rect(dialog.querySelector('.st2-board-play')),
+       send:rect(dialog.querySelector('button[type=submit]'))};
+   })()`);
+   const stableFirstMove=async(from,to,sendsAfterReset)=>{
+     await settle();
+     const before=await positionGeometry();
+     const send='dialog[open] button[type=submit]';
+     const reset='dialog[open] .st2-line button:last-child';
+     const move=async()=>{
+       await click('dialog[open] .st2-board-play [aria-label='+from+']');
+       await click('dialog[open] .st2-board-play [aria-label='+to+']');
+       await wait(`document.querySelector('dialog[open] .st2-board-play [aria-label=${to}] img') && !document.querySelector('${reset}').disabled`);
+     };
+     await move();
+     await settle();
+     assert.deepEqual(await positionGeometry(),before,`dialog, board and send button stay put after ${from}–${to}`);
+     assert.equal(await evaluate(`document.querySelector('${send}').disabled`),false);
+     await click(reset);
+     await wait(`document.querySelector('dialog[open] .st2-board-play [aria-label=${from}] img') && document.querySelector('${reset}').disabled`);
+     await settle();
+     assert.deepEqual(await positionGeometry(),before,`dialog, board and send button stay put after resetting ${from}–${to}`);
+     assert.equal(await evaluate(`document.querySelector('${send}').disabled`),!sendsAfterReset);
+     await move();
+   };
+   await stableFirstMove('e7','e5',false);
    await click('dialog[open] button[type=submit]');
    await wait("window.fixturePositionWrite?.parent_id==='message-27'&&window.fixturePositionWrite?.fen?.includes(' w ')&&document.querySelector('.st2-thread-list .st2-board')&&!document.querySelector('dialog[open]')");
    await settle();
    assert.ok(await evaluate(`(()=>{const e=document.querySelector('.st2-thread-content');return e.scrollTop>0&&e.scrollHeight-e.clientHeight-e.scrollTop<=2;})()`),'new position reply is scrolled into view while its composer stays above navigation');
    await capture('thread-position-reply');
+   await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
+   await click('.st2-thread-list .st2-card-actions .st2-secondary');
+   await stableFirstMove('g1','f3',false);
+   await closeSheet();
    await click('.st2-thread-head button');
    await click('.st2-position-trigger');
+   await stableFirstMove('e2','e4',true);
+   await click('dialog[open] .st2-line button:last-child');
    await click('dialog[open] button[type=submit]');
    await wait("window.fixturePositionWrite?.fen?.startsWith('rnbqkbnr/pppppppp/8/8/8/')&&!window.fixturePositionWrite?.parent_id&&!document.querySelector('dialog[open]')");
    // Exercise the existing handlers, not just the presence of the sheet controls.
