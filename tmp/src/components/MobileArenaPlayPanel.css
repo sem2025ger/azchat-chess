@@ -66,12 +66,14 @@
   .mobile-arena-footer button > span { color:#DFE3E8; }
   .mobile-arena-times button[aria-pressed=true],
   .mobile-arena-times button[data-selected=true],
-  .mobile-time-options button[aria-pressed=true] {
+  .mobile-time-options button[aria-pressed=true],
+  .mobile-friend-sheet button[aria-pressed=true] {
     border:1.5px solid rgba(208,215,223,.80);
     background:linear-gradient(#36393E,#282A2E);
     color:#FFFFFF;
     box-shadow:none;
   }
+  .mobile-friend-sheet button[aria-pressed=true]:focus-visible { outline-color:#C3CBD5; }
   /* The route's existing flex viewport already excludes the bottom navigation and safe area.
      Let the board row shrink against the panel's actual intrinsic height, not a viewport estimate. */
   .play-lobby-screen.flex { flex:1 1 0; min-height:0; justify-content:safe center; padding:4px 2px; container-type:inline-size; }

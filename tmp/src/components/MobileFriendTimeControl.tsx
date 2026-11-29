@@ -266,7 +266,7 @@ function MobileControl({ timeControl, onTimeChange, presets, resetRef, controlsH
                       <div className="grid grid-cols-3 gap-2">
                         {items.map(item => <button key={item} type="button" disabled={creating} aria-pressed={timeControl === item}
                           onClick={() => { onTimeChange(item); setError(null); if (mode === 'time') setMode(null); }}
-                          className={`${buttonClass} min-h-[48px] [@media(max-height:600px)]:min-h-11 ${timeControl === item ? 'bg-[#e2bfa021] border-[#E2BFA0] text-[#F6E2CF] shadow-[inset_0_0_0_1px_rgba(226,191,160,.55)]' : 'bg-[#ffffff08] border-[#ffffff12] text-[#E6DFD0]'}`}>{timeLabel(item)}</button>)}
+                          className={`${buttonClass} min-h-[48px] [@media(max-height:600px)]:min-h-11 ${timeControl === item ? '' : 'bg-[#ffffff08] border-[#ffffff12] text-[#E6DFD0]'}`}>{timeLabel(item)}</button>)}
                       </div>
                     </section>
                   ))}
