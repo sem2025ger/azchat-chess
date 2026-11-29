@@ -183,13 +183,10 @@ export async function checkSectionLayouts({root=process.cwd(),captureRoot,phase=
        const emblem = document.querySelector('.chessaz-search-mobile__emblem');
        const panel = getComputedStyle(document.querySelector('.chessaz-search-mobile__panel'));
        return {silver:['emblem svg','eyebrow','clock svg'].map(color), board:board.backgroundColor,
-         panel:panel.borderTopColor, frameWidth:board.paddingTop, reducedMotion:getComputedStyle(emblem,'::after').animationName};
+         panel:panel.borderTopColor, frameWidth:board.paddingTop, frozenAnimation:getComputedStyle(emblem,'::after').animationName};
      })()`);
      assert.deepEqual(searchColors, {silver:Array(3).fill('rgb(223, 227, 232)'),
-       board:'rgba(190, 198, 208, 0.4)', panel:'rgba(190, 198, 208, 0.4)', frameWidth:'1px', reducedMotion:'none'});
-     await cdp('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'no-preference'}]});
-     assert.equal(await evaluate("getComputedStyle(document.querySelector('.chessaz-search-mobile__emblem'),'::after').animationName"),'chessaz-search-glow');
-     await cdp('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
+       board:'rgba(190, 198, 208, 0.4)', panel:'rgba(190, 198, 208, 0.4)', frameWidth:'1px', frozenAnimation:'none'});
      for(const k of ['above','below','gap','boardWidth'])assert.ok(Math.abs(search[k]-metric[k])<=1,'Search moved layout: '+k);
     }
     await evaluate("document.querySelector('.chessaz-search-mobile__cancel').click()");
@@ -227,6 +224,26 @@ export async function checkSectionLayouts({root=process.cwd(),captureRoot,phase=
     }
    }
    if(verify){
+    // Check motion in a fresh document before any screenshot styles are applied.
+    await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
+    await cdp('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'no-preference'}]});
+    await cdp('Page.navigate',{url:server.resolvedUrls.local[0]+'sections-fixture'});
+    await wait('typeof window.fixtureNavigate==="function"');
+    await evaluate("window.fixtureNavigate('/play')");
+    await wait("document.querySelector('.mobile-arena-start')?.getClientRects().length");
+    await evaluate("document.querySelector('.mobile-arena-start').click()");
+    await wait("document.querySelector('.chessaz-search-mobile')?.getClientRects().length");
+    const pulseStyle = () => evaluate(`(() => {
+      const emblem = document.querySelector('.chessaz-search-mobile__emblem');
+      const pulse = getComputedStyle(emblem,'::after');
+      return [pulse.animationName, getComputedStyle(emblem.querySelector('svg')).color, pulse.borderTopColor];
+    })()`);
+    assert.deepEqual(await pulseStyle(),['chessaz-search-glow','rgb(223, 227, 232)','rgba(208, 215, 223, 0.81)'],
+      'Silver search emblem pulses when motion is allowed');
+    await cdp('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
+    assert.deepEqual(await pulseStyle(),['none','rgb(223, 227, 232)','rgba(208, 215, 223, 0.81)'],
+      'Silver search emblem stays static with reduced motion');
+
     // Use the fixture's existing language provider. Override only its initial
     // test-local storage write, then navigate normally; no app configuration changes.
     const chipsFit=async(language)=>{
