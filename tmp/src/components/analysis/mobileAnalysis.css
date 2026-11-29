@@ -39,7 +39,7 @@
     color: #F0F2F4; background: linear-gradient(#2F3237, #232529);
     border: 1px solid rgba(195, 203, 213, .45); padding-inline: 4px;
   }
-  .mobile-analysis-engine { flex: none; color: #c0a47c; font-family: Inter, system-ui, -apple-system, "Segoe UI", Arial, sans-serif; font-size: var(--mobile-analysis-label-size); font-weight: 600; white-space: nowrap; }
+  .mobile-analysis-engine { flex: none; color: #F2F4F6; font-family: Inter, system-ui, -apple-system, "Segoe UI", Arial, sans-serif; font-size: var(--mobile-analysis-label-size); font-weight: 700; white-space: nowrap; }
   .mobile-analysis-more {
     display: flex; align-items: center; justify-content: center; width: 44px; height: 44px;
     flex: none; color: #e1d1af; border: 1px solid #d4ba7e24; border-radius: 12px; background: #1c201e;
