@@ -74,6 +74,15 @@
     box-shadow:none;
   }
   .mobile-friend-sheet button[aria-pressed=true]:focus-visible { outline-color:#C3CBD5; }
+  .mobile-friend-sheet .mobile-friend-primary {
+    background:linear-gradient(180deg,#3B3F45 0%,#2A2D32 100%);
+    border:1px solid rgba(208,215,223,.60);
+    color:#F2F4F6;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.10);
+  }
+  .mobile-friend-sheet .mobile-friend-primary:focus-visible { outline-color:#C3CBD5; }
+  .mobile-friend-sheet .mobile-friend-primary:active:enabled { background:#26292D; }
+  .mobile-friend-sheet .mobile-friend-primary:disabled { color:#80868D; border-color:rgba(255,255,255,.08); opacity:1; }
   /* The route's existing flex viewport already excludes the bottom navigation and safe area.
      Let the board row shrink against the panel's actual intrinsic height, not a viewport estimate. */
   .play-lobby-screen.flex { flex:1 1 0; min-height:0; justify-content:safe center; padding:4px 2px; container-type:inline-size; }

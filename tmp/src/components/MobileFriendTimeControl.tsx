@@ -214,7 +214,7 @@ function MobileControl({ timeControl, onTimeChange, presets, resetRef, controlsH
 
   const timeLabel = (value: string) => value.replace(' | ', ' + ').replace('min.', language === 'ru' || language === 'ua' ? 'мин.' : language === 'az' || language === 'tr' ? 'dəq.' : 'min.');
   const buttonClass = 'min-h-11 rounded-xl border px-3 py-2 font-bold text-sm transition-colors duration-150 touch-manipulation focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#E2BFA0] disabled:opacity-50';
-  const primaryClass = `${buttonClass} mobile-soft-shimmer`;
+  const primaryClass = `${buttonClass} mobile-friend-primary`;
   return (
     <div className="md:hidden">
       <div className="flex items-stretch gap-2" hidden={controlsHidden} style={controlsHidden ? { display: 'none' } : undefined}>
