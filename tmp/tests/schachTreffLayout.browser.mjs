@@ -284,6 +284,12 @@ export async function checkRoomLayout(moderation = false, polish = false){
    })()`);
    assert.ok(threadGeometry.panelTop>=threadGeometry.header&&threadGeometry.formBottom<=threadGeometry.nav,JSON.stringify({...threadGeometry,feedBoardWidth}));
    assert.ok(Math.abs(threadGeometry.width-feedBoardWidth)<=1&&Math.abs(threadGeometry.width-threadGeometry.height)<=1,JSON.stringify({...threadGeometry,feedBoardWidth}));
+   const replyField=await evaluate(`(()=>{
+     const input=document.querySelector('.st2-thread-form input'),box=input.getBoundingClientRect();
+     return {background:getComputedStyle(input).backgroundColor,height:box.height,
+       exposed:document.elementFromPoint(box.left+box.width/2,box.top+box.height/2)===input};
+   })()`);
+   assert.ok(replyField.background==='rgb(14, 16, 15)'&&replyField.height>=44&&replyField.exposed,JSON.stringify(replyField));
    await click('.st2-thread-root .st2-card-actions .st2-secondary');
    await wait("document.querySelector('dialog[open] .st2-board-play [aria-label=e7]')");
    const replyWidth=await evaluate("document.querySelector('dialog[open] .st2-board-play').getBoundingClientRect().width");
