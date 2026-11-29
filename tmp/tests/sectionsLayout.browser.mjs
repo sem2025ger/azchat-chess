@@ -177,10 +177,24 @@ export async function checkSectionLayouts({root=process.cwd(),captureRoot,phase=
     if(verify){
      await boardOverlay('.chessaz-search-mobile');
      const search=await measure();
+     const searchColors = await evaluate(`(() => {
+       const color = suffix => getComputedStyle(document.querySelector('.chessaz-search-mobile__' + suffix)).color;
+       const board = getComputedStyle(document.querySelector('.play-lobby-board'), '::after');
+       const emblem = document.querySelector('.chessaz-search-mobile__emblem');
+       const panel = getComputedStyle(document.querySelector('.chessaz-search-mobile__panel'));
+       return {silver:['emblem svg','eyebrow','clock svg'].map(color), board:board.backgroundColor,
+         panel:panel.borderTopColor, frameWidth:board.paddingTop, reducedMotion:getComputedStyle(emblem,'::after').animationName};
+     })()`);
+     assert.deepEqual(searchColors, {silver:Array(3).fill('rgb(223, 227, 232)'),
+       board:'rgba(190, 198, 208, 0.4)', panel:'rgba(190, 198, 208, 0.4)', frameWidth:'1px', reducedMotion:'none'});
+     await cdp('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'no-preference'}]});
+     assert.equal(await evaluate("getComputedStyle(document.querySelector('.chessaz-search-mobile__emblem'),'::after').animationName"),'chessaz-search-glow');
+     await cdp('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
      for(const k of ['above','below','gap','boardWidth'])assert.ok(Math.abs(search[k]-metric[k])<=1,'Search moved layout: '+k);
     }
     await evaluate("document.querySelector('.chessaz-search-mobile__cancel').click()");
     await wait("!document.querySelector('.chessaz-search-mobile')");
+    if(verify)assert.equal((await measure()).edge,metric.edge,'Cancel restores the bronze lobby frame');
     if(verify&&width===390){
      await evaluate("document.querySelector('.mobile-arena-more').click()");
      await wait("document.querySelector('.mobile-time-dialog[open]')");
@@ -188,6 +202,19 @@ export async function checkSectionLayouts({root=process.cwd(),captureRoot,phase=
      await wait("!document.querySelector('.mobile-time-dialog')");
      await evaluate("document.querySelector('.mobile-arena-footer button').click()");
      await wait("document.getElementById('mobile-time-invite-title')");
+     const primaryStyle = () => evaluate(`(() => {
+       const s = getComputedStyle(document.querySelector('.mobile-friend-primary'));
+       return [s.animationName,s.backgroundImage,s.color,s.borderTopColor,s.boxShadow];
+     })()`);
+     const createStyle = await primaryStyle();
+     await evaluate("document.querySelector('.mobile-friend-primary').click()");
+     await wait("document.querySelector('.mobile-friend-primary').disabled");
+     assert.deepEqual((await primaryStyle()).slice(2,4),['rgb(128, 134, 141)','rgba(255, 255, 255, 0.08)']);
+     await evaluate("window.fixtureSocketEvent('private_room_created',{roomId:'qa-invitation',timeControl:'3+0'})");
+     await wait("document.querySelector('.mobile-friend-sheet input[readonly]')?.value.endsWith('room=qa-invitation')");
+     assert.deepEqual(await primaryStyle(),createStyle,'Copy has the same static metallic style as Create invitation');
+     assert.equal(createStyle[0],'none');
+     await settled();await snapshot('play-invitation-ready',width,height);
      await evaluate("document.getElementById('mobile-time-invite-title').closest('[role=dialog]').querySelector('button').click()");
      await wait("!document.getElementById('mobile-time-invite-title')");
      await evaluate("window.fixtureNavigate('/play?room=qa-private-room')");

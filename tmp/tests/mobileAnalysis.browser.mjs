@@ -166,6 +166,10 @@ try {
         labelSize:getComputedStyle(document.querySelector('.mobile-analysis-engine')).fontSize,
         tabSize:getComputedStyle(document.querySelector('.mobile-analysis-tabs button')).fontSize };
     })()`);
+    assert.deepEqual(await evaluate(`(() => {
+      const style = getComputedStyle(document.querySelector('.mobile-analysis-engine'));
+      return [style.color, style.fontWeight];
+    })()`), ['rgb(242, 244, 246)', '700'], 'Mobile Stockfish label uses strong silver text');
     assert.equal(bounds.scrollWidth, width, 'Page must not scroll horizontally');
     assert.ok(Math.abs(bounds.board.width - bounds.board.height) < 1, 'Board frame must stay square');
     assert.ok(Math.abs(bounds.grid.width - bounds.grid.height) < 1, 'Actual square grid must stay square');
@@ -214,7 +218,7 @@ try {
       await evaluate("document.querySelector('#mobile-analysis-details').scrollIntoView({block:'end'})");
       assert.ok(await evaluate("document.querySelector('#mobile-analysis-details').getBoundingClientRect().bottom <= document.querySelector('[data-mobile-app-nav]').getBoundingClientRect().top"), 'Short landscape keeps lines reachable by scrolling');
     }
-    if (width === 393 || width === 320) await capture(`analysis-${width}x${height}`);
+    if (width === 393 || width === 320 || width === 390) await capture(`analysis-${width}x${height}`);
     if (width === 320) assert.ok(bounds.board.width >= 256, 'Short portrait board uses the reclaimed space');
     if (width === 360) assert.ok(bounds.board.width >= 328, 'Medium portrait board uses the reclaimed space');
     console.log(`PASS mobile geometry ${width}x${height}`);
@@ -394,6 +398,16 @@ try {
     const geometry=await friendLabelGeometry();
     assert.ok(geometry.height<=48 && geometry.font>=12 && geometry.lines===1 && geometry.fits,'Friend label overflow '+language+' '+JSON.stringify(geometry));
   };
+  const friendFit = () => evaluate(`(() => {
+    const dialog = document.querySelector('.mobile-friend-sheet');
+    return { rect:dialog.getBoundingClientRect().toJSON(), width:innerWidth, height:innerHeight,
+      scrolls:dialog.scrollHeight > dialog.clientHeight + 1 };
+  })()`);
+  const assertFriendFit = async language => {
+    const {rect, width, height, scrolls} = await friendFit();
+    assert.ok(rect.top >= 0 && Math.abs(rect.bottom-height) < 1 && Math.abs(rect.width-width) < 1 && !scrolls,
+      'Friend bottom sheet fits at ' + width + 'x' + height + ' in ' + language + ' ' + JSON.stringify(rect));
+  };
   await cdp('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'no-preference'}]});
   for (const [width, height] of [[375,667], [393,720], [390,844], [360,640]]) {
     await cdp('Emulation.setDeviceMetricsOverride', { mobile:true, width, height, deviceScaleFactor:width===390||width===360?2:1 });
@@ -479,21 +493,35 @@ try {
     await waitFor("document.querySelector('.mobile-arena-times button[aria-pressed=true]')?.textContent === '3 мин.'");
     await evaluate("document.querySelector('.mobile-arena-footer button').focus();document.querySelector('.mobile-arena-footer button').click()");
     await waitFor("!!document.querySelector('[role=dialog]')");
-    const friendDialog=()=>evaluate(`(()=>{const d=document.querySelector('[role=dialog]'),p=d.querySelector('button[aria-pressed=true]'),primary=d.querySelector('.mobile-soft-shimmer'),style=getComputedStyle(primary);return {rect:d.getBoundingClientRect().toJSON(),width:innerWidth,height:innerHeight,buttons:[...d.querySelectorAll('button')].map(b=>b.textContent.trim()),selected:p?.textContent,border:p?getComputedStyle(p).borderTopColor:null,primary:primary?.classList.contains('mobile-soft-shimmer'),animation:style.animationName,duration:style.animationDuration,direction:style.animationDirection,header:d.querySelector('h2 + p')?.textContent};})()`);
-    const assertFriendDialog=async selected=>{
-      // Selection uses a 150ms color transition. Assert its exact final border, not an intermediate frame.
-      await waitFor("(() => {const p=document.querySelector('[role=dialog] button[aria-pressed=true]');return !!p && getComputedStyle(p).borderTopColor === 'rgb(226, 191, 160)';})()");
-      const dialog=await friendDialog();
-      assert.ok(dialog.rect.top>=0&&Math.abs(dialog.rect.bottom-dialog.height)<1&&Math.abs(dialog.rect.width-dialog.width)<1,'Friend bottom sheet geometry '+JSON.stringify(dialog));
-      assert.ok(dialog.buttons.every(label=>!label.includes('|')),'Raw time label '+JSON.stringify(dialog));
-      assert.equal(dialog.selected,selected);assert.equal(dialog.border,'rgb(226, 191, 160)');
-      assert.equal(dialog.primary,true);assert.equal(dialog.animation,'mobileSoftSweep');assert.equal(dialog.duration,'22s');assert.equal(dialog.direction,'alternate');
-      assert.ok(dialog.header.startsWith(selected+' · '),'Time summary '+JSON.stringify(dialog));
+    const assertFriendDialog = async selected => {
+      await assertFriendFit('ru');
+      const dialog = await evaluate(`(() => {
+        const sheet = document.querySelector('.mobile-friend-sheet');
+        const chip = sheet.querySelector('button[aria-pressed=true]');
+        const lobby = document.querySelector('.mobile-arena-times button[aria-pressed=true], .mobile-arena-times button[data-selected=true]');
+        const primary = getComputedStyle(sheet.querySelector('.mobile-friend-primary'));
+        const chipStyle = element => {
+          const style = getComputedStyle(element);
+          return [style.borderTopColor, style.borderTopWidth, style.backgroundImage, style.color, style.boxShadow];
+        };
+        return {buttons:[...sheet.querySelectorAll('button')].map(b=>b.textContent.trim()),
+          selection:chip.textContent, chip:chipStyle(chip), lobby:chipStyle(lobby),
+          primary:[primary.animationName, primary.backgroundImage, primary.color, primary.borderTopColor],
+          header:sheet.querySelector('h2 + p').textContent};
+      })()`);
+      assert.ok(dialog.buttons.every(label => !label.includes('|')), 'Raw time label ' + JSON.stringify(dialog));
+      assert.equal(dialog.selection, selected);
+      assert.equal(dialog.chip[0], 'rgba(208, 215, 223, 0.8)');
+      assert.deepEqual(dialog.chip, dialog.lobby, 'Friend and lobby selected chips use identical steel styling');
+      assert.deepEqual(dialog.primary, ['none', 'linear-gradient(rgb(59, 63, 69) 0%, rgb(42, 45, 50) 100%)',
+        'rgb(242, 244, 246)', 'rgba(208, 215, 223, 0.6)']);
+      assert.ok(dialog.header.startsWith(selected+' · '), 'Time summary ' + JSON.stringify(dialog));
     };
     await assertFriendDialog('3 мин.');
     await capturePlay('friend-ru-3-min-dpr2',width,height);
     await evaluate("[...document.querySelectorAll('[role=dialog] button[aria-pressed]')].find(b=>b.textContent === '15 + 10').click()");
     await waitFor("document.querySelector('[role=dialog] button[aria-pressed=true]')?.textContent === '15 + 10'");
+    await waitFor("getComputedStyle(document.querySelector('.mobile-friend-sheet button[aria-pressed=true]')).borderTopColor === 'rgba(208, 215, 223, 0.8)'");
     await assertFriendDialog('15 + 10');
     await capturePlay('friend-ru-15-plus-10-dpr2',width,height);
     await evaluate("document.querySelector('[aria-label=\"Закрыть\"]').click()");
@@ -506,6 +534,13 @@ try {
           await cdp('Page.navigate',{url:base+'/play?mobile-qa=arena'});
           await waitFor("document.documentElement?.lang === "+JSON.stringify(language==='ua'?'uk':language)+" && !!document.querySelector('.mobile-arena-footer button')");
           await assertFriendLabel(language);
+          await evaluate("document.querySelector('.mobile-arena-footer button').focus();document.querySelector('.mobile-arena-footer button').click()");
+          await waitFor("!!document.querySelector('.mobile-friend-sheet')");
+          await evaluate('document.fonts.ready');
+          await assertFriendFit(language);
+          await evaluate("document.querySelector('.mobile-friend-sheet button').click()");
+          await waitFor("!document.querySelector('.mobile-friend-sheet')");
+          assert.equal(await evaluate("document.activeElement === document.querySelector('.mobile-arena-footer button')"), true);
         }finally{await cdp('Page.removeScriptToEvaluateOnNewDocument',{identifier:script.identifier});}
       }
     }
