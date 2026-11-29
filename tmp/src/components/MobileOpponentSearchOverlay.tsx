@@ -1,4 +1,4 @@
-import { Clock3, Swords, X } from 'lucide-react';
+import { Clock3, X } from 'lucide-react';
 import './MobileOpponentSearchOverlay.css';
 
 interface MobileOpponentSearchOverlayProps {
@@ -17,9 +17,9 @@ export default function MobileOpponentSearchOverlay({
       <div className="chessaz-search-mobile__backdrop" aria-hidden="true" />
       <section className="chessaz-search-mobile__panel">
         <div className="chessaz-search-mobile__emblem" aria-hidden="true">
-          <Swords size={26} strokeWidth={1.7} />
+          <img src="/brand/mobile-matchmaking-scene.webp" alt="" />
         </div>
-        <div className="chessaz-search-mobile__eyebrow">CHESSAZ</div>
+        <div className="chessaz-search-mobile__eyebrow">chessaz.de</div>
         <h2 className="chessaz-search-mobile__title">{title}</h2>
         <p className="chessaz-search-mobile__description">{description}</p>
 

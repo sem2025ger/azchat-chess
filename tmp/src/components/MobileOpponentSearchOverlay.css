@@ -52,10 +52,10 @@
   }
   .chessaz-search-mobile__panel {
     box-sizing:border-box;
-    position:relative; overflow:hidden;
+    position:relative; overflow:auto;
     width:calc(100% - 30px); max-width:370px;
     max-height:calc(100% - 14px);
-    padding:19px 19px 18px;
+    padding:13px 19px 14px;
     display:flex; flex-direction:column; align-items:center;
     text-align:center;
     border:1px solid rgba(190,198,208,.40);
@@ -68,25 +68,31 @@
     background:linear-gradient(90deg,transparent,rgba(208,215,223,.75),transparent);
   }
   .chessaz-search-mobile__emblem {
-    position:relative; flex:none;
-    display:flex; align-items:center; justify-content:center;
-    width:53px; height:53px; margin-bottom:9px; border-radius:16px;
-    color:#DFE3E8;
-    background:linear-gradient(145deg,rgba(190,198,208,.2),rgba(190,198,208,.045));
-    border:1px solid rgba(190,198,208,.27);
-    box-shadow:0 6px 23px rgba(0,0,0,.19);
+    position:relative;
+    flex:none;
+    width:clamp(70px, 30vw, 132px);
+    aspect-ratio:1;
+    margin-bottom:7px;
+    overflow:hidden;
+    border:1px solid rgba(223,227,232,.65);
+    border-radius:50%;
+    background:#191a1b;
   }
-  .chessaz-search-mobile__emblem::after {
-    content:''; position:absolute; inset:-5px;
-    border:1px solid rgba(190,198,208,.21);
-    border-top-color:rgba(208,215,223,.81);
-    border-radius:20px;
-    animation:chessaz-search-glow 3.4s ease-in-out infinite alternate;
-    pointer-events:none;
+  .chessaz-search-mobile__emblem img {
+    /* Frame the approved chess scene inside the live UI's own circle. */
+    position:absolute;
+    width:188%;
+    max-width:none;
+    height:auto;
+    left:-43.5%;
+    top:-24.5%;
   }
   .chessaz-search-mobile__eyebrow {
-    color:#DFE3E8; font-size:0.75rem; font-weight:700; line-height:18px;
-    letter-spacing:.23em;
+    color:color-mix(in srgb, rgb(var(--chessaz-bronze-frame)), #E9E2D0 72%);
+    font-size:1rem;
+    font-weight:650;
+    line-height:1.25;
+    letter-spacing:.015em;
   }
   .chessaz-search-mobile__title {
     max-width:100%; margin:7px 0 0;
@@ -105,9 +111,7 @@
   }
   .chessaz-search-mobile__clock {
     display:flex; align-items:center; justify-content:center; gap:11px;
-    width:100%; min-height:55px; box-sizing:border-box; border-radius:12px;
-    background:rgba(9,13,15,.44);
-    border:1px solid rgba(190,198,208,.18);
+    flex:none; min-height:32px;
     color:#DFE3E8;
   }
   .chessaz-search-mobile__elapsed {
@@ -117,7 +121,7 @@
   }
   .chessaz-search-mobile__cancel {
     box-sizing:border-box;
-    width:100%; min-height:49px; margin-top:11px;
+    flex:none; width:min(100%, 180px); min-height:49px; margin-top:8px;
     display:flex; align-items:center; justify-content:center; gap:10px;
     border-radius:12px;
     border:1px solid rgba(190,198,208,.23);
@@ -136,16 +140,14 @@
   }
   .chessaz-search-mobile__cancel:focus-visible { outline:2px solid #C3CBD5; outline-offset:2px; }
   .chessaz-search-mobile__cancel:active {transform:scale(.98);}
-  @keyframes chessaz-search-glow { from {opacity:.45} to {opacity:1} }
 }
-@media (max-width:767px) and (max-height:540px) {
+@media (max-width:767px) and ((max-height:710px) or (max-width:359px)) {
   .chessaz-search-mobile__panel { padding:10px 16px; }
-  .chessaz-search-mobile__emblem { width:40px; height:40px; margin-bottom:5px; }
+  .chessaz-search-mobile__emblem { width:clamp(54px, 20vw, 86px); margin-bottom:5px; }
   .chessaz-search-mobile__description { margin:4px 0 7px; }
-  .chessaz-search-mobile__clock { min-height:44px; }
-  .chessaz-search-mobile__cancel { min-height:43px; margin-top:7px; }
+  .chessaz-search-mobile__clock { min-height:28px; }
+  .chessaz-search-mobile__cancel { min-height:44px; margin-top:7px; }
 }
 @media (prefers-reduced-motion:reduce) {
-  .chessaz-search-mobile__emblem::after {animation:none;}
   .chessaz-search-mobile__cancel {transition:none;}
 }

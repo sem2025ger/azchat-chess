@@ -170,23 +170,36 @@ export async function checkSectionLayouts({root=process.cwd(),captureRoot,phase=
      assert.equal(metric.edgePadding,'1px');assert.equal(metric.edgePointer,'none');
      assert.ok(metric.pieceRatio&&metric.homeRatio&&Math.abs(metric.pieceRatio/metric.homeRatio-1)<=.01,'Piece ratio differs from Home '+JSON.stringify(metric));
     }
-    if(height===640)continue;
     await evaluate("document.querySelector('.mobile-arena-start').click()");
     await wait("document.querySelector('.chessaz-search-mobile')?.getClientRects().length");
+    await evaluate("document.querySelector('.chessaz-search-mobile__emblem img')?.decode()");
     await settled();await snapshot('play-searching',width,height);
     if(verify){
      await boardOverlay('.chessaz-search-mobile');
      const search=await measure();
      const searchColors = await evaluate(`(() => {
-       const color = suffix => getComputedStyle(document.querySelector('.chessaz-search-mobile__' + suffix)).color;
        const board = getComputedStyle(document.querySelector('.play-lobby-board'), '::after');
        const emblem = document.querySelector('.chessaz-search-mobile__emblem');
-       const panel = getComputedStyle(document.querySelector('.chessaz-search-mobile__panel'));
-       return {silver:['emblem svg','eyebrow','clock svg'].map(color), board:board.backgroundColor,
-         panel:panel.borderTopColor, frameWidth:board.paddingTop, frozenAnimation:getComputedStyle(emblem,'::after').animationName};
+       const art = emblem.querySelector('img');
+       const emblemBox = emblem.getBoundingClientRect();
+       const panel = document.querySelector('.chessaz-search-mobile__panel');
+       const panelStyle = getComputedStyle(panel);
+       const wordmark = document.querySelector('.chessaz-search-mobile__eyebrow');
+       const cancel = document.querySelector('.chessaz-search-mobile__cancel');
+       return {
+         neutralTimer: getComputedStyle(document.querySelector('.chessaz-search-mobile__clock svg')).color,
+         board: board.backgroundColor, panel: panelStyle.borderTopColor, frameWidth: board.paddingTop,
+         circle: getComputedStyle(emblem).borderRadius, square: Math.abs(emblemBox.width - emblemBox.height) < 1,
+         loaded: art.complete && art.naturalWidth > 0, wordmark: wordmark.textContent,
+         cancelFits: cancel.getBoundingClientRect().bottom <= panel.getBoundingClientRect().bottom,
+         touchHeight: cancel.getBoundingClientRect().height,
+       };
      })()`);
-     assert.deepEqual(searchColors, {silver:Array(3).fill('rgb(223, 227, 232)'),
-       board:'rgba(190, 198, 208, 0.4)', panel:'rgba(190, 198, 208, 0.4)', frameWidth:'1px', frozenAnimation:'none'});
+     assert.deepEqual({...searchColors, touchHeight: searchColors.touchHeight >= 44}, {
+       neutralTimer:'rgb(223, 227, 232)', board:'rgba(190, 198, 208, 0.4)',
+       panel:'rgba(190, 198, 208, 0.4)', frameWidth:'1px', circle:'50%', square:true,
+       loaded:true, wordmark:'chessaz.de', cancelFits:true, touchHeight:true,
+     });
      for(const k of ['above','below','gap','boardWidth'])assert.ok(Math.abs(search[k]-metric[k])<=1,'Search moved layout: '+k);
     }
     await evaluate("document.querySelector('.chessaz-search-mobile__cancel').click()");
@@ -224,7 +237,7 @@ export async function checkSectionLayouts({root=process.cwd(),captureRoot,phase=
     }
    }
    if(verify){
-    // Check motion in a fresh document before any screenshot styles are applied.
+    // Check the approved static circle outside of screenshot animation overrides.
     await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
     await cdp('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'no-preference'}]});
     await cdp('Page.navigate',{url:server.resolvedUrls.local[0]+'sections-fixture'});
@@ -233,16 +246,15 @@ export async function checkSectionLayouts({root=process.cwd(),captureRoot,phase=
     await wait("document.querySelector('.mobile-arena-start')?.getClientRects().length");
     await evaluate("document.querySelector('.mobile-arena-start').click()");
     await wait("document.querySelector('.chessaz-search-mobile')?.getClientRects().length");
-    const pulseStyle = () => evaluate(`(() => {
+    const emblemStyle = () => evaluate(`(() => {
       const emblem = document.querySelector('.chessaz-search-mobile__emblem');
-      const pulse = getComputedStyle(emblem,'::after');
-      return [pulse.animationName, getComputedStyle(emblem.querySelector('svg')).color, pulse.borderTopColor];
+      const style = getComputedStyle(emblem);
+      const halo = getComputedStyle(emblem,'::after');
+      return [style.animationName, style.boxShadow, halo.content, halo.animationName];
     })()`);
-    assert.deepEqual(await pulseStyle(),['chessaz-search-glow','rgb(223, 227, 232)','rgba(208, 215, 223, 0.81)'],
-      'Silver search emblem pulses when motion is allowed');
+    assert.deepEqual(await emblemStyle(), ['none','none','none','none'], 'Search circle has no glow');
     await cdp('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
-    assert.deepEqual(await pulseStyle(),['none','rgb(223, 227, 232)','rgba(208, 215, 223, 0.81)'],
-      'Silver search emblem stays static with reduced motion');
+    assert.deepEqual(await emblemStyle(), ['none','none','none','none'], 'Search circle stays static');
 
     // Use the fixture's existing language provider. Override only its initial
     // test-local storage write, then navigate normally; no app configuration changes.
@@ -261,6 +273,16 @@ export async function checkSectionLayouts({root=process.cwd(),captureRoot,phase=
      if(language==='ru'&&width===390)await snapshot('home-ru-dpr2',width,height);
      await evaluate("window.fixtureNavigate('/play')");await wait("document.querySelector('.mobile-arena-more')");await settled();
      await chipsFit(language);
+     await evaluate("document.querySelector('.mobile-arena-start').click()");
+     await wait("document.querySelector('.chessaz-search-mobile')?.getClientRects().length");
+     await settled();
+     assert.ok(await evaluate(`(() => {
+      const panel = document.querySelector('.chessaz-search-mobile__panel');
+      return panel.scrollHeight <= panel.clientHeight + 1 && panel.scrollWidth <= panel.clientWidth + 1;
+     })()`), 'Compact search panel overflows in ' + language);
+     if(language==='ru')await snapshot('play-searching-ru-dpr2',width,height);
+     await evaluate("document.querySelector('.chessaz-search-mobile__cancel').click()");
+     await wait("!document.querySelector('.chessaz-search-mobile')");
      if(language==='ru')await snapshot('play-ru-default-dpr2',width,height);
      for(const index of [4,1,2,7,8]){
       await evaluate("document.querySelector('.mobile-arena-more').click()");await wait("document.querySelector('.mobile-time-dialog[open]')");await chipsFit(language);
