@@ -6,6 +6,7 @@ import { useChallengeControls } from '../Challenges';
 import { useSchachTreffCopy } from '../copy';
 import { useV2Copy } from './copy';
 import { useV2Copy2 } from './copy2';
+import { positionScrollTop } from './positionScroll';
 import {
   REACTIONS, SEEK_CONTROLS, isMissingSchema, nameColor, readLastSeek, recentlyActive, writeLastSeek,
   type Reaction, type ReactionSummary, type SeekControl,
@@ -218,14 +219,11 @@ export function ThreadPanel({ clubId, root, people, onClose, onChanged, revision
     justLoaded.current = false;
     const scroller = mobile ? content.current : panel.current;
     if (!scrollToEnd || !scroller) return;
-    const board = mobile ? scroller.querySelector('.st2-thread-list > li:last-child .st2-board') : null;
-    const bottom = scroller.scrollHeight - scroller.clientHeight;
-    if (board) {
-      const boardOffset = board.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
-      scroller.scrollTop = Math.min(bottom, scroller.scrollTop + boardOffset - 4);
-    } else {
-      scroller.scrollTop = bottom;
-    }
+    const reply = mobile ? scroller.querySelector('.st2-thread-list > li:last-child') : null;
+    const position = reply?.querySelector('.st2-position');
+    scroller.scrollTop = reply && position
+      ? positionScrollTop(scroller, reply, position)
+      : scroller.scrollHeight;
     onScrolled?.();
   }, [replies, scrollToEnd, onScrolled, mobile]);
   const name = (id: string) => people.find(person => person.id === id)?.username ?? names[id] ?? '…';

@@ -28,6 +28,16 @@ import { DEFAULT_POSITION } from 'chess.js';
 import { loadV2Extras, type V2Extras } from '../components/schachTreff/v2/data';
 import { Toast } from '../components/schachTreff/v2/Toast';
 import { FeedbackButton, MembersPanel, MessageTools, ReactionBar, SeekButton, ThreadPanel, PositionTrigger, nameStyle } from '../components/schachTreff/v2/Parts';
+import { positionScrollTop } from '../components/schachTreff/v2/positionScroll';
+
+const latestFeedMessage = '.st-message-group:last-of-type > .st-message:last-child';
+
+function latestFeedScrollTop(feed: HTMLElement, mobile: boolean) {
+  const message = mobile ? feed.querySelector(latestFeedMessage) : null;
+  const position = message?.querySelector('.st2-position');
+  return message && position ? positionScrollTop(feed, message, position) : feed.scrollHeight - feed.clientHeight;
+}
+
 type Panel = 'tournaments' | 'members' | 'ranking' | 'about';
 const warned = new Set<string>();
 export default function SchachTreffDesktop({ hideRooms = false }: { hideRooms?: boolean } = {}) {
@@ -126,7 +136,7 @@ export default function SchachTreffDesktop({ hideRooms = false }: { hideRooms?: 
       const max = 4 * parseFloat(style.lineHeight) + padding + border;
       input.style.height = '0px';
       input.style.height = `${Math.max(44, Math.min(max, input.scrollHeight + border))}px`;
-      if (feed && follow) feed.scrollTop = feed.scrollHeight;
+      if (feed && follow) feed.scrollTop = latestFeedScrollTop(feed, true);
     };
     resize();
     let width = input.clientWidth;
@@ -142,8 +152,18 @@ export default function SchachTreffDesktop({ hideRooms = false }: { hideRooms?: 
   useEffect(() => { setThread(null); }, [clubId]);
   useLayoutEffect(() => {
     const feed = feedRef.current;
-    if (feed && followFeed.current) feed.scrollTop = feed.scrollHeight;
-  }, [clubId, member, newestMessage, loading]);
+    if (!feed) return;
+    const followLatest = () => {
+      if (followFeed.current) feed.scrollTop = latestFeedScrollTop(feed, mobileV2);
+    };
+    followLatest();
+    const message = mobileV2 ? feed.querySelector(latestFeedMessage) : null;
+    if (!message?.querySelector('.st2-position')) return;
+    const observer = new ResizeObserver(followLatest);
+    observer.observe(feed);
+    observer.observe(message);
+    return () => observer.disconnect();
+  }, [clubId, member, newestMessage, loading, mobileV2]);
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => { const previous = document.title; document.title = t.title; return () => { document.title = previous; }; }, [t.title]);
   useEffect(() => { if (panel || player) dialog.current?.showModal(); else dialog.current?.close(); }, [panel, player]);
@@ -358,7 +378,8 @@ export default function SchachTreffDesktop({ hideRooms = false }: { hideRooms?: 
         </button>)}
         <div className="st-messages" aria-live="polite" ref={feedRef} onScroll={event => {
           const feed = event.currentTarget;
-          followFeed.current = feed.scrollHeight - feed.clientHeight - feed.scrollTop <= 64;
+          followFeed.current = feed.scrollHeight - feed.clientHeight - feed.scrollTop <= 64
+            || (mobileV2 && Math.abs(feed.scrollTop - latestFeedScrollTop(feed, true)) <= 2);
         }}>
           {!messages.length && !error && <p>{t.empty}</p>}
           <MessageItems messages={timeline} profiles={profiles} me={user?.id} onPlayer={setPlayer} stamp={stamp} moderator={moderator} openModeration={setModerationAction} v2={v2} mobileV2={mobileV2} />

@@ -281,10 +281,44 @@ export async function checkRoomLayout(moderation = false, polish = false){
      await positionFits(width,height,'viewport-position-'+suffix);
      await click('.st-mobile-v2-more');await wait("document.querySelector('.st-mobile-sheet[open] .st-mobile-sheet-rows')");await fitsSheet(width,height);await capture('viewport-menu-'+suffix);await closeSheet();await viewportFits('closed '+suffix);
    }
-   await cdp('Emulation.setDeviceMetricsOverride',{width:360,height:520,deviceScaleFactor:1,mobile:true});
+   await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:720,deviceScaleFactor:1,mobile:true});
    await cdp('Page.navigate',{url:base+'&positionFixture=1'});
    await wait("document.querySelector('.st-chat .st2-position .st2-board')");
-   const feedBoardWidth=await evaluate("document.querySelector('.st-chat .st2-position .st2-board').getBoundingClientRect().width");
+   const positionCardVisible=async(scrollerSelector, messageSelector, {expectedWidth, shortViewport=false}={})=>{
+     await settle();
+     const bounds=await evaluate(`(()=>{
+       const scroller=document.querySelector(${JSON.stringify(scrollerSelector)});
+       const message=scroller.querySelector(${JSON.stringify(messageSelector)});
+       const rect=element=>element.getBoundingClientRect();
+       const viewport=rect(scroller), card=message.querySelector('.st2-position');
+       const board=rect(card.querySelector('.st2-board'));
+       const text=[...message.querySelectorAll('.st-message-heading,.st-mobile-message-line,.st2-thread-author,:scope>time,:scope>p')];
+       const labels=[...card.querySelectorAll('.st2-file,.st2-rank')];
+       const status=rect(card.querySelector('.st2-position-status small'));
+       const buttons=[...card.querySelectorAll('.st2-card-actions button')];
+       const [reply, analysis]=buttons.map(rect);
+       const inViewport=box=>box.top>=viewport.top-1&&box.bottom<=viewport.bottom+1;
+       return {boardWidth:board.width,boardVisible:inViewport(board)&&labels.every(label=>inViewport(rect(label))),
+         textVisible:text.length>0&&text.every(node=>inViewport(rect(node))),captionVisible:inViewport(status),
+         actionsVisible:inViewport(reply)&&inViewport(analysis)&&buttons.every(button=>{
+           const box=rect(button);
+           return box.height>=44&&button.scrollWidth<=button.clientWidth&&button.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2));
+         }),actionsSideBySide:Math.abs(reply.top-analysis.top)<=1&&reply.right<=analysis.left,
+         viewportHeight:viewport.height,messageTop:rect(message).top,
+         cardTop:rect(card).top,cardBottom:rect(card).bottom,viewportTop:viewport.top,viewportBottom:viewport.bottom};
+     })()`);
+     assert.ok(bounds.boardVisible&&bounds.actionsSideBySide&&
+       (shortViewport||bounds.textVisible&&bounds.captionVisible&&bounds.actionsVisible)&&
+       (expectedWidth===undefined||Math.abs(bounds.boardWidth-expectedWidth)<=1),
+       scrollerSelector+' position fits the visible area '+JSON.stringify(bounds));
+   };
+   const latestFeedMessage='.st-message-group:last-of-type > .st-message:last-child';
+   await positionCardVisible('.st-messages',latestFeedMessage,{expectedWidth:320});
+   await capture('feed-position-390x720');
+   for (const language of ['de','en','az','tr','ua','ru']) {
+     await evaluate(`window.setFixtureLanguage(${JSON.stringify(language)})`);
+     await positionCardVisible('.st-messages',latestFeedMessage,{expectedWidth:320});
+   }
    const boardCoordinates=selector=>evaluate(`(()=>{
      const board=document.querySelector(${JSON.stringify(selector)});
      const labels=className=>Array.from(board.querySelectorAll(className),label=>label.textContent).join('');
@@ -311,6 +345,7 @@ export async function checkRoomLayout(moderation = false, polish = false){
      assert.ok(Math.abs(bounds.width-expectedWidth)<=1&&Math.abs(bounds.width-bounds.height)<=1&&bounds.fits,JSON.stringify({viewportWidth:width,expectedWidth,...bounds}));
      assert.ok(await coordinatesFit(feedBoard),'coordinates fit outside the board in the feed at '+width);
    }
+   const feedBoardWidth=await evaluate("document.querySelector('.st-chat .st2-position .st2-board').getBoundingClientRect().width");
    assert.deepEqual(await boardCoordinates(feedBoard),whiteCoordinates);
    await click(flipInFeed);
    assert.deepEqual(await boardCoordinates(feedBoard),blackCoordinates);
@@ -394,29 +429,18 @@ export async function checkRoomLayout(moderation = false, polish = false){
    await click('dialog[open] button[type=submit]');
    await wait("window.fixturePositionWrite?.parent_id==='message-27'&&window.fixturePositionWrite?.fen?.includes(' w ')&&document.querySelector('.st2-thread-list .st2-board')&&!document.querySelector('dialog[open]')");
    await settle();
-   const replyBoardVisible=async()=>{
-     const bounds=await evaluate(`(()=>{
-       const scroller=document.querySelector('.st2-thread-content');
-       const viewport=scroller.getBoundingClientRect();
-       const board=scroller.querySelector('.st2-thread-list > li:last-child .st2-board');
-       const rect=board.getBoundingClientRect();
-       const files=Array.from(board.querySelectorAll('.st2-file'),label=>label.getBoundingClientRect().bottom);
-       return {top:rect.top,bottom:Math.max(rect.bottom,...files),viewportTop:viewport.top,
-         viewportBottom:viewport.bottom,scrollTop:scroller.scrollTop};
-     })()`);
-     assert.ok(bounds.scrollTop>0&&bounds.top>=bounds.viewportTop-1&&bounds.bottom<=bounds.viewportBottom+1,
-       'The whole latest board and its coordinates must be visible after sending: '+JSON.stringify(bounds));
-   };
-   await replyBoardVisible();
+   const latestThreadReply='.st2-thread-list > li:last-child';
+   await positionCardVisible('.st2-thread-content',latestThreadReply,{shortViewport:true});
    await capture('thread-position-reply');
-   await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
+   await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:720,deviceScaleFactor:1,mobile:true});
    await click('.st2-thread-list .st2-card-actions .st2-secondary');
    assert.deepEqual(await boardCoordinates(dialogBoard),whiteCoordinates);
    await stableFirstMove('g1','f3',false);
    await click('dialog[open] button[type=submit]');
    await wait("window.fixturePositionWrite?.fen?.includes(' b ')&&document.querySelectorAll('.st2-thread-list .st2-board').length===2&&!document.querySelector('dialog[open]')");
    await settle();
-   await replyBoardVisible();
+   await positionCardVisible('.st2-thread-content',latestThreadReply,{expectedWidth:320});
+   await capture('thread-position-reply-390x720');
    await click('.st2-thread-head button');
    await click('.st2-position-trigger');
    assert.deepEqual(await boardCoordinates(dialogBoard),whiteCoordinates);
@@ -429,6 +453,8 @@ export async function checkRoomLayout(moderation = false, polish = false){
    await click('dialog[open] .st2-line button:last-child');
    await click('dialog[open] button[type=submit]');
    await wait("window.fixturePositionWrite?.fen?.startsWith('rnbqkbnr/pppppppp/8/8/8/')&&!window.fixturePositionWrite?.parent_id&&!document.querySelector('dialog[open]')");
+   await wait("document.querySelector('.st-message-group:last-of-type .st2-position')");
+   await positionCardVisible('.st-messages',latestFeedMessage,{expectedWidth:320});
    // Exercise the existing handlers, not just the presence of the sheet controls.
    await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
    const selectMessage=async own=>{await evaluate(`[...document.querySelectorAll('${own?".st-message-own":".st-message:not(.st-message-own)"} .st-mobile-reaction-trigger')].at(-1).click()`);await wait("document.querySelector('.st-mobile-message-sheet[open]')");};
