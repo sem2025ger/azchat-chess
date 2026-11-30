@@ -182,8 +182,8 @@
   #root :has(> main > [data-route-scroll] > .st-mobile-v2){height:var(--st-visible-height,100dvh);min-height:0;max-height:var(--st-visible-height,100dvh);overflow:clip}
   #root main:has(> [data-route-scroll] > .st-mobile-v2){min-height:0;min-width:0;padding-bottom:0;overflow:clip}
   #root [data-route-scroll]:has(> .st-mobile-v2){min-height:0;min-width:0;overflow:clip}
-  /* Allow for the feed avatar and card padding so all three position boards share a size. */
-  .st-mobile-page.st-mobile-v2{box-sizing:border-box;height:var(--st-visible-height,100dvh);min-height:0;max-height:100%;padding-bottom:0;overflow:clip;flex:1 1 0;--st-position-board-size:clamp(0px,calc(100vw - 116px),288px);--st-position-coordinate-gutter:14px}
+  /* Match the board size in the feed, thread and position dialog. */
+  .st-mobile-page.st-mobile-v2{box-sizing:border-box;height:var(--st-visible-height,100dvh);min-height:0;max-height:100%;padding-bottom:0;overflow:clip;flex:1 1 0;--st-position-board-size:clamp(0px,calc(100vw - 100px),320px);--st-position-coordinate-gutter:14px}
   [data-route-scroll]>.st-mobile-page.st-mobile-v2{height:100%;flex:1 1 0}
   .st-mobile-page.st-mobile-v2>.schach-treff.st-v2{height:100%;min-height:0;max-height:100%;padding:0;margin:0;overflow:clip;flex:1 1 0}
   .st-mobile-v2 .st-mobile-v2-top{flex:0 0 auto}
@@ -196,6 +196,8 @@
   .st-mobile-v2 .st2-thread-form input:focus-visible{outline:2px solid currentColor;outline-offset:-2px}
   .st-mobile-v2 .st2-thread-form .st-send{min-height:44px}
   .st-mobile-v2 .schach-treff .st2-position{padding:8px 4px 8px calc(4px + var(--st-position-coordinate-gutter))}
+  /* The card sits below the avatar and can use part of its column. */
+  .st-mobile-v2 .st-chat .st-message-content>.st2-position{margin-inline-start:-16px;max-width:calc(100% + 16px)}
   .st-mobile-v2 .schach-treff .st2-thread .st2-position{
     width:calc(var(--st-position-board-size) + var(--st-position-coordinate-gutter));
     padding:0 0 0 var(--st-position-coordinate-gutter)

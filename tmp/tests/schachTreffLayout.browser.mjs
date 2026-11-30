@@ -143,7 +143,7 @@ export async function checkRoomLayout(moderation = false, polish = false){
        && ranks.every(label=>label.width>0&&label.left>=0&&label.right<=rect.left+.1&&label.top>=rect.top&&label.bottom<=rect.bottom)
        && files.every(label=>label.height>0&&label.top>=rect.bottom&&label.bottom<=next.getBoundingClientRect().top&&label.right<=innerWidth);
    })()`);
-   const positionFits=async(width,height,captureName)=>{await click('.st2-position-trigger');await wait("document.querySelector('dialog[open] .st2-position-form .st2-board-play button')");await fitsSheet(width,height);const g=await evaluate(`(()=>{const d=document.querySelector('dialog[open]'),form=d.querySelector('.st2-position-form'),b=form.querySelector('.st2-board'),h=d.querySelector('h2'),r=b.getBoundingClientRect(),hr=h.getBoundingClientRect(),style=getComputedStyle(h);return {w:r.width,h:r.height,available:form.clientWidth,squares:b.querySelectorAll('button').length,scroll:d.scrollWidth-d.clientWidth,verticalScroll:getComputedStyle(form.querySelector('.st2-position-content')).overflowY,sendVisible:(()=>{const s=form.querySelector(':scope>button[type=submit]').getBoundingClientRect(),b=d.getBoundingClientRect();return s.height>=44&&s.top>=b.top&&s.bottom<=Math.min(b.bottom,innerHeight)})(),titleHeight:hr.height,lineHeight:parseFloat(style.lineHeight),titleFits:h.scrollWidth<=h.clientWidth+1,wordBreak:style.wordBreak,wrap:style.overflowWrap}})()`);assert.ok(Math.abs(g.w-Math.min(g.available-14,288,width-116))<=1&&Math.abs(g.w-g.h)<=1&&g.squares===64&&g.scroll<=1&&['auto','scroll'].includes(g.verticalScroll)&&g.sendVisible&&g.titleFits&&g.wordBreak==='normal'&&g.wrap==='normal',JSON.stringify(g));assert.ok(await coordinatesFit('dialog[open] .st2-board-play'),'coordinates fit outside the composer board');
+   const positionFits=async(width,height,captureName)=>{await click('.st2-position-trigger');await wait("document.querySelector('dialog[open] .st2-position-form .st2-board-play button')");await fitsSheet(width,height);const g=await evaluate(`(()=>{const d=document.querySelector('dialog[open]'),form=d.querySelector('.st2-position-form'),b=form.querySelector('.st2-board'),h=d.querySelector('h2'),r=b.getBoundingClientRect(),hr=h.getBoundingClientRect(),style=getComputedStyle(h);return {w:r.width,h:r.height,available:form.clientWidth,squares:b.querySelectorAll('button').length,scroll:d.scrollWidth-d.clientWidth,verticalScroll:getComputedStyle(form.querySelector('.st2-position-content')).overflowY,sendVisible:(()=>{const s=form.querySelector(':scope>button[type=submit]').getBoundingClientRect(),b=d.getBoundingClientRect();return s.height>=44&&s.top>=b.top&&s.bottom<=Math.min(b.bottom,innerHeight)})(),titleHeight:hr.height,lineHeight:parseFloat(style.lineHeight),titleFits:h.scrollWidth<=h.clientWidth+1,wordBreak:style.wordBreak,wrap:style.overflowWrap}})()`);assert.ok(Math.abs(g.w-Math.min(g.available-14,320,width-100))<=1&&Math.abs(g.w-g.h)<=1&&g.squares===64&&g.scroll<=1&&['auto','scroll'].includes(g.verticalScroll)&&g.sendVisible&&g.titleFits&&g.wordBreak==='normal'&&g.wrap==='normal',JSON.stringify(g));assert.ok(await coordinatesFit('dialog[open] .st2-board-play'),'coordinates fit outside the composer board');
      assert.equal(await evaluate("document.querySelector('dialog[open] .st2-line-text').textContent.trim()"),'');
      if(captureName)await capture(captureName);await closeSheet();};
    const fitsSheet=async(width,height)=>{const box=await evaluate(`(()=>{const d=document.querySelector('dialog[open]'),r=d.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,scroll:d.scrollWidth,client:d.clientWidth}})()`);assert.ok(box.left>=-1&&box.right<=width+1&&box.top>=-1&&box.bottom<=height+1&&box.scroll<=box.client+1,JSON.stringify(box));};
@@ -296,8 +296,21 @@ export async function checkRoomLayout(moderation = false, polish = false){
    const flipInFeed='.st-chat .st2-position .st2-flip-board';
    const dialogBoard='dialog[open] .st2-board-play';
    const flipInDialog='dialog[open] .st2-flip-board';
-   assert.ok(Math.abs(feedBoardWidth-244)<=1,`mobile feed board must fit at 244px, got ${feedBoardWidth}px`);
-   assert.ok(await coordinatesFit(feedBoard),'coordinates fit outside the board in the feed');
+   for (const [width, height, expectedWidth] of [[390,844,290],[430,932,320],[360,520,260]]) {
+     await cdp('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:true});
+     await settle();
+     const bounds=await evaluate(`(()=>{
+       const board=document.querySelector('${feedBoard}');
+       const card=board.closest('.st2-position');
+       const message=card.closest('.st-message');
+       const line=message.querySelector('.st-mobile-message-line');
+       const {width,height}=board.getBoundingClientRect();
+       const cr=card.getBoundingClientRect(), mr=message.getBoundingClientRect();
+       return {width,height,fits:cr.left>=mr.left&&cr.right<=mr.right+.1&&cr.top>=line.getBoundingClientRect().bottom};
+     })()`);
+     assert.ok(Math.abs(bounds.width-expectedWidth)<=1&&Math.abs(bounds.width-bounds.height)<=1&&bounds.fits,JSON.stringify({viewportWidth:width,expectedWidth,...bounds}));
+     assert.ok(await coordinatesFit(feedBoard),'coordinates fit outside the board in the feed at '+width);
+   }
    assert.deepEqual(await boardCoordinates(feedBoard),whiteCoordinates);
    await click(flipInFeed);
    assert.deepEqual(await boardCoordinates(feedBoard),blackCoordinates);
