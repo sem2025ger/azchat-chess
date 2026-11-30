@@ -183,7 +183,7 @@
   #root main:has(> [data-route-scroll] > .st-mobile-v2){min-height:0;min-width:0;padding-bottom:0;overflow:clip}
   #root [data-route-scroll]:has(> .st-mobile-v2){min-height:0;min-width:0;overflow:clip}
   /* Allow for the feed avatar and card padding so all three position boards share a size. */
-  .st-mobile-page.st-mobile-v2{box-sizing:border-box;height:var(--st-visible-height,100dvh);min-height:0;max-height:100%;padding-bottom:0;overflow:clip;flex:1 1 0;--st-position-board-size:clamp(0px,calc(100vw - 136px),248px)}
+  .st-mobile-page.st-mobile-v2{box-sizing:border-box;height:var(--st-visible-height,100dvh);min-height:0;max-height:100%;padding-bottom:0;overflow:clip;flex:1 1 0;--st-position-board-size:clamp(0px,calc(100vw - 116px),288px);--st-position-coordinate-gutter:14px}
   [data-route-scroll]>.st-mobile-page.st-mobile-v2{height:100%;flex:1 1 0}
   .st-mobile-page.st-mobile-v2>.schach-treff.st-v2{height:100%;min-height:0;max-height:100%;padding:0;margin:0;overflow:clip;flex:1 1 0}
   .st-mobile-v2 .st-mobile-v2-top{flex:0 0 auto}
@@ -195,8 +195,27 @@
   .st-mobile-v2 .st2-thread-form input{box-sizing:border-box;min-height:44px;padding:10px 8px;border:1px solid #ffffff22;border-radius:8px;background:#0E100F;color:var(--st2-cream,#F2EEE3);font-size:16px}
   .st-mobile-v2 .st2-thread-form input:focus-visible{outline:2px solid currentColor;outline-offset:-2px}
   .st-mobile-v2 .st2-thread-form .st-send{min-height:44px}
-  .st-mobile-v2 .st2-thread .st2-position{width:var(--st-position-board-size)}
+  .st-mobile-v2 .schach-treff .st2-position{padding:8px 8px 8px calc(8px + var(--st-position-coordinate-gutter))}
+  .st-mobile-v2 .schach-treff .st2-thread .st2-position{
+    width:calc(var(--st-position-board-size) + var(--st-position-coordinate-gutter));
+    padding:0 0 0 var(--st-position-coordinate-gutter)
+  }
   .st-mobile-v2 .schach-treff .st2-position .st2-board{width:var(--st-position-board-size)!important}
+  .st-mobile-v2 :is(.st2-position,.st2-position-preview) .st2-board{margin-bottom:var(--st-position-coordinate-gutter)}
+  /* Coordinates sit in the gutter. Round the corner cells now that the grid no longer clips them. */
+  .st-mobile-v2 :is(.st2-position,.st2-position-preview) .st2-board:not(.st2-board-empty){overflow:visible}
+  .st-mobile-v2 :is(.st2-position,.st2-position-preview) .st2-board>:first-child{border-top-left-radius:6px}
+  .st-mobile-v2 :is(.st2-position,.st2-position-preview) .st2-board>:nth-child(8){border-top-right-radius:6px}
+  .st-mobile-v2 :is(.st2-position,.st2-position-preview) .st2-board>:nth-child(57){border-bottom-left-radius:6px}
+  .st-mobile-v2 :is(.st2-position,.st2-position-preview) .st2-board>:last-child{border-bottom-right-radius:6px}
+  .st-mobile-v2 .schach-treff :is(.st2-position,.st2-position-preview) .st2-coordinate{color:var(--st2-muted)}
+  .st-mobile-v2 :is(.st2-position,.st2-position-preview) .st2-board .st2-rank{
+    top:50%;left:calc(-1 * var(--st-position-coordinate-gutter));width:var(--st-position-coordinate-gutter);
+    text-align:center;transform:translateY(-50%)
+  }
+  .st-mobile-v2 :is(.st2-position,.st2-position-preview) .st2-board .st2-file{
+    top:calc(100% + 3px);right:0;bottom:auto;left:0;text-align:center
+  }
   .st-mobile-v2 .schach-treff.st-v2 .st-columns>.st-chat{height:auto;min-height:0;max-height:100%;flex:1 1 0;padding-bottom:0;overflow:clip}
   .st-mobile-v2 .schach-treff.st-v2 .st-chat .st-composer{box-sizing:border-box;flex:0 0 auto;min-height:0;margin:0}
   /* Keep room selection and play available, but prioritize the conversation. */
@@ -234,12 +253,14 @@
   .st-mobile-v2 .schach-treff .st2-modal .st2-position-form{display:flex;flex-direction:column;flex-wrap:nowrap;gap:10px;min-width:0;min-height:0}
   .st-mobile-v2 .st2-position-content{display:flex;flex-direction:column;gap:10px;min-height:0;overflow:auto;overscroll-behavior:contain}
   .st-mobile-v2 .st2-position-form>.st2-primary{flex:none;width:100%}
-  .st-mobile-v2 .st2-position-form .st2-position-preview{width:min(100%,var(--st-position-board-size));max-width:100%;align-self:center;min-width:0;flex:none}
+  .st-mobile-v2 .st2-position-form .st2-position-preview{
+    box-sizing:border-box;width:min(100%,calc(var(--st-position-board-size) + var(--st-position-coordinate-gutter)));
+    padding-left:var(--st-position-coordinate-gutter);align-self:center;min-width:0;flex:none
+  }
   .st-mobile-v2 .st2-position-preview .st2-board{box-sizing:border-box;width:100%!important;height:auto!important;aspect-ratio:1}
   /* Keep the centered dialog at the same height when the move line or reply hint changes. */
   .st-mobile-v2 .st2-line-text{position:relative;display:grid;align-items:center;min-height:44px}
   .st-mobile-v2 .st2-line-moves{position:absolute;inset:0;align-content:safe center;overflow:auto;overscroll-behavior:contain}
-  .st-mobile-v2 .st2-line-text>[aria-hidden=true],
   .st-mobile-v2 .st2-reply-note[aria-hidden=true]{visibility:hidden}
   .st-mobile-v2 .st2-position-form .st2-position-fields{flex:none;width:100%;min-width:0}
   .st-mobile-v2 .st2-position-form input{box-sizing:border-box;width:100%;min-width:0}

@@ -133,7 +133,19 @@ export async function checkRoomLayout(moderation = false, polish = false){
    const settle=()=>evaluate("new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))");
    const viewportGeometry=()=>evaluate(`(()=>{const page=document.querySelector('.st-mobile-v2'),title=page.querySelector('.st-mobile-v2-title'),more=title.querySelector('button'),composer=page.querySelector('.st-composer'),nav=document.querySelector('[data-mobile-app-nav]'),ancestors=[];for(let e=page;e;e=e.parentElement)ancestors.push({node:e.tagName,id:e.id,overflow:e.scrollHeight-e.clientHeight,scrollTop:e.scrollTop});const r=e=>e.getBoundingClientRect();return {ancestors,scrollTop:document.scrollingElement.scrollTop,top:r(title).top,titleBottom:r(title).bottom,moreTop:r(more).top,moreBottom:r(more).bottom,keyboard:page.hasAttribute('data-st-keyboard'),navHidden:getComputedStyle(nav).display==='none',gap:(getComputedStyle(nav).display==='none'?(visualViewport?.height??innerHeight):r(nav).top)-r(composer).bottom,navBottom:r(nav).bottom,visible:visualViewport?.height??innerHeight,layout:innerHeight,feed:page.querySelector('.st-messages').clientHeight,atEnd:(()=>{const f=page.querySelector('.st-messages');return f.scrollHeight-f.clientHeight-f.scrollTop<=2})()}})()`);
    const viewportFits=async context=>{await settle();const g=await viewportGeometry();assert.ok(g.scrollTop===0&&g.ancestors.every(a=>a.scrollTop===0&&a.overflow<=1)&&g.top>=-1&&g.moreTop>=-1&&g.moreBottom<=g.titleBottom+1&&g.titleBottom<g.visible&&g.keyboard===g.navHidden&&g.gap>=6&&g.gap<=10&&g.navBottom<=g.visible+1&&g.feed>0,context+' '+JSON.stringify(g));return g;};
-   const positionFits=async(width,height,captureName)=>{await click('.st2-position-trigger');await wait("document.querySelector('dialog[open] .st2-position-form .st2-board-play button')");await fitsSheet(width,height);const g=await evaluate(`(()=>{const d=document.querySelector('dialog[open]'),form=d.querySelector('.st2-position-form'),b=form.querySelector('.st2-board'),h=d.querySelector('h2'),r=b.getBoundingClientRect(),hr=h.getBoundingClientRect(),style=getComputedStyle(h);return {w:r.width,h:r.height,available:form.clientWidth,squares:b.querySelectorAll('button').length,scroll:d.scrollWidth-d.clientWidth,verticalScroll:getComputedStyle(form.querySelector('.st2-position-content')).overflowY,sendVisible:(()=>{const s=form.querySelector(':scope>button[type=submit]').getBoundingClientRect(),b=d.getBoundingClientRect();return s.height>=44&&s.top>=b.top&&s.bottom<=Math.min(b.bottom,innerHeight)})(),titleHeight:hr.height,lineHeight:parseFloat(style.lineHeight),titleFits:h.scrollWidth<=h.clientWidth+1,wordBreak:style.wordBreak,wrap:style.overflowWrap}})()`);assert.ok(Math.abs(g.w-Math.min(g.available,248,width-136))<=1&&Math.abs(g.w-g.h)<=1&&g.squares===64&&g.scroll<=1&&['auto','scroll'].includes(g.verticalScroll)&&g.sendVisible&&g.titleFits&&g.wordBreak==='normal'&&g.wrap==='normal',JSON.stringify(g));if(captureName)await capture(captureName);await closeSheet();};
+   const coordinatesFit=selector=>evaluate(`(()=>{
+     const board=document.querySelector(${JSON.stringify(selector)});
+     const rect=board.getBoundingClientRect();
+     const next=board.nextElementSibling ?? board.parentElement.querySelector('.st2-position-status,.st2-line');
+     const ranks=[...board.querySelectorAll('.st2-rank')].map(label=>label.getBoundingClientRect());
+     const files=[...board.querySelectorAll('.st2-file')].map(label=>label.getBoundingClientRect());
+     return ranks.length===8&&files.length===8
+       && ranks.every(label=>label.width>0&&label.left>=0&&label.right<=rect.left+.1&&label.top>=rect.top&&label.bottom<=rect.bottom)
+       && files.every(label=>label.height>0&&label.top>=rect.bottom&&label.bottom<=next.getBoundingClientRect().top&&label.right<=innerWidth);
+   })()`);
+   const positionFits=async(width,height,captureName)=>{await click('.st2-position-trigger');await wait("document.querySelector('dialog[open] .st2-position-form .st2-board-play button')");await fitsSheet(width,height);const g=await evaluate(`(()=>{const d=document.querySelector('dialog[open]'),form=d.querySelector('.st2-position-form'),b=form.querySelector('.st2-board'),h=d.querySelector('h2'),r=b.getBoundingClientRect(),hr=h.getBoundingClientRect(),style=getComputedStyle(h);return {w:r.width,h:r.height,available:form.clientWidth,squares:b.querySelectorAll('button').length,scroll:d.scrollWidth-d.clientWidth,verticalScroll:getComputedStyle(form.querySelector('.st2-position-content')).overflowY,sendVisible:(()=>{const s=form.querySelector(':scope>button[type=submit]').getBoundingClientRect(),b=d.getBoundingClientRect();return s.height>=44&&s.top>=b.top&&s.bottom<=Math.min(b.bottom,innerHeight)})(),titleHeight:hr.height,lineHeight:parseFloat(style.lineHeight),titleFits:h.scrollWidth<=h.clientWidth+1,wordBreak:style.wordBreak,wrap:style.overflowWrap}})()`);assert.ok(Math.abs(g.w-Math.min(g.available-14,288,width-116))<=1&&Math.abs(g.w-g.h)<=1&&g.squares===64&&g.scroll<=1&&['auto','scroll'].includes(g.verticalScroll)&&g.sendVisible&&g.titleFits&&g.wordBreak==='normal'&&g.wrap==='normal',JSON.stringify(g));assert.ok(await coordinatesFit('dialog[open] .st2-board-play'),'coordinates fit outside the composer board');
+     assert.equal(await evaluate("document.querySelector('dialog[open] .st2-line-text').textContent.trim()"),'');
+     if(captureName)await capture(captureName);await closeSheet();};
    const fitsSheet=async(width,height)=>{const box=await evaluate(`(()=>{const d=document.querySelector('dialog[open]'),r=d.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,scroll:d.scrollWidth,client:d.clientWidth}})()`);assert.ok(box.left>=-1&&box.right<=width+1&&box.top>=-1&&box.bottom<=height+1&&box.scroll<=box.client+1,JSON.stringify(box));};
    for(const [width,height] of [[360,640],[390,844],[430,932]]){
     await cdp('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:true});await cdp('Page.navigate',{url:base+'&manyMembers=1'});
@@ -284,6 +296,8 @@ export async function checkRoomLayout(moderation = false, polish = false){
    const flipInFeed='.st-chat .st2-position .st2-flip-board';
    const dialogBoard='dialog[open] .st2-board-play';
    const flipInDialog='dialog[open] .st2-flip-board';
+   assert.ok(feedBoardWidth>=243,'mobile feed board is larger than the previous 224px board at 360px');
+   assert.ok(await coordinatesFit(feedBoard),'coordinates fit outside the board in the feed');
    assert.deepEqual(await boardCoordinates(feedBoard),whiteCoordinates);
    await click(flipInFeed);
    assert.deepEqual(await boardCoordinates(feedBoard),blackCoordinates);
@@ -301,6 +315,7 @@ export async function checkRoomLayout(moderation = false, polish = false){
    })()`);
    assert.ok(threadGeometry.panelTop>=threadGeometry.header&&threadGeometry.formBottom<=threadGeometry.nav,JSON.stringify({...threadGeometry,feedBoardWidth}));
    assert.ok(Math.abs(threadGeometry.width-feedBoardWidth)<=1&&Math.abs(threadGeometry.width-threadGeometry.height)<=1,JSON.stringify({...threadGeometry,feedBoardWidth}));
+   assert.ok(await coordinatesFit('.st2-thread-root .st2-board'),'coordinates fit outside the thread board');
    const replyField=await evaluate(`(()=>{
      const input=document.querySelector('.st2-thread-form input'),box=input.getBoundingClientRect();
      return {background:getComputedStyle(input).backgroundColor,height:box.height,
@@ -311,6 +326,7 @@ export async function checkRoomLayout(moderation = false, polish = false){
    await wait("document.querySelector('dialog[open] .st2-board-play [aria-label=e7]')");
    const replyWidth=await evaluate("document.querySelector('dialog[open] .st2-board-play').getBoundingClientRect().width");
    assert.ok(Math.abs(replyWidth-feedBoardWidth)<=1,JSON.stringify({replyWidth,feedBoardWidth}));
+   assert.ok(await coordinatesFit(dialogBoard),'coordinates fit outside the reply board');
    assert.equal(await evaluate("document.querySelector('dialog[open] button[type=submit]').disabled"),true);
    const positionGeometry=()=>evaluate(`(()=>{
      const dialog=document.querySelector('dialog[open]:has(.st2-position-form)');

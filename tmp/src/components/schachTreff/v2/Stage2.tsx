@@ -147,7 +147,6 @@ export function PositionDialog({ initialFen, reply = false, mobile = false, onSe
             : <div className="st2-board st2-board-empty" style={{ width: 224, height: 224 }}><span>{copy.invalidFen}</span></div>}
           <div className="st2-line">
             {mobile ? <span className="st2-line-text">
-              <span aria-hidden={moves ? true : undefined}>{copy.boardHint}</span>
               {moves && <span className="st2-line-moves" tabIndex={0}>{moves}</span>}
             </span> : <span>{moves || copy.boardHint}</span>}
             <button type="button" className="st2-icon-button" aria-label={copy.undoMove} title={copy.undoMove} disabled={!line.length} onClick={() => { setLine(line.slice(0, -1)); setSelected(null); }}><Undo2 size={16} aria-hidden="true" /></button>
