@@ -173,7 +173,7 @@ export function ThreadPanel({ clubId, root, people, onClose, onChanged, revision
   people: Person[]; onClose: () => void; onChanged: () => void;
   /** Stage 2: bump to reload after a position reply; positions of the root and replies are drawn by renderPosition. */
   revision?: number; rootFen?: string; renderPosition?: (fen: string) => ReactNode;
-  /** After the next load, scroll the panel to the newest reply (set by the parent after sending a position reply). */
+  /** After sending a position reply, bring the newest reply into view once it loads. */
   scrollToEnd?: boolean; onScrolled?: () => void; mobile?: boolean;
 }) {
   const copy = useV2Copy();
@@ -218,7 +218,14 @@ export function ThreadPanel({ clubId, root, people, onClose, onChanged, revision
     justLoaded.current = false;
     const scroller = mobile ? content.current : panel.current;
     if (!scrollToEnd || !scroller) return;
-    scroller.scrollTop = scroller.scrollHeight;
+    const board = mobile ? scroller.querySelector('.st2-thread-list > li:last-child .st2-board') : null;
+    const bottom = scroller.scrollHeight - scroller.clientHeight;
+    if (board) {
+      const boardOffset = board.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+      scroller.scrollTop = Math.min(bottom, scroller.scrollTop + boardOffset - 4);
+    } else {
+      scroller.scrollTop = bottom;
+    }
     onScrolled?.();
   }, [replies, scrollToEnd, onScrolled, mobile]);
   const name = (id: string) => people.find(person => person.id === id)?.username ?? names[id] ?? '…';

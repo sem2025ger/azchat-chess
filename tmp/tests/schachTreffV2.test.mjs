@@ -257,7 +257,9 @@ test('desktop layout fits one screen: chat columns are not resized by the app si
 test('thread scrolls to the newest reply once after a position reply', () => {
   const parts = readFileSync(new URL('../src/components/schachTreff/v2/Parts.tsx', import.meta.url), 'utf8');
   assert.match(parts, /const scroller = mobile \? content\.current : panel\.current;/);
-  assert.match(parts, /if \(!scrollToEnd \|\| !scroller\) return;\n\s*scroller\.scrollTop = scroller\.scrollHeight;\n\s*onScrolled\?\.\(\);/);
+  assert.match(parts, /if \(!scrollToEnd \|\| !scroller\) return;/);
+  assert.match(parts, /const bottom = scroller\.scrollHeight - scroller\.clientHeight;/);
+  assert.match(parts, /scroller\.scrollTop = bottom;\n\s*}\n\s*onScrolled\?\.\(\);/);
   assert.match(parts, /<div ref=\{content\} className="st2-thread-content">/);
   assert.match(parts, /<aside ref=\{panel\} className="st-surface st2-side st2-thread"/);
   const screen = readFileSync(new URL('../src/screens/SchachTreffDesktop.tsx', import.meta.url), 'utf8');

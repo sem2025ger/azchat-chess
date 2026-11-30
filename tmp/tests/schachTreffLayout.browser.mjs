@@ -143,7 +143,7 @@ export async function checkRoomLayout(moderation = false, polish = false){
        && ranks.every(label=>label.width>0&&label.left>=0&&label.right<=rect.left+.1&&label.top>=rect.top&&label.bottom<=rect.bottom)
        && files.every(label=>label.height>0&&label.top>=rect.bottom&&label.bottom<=next.getBoundingClientRect().top&&label.right<=innerWidth);
    })()`);
-   const positionFits=async(width,height,captureName)=>{await click('.st2-position-trigger');await wait("document.querySelector('dialog[open] .st2-position-form .st2-board-play button')");await fitsSheet(width,height);const g=await evaluate(`(()=>{const d=document.querySelector('dialog[open]'),form=d.querySelector('.st2-position-form'),b=form.querySelector('.st2-board'),h=d.querySelector('h2'),r=b.getBoundingClientRect(),hr=h.getBoundingClientRect(),style=getComputedStyle(h);return {w:r.width,h:r.height,available:form.clientWidth,squares:b.querySelectorAll('button').length,scroll:d.scrollWidth-d.clientWidth,verticalScroll:getComputedStyle(form.querySelector('.st2-position-content')).overflowY,sendVisible:(()=>{const s=form.querySelector(':scope>button[type=submit]').getBoundingClientRect(),b=d.getBoundingClientRect();return s.height>=44&&s.top>=b.top&&s.bottom<=Math.min(b.bottom,innerHeight)})(),titleHeight:hr.height,lineHeight:parseFloat(style.lineHeight),titleFits:h.scrollWidth<=h.clientWidth+1,wordBreak:style.wordBreak,wrap:style.overflowWrap}})()`);assert.ok(Math.abs(g.w-Math.min(g.available-14,320,width-100))<=1&&Math.abs(g.w-g.h)<=1&&g.squares===64&&g.scroll<=1&&['auto','scroll'].includes(g.verticalScroll)&&g.sendVisible&&g.titleFits&&g.wordBreak==='normal'&&g.wrap==='normal',JSON.stringify(g));assert.ok(await coordinatesFit('dialog[open] .st2-board-play'),'coordinates fit outside the composer board');
+   const positionFits=async(width,height,captureName)=>{await click('.st2-position-trigger');await wait("document.querySelector('dialog[open] .st2-position-form .st2-board-play button')");await fitsSheet(width,height);const g=await evaluate(`(()=>{const d=document.querySelector('dialog[open]'),form=d.querySelector('.st2-position-form'),b=form.querySelector('.st2-board'),h=d.querySelector('h2'),r=b.getBoundingClientRect(),hr=h.getBoundingClientRect(),style=getComputedStyle(h);return {w:r.width,h:r.height,available:form.clientWidth,squares:b.querySelectorAll('button').length,scroll:d.scrollWidth-d.clientWidth,verticalScroll:getComputedStyle(form.querySelector('.st2-position-content')).overflowY,sendVisible:(()=>{const s=form.querySelector(':scope>button[type=submit]').getBoundingClientRect(),b=d.getBoundingClientRect();return s.height>=44&&s.top>=b.top&&s.bottom<=Math.min(b.bottom,innerHeight)})(),titleHeight:hr.height,lineHeight:parseFloat(style.lineHeight),titleFits:h.scrollWidth<=h.clientWidth+1,wordBreak:style.wordBreak,wrap:style.overflowWrap}})()`);assert.ok(Math.abs(g.w-Math.min(g.available-14,350,width-70))<=1&&Math.abs(g.w-g.h)<=1&&g.squares===64&&g.scroll<=1&&['auto','scroll'].includes(g.verticalScroll)&&g.sendVisible&&g.titleFits&&g.wordBreak==='normal'&&g.wrap==='normal',JSON.stringify(g));assert.ok(await coordinatesFit('dialog[open] .st2-board-play'),'coordinates fit outside the composer board');
      assert.equal(await evaluate("document.querySelector('dialog[open] .st2-line-text').textContent.trim()"),'');
      if(captureName)await capture(captureName);await closeSheet();};
    const fitsSheet=async(width,height)=>{const box=await evaluate(`(()=>{const d=document.querySelector('dialog[open]'),r=d.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,scroll:d.scrollWidth,client:d.clientWidth}})()`);assert.ok(box.left>=-1&&box.right<=width+1&&box.top>=-1&&box.bottom<=height+1&&box.scroll<=box.client+1,JSON.stringify(box));};
@@ -296,7 +296,7 @@ export async function checkRoomLayout(moderation = false, polish = false){
    const flipInFeed='.st-chat .st2-position .st2-flip-board';
    const dialogBoard='dialog[open] .st2-board-play';
    const flipInDialog='dialog[open] .st2-flip-board';
-   for (const [width, height, expectedWidth] of [[390,844,290],[430,932,320],[360,520,260]]) {
+   for (const [width, height, expectedWidth] of [[390,844,320],[430,932,350],[360,520,290]]) {
      await cdp('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:true});
      await settle();
      const bounds=await evaluate(`(()=>{
@@ -319,15 +319,26 @@ export async function checkRoomLayout(moderation = false, polish = false){
    assert.deepEqual(await boardCoordinates(feedBoard),whiteCoordinates);
    await click('.st-chat .st2-replies');
    await wait("document.querySelector('.st2-thread-root .st2-board')");
-   const threadGeometry=await evaluate(`(()=>{
+   const threadGeometry=()=>evaluate(`(()=>{
      const rect=selector=>document.querySelector(selector).getBoundingClientRect();
      const panel=rect('.st2-thread'), form=rect('.st2-thread-form');
+     const viewport=rect('.st2-thread-content'), board=rect('.st2-thread-root .st2-board');
      return {panelTop:panel.top,header:rect('.st-mobile-v2-top').bottom,formBottom:form.bottom,
-       nav:rect('[data-mobile-app-nav]').top,width:rect('.st2-thread-root .st2-board').width,
-       height:rect('.st2-thread-root .st2-board').height};
+       nav:rect('[data-mobile-app-nav]').top,width:board.width,height:board.height,
+       boardTop:board.top,boardBottom:board.bottom,viewportTop:viewport.top,
+       viewportBottom:viewport.bottom,viewportHeight:viewport.height};
    })()`);
-   assert.ok(threadGeometry.panelTop>=threadGeometry.header&&threadGeometry.formBottom<=threadGeometry.nav,JSON.stringify({...threadGeometry,feedBoardWidth}));
-   assert.ok(Math.abs(threadGeometry.width-feedBoardWidth)<=1&&Math.abs(threadGeometry.width-threadGeometry.height)<=1,JSON.stringify({...threadGeometry,feedBoardWidth}));
+   const compactThread=await threadGeometry();
+   assert.ok(compactThread.panelTop>=compactThread.header&&compactThread.formBottom<=compactThread.nav,JSON.stringify(compactThread));
+   assert.ok(Math.abs(compactThread.width-compactThread.height)<=1&&compactThread.width<feedBoardWidth&&
+     compactThread.height+14<=compactThread.viewportHeight,JSON.stringify(compactThread));
+   await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
+   await settle();
+   const fullThread=await threadGeometry();
+   assert.ok(Math.abs(fullThread.width-320)<=1&&Math.abs(fullThread.width-fullThread.height)<=1&&
+     fullThread.boardTop>=fullThread.viewportTop&&fullThread.boardBottom+14<=fullThread.viewportBottom,JSON.stringify(fullThread));
+   await cdp('Emulation.setDeviceMetricsOverride',{width:360,height:520,deviceScaleFactor:1,mobile:true});
+   await settle();
    assert.ok(await coordinatesFit('.st2-thread-root .st2-board'),'coordinates fit outside the thread board');
    const replyField=await evaluate(`(()=>{
      const input=document.querySelector('.st2-thread-form input'),box=input.getBoundingClientRect();
@@ -383,13 +394,29 @@ export async function checkRoomLayout(moderation = false, polish = false){
    await click('dialog[open] button[type=submit]');
    await wait("window.fixturePositionWrite?.parent_id==='message-27'&&window.fixturePositionWrite?.fen?.includes(' w ')&&document.querySelector('.st2-thread-list .st2-board')&&!document.querySelector('dialog[open]')");
    await settle();
-   assert.ok(await evaluate(`(()=>{const e=document.querySelector('.st2-thread-content');return e.scrollTop>0&&e.scrollHeight-e.clientHeight-e.scrollTop<=2;})()`),'new position reply is scrolled into view while its composer stays above navigation');
+   const replyBoardVisible=async()=>{
+     const bounds=await evaluate(`(()=>{
+       const scroller=document.querySelector('.st2-thread-content');
+       const viewport=scroller.getBoundingClientRect();
+       const board=scroller.querySelector('.st2-thread-list > li:last-child .st2-board');
+       const rect=board.getBoundingClientRect();
+       const files=Array.from(board.querySelectorAll('.st2-file'),label=>label.getBoundingClientRect().bottom);
+       return {top:rect.top,bottom:Math.max(rect.bottom,...files),viewportTop:viewport.top,
+         viewportBottom:viewport.bottom,scrollTop:scroller.scrollTop};
+     })()`);
+     assert.ok(bounds.scrollTop>0&&bounds.top>=bounds.viewportTop-1&&bounds.bottom<=bounds.viewportBottom+1,
+       'The whole latest board and its coordinates must be visible after sending: '+JSON.stringify(bounds));
+   };
+   await replyBoardVisible();
    await capture('thread-position-reply');
    await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
    await click('.st2-thread-list .st2-card-actions .st2-secondary');
    assert.deepEqual(await boardCoordinates(dialogBoard),whiteCoordinates);
    await stableFirstMove('g1','f3',false);
-   await closeSheet();
+   await click('dialog[open] button[type=submit]');
+   await wait("window.fixturePositionWrite?.fen?.includes(' b ')&&document.querySelectorAll('.st2-thread-list .st2-board').length===2&&!document.querySelector('dialog[open]')");
+   await settle();
+   await replyBoardVisible();
    await click('.st2-thread-head button');
    await click('.st2-position-trigger');
    assert.deepEqual(await boardCoordinates(dialogBoard),whiteCoordinates);
