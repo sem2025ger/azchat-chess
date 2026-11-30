@@ -296,7 +296,7 @@ export async function checkRoomLayout(moderation = false, polish = false){
    const flipInFeed='.st-chat .st2-position .st2-flip-board';
    const dialogBoard='dialog[open] .st2-board-play';
    const flipInDialog='dialog[open] .st2-flip-board';
-   assert.ok(feedBoardWidth>=243,'mobile feed board is larger than the previous 224px board at 360px');
+   assert.ok(Math.abs(feedBoardWidth-244)<=1,`mobile feed board must fit at 244px, got ${feedBoardWidth}px`);
    assert.ok(await coordinatesFit(feedBoard),'coordinates fit outside the board in the feed');
    assert.deepEqual(await boardCoordinates(feedBoard),whiteCoordinates);
    await click(flipInFeed);

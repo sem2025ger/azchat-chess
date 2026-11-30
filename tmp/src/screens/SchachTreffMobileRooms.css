@@ -195,7 +195,7 @@
   .st-mobile-v2 .st2-thread-form input{box-sizing:border-box;min-height:44px;padding:10px 8px;border:1px solid #ffffff22;border-radius:8px;background:#0E100F;color:var(--st2-cream,#F2EEE3);font-size:16px}
   .st-mobile-v2 .st2-thread-form input:focus-visible{outline:2px solid currentColor;outline-offset:-2px}
   .st-mobile-v2 .st2-thread-form .st-send{min-height:44px}
-  .st-mobile-v2 .schach-treff .st2-position{padding:8px 8px 8px calc(8px + var(--st-position-coordinate-gutter))}
+  .st-mobile-v2 .schach-treff .st2-position{padding:8px 4px 8px calc(4px + var(--st-position-coordinate-gutter))}
   .st-mobile-v2 .schach-treff .st2-thread .st2-position{
     width:calc(var(--st-position-board-size) + var(--st-position-coordinate-gutter));
     padding:0 0 0 var(--st-position-coordinate-gutter)
