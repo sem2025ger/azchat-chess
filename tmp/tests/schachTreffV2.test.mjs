@@ -447,6 +447,12 @@ test('owner 13 Nov: feed headline is the motto, bronze "General chat" link, bloc
   assert.match(css, /@media\(any-pointer:fine\)\{/);
 });
 
+test('mobile Schach-Treff Play uses steel for actions and selected options', () => {
+  const css = readFileSync(new URL('../src/screens/SchachTreffMobileRooms.css', import.meta.url), 'utf8');
+  assert.match(css, /\.st-mobile-v2 \.st-mobile-play,\s*\.st-mobile-v2 \.st-mobile-challenge \.st-mobile-primary\{\s*background:#A2AFBD linear-gradient\(180deg,#E0E6ED,#A2AFBD\)/);
+  assert.match(css, /\.st-mobile-v2 \.st-mobile-challenge fieldset button\[aria-pressed=true\]\{\s*border-color:#AEBBC9;\s*background:#303842 linear-gradient\(180deg,#454F5A,#303842\)/);
+});
+
 test('challenge cards look like the finished-game cards (v2 only, same markup for flag off)', async () => {
   const challenges = readFileSync(new URL('../src/components/schachTreff/Challenges.tsx', import.meta.url), 'utf8');
   assert.match(challenges, /<p className="st-challenge-title">\{t\.game\} <span className="st-mono">\{row\.time_control\}<\/span><\/p><p className="st-challenge-players">/);
