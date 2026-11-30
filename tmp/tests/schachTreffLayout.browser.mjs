@@ -8,11 +8,14 @@ import {createServer} from 'vite';import react from '@vitejs/plugin-react';
 const fixture=`import '/src/index.css';import React from 'react';import{createRoot}from'react-dom/client';import{MemoryRouter,BrowserRouter,Routes,Route}from'react-router-dom';import{LanguageProvider,useLanguage}from'/src/context/LanguageContext.tsx';import Chat from'/src/screens/ChessAZCommunityScreen.tsx';import Invite from'/src/screens/ClubInviteScreen.tsx';import Layout from'/src/components/Layout.tsx';import{ClubUnreadProvider}from'/src/components/schachTreff/unread.tsx';import{ThemeProvider}from'/src/context/ThemeContext.tsx';localStorage.setItem('app-language','ru');function Probe(){const {setLanguage}=useLanguage();window.setFixtureLanguage=setLanguage;return null}createRoot(document.getElementById('root')).render(<LanguageProvider>{import.meta.env.VITE_SCHACH_TREFF_MODERATION_ENABLED==='true'?<ThemeProvider><ClubUnreadProvider userId={new URLSearchParams(location.search).has('guest')?undefined:'11111111-1111-4111-8111-111111111111'}><BrowserRouter><Probe/><Routes><Route element={<Layout/>}><Route path='/chat' element={<Chat/>}/></Route></Routes></BrowserRouter></ClubUnreadProvider></ThemeProvider>:location.pathname==='/room-fixture'?<MemoryRouter><Probe/><Chat/></MemoryRouter>:<BrowserRouter><Probe/><Routes><Route path='/schach-treff/einladung/:token' element={<Invite/>}/><Route path='/chat' element={<Chat/>}/></Routes></BrowserRouter>}</LanguageProvider>);`;
 const db=`const uid='11111111-1111-4111-8111-111111111111', room='22222222-2222-4222-8222-222222222222', guest='33333333-3333-4333-8333-333333333333', dm='44444444-4444-4444-8444-444444444444';
 const mobileFixture = new URLSearchParams(location.search).has('mobileFixture');
+const positionFixture = new URLSearchParams(location.search).has('positionFixture');
+const positionFen = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1';
 const feed = Array.from({length:28}, (_, index) => ({
   id:'message-'+index, author_id:index===20 ? uid : index>=21 && index<=24 || index>=26 ? guest : index%2 ? uid : guest,
   body:['Добро пожаловать в Schach-Treff!','Кто хочет сыграть тренировочную партию?','Я буду онлайн после восьми.','Отлично, давайте обсудим дебют после партии.'][index%4],
   created_at:new Date(Date.UTC(2026,10,4,12,0,0)+(index+(index>=24?6:0))*60000).toISOString()
 }));
+if(positionFixture) feed[27].fen=positionFen;
 const counts = { [uid]: 4, [room]: 2 };
 const reactions = [{message_id:'message-27',user_id:guest,reaction:'!'}];
 window.fixtureKeepBadges = true;
@@ -71,6 +74,7 @@ export const supabase = {
       insert(row) {
         if(mobileFixture && table==='chess_club_message_reactions'){window.fixtureReaction={action:'insert',...row};reactions.push(row);return Promise.resolve({error:null});}
         if(table!=='chess_club_messages') throw Error('Unexpected write');
+        if(positionFixture) window.fixturePositionWrite=row;
         feed.push({...row,id:'message-'+feed.length,created_at:new Date().toISOString()});
         return Promise.resolve({error:null});
       },
@@ -96,8 +100,9 @@ export const supabase = {
           rows=[{id:uid,username:'Sofia'},{id:guest,username:'Maksim'}];
           if(new URLSearchParams(location.search).has('manyMembers')) rows.push(...Array.from({length:24},(_,i)=>({id:'55555555-5555-4555-8555-'+String(i).padStart(12,'0'),username:'Fixture player '+String(i+1)})));
         } else if(table==='chess_club_messages') {
-          if(mobileFixture && filters.has('parent_id')) {window.fixtureThreadRoot=filters.get('parent_id');rows=[];}
-          else rows=columns==='parent_id' ? (mobileFixture ? [{parent_id:'message-27'}] : []) : feed.slice().reverse();
+          if(mobileFixture && filters.has('parent_id')) {window.fixtureThreadRoot=filters.get('parent_id');rows=feed.filter(row=>row.parent_id===filters.get('parent_id'));}
+          else if(positionFixture && columns==='id,fen') rows=feed.filter(row=>row.fen && !row.parent_id);
+          else rows=columns==='parent_id' ? (mobileFixture ? [{parent_id:'message-27'}] : []) : feed.filter(row=>!row.parent_id).reverse();
         }
         else if(mobileFixture && table==='chess_club_message_reactions') rows=reactions.slice();
         else if(table==='chess_club_challenges') rows=[{
@@ -128,7 +133,7 @@ export async function checkRoomLayout(moderation = false, polish = false){
    const settle=()=>evaluate("new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))");
    const viewportGeometry=()=>evaluate(`(()=>{const page=document.querySelector('.st-mobile-v2'),title=page.querySelector('.st-mobile-v2-title'),more=title.querySelector('button'),composer=page.querySelector('.st-composer'),nav=document.querySelector('[data-mobile-app-nav]'),ancestors=[];for(let e=page;e;e=e.parentElement)ancestors.push({node:e.tagName,id:e.id,overflow:e.scrollHeight-e.clientHeight,scrollTop:e.scrollTop});const r=e=>e.getBoundingClientRect();return {ancestors,scrollTop:document.scrollingElement.scrollTop,top:r(title).top,titleBottom:r(title).bottom,moreTop:r(more).top,moreBottom:r(more).bottom,keyboard:page.hasAttribute('data-st-keyboard'),navHidden:getComputedStyle(nav).display==='none',gap:(getComputedStyle(nav).display==='none'?(visualViewport?.height??innerHeight):r(nav).top)-r(composer).bottom,navBottom:r(nav).bottom,visible:visualViewport?.height??innerHeight,layout:innerHeight,feed:page.querySelector('.st-messages').clientHeight,atEnd:(()=>{const f=page.querySelector('.st-messages');return f.scrollHeight-f.clientHeight-f.scrollTop<=2})()}})()`);
    const viewportFits=async context=>{await settle();const g=await viewportGeometry();assert.ok(g.scrollTop===0&&g.ancestors.every(a=>a.scrollTop===0&&a.overflow<=1)&&g.top>=-1&&g.moreTop>=-1&&g.moreBottom<=g.titleBottom+1&&g.titleBottom<g.visible&&g.keyboard===g.navHidden&&g.gap>=6&&g.gap<=10&&g.navBottom<=g.visible+1&&g.feed>0,context+' '+JSON.stringify(g));return g;};
-   const positionFits=async(width,height,captureName)=>{await click('.st2-position-trigger');await wait("document.querySelector('dialog[open] .st2-position-form .st2-board-play button')");await fitsSheet(width,height);const g=await evaluate(`(()=>{const d=document.querySelector('dialog[open]'),form=d.querySelector('.st2-position-form'),b=form.querySelector('.st2-board'),h=d.querySelector('h2'),r=b.getBoundingClientRect(),hr=h.getBoundingClientRect(),style=getComputedStyle(h);return {w:r.width,h:r.height,available:form.clientWidth,squares:b.querySelectorAll('button').length,scroll:d.scrollWidth-d.clientWidth,verticalScroll:getComputedStyle(d).overflowY,titleHeight:hr.height,lineHeight:parseFloat(style.lineHeight),titleFits:h.scrollWidth<=h.clientWidth+1,wordBreak:style.wordBreak,wrap:style.overflowWrap}})()`);assert.ok(Math.abs(g.w-Math.min(g.available,420))<=1&&Math.abs(g.w-g.h)<=1&&g.squares===64&&g.scroll<=1&&['auto','scroll'].includes(g.verticalScroll)&&g.titleFits&&g.wordBreak==='normal'&&g.wrap==='normal',JSON.stringify(g));if(captureName)await capture(captureName);await closeSheet();};
+   const positionFits=async(width,height,captureName)=>{await click('.st2-position-trigger');await wait("document.querySelector('dialog[open] .st2-position-form .st2-board-play button')");await fitsSheet(width,height);const g=await evaluate(`(()=>{const d=document.querySelector('dialog[open]'),form=d.querySelector('.st2-position-form'),b=form.querySelector('.st2-board'),h=d.querySelector('h2'),r=b.getBoundingClientRect(),hr=h.getBoundingClientRect(),style=getComputedStyle(h);return {w:r.width,h:r.height,available:form.clientWidth,squares:b.querySelectorAll('button').length,scroll:d.scrollWidth-d.clientWidth,verticalScroll:getComputedStyle(form.querySelector('.st2-position-content')).overflowY,sendVisible:(()=>{const s=form.querySelector(':scope>button[type=submit]').getBoundingClientRect(),b=d.getBoundingClientRect();return s.height>=44&&s.top>=b.top&&s.bottom<=Math.min(b.bottom,innerHeight)})(),titleHeight:hr.height,lineHeight:parseFloat(style.lineHeight),titleFits:h.scrollWidth<=h.clientWidth+1,wordBreak:style.wordBreak,wrap:style.overflowWrap}})()`);assert.ok(Math.abs(g.w-Math.min(g.available,248,width-136))<=1&&Math.abs(g.w-g.h)<=1&&g.squares===64&&g.scroll<=1&&['auto','scroll'].includes(g.verticalScroll)&&g.sendVisible&&g.titleFits&&g.wordBreak==='normal'&&g.wrap==='normal',JSON.stringify(g));if(captureName)await capture(captureName);await closeSheet();};
    const fitsSheet=async(width,height)=>{const box=await evaluate(`(()=>{const d=document.querySelector('dialog[open]'),r=d.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,scroll:d.scrollWidth,client:d.clientWidth}})()`);assert.ok(box.left>=-1&&box.right<=width+1&&box.top>=-1&&box.bottom<=height+1&&box.scroll<=box.client+1,JSON.stringify(box));};
    for(const [width,height] of [[360,640],[390,844],[430,932]]){
     await cdp('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:true});await cdp('Page.navigate',{url:base+'&manyMembers=1'});
@@ -264,6 +269,110 @@ export async function checkRoomLayout(moderation = false, polish = false){
      await positionFits(width,height,'viewport-position-'+suffix);
      await click('.st-mobile-v2-more');await wait("document.querySelector('.st-mobile-sheet[open] .st-mobile-sheet-rows')");await fitsSheet(width,height);await capture('viewport-menu-'+suffix);await closeSheet();await viewportFits('closed '+suffix);
    }
+   await cdp('Emulation.setDeviceMetricsOverride',{width:360,height:520,deviceScaleFactor:1,mobile:true});
+   await cdp('Page.navigate',{url:base+'&positionFixture=1'});
+   await wait("document.querySelector('.st-chat .st2-position .st2-board')");
+   const feedBoardWidth=await evaluate("document.querySelector('.st-chat .st2-position .st2-board').getBoundingClientRect().width");
+   const boardCoordinates=selector=>evaluate(`(()=>{
+     const board=document.querySelector(${JSON.stringify(selector)});
+     const labels=className=>Array.from(board.querySelectorAll(className),label=>label.textContent).join('');
+     return [labels('.st2-file'),labels('.st2-rank')];
+   })()`);
+   const whiteCoordinates=['abcdefgh','87654321'];
+   const blackCoordinates=['hgfedcba','12345678'];
+   const feedBoard='.st-chat .st2-position .st2-board';
+   const flipInFeed='.st-chat .st2-position .st2-flip-board';
+   const dialogBoard='dialog[open] .st2-board-play';
+   const flipInDialog='dialog[open] .st2-flip-board';
+   assert.deepEqual(await boardCoordinates(feedBoard),whiteCoordinates);
+   await click(flipInFeed);
+   assert.deepEqual(await boardCoordinates(feedBoard),blackCoordinates);
+   assert.equal(await evaluate(`document.querySelector(${JSON.stringify(feedBoard)}).getAttribute('aria-label')`),'Позиция: Ход чёрных');
+   await click(flipInFeed);
+   assert.deepEqual(await boardCoordinates(feedBoard),whiteCoordinates);
+   await click('.st-chat .st2-replies');
+   await wait("document.querySelector('.st2-thread-root .st2-board')");
+   const threadGeometry=await evaluate(`(()=>{
+     const rect=selector=>document.querySelector(selector).getBoundingClientRect();
+     const panel=rect('.st2-thread'), form=rect('.st2-thread-form');
+     return {panelTop:panel.top,header:rect('.st-mobile-v2-top').bottom,formBottom:form.bottom,
+       nav:rect('[data-mobile-app-nav]').top,width:rect('.st2-thread-root .st2-board').width,
+       height:rect('.st2-thread-root .st2-board').height};
+   })()`);
+   assert.ok(threadGeometry.panelTop>=threadGeometry.header&&threadGeometry.formBottom<=threadGeometry.nav,JSON.stringify({...threadGeometry,feedBoardWidth}));
+   assert.ok(Math.abs(threadGeometry.width-feedBoardWidth)<=1&&Math.abs(threadGeometry.width-threadGeometry.height)<=1,JSON.stringify({...threadGeometry,feedBoardWidth}));
+   const replyField=await evaluate(`(()=>{
+     const input=document.querySelector('.st2-thread-form input'),box=input.getBoundingClientRect();
+     return {background:getComputedStyle(input).backgroundColor,height:box.height,
+       exposed:document.elementFromPoint(box.left+box.width/2,box.top+box.height/2)===input};
+   })()`);
+   assert.ok(replyField.background==='rgb(14, 16, 15)'&&replyField.height>=44&&replyField.exposed,JSON.stringify(replyField));
+   await click('.st2-thread-root .st2-card-actions .st2-secondary');
+   await wait("document.querySelector('dialog[open] .st2-board-play [aria-label=e7]')");
+   const replyWidth=await evaluate("document.querySelector('dialog[open] .st2-board-play').getBoundingClientRect().width");
+   assert.ok(Math.abs(replyWidth-feedBoardWidth)<=1,JSON.stringify({replyWidth,feedBoardWidth}));
+   assert.equal(await evaluate("document.querySelector('dialog[open] button[type=submit]').disabled"),true);
+   const positionGeometry=()=>evaluate(`(()=>{
+     const dialog=document.querySelector('dialog[open]:has(.st2-position-form)');
+     const rect=element=>{
+       const {x,y,width,height}=element.getBoundingClientRect();
+       return {x,y,width,height};
+     };
+     return {dialog:rect(dialog),board:rect(dialog.querySelector('.st2-board-play')),
+       send:rect(dialog.querySelector('button[type=submit]'))};
+   })()`);
+   const stableFirstMove=async(from,to,sendsAfterReset)=>{
+     await settle();
+     const before=await positionGeometry();
+     const send='dialog[open] button[type=submit]';
+     const reset='dialog[open] .st2-line button:last-child';
+     const move=async()=>{
+       await click('dialog[open] .st2-board-play [aria-label='+from+']');
+       await click('dialog[open] .st2-board-play [aria-label='+to+']');
+       await wait(`document.querySelector('dialog[open] .st2-board-play [aria-label=${to}] img') && !document.querySelector('${reset}').disabled`);
+     };
+     await move();
+     await settle();
+     assert.deepEqual(await positionGeometry(),before,`dialog, board and send button stay put after ${from}–${to}`);
+     assert.equal(await evaluate(`document.querySelector('${send}').disabled`),false);
+     await click(reset);
+     await wait(`document.querySelector('dialog[open] .st2-board-play [aria-label=${from}] img') && document.querySelector('${reset}').disabled`);
+     await settle();
+     assert.deepEqual(await positionGeometry(),before,`dialog, board and send button stay put after resetting ${from}–${to}`);
+     assert.equal(await evaluate(`document.querySelector('${send}').disabled`),!sendsAfterReset);
+     await move();
+   };
+   assert.deepEqual(await boardCoordinates(dialogBoard),blackCoordinates);
+   const replyBeforeFlip=await positionGeometry();
+   await click(flipInDialog);
+   assert.deepEqual(await boardCoordinates(dialogBoard),whiteCoordinates);
+   assert.deepEqual(await positionGeometry(),replyBeforeFlip);
+   assert.equal(await evaluate("document.querySelector('dialog[open] button[type=submit]').disabled"),true);
+   await click(flipInDialog);
+   await stableFirstMove('e7','e5',false);
+   assert.deepEqual(await boardCoordinates(dialogBoard),blackCoordinates);
+   await click('dialog[open] button[type=submit]');
+   await wait("window.fixturePositionWrite?.parent_id==='message-27'&&window.fixturePositionWrite?.fen?.includes(' w ')&&document.querySelector('.st2-thread-list .st2-board')&&!document.querySelector('dialog[open]')");
+   await settle();
+   assert.ok(await evaluate(`(()=>{const e=document.querySelector('.st2-thread-content');return e.scrollTop>0&&e.scrollHeight-e.clientHeight-e.scrollTop<=2;})()`),'new position reply is scrolled into view while its composer stays above navigation');
+   await capture('thread-position-reply');
+   await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
+   await click('.st2-thread-list .st2-card-actions .st2-secondary');
+   assert.deepEqual(await boardCoordinates(dialogBoard),whiteCoordinates);
+   await stableFirstMove('g1','f3',false);
+   await closeSheet();
+   await click('.st2-thread-head button');
+   await click('.st2-position-trigger');
+   assert.deepEqual(await boardCoordinates(dialogBoard),whiteCoordinates);
+   const fenBeforeFlip=await evaluate("document.querySelector('dialog[open] .st2-position-fields input').value");
+   await click(flipInDialog);
+   assert.deepEqual(await boardCoordinates(dialogBoard),blackCoordinates);
+   assert.equal(await evaluate("document.querySelector('dialog[open] .st2-position-fields input').value"),fenBeforeFlip);
+   await stableFirstMove('e2','e4',true);
+   assert.deepEqual(await boardCoordinates(dialogBoard),blackCoordinates);
+   await click('dialog[open] .st2-line button:last-child');
+   await click('dialog[open] button[type=submit]');
+   await wait("window.fixturePositionWrite?.fen?.startsWith('rnbqkbnr/pppppppp/8/8/8/')&&!window.fixturePositionWrite?.parent_id&&!document.querySelector('dialog[open]')");
    // Exercise the existing handlers, not just the presence of the sheet controls.
    await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
    const selectMessage=async own=>{await evaluate(`[...document.querySelectorAll('${own?".st-message-own":".st-message:not(.st-message-own)"} .st-mobile-reaction-trigger')].at(-1).click()`);await wait("document.querySelector('.st-mobile-message-sheet[open]')");};

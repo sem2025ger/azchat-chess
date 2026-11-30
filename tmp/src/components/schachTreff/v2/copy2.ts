@@ -25,7 +25,7 @@ const slavic = (one: string, few: string, many: string) => (n: number) => {
 
 export const v2Copy2: Record<Language, Copy2> = {
   de: {
-    roomSwitcher: "Wohin schreiben?", play: "Spielen", openShort: "Für alle", personalShort: "Persönlich", challengeExpiry: "10 Minuten gültig",
+    roomSwitcher: "Wohin schreiben?", play: "Spielen", openShort: "Für alle", personalShort: "Persönlich", challengeExpiry: "Die Herausforderung kann innerhalb von 10 Minuten angenommen werden.",
     bullet: 'Bullet',
     direct: 'Direktnachrichten', directEmpty: 'Noch keine Gespräche. Tippe bei einem Mitglied auf „Privat schreiben“.',
     writePrivately: 'Privat schreiben', directChat: 'Nur ihr beide seht dieses Gespräch',
@@ -43,7 +43,7 @@ export const v2Copy2: Record<Language, Copy2> = {
     noMoves: 'In dieser Partie wurde kein Zug gespielt.',
   },
   en: {
-    roomSwitcher: "Where to chat?", play: "Play", openShort: "For everyone", personalShort: "Personal", challengeExpiry: "Valid for 10 minutes",
+    roomSwitcher: "Where to chat?", play: "Play", openShort: "For everyone", personalShort: "Personal", challengeExpiry: "This challenge can be accepted within 10 minutes.",
     bullet: 'Bullet',
     direct: 'Direct messages', directEmpty: 'No conversations yet. Tap “Message privately” next to a member.',
     writePrivately: 'Message privately', directChat: 'Only the two of you see this conversation',
@@ -61,7 +61,7 @@ export const v2Copy2: Record<Language, Copy2> = {
     noMoves: 'No moves were played in this game.',
   },
   ru: {
-    roomSwitcher: "Куда пишем?", play: "Играть", openShort: "Для всех", personalShort: "Личный", challengeExpiry: "Действует 10 минут",
+    roomSwitcher: "Куда пишем?", play: "Играть", openShort: "Для всех", personalShort: "Личный", challengeExpiry: "Вызов можно принять в течение 10 минут.",
     bullet: 'Пуля',
     direct: 'Личные сообщения', directEmpty: 'Пока нет разговоров. Нажмите «Написать лично» рядом с участником.',
     writePrivately: 'Написать лично', directChat: 'Этот разговор видите только вы двое',
@@ -79,7 +79,7 @@ export const v2Copy2: Record<Language, Copy2> = {
     noMoves: 'В этой партии не было сделано ни одного хода.',
   },
   ua: {
-    roomSwitcher: "Куди пишемо?", play: "Грати", openShort: "Для всіх", personalShort: "Особистий", challengeExpiry: "Діє 10 хвилин",
+    roomSwitcher: "Куди пишемо?", play: "Грати", openShort: "Для всіх", personalShort: "Особистий", challengeExpiry: "Виклик можна прийняти протягом 10 хвилин.",
     bullet: 'Куля',
     direct: 'Особисті повідомлення', directEmpty: 'Поки немає розмов. Натисніть «Написати особисто» біля учасника.',
     writePrivately: 'Написати особисто', directChat: 'Цю розмову бачите лише ви двоє',
@@ -97,7 +97,7 @@ export const v2Copy2: Record<Language, Copy2> = {
     noMoves: 'У цій партії не було зроблено жодного ходу.',
   },
   az: {
-    roomSwitcher: "Hara yazaq?", play: "Oyna", openShort: "Hamı üçün", personalShort: "Şəxsi", challengeExpiry: "10 dəqiqə qüvvədədir",
+    roomSwitcher: "Hara yazaq?", play: "Oyna", openShort: "Hamı üçün", personalShort: "Şəxsi", challengeExpiry: "Çağırışı 10 dəqiqə ərzində qəbul etmək olar.",
     bullet: 'Bullet',
     direct: 'Şəxsi mesajlar', directEmpty: 'Hələ söhbət yoxdur. Üzvün yanında «Şəxsi yaz» düyməsinə basın.',
     writePrivately: 'Şəxsi yaz', directChat: 'Bu söhbəti yalnız siz ikiniz görürsünüz',
@@ -115,7 +115,7 @@ export const v2Copy2: Record<Language, Copy2> = {
     noMoves: 'Bu partiyada heç bir gediş edilməyib.',
   },
   tr: {
-    roomSwitcher: "Nereye yazalım?", play: "Oyna", openShort: "Herkese açık", personalShort: "Kişisel", challengeExpiry: "10 dakika geçerli",
+    roomSwitcher: "Nereye yazalım?", play: "Oyna", openShort: "Herkese açık", personalShort: "Kişisel", challengeExpiry: "Meydan okuma 10 dakika içinde kabul edilebilir.",
     bullet: 'Bullet',
     direct: 'Özel mesajlar', directEmpty: 'Henüz sohbet yok. Bir üyenin yanında «Özel yaz» düğmesine dokunun.',
     writePrivately: 'Özel yaz', directChat: 'Bu sohbeti yalnızca ikiniz görüyorsunuz',

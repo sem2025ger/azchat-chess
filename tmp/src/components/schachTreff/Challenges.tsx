@@ -92,7 +92,7 @@ export function ChallengeProvider({ clubId, me, people, enabled, finished = NONE
           <fieldset className="st-mobile-challenge-kind"><legend>{t.challengeKind}</legend><button type="button" aria-pressed={!personal} onClick={() => setPersonal(false)}>{mobileCopy.openShort}</button><button type="button" aria-pressed={personal} onClick={() => setPersonal(true)}>{mobileCopy.personalShort}</button></fieldset>
           {personal && <fieldset className="st-mobile-opponents"><legend>{t.targetPlayer}</legend>{people.filter(person => person.id !== me).sort((a,b) => Number(Boolean(activeIds?.has(b.id))) - Number(Boolean(activeIds?.has(a.id))) || a.username.localeCompare(b.username)).map(person => <button type="button" key={person.id} aria-pressed={target === person.id} onClick={() => setTarget(person.id)}>{person.username}</button>)}{!people.some(person => person.id !== me) && <p>{t.noMembers}</p>}</fieldset>}
           <fieldset className="st-mobile-times"><legend>{t.timeControl}</legend>{SEEK_CONTROLS.map(({ value, kind }) => <button type="button" key={value} aria-pressed={time === value} onClick={() => setTime(value)}><strong>{value}</strong><small>{timeLabels[kind]}</small></button>)}</fieldset>
-          <p className="st-mobile-challenge-summary">{personal ? mobileCopy.personalShort : mobileCopy.openShort} · {time} · {mobileCopy.challengeExpiry}</p>
+          <p className="st-mobile-challenge-summary">{mobileCopy.challengeExpiry}</p>
           {error && <p role="alert">{error}</p>}
         </div> : <><fieldset><legend>{t.challengeKind}</legend>
           <label><input name="challenge-kind" type="radio" checked={!personal} onChange={() => setPersonal(false)} />{t.openChallenge}</label>
