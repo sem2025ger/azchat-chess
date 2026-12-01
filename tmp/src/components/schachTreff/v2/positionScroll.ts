@@ -43,3 +43,19 @@ export function positionWithTailScrollTop(scroller: HTMLElement, message: Elemen
   const top = headingTop >= earliestTop ? headingTop : bodyTop >= earliestTop ? bodyTop : positionTop;
   return Math.max(0, Math.min(scroller.scrollHeight - height, scroller.scrollTop + top - viewTop));
 }
+
+/** Fit a readable, noninteractive board with the actual text tail, including wrapped replies. */
+export function fitPositionTailBoard(scroller: HTMLElement, message: HTMLElement, position: Element, tail: Element): void {
+  const property = '--st-thread-tail-board-limit';
+  // Measure the normal responsive board first so the limit can grow again
+  // after closing the keyboard or changing the viewport.
+  message.style.removeProperty(property);
+  const board = position.querySelector('.st2-board')?.getBoundingClientRect();
+  if (!board?.width) return;
+  const chromeAndTail = tail.getBoundingClientRect().bottom - position.getBoundingClientRect().top - board.height;
+  const budget = Math.floor(scroller.clientHeight - chromeAndTail - 2);
+  // Do not turn a long conversation into a tiny board. If even the readable
+  // minimum cannot fit, keep the normal board and follow the newest reply.
+  const minimum = scroller.closest('[data-st-keyboard]') ? 128 : 200;
+  if (budget >= minimum && budget < board.width) message.style.setProperty(property, `${budget}px`);
+}

@@ -6,7 +6,7 @@ import { useChallengeControls } from '../Challenges';
 import { useSchachTreffCopy } from '../copy';
 import { useV2Copy } from './copy';
 import { useV2Copy2 } from './copy2';
-import { positionScrollTop, positionWithTailScrollTop } from './positionScroll';
+import { fitPositionTailBoard, positionScrollTop, positionWithTailScrollTop } from './positionScroll';
 import {
   REACTIONS, SEEK_CONTROLS, isMissingSchema, nameColor, readLastSeek, recentlyActive, writeLastSeek,
   type Reaction, type ReactionSummary, type SeekControl,
@@ -243,12 +243,12 @@ export function ThreadPanel({ clubId, root, people, onClose, onChanged, revision
     const position = message?.querySelector('.st2-position');
     if (!message || (!reply && !position)) return;
     const follow = reply ? followThread : followRoot;
-    const previousMessage = reply && !position ? scroller.querySelector('[data-st-position-before-text]') : null;
+    const previousMessage = reply && !position ? scroller.querySelector<HTMLElement>('[data-st-position-before-text]') : null;
     const previousPosition = previousMessage?.querySelector('.st2-position');
     const target = () => {
       const keyboard = Boolean(scroller.closest('[data-st-keyboard]'));
       if (position) return positionScrollTop(scroller, message, position, Boolean(reply || keyboard));
-      const positionWithReply = keyboard && reply && previousMessage && previousPosition
+      const positionWithReply = reply && previousMessage && previousPosition
         ? positionWithTailScrollTop(scroller, previousMessage, previousPosition, reply)
         : undefined;
       return positionWithReply ?? Math.max(0, scroller.scrollHeight - scroller.clientHeight);
@@ -263,17 +263,25 @@ export function ThreadPanel({ clubId, root, people, onClose, onChanged, revision
         scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop <= 4;
     };
     const onResize = () => {
+      if (reply && previousMessage && previousPosition) {
+        fitPositionTailBoard(scroller, previousMessage, previousPosition, reply);
+      }
       last = geometry();
       if (follow.current) scroller.scrollTop = target();
     };
     const observer = new ResizeObserver(onResize);
     observer.observe(scroller);
     observer.observe(message);
-    if (previousMessage) observer.observe(previousMessage, { box: 'border-box' });
+    if (previousMessage) {
+      observer.observe(previousMessage, { box: 'border-box' });
+      const list = scroller.querySelector('.st2-thread-list');
+      if (list) observer.observe(list, { box: 'border-box' });
+    }
     scroller.addEventListener('scroll', onScroll, { passive: true });
     onResize();
     return () => {
       observer.disconnect();
+      previousMessage?.style.removeProperty('--st-thread-tail-board-limit');
       scroller.removeEventListener('scroll', onScroll);
     };
   }, [mobile, replies, rootFen]);

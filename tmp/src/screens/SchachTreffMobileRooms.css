@@ -339,6 +339,11 @@
     .st-mobile-v2[data-st-keyboard] .schach-treff .st2-thread .st2-thread-root .st2-position .st2-board{
       width:min(100%,var(--st-position-board-size),max(160px,calc(100cqh - 148px)))!important
     }
+    /* A measured limit only applies to the most recent position before text replies. */
+    .st-mobile-v2 .schach-treff .st2-thread [data-st-position-before-text] .st2-position .st2-board{
+      max-width:var(--st-thread-tail-board-limit,100%)!important;
+      align-self:center
+    }
     /* Leave room for the fresh text reply while the keyboard stays open. */
     .st-mobile-v2[data-st-keyboard] .schach-treff .st2-thread [data-st-position-before-text] .st2-position .st2-board{
       width:min(100%,var(--st-position-board-size),max(148px,calc(100cqh - 158px)))!important

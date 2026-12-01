@@ -654,6 +654,44 @@ export async function checkRoomLayout(moderation = false, polish = false){
        document.activeElement===document.querySelector('.st2-thread-form textarea')&&reply.top>=view.top-1&&reply.bottom<=view.bottom+1;
    })()`),'the new text reply and the previous position share the keyboard viewport');
    await capture('thread-text-sent-keyboard-390x420');
+    // Android: a second short reply must use the real tail height, not a
+    // fixed single-message allowance. Closing the keyboard must refit too.
+    await evaluate(`(()=>{const input=document.querySelector('${replyInput}');
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(input,'second QA reply');
+      input.dispatchEvent(new Event('input',{bubbles:true}));})()`);
+    await evaluate("document.querySelector('.st2-thread-form textarea').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}))");
+    await wait("window.fixturePositionWrite?.body==='second QA reply'&&window.fixturePositionWrite?.parent_id==='message-27'&&document.querySelector('.st2-thread-list > li:last-child > p')?.textContent==='second QA reply'");
+    const positionBeforeReplies='.st2-thread-list > li:nth-last-child(3)';
+    const tailGeometry=()=>evaluate(`(()=>{
+      const view=document.querySelector('.st2-thread-content');
+      const message=view.querySelector('${positionBeforeReplies}'),position=message.querySelector('.st2-position');
+      const board=position.querySelector('.st2-board').getBoundingClientRect(),card=position.getBoundingClientRect();
+      const last=view.querySelector('.st2-thread-list > li:last-child').getBoundingClientRect(),v=view.getBoundingClientRect();
+      const keyboard=document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard');
+      const budget=view.clientHeight-(last.bottom-card.top-board.height);
+      return {keyboard,width:board.width,square:Math.abs(board.width-board.height)<=1,
+        boardVisible:board.top>=v.top-1&&board.bottom<=v.bottom+1,
+        latestVisible:last.top>=v.top-1&&last.bottom<=v.bottom+1,
+        budget,minimum:keyboard?128:200};
+    })()`);
+    for(const height of [420,480,844]){
+      await cdp('Emulation.setDeviceMetricsOverride',{width:390,height,screenWidth:390,screenHeight:844,deviceScaleFactor:1,mobile:true});
+      await wait(height===844?"!document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')":"document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')");
+      await settle();
+      const tail=await tailGeometry();
+      assert.ok(tail.square&&tail.latestVisible&&tail.width>=tail.minimum,JSON.stringify({height,tail}));
+      if(height!==420||tail.budget>=tail.minimum+2){
+        assert.ok(tail.boardVisible,JSON.stringify({height,tail}));
+        await positionCardVisible('.st2-thread-content',positionBeforeReplies,{shortViewport:true,requireActions:true,minWidth:tail.minimum});
+      }
+      await capture('thread-two-text-replies-390x'+height);
+    }
+    await evaluate("document.querySelector('.st2-thread-content').scrollTop=0");
+    await settle();
+    await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:420,screenWidth:390,screenHeight:844,deviceScaleFactor:1,mobile:true});
+    await wait("document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')");
+    await settle();
+    assert.ok(await evaluate("document.querySelector('.st2-thread-content').scrollTop<=2"),'text-tail fitting does not reset manually scrolled history');
    await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:720,deviceScaleFactor:1,mobile:true});
    await wait("!document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')");
    await click('.st2-thread-head button');
