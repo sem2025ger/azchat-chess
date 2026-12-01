@@ -140,7 +140,7 @@ export function PositionDialog({ initialFen, reply = false, mobile = false, onSe
       <FlipPositionBoard flipped={flipped} onClick={() => setFlipped(value => !value)} />
       <button type="button" className="st2-icon-button" aria-label={t.close} onClick={onClose}><X size={18} aria-hidden="true" /></button>
     </div>
-    <form className="st2-position-form" onSubmit={submit}>
+    <form className="st2-position-form" onSubmit={submit} autoComplete={mobile ? 'off' : undefined}>
       <div className="st2-position-content">
         <div className="st2-position-preview">
           {valid ? <MiniBoard fen={valid} label={`${copy.position}: ${copy.sideToMove(sideToMoveIsWhite(valid))}`} size={224} onSquare={pick} selected={selected} flipped={flipped} coordinates />
@@ -157,9 +157,22 @@ export function PositionDialog({ initialFen, reply = false, mobile = false, onSe
           {!reply && <>
             <div className="st2-card-actions"><button type="button" className="st2-secondary" onClick={fromAnalysis}>{copy.fromAnalysis}</button></div>
             {note && <p role="status" className="st2-note">{note}</p>}
-            <label>{copy.fenLabel}<input value={fen} maxLength={100} spellCheck={false} onChange={event => load(event.target.value)} aria-invalid={!valid} /></label>
+            <label>{copy.fenLabel}{mobile ? <textarea name="position-fen" rows={1} value={fen} maxLength={100}
+              autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} inputMode="text" enterKeyHint="done"
+              onChange={event => load(event.target.value.replace(/[\r\n]/g, ' '))} aria-invalid={!valid}
+              onKeyDown={event => {
+                if (event.key !== 'Enter' || event.nativeEvent.isComposing || event.keyCode === 229) return;
+                event.preventDefault(); event.currentTarget.blur();
+              }} /> : <input value={fen} maxLength={100} spellCheck={false} onChange={event => load(event.target.value)} aria-invalid={!valid} />}</label>
           </>}
-          <label>{copy.caption}<input value={caption} maxLength={1200} placeholder={copy.captionPlaceholder} onChange={event => setCaption(event.target.value)} /></label>
+          <label>{copy.caption}{mobile ? <textarea name="position-comment" rows={1} value={caption} maxLength={1200}
+            autoComplete="off" autoCorrect="on" spellCheck inputMode="text" enterKeyHint="send" placeholder={copy.captionPlaceholder}
+            onChange={event => setCaption(event.target.value)}
+            onKeyDown={event => {
+              if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing || event.keyCode === 229) return;
+              event.preventDefault();
+              if (valid && !busy && !unchanged) event.currentTarget.form?.requestSubmit();
+            }} /> : <input value={caption} maxLength={1200} placeholder={copy.captionPlaceholder} onChange={event => setCaption(event.target.value)} />}</label>
           {(unchanged || (mobile && reply)) && <p role="status" className="st2-note st2-reply-note" aria-hidden={unchanged ? undefined : true}>{copy.replyNeedsChange}</p>}
           {!mobile && sendButton}
         </div>
