@@ -1,5 +1,5 @@
 /** Keep the newest position and its controls together when following a conversation. */
-export function positionScrollTop(scroller: HTMLElement, message: Element, position: Element): number {
+export function positionScrollTop(scroller: HTMLElement, message: Element, position: Element, wholeHeading = false): number {
   const viewportTop = scroller.getBoundingClientRect().top + scroller.clientTop;
   const viewportHeight = scroller.clientHeight;
   const messageBounds = message.getBoundingClientRect();
@@ -7,8 +7,20 @@ export function positionScrollTop(scroller: HTMLElement, message: Element, posit
   const inset = 4;
   // Long comments can scroll separately. On very short screens, start at the board.
   const cardTop = Math.max(messageBounds.top - inset, positionBounds.bottom - viewportHeight + inset);
-  const boardTop = position.querySelector('.st2-board')?.getBoundingClientRect().top ?? positionBounds.top;
-  const top = Math.min(boardTop - inset, cardTop);
+  const board = position.querySelector('.st2-board');
+  const boardBounds = board?.getBoundingClientRect();
+  const boardTop = boardBounds?.top ?? positionBounds.top;
+  let top = Math.min(boardTop - inset, cardTop);
+  if (wholeHeading && cardTop > messageBounds.top - inset) {
+    // When the whole card cannot fit, show the complete heading with the
+    // board if possible; otherwise start at the board, not halfway through
+    // the author's name. Controls remain reachable in the same scroll area.
+    const boardBottom = Math.max(boardBounds?.bottom ?? positionBounds.bottom,
+      ...Array.from(position.querySelectorAll('.st2-file'), label => label.getBoundingClientRect().bottom));
+    top = boardBottom - messageBounds.top + 2 * inset <= viewportHeight
+      ? messageBounds.top - inset
+      : boardTop;
+  }
   const bottom = scroller.scrollHeight - viewportHeight;
   return Math.max(0, Math.min(bottom, scroller.scrollTop + top - viewportTop));
 }
