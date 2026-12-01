@@ -27,7 +27,7 @@ import { DirectList, GameResultCard, GameViewer, PositionDialog, PositionMessage
 import { DEFAULT_POSITION } from 'chess.js';
 import { loadV2Extras, type V2Extras } from '../components/schachTreff/v2/data';
 import { Toast } from '../components/schachTreff/v2/Toast';
-import { FeedbackButton, MembersPanel, MessageTools, ReactionBar, SeekButton, ThreadPanel, PositionTrigger, nameStyle } from '../components/schachTreff/v2/Parts';
+import { FeedbackButton, MembersPanel, MessageTools, ReactionBar, SeekButton, ThreadPanel, PositionTrigger, MiniBoardIcon, nameStyle } from '../components/schachTreff/v2/Parts';
 import { positionScrollTop, positionWithTailScrollTop, latestThreadBoard, threadBoardVisible, centerThreadBoard } from '../components/schachTreff/v2/positionScroll';
 
 const latestFeedMessage = '.st-message-group:last-of-type > .st-message:last-child';
@@ -398,7 +398,7 @@ export default function SchachTreffDesktop({ hideRooms = false }: { hideRooms?: 
          {!isClub && !thread && member && !loading && !isLoading && feedPositionJump && <button type="button" className="st-mobile-feed-position-jump"
            aria-label={copy1.jumpToPosition} title={copy1.jumpToPosition}
            onPointerDown={event => { if (document.activeElement === mobileInput.current) event.preventDefault(); }}
-           onClick={jumpToFeedPosition}>{feedPositionJump === 'up' ? <ArrowUp size={20} aria-hidden="true" /> : <ArrowDown size={20} aria-hidden="true" />}</button>}
+           onClick={jumpToFeedPosition}><span className="st-mobile-feed-jump-icons" aria-hidden="true"><MiniBoardIcon />{feedPositionJump === 'up' ? <ArrowUp size={14} /> : <ArrowDown size={14} />}</span><span className="st-mobile-feed-jump-label">{copy1.jumpToPosition}</span></button>}
        </div>
       {member && mobileOnline.length > 0 && <div className="st-mobile-online"><div className="st-mobile-online-label"><span className="st2-online-dot" aria-hidden="true" />{onlineIds === null ? copy1.activeNow : copy1.onlineNow} · {mobileOnline.length}</div><div className="st-mobile-online-list">{mobileOnline.slice(0,12).map(person => <button type="button" key={person.id} aria-label={person.username} onClick={() => setPlayer(person)}><span className="st-mobile-online-avatar" style={nameStyle(person.id)}>{Array.from(person.username)[0]?.toLocaleUpperCase()}</span><span>{person.username}</span></button>)}{mobileOnline.length > 12 && <button type="button" aria-label={t.members} onClick={() => setPanel('members')}>+{mobileOnline.length-12}</button>}</div></div>}
       {mobileSheet === 'rooms' && <MobileSheet title={copy2.roomSwitcher} closeLabel={t.close} onClose={() => setMobileSheet(null)}>
