@@ -418,6 +418,17 @@ export async function checkRoomLayout(moderation = false, polish = false){
    await wait("document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')");
    await positionCardVisible('.st2-thread-content','.st2-thread-root',{shortViewport:true,requireActions:true,requireBody:true,minWidth:160});
    await capture('thread-root-keyboard-360x420');
+   // A real tap blurs the composer before delivering click to the button.
+   const replyTap=await evaluate(`(()=>{
+     const button=document.querySelector('.st2-thread-root .st2-card-actions .st2-secondary');
+     const {x,y,width,height}=button.getBoundingClientRect();
+     return {x:x+width/2,y:y+height/2};
+   })()`);
+   await cdp('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[replyTap]});
+   await cdp('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+   await wait("document.querySelector('dialog[open] .st2-board-play')");
+   assert.deepEqual(await boardCoordinates(dialogBoard),whiteCoordinates);
+   await closeSheet();
    await evaluate('document.activeElement.blur()');
    await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
    await wait("!document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')");

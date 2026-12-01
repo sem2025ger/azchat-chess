@@ -268,7 +268,7 @@
   .st-mobile-v2[data-st-keyboard] .schach-treff.st-v2 .st-chat .st-composer{padding-top:4px}
   .st-mobile-v2[data-st-keyboard] .st-mobile-room-trigger{min-height:44px;padding-block:4px}
   .st-mobile-v2[data-st-keyboard]>.schach-treff.st-v2{gap:4px}
-  .st-mobile-v2[data-st-keyboard]:has(.st2-thread-form textarea:focus) .st-mobile-v2-top{display:none}
+  .st-mobile-v2[data-st-keyboard]:has(.st2-thread) .st-mobile-v2-top{display:none}
   .st-mobile-v2 .schach-treff.st-v2 .st-message-group{row-gap:2px;padding-block:4px}
   .st-mobile-v2 .schach-treff.st-v2 .st-message-group+.st-message-group{margin-top:6px}
   .st-mobile-v2 .schach-treff.st-v2 .st-message{gap:6px;padding-inline:4px}
