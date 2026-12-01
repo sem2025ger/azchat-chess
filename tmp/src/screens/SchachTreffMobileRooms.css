@@ -435,13 +435,31 @@
   .st-mobile-v2 .schach-treff.st-v2 .st-mobile-message-sheet .st-mobile-sheet-rows>button{min-height:44px;width:100%;white-space:normal;line-height:1.35;overflow-wrap:anywhere;text-align:left}
 }
 
-/* General-feed return control: no additional row or composer height. */
+/* General-feed return control: keep a single toolbar row and readable room name. */
 .st-mobile-feed-position-jump{display:none}
 @media(max-width:767px){
+  .st-mobile-v2 .st-mobile-v2-row:has(.st-mobile-feed-position-jump){gap:4px}
+  .st-mobile-v2 .st-mobile-v2-row:has(.st-mobile-feed-position-jump) .st-mobile-room-trigger{
+    padding-inline:5px;gap:3px
+  }
+  .st-mobile-v2 .st-mobile-v2-row:has(.st-mobile-feed-position-jump) .st-mobile-room-trigger strong{
+    white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;font-size:.8125rem;line-height:1.15
+  }
+  .st-mobile-v2 .st-mobile-v2-row:has(.st-mobile-feed-position-jump) .st-mobile-room-trigger small{display:none}
+  .st-mobile-v2 .st-mobile-v2-row:has(.st-mobile-feed-position-jump) .st-mobile-room-trigger svg{width:12px;height:12px}
+  .st-mobile-v2 .st-mobile-v2-row:has(.st-mobile-feed-position-jump) .st-mobile-play{
+    gap:4px;padding-inline:6px;font-size:.8125rem;white-space:nowrap
+  }
+  .st-mobile-v2 .st-mobile-v2-row:has(.st-mobile-feed-position-jump) .st-mobile-play-emblem{width:18px;height:18px}
   .st-mobile-v2 .st-mobile-feed-position-jump{
-    box-sizing:border-box;display:grid;place-items:center;flex:0 0 44px;width:44px;min-width:44px;
-    min-height:44px;align-self:stretch;padding:0;border:1px solid #778695;
-    border-radius:14px;background:#282A2E linear-gradient(180deg,#394552,#282A2E);color:#F2F4F6;
+    box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:1px;
+    flex:0 0 66px;width:66px;min-width:66px;min-height:44px;align-self:stretch;padding:2px;
+    border:1px solid #778695;border-radius:14px;background:#282A2E linear-gradient(180deg,#394552,#282A2E);color:#F2F4F6;
+  }
+  .st-mobile-feed-position-jump .st-mobile-feed-jump-icons{display:flex;align-items:center;gap:3px}
+  .st-mobile-feed-position-jump .st2-mini-board{width:14px;height:14px;flex:none}
+  .st-mobile-feed-position-jump .st-mobile-feed-jump-label{
+    display:block;font-size:.6875rem;line-height:1.05;text-align:center;white-space:normal;overflow-wrap:anywhere
   }
   .st-mobile-v2 .st-mobile-feed-position-jump:focus-visible{outline:2px solid #C3CBD5;outline-offset:-2px}
 }
