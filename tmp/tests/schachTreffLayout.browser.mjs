@@ -514,7 +514,7 @@ export async function checkRoomLayout(moderation = false, polish = false){
    await click('dialog[open] button[type=submit]');
    await wait("window.fixturePositionWrite?.fen?.includes(' b ')&&document.querySelectorAll('.st2-thread-list .st2-board').length===2&&!document.querySelector('dialog[open]')");
    await settle();
-   const expectedThreadWidth=()=>evaluate("(()=>{const h=document.querySelector('.st2-thread-content').clientHeight;return document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')?Math.min(320,Math.max(96,h-90)):Math.min(320,Math.max(200,h-146),Math.max(120,h-22))})()");
+   const expectedThreadWidth=()=>evaluate("(()=>{const h=document.querySelector('.st2-thread-content').clientHeight;return document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')?Math.min(320,Math.max(96,h-112)):Math.min(320,Math.max(200,h-146),Math.max(120,h-22))})()");
    await positionCardVisible('.st2-thread-content',latestThreadReply,{expectedWidth:await expectedThreadWidth()});
    await capture('thread-position-reply-390x720');
    // Real-device report: the author was clipped just below the thread title
@@ -531,17 +531,35 @@ export async function checkRoomLayout(moderation = false, polish = false){
    await wait("document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')");
    await settle();
    await positionCardVisible('.st2-thread-content',latestThreadReply,{shortViewport:true,requireActions:true,expectedWidth:await expectedThreadWidth()});
-   assert.ok(await evaluate(`(()=>{
+   const keyboardThread=await evaluate(`(()=>{
      const view=document.querySelector('.st2-thread-content').getBoundingClientRect();
      const last=document.querySelector('${latestThreadReply}');
      const form=document.querySelector('.st2-thread-form').getBoundingClientRect();
      const whole=e=>{const r=e.getBoundingClientRect();return r.bottom<=view.top+1||r.top>=view.bottom-1||(r.top>=view.top-1&&r.bottom<=view.bottom+1)};
-     return [...last.querySelectorAll('.st2-thread-author,:scope>time,:scope>p')].every(whole) &&
-       getComputedStyle(document.querySelector('[data-mobile-app-nav]')).display==='none' &&
-       document.activeElement===document.querySelector('${replyInput}') &&
-       document.activeElement.value==='QA thread reply' && form.bottom<=(visualViewport?.height??innerHeight)+1;
-   })()`),'thread keyboard keeps a whole heading or scrolls it away, preserves the draft and keeps the composer visible');
+     return {
+       heading:[...last.querySelectorAll('.st2-thread-author,:scope>time,:scope>p')].every(whole),
+       navHidden:getComputedStyle(document.querySelector('[data-mobile-app-nav]')).display==='none',
+       focused:document.activeElement===document.querySelector('${replyInput}'),
+       draft:document.activeElement.value==='QA thread reply',
+       composer:form.bottom<=(visualViewport?.height??innerHeight)+1,
+     };
+   })()`);
+   assert.deepEqual(keyboardThread,{heading:true,navHidden:true,focused:true,draft:true,composer:true},
+     'thread keyboard keeps a whole heading or scrolls it away, preserves the draft and keeps the composer visible');
    await capture('thread-keyboard-390x420');
+   for (const width of [320,390]) {
+     const setThreadHeight=height=>cdp('Emulation.setDeviceMetricsOverride',{width,height,screenWidth:width,screenHeight:844,deviceScaleFactor:1,mobile:true});
+     // Set the full height at each width before simulating a keyboard.
+     await setThreadHeight(660);
+     await wait("!document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')");
+     await setThreadHeight(420);
+     await wait("document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')");
+     for (const language of ['de','en','az','tr','ua','ru']) {
+       await evaluate(`window.setFixtureLanguage(${JSON.stringify(language)})`);
+       await wait(`document.documentElement.lang==='${language==='ua'?'uk':language}'`);
+       await positionCardVisible('.st2-thread-content',latestThreadReply,{shortViewport:true,requireActions:true});
+     }
+   }
    await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:300,screenWidth:390,screenHeight:844,deviceScaleFactor:1,mobile:true});
    await settle();
    // At an extreme height do not require impossible simultaneous visibility.

@@ -321,11 +321,13 @@
     }
   }
 
-  /* Typing in a thread: budget the entire position card, not just the board.
-     Keep the room toolbar, normal board size and 44px action targets intact. */
+  /* Reserve height for coordinates, side-to-move text and translated actions
+     that can wrap while the keyboard is open. */
   @supports (height:1cqh){
+    /* Allow the latest card to scroll past its heading without clipping the text. */
+    .st-mobile-v2[data-st-keyboard] .st2-thread-list>li:last-child>.st2-thread-position{min-height:100cqh}
     .st-mobile-v2[data-st-keyboard] .schach-treff .st2-thread .st2-position .st2-board{
-      width:min(100%,var(--st-position-board-size),max(96px,calc(100cqh - 90px)))!important
+      width:min(100%,var(--st-position-board-size),max(96px,calc(100cqh - 112px)))!important
     }
   }
 
