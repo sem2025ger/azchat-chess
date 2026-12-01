@@ -35,7 +35,7 @@ const latestFeedMessage = '.st-message-group:last-of-type > .st-message:last-chi
 function latestFeedScrollTop(feed: HTMLElement, mobile: boolean) {
   const message = mobile ? feed.querySelector(latestFeedMessage) : null;
   const position = message?.querySelector('.st2-position');
-  return message && position ? positionScrollTop(feed, message, position) : feed.scrollHeight - feed.clientHeight;
+  return message && position ? positionScrollTop(feed, message, position, Boolean(feed.closest('[data-st-keyboard]'))) : feed.scrollHeight - feed.clientHeight;
 }
 
 type Panel = 'tournaments' | 'members' | 'ranking' | 'about';

@@ -298,10 +298,28 @@
   .st-mobile-v2 .st2-position-form .st2-position-fields{flex:none;width:100%;min-width:0}
   .st-mobile-v2 .st2-position-form input{box-sizing:border-box;width:100%;min-width:0}
   .st-mobile-v2 .st2-position-form textarea{box-sizing:border-box;width:100%;min-width:0;height:44px;min-height:44px;padding:10px 12px;border:1px solid #2A3135;border-radius:10px;background:#111416;color:#E6E1D6;font:inherit;font-size:16px;line-height:1.35;resize:none;overflow-y:auto;scroll-margin-block:8px}
+  /* FEN is technical text: wrap visually without changing its value or
+     restoring a native input that triggers Android autofill. */
+  .st-mobile-v2 .st2-position-form textarea[name=position-fen]{
+    height:76px;min-height:76px;padding:7px 10px;font-size:14px;line-height:1.4;overflow-wrap:anywhere
+  }
   .st-mobile-v2 .st2-position-form textarea[aria-invalid=true]{border-color:#7A3E36}
   .st-mobile-v2 .st2-position-form textarea:focus-visible{outline:2px solid currentColor;outline-offset:-2px}
   .st-mobile-v2[data-st-keyboard] .schach-treff.st-v2 dialog.st2-modal[open]:has(.st2-position-form){position:fixed;inset:10px 0 auto;margin:0 auto}
   .st-mobile-v2[data-st-keyboard] .st2-position-form .st2-position-content{flex:1 1 auto}
+
+  /* The feed must follow the same keyboard-only height budget as the thread.
+     Keep card/actions wide even when its square board needs to shrink. */
+  @supports (height:1cqh){
+    .st-mobile-v2[data-st-keyboard] .schach-treff.st-v2 .st-messages{container-type:size}
+    .st-mobile-v2[data-st-keyboard] .st-chat .st-message-content>.st2-position{
+      width:calc(var(--st-position-board-size) + var(--st-position-coordinate-gutter) + 6px)
+    }
+    .st-mobile-v2[data-st-keyboard] .schach-treff .st-chat .st2-position .st2-board{
+      width:min(100%,var(--st-position-board-size),max(96px,calc(100cqh - 108px)))!important;
+      align-self:center
+    }
+  }
 
   /* Typing in a thread: budget the entire position card, not just the board.
      Keep the room toolbar, normal board size and 44px action targets intact. */
@@ -324,11 +342,11 @@
     .st-mobile-v2[data-st-keyboard] .st2-position-form .st2-position-content{
       flex:1 1 0;container-type:size;display:grid;
       grid-template-columns:minmax(0,1fr);
-      grid-template-rows:minmax(112px,1fr) auto;
-      gap:6px;align-items:stretch;align-content:stretch
+      grid-template-rows:minmax(112px,1fr) max-content;
+      gap:6px;align-items:stretch;align-content:stretch;overflow-anchor:none
     }
     .st-mobile-v2[data-st-keyboard] .st2-position-content:has(textarea[name=position-fen]){
-      grid-template-rows:minmax(112px,1fr) minmax(76px,45%)
+      grid-template-rows:minmax(112px,1fr) minmax(96px,45%)
     }
     .st-mobile-v2[data-st-keyboard] .st2-position-form .st2-position-preview{
       width:100%;padding:0;align-self:stretch;container-type:size;
@@ -351,6 +369,11 @@
     .st-mobile-v2[data-st-keyboard] .st2-position-preview .st2-line>button:nth-of-type(2){grid-row:2}
     .st-mobile-v2[data-st-keyboard] .st2-position-form .st2-position-fields{
       min-height:0;gap:4px;overflow:auto;overscroll-behavior:contain
+    }
+    /* A reply has just one editor: never squeeze it into a tiny nested
+       scroller. The outer content can scroll when the viewport is too short. */
+    .st-mobile-v2[data-st-keyboard] .st2-position-content:not(:has(textarea[name=position-fen]))>.st2-position-fields{
+      overflow:visible
     }
     .st-mobile-v2[data-st-keyboard] .st2-position-fields>*{flex:none}
     .st-mobile-v2[data-st-keyboard] .st2-position-fields .st2-secondary{

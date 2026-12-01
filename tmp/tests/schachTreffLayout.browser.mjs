@@ -329,6 +329,19 @@ export async function checkRoomLayout(moderation = false, polish = false){
      await evaluate(`window.setFixtureLanguage(${JSON.stringify(language)})`);
      await positionCardVisible('.st-messages',latestFeedMessage,{expectedWidth:320});
    }
+   // The general feed must retain its board coordinates and both actions
+   // while the keyboard occupies the lower part of the screen.
+   await evaluate("document.querySelector('.st-composer textarea').focus()");
+   await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:420,screenWidth:390,screenHeight:844,deviceScaleFactor:1,mobile:true});
+   await wait("document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')");
+   await settle();
+   await positionCardVisible('.st-messages',latestFeedMessage,{shortViewport:true,requireActions:true});
+   assert.ok(await evaluate("document.querySelector('.st-chat .st2-position .st2-board').getBoundingClientRect().width<320&&getComputedStyle(document.querySelector('[data-mobile-app-nav]')).display==='none'&&document.activeElement===document.querySelector('.st-composer textarea')"),'feed board shrinks while composer retains focus');
+   await capture('feed-position-keyboard-390x420');
+   await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:720,deviceScaleFactor:1,mobile:true});
+   await wait("!document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')");
+   await evaluate("document.activeElement.blur()");
+   await positionCardVisible('.st-messages',latestFeedMessage,{expectedWidth:320});
    const boardCoordinates=selector=>evaluate(`(()=>{
      const board=document.querySelector(${JSON.stringify(selector)});
      const labels=className=>Array.from(board.querySelectorAll(className),label=>label.textContent).join('');
@@ -574,6 +587,7 @@ export async function checkRoomLayout(moderation = false, polish = false){
      return [form.getAttribute('autocomplete'),el.getAttribute('autocomplete'),el.getAttribute('inputmode'),el.maxLength,el.spellcheck];
    })()`);
    assert.deepEqual(await positionEditor('position-fen'),['off','off','text',100,false]);
+   assert.ok(await evaluate("(()=>{const f=document.querySelector('dialog[open] textarea[name=position-fen]');return f.scrollHeight<=f.clientHeight+1&&f.getBoundingClientRect().height>=72})()"),'initial FEN wraps completely without a clipped second line');
    assert.deepEqual(await positionEditor('position-comment'),['off','off','text',1200,true]);
    // Exercise actual viewport reduction for both editors in the shared dialog.
    for(const name of ['position-fen','position-comment']){
