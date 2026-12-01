@@ -241,7 +241,7 @@ export function ThreadPanel({ clubId, root, people, onClose, onChanged, revision
     if (!message || (!reply && !position)) return;
     const follow = reply ? followThread : followRoot;
     const target = () => {
-      return position ? positionScrollTop(scroller, message, position, Boolean(reply)) :
+      return position ? positionScrollTop(scroller, message, position, Boolean(reply || scroller.closest('[data-st-keyboard]'))) :
         Math.max(0, scroller.scrollHeight - scroller.clientHeight);
     };
     const geometry = () => [scroller.clientWidth, scroller.clientHeight, scroller.scrollHeight, message.getBoundingClientRect().height];

@@ -13,9 +13,10 @@ export function positionScrollTop(scroller: HTMLElement, message: Element, posit
   let top = Math.min(boardTop - inset, cardTop);
   if (wholeHeading && scroller.closest('[data-st-keyboard]') &&
       positionBounds.height <= viewportHeight && cardTop > messageBounds.top - inset) {
-    // When typing, keep all actions visible with the board. If the heading
-    // cannot also fit, omit it as a whole instead of cutting through its text.
-    top = positionBounds.top;
+    // Keep the move or comment above the board when only the author row
+    // needs to scroll away. Never stop halfway through that text.
+    const body = message.querySelector(':scope > p')?.getBoundingClientRect();
+    top = body && positionBounds.bottom - body.top <= viewportHeight ? body.top : positionBounds.top;
   } else if (wholeHeading && cardTop > messageBounds.top - inset) {
     // When the whole card cannot fit, show the complete heading with the
     // board if possible; otherwise start at the board, not halfway through

@@ -268,6 +268,7 @@
   .st-mobile-v2[data-st-keyboard] .schach-treff.st-v2 .st-chat .st-composer{padding-top:4px}
   .st-mobile-v2[data-st-keyboard] .st-mobile-room-trigger{min-height:44px;padding-block:4px}
   .st-mobile-v2[data-st-keyboard]>.schach-treff.st-v2{gap:4px}
+  .st-mobile-v2[data-st-keyboard]:has(.st2-thread-form textarea:focus) .st-mobile-v2-top{display:none}
   .st-mobile-v2 .schach-treff.st-v2 .st-message-group{row-gap:2px;padding-block:4px}
   .st-mobile-v2 .schach-treff.st-v2 .st-message-group+.st-message-group{margin-top:6px}
   .st-mobile-v2 .schach-treff.st-v2 .st-message{gap:6px;padding-inline:4px}
@@ -321,17 +322,19 @@
     }
   }
 
-  /* Reserve height for coordinates, side-to-move text and translated actions
-     that can wrap while the keyboard is open. */
   @supports (height:1cqh){
-    /* Allow the latest card to scroll past its heading without clipping the text. */
-    .st-mobile-v2[data-st-keyboard] .st2-thread-list>li:last-child>.st2-thread-position{min-height:100cqh}
-    .st-mobile-v2[data-st-keyboard] .schach-treff .st2-thread .st2-position .st2-board{
-      width:min(100%,var(--st-position-board-size),max(96px,calc(100cqh - 112px)))!important
-    }
     /* The opening card also has author, message and quote padding above the board. */
     .st-mobile-v2 .schach-treff .st2-thread .st2-thread-root .st2-position .st2-board{
       width:min(100%,var(--st-position-board-size),max(96px,calc(100cqh - 176px)))!important
+    }
+    /* Fit a move line, coordinates and wrapped actions. On very short screens
+       the thread scrolls so the board can stay readable. */
+    .st-mobile-v2[data-st-keyboard] .st2-thread-list>li:last-child>.st2-thread-position{min-height:100cqh}
+    .st-mobile-v2[data-st-keyboard] .schach-treff .st2-thread .st2-position .st2-board{
+      width:min(100%,var(--st-position-board-size),max(160px,calc(100cqh - 130px)))!important
+    }
+    .st-mobile-v2[data-st-keyboard] .schach-treff .st2-thread .st2-thread-root .st2-position .st2-board{
+      width:min(100%,var(--st-position-board-size),max(160px,calc(100cqh - 148px)))!important
     }
   }
 
