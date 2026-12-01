@@ -293,7 +293,7 @@ export async function checkRoomLayout(moderation = false, polish = false){
    await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:720,deviceScaleFactor:1,mobile:true});
    await cdp('Page.navigate',{url:base+'&positionFixture=1'});
    await wait("document.querySelector('.st-chat .st2-position .st2-board')");
-   const positionCardVisible=async(scrollerSelector, messageSelector, {expectedWidth, shortViewport=false}={})=>{
+   const positionCardVisible=async(scrollerSelector, messageSelector, {expectedWidth, shortViewport=false, requireActions=false}={})=>{
      await settle();
      const bounds=await evaluate(`(()=>{
        const scroller=document.querySelector(${JSON.stringify(scrollerSelector)});
@@ -317,6 +317,7 @@ export async function checkRoomLayout(moderation = false, polish = false){
          cardTop:rect(card).top,cardBottom:rect(card).bottom,viewportTop:viewport.top,viewportBottom:viewport.bottom};
      })()`);
      assert.ok(bounds.boardVisible&&bounds.actionsSideBySide&&
+       (!requireActions||bounds.captionVisible&&bounds.actionsVisible)&&
        (shortViewport||bounds.textVisible&&bounds.captionVisible&&bounds.actionsVisible)&&
        (expectedWidth===undefined||Math.abs(bounds.boardWidth-expectedWidth)<=1),
        scrollerSelector+' position fits the visible area '+JSON.stringify(bounds));
@@ -439,6 +440,37 @@ export async function checkRoomLayout(moderation = false, polish = false){
    await click(flipInDialog);
    await stableFirstMove('e7','e5',false);
    assert.deepEqual(await boardCoordinates(dialogBoard),blackCoordinates);
+   // Regression from the owner's Android screenshots: the position editor
+   // must show all 64 squares, the move controls, comment and submit together.
+   await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:720,deviceScaleFactor:1,mobile:true});
+   await settle();
+   const normalReply=await positionGeometry();
+   await evaluate("document.querySelector('dialog[open] textarea[name=position-comment]').focus()");
+   for(const height of [420,300]){
+     await cdp('Emulation.setDeviceMetricsOverride',{width:390,height,screenWidth:390,screenHeight:844,deviceScaleFactor:1,mobile:true});
+     await wait("document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')");
+     await settle();
+     const compact=await evaluate(`(()=>{
+       const d=document.querySelector('dialog[open]'),view=d.querySelector('.st2-position-content'),b=d.querySelector('.st2-board-play'),field=d.querySelector('textarea[name=position-comment]'),fields=d.querySelector('.st2-position-fields');
+       const r=e=>e.getBoundingClientRect(),v=r(view),f=r(fields),br=r(b);
+       const inside=(e,box)=>{const a=r(e);return a.top>=box.top-1&&a.bottom<=box.bottom+1&&a.left>=box.left-1&&a.right<=box.right+1};
+       const buttons=[...d.querySelectorAll('.st2-line button,button[type=submit]')];
+       return {square:Math.abs(br.width-br.height)<=1&&b.querySelectorAll('button').length===64,
+         board:inside(b,v)&&[...b.querySelectorAll('.st2-coordinate')].every(e=>inside(e,v)),
+         controls:buttons.every(e=>r(e).height>=44&&inside(e,e.closest('.st2-line')?v:r(d))),
+         comment:inside(field,f)&&inside(field,v),focus:document.activeElement===field,
+         fits:r(d).bottom<=innerHeight+1&&d.scrollWidth<=d.clientWidth+1,width:br.width};
+     })()`);
+     assert.ok(compact.square&&compact.board&&compact.controls&&compact.comment&&compact.focus&&compact.fits&&compact.width<normalReply.board.width,JSON.stringify({height,compact}));
+     assert.deepEqual(await boardCoordinates(dialogBoard),blackCoordinates);
+     await capture('position-reply-keyboard-390x'+height);
+   }
+   await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:720,deviceScaleFactor:1,mobile:true});
+   await wait("!document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')");
+   await evaluate("document.activeElement.blur()");
+   await settle();
+   assert.deepEqual(await positionGeometry(),normalReply,'normal reply geometry restores after keyboard closes');
+   assert.deepEqual(await boardCoordinates(dialogBoard),blackCoordinates);
    await click('dialog[open] button[type=submit]');
    await wait("window.fixturePositionWrite?.parent_id==='message-27'&&window.fixturePositionWrite?.fen?.includes(' w ')&&document.querySelector('.st2-thread-list .st2-board')&&!document.querySelector('dialog[open]')");
    await settle();
@@ -452,7 +484,7 @@ export async function checkRoomLayout(moderation = false, polish = false){
    await click('dialog[open] button[type=submit]');
    await wait("window.fixturePositionWrite?.fen?.includes(' b ')&&document.querySelectorAll('.st2-thread-list .st2-board').length===2&&!document.querySelector('dialog[open]')");
    await settle();
-   const expectedThreadWidth=()=>evaluate("(()=>{const h=document.querySelector('.st2-thread-content').clientHeight;return Math.min(320,Math.max(200,h-146),Math.max(120,h-22))})()");
+   const expectedThreadWidth=()=>evaluate("(()=>{const h=document.querySelector('.st2-thread-content').clientHeight;return document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')?Math.min(320,Math.max(96,h-146)):Math.min(320,Math.max(200,h-146),Math.max(120,h-22))})()");
    await positionCardVisible('.st2-thread-content',latestThreadReply,{expectedWidth:await expectedThreadWidth()});
    await capture('thread-position-reply-390x720');
    // Real-device report: the author was clipped just below the thread title
@@ -468,7 +500,7 @@ export async function checkRoomLayout(moderation = false, polish = false){
    await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:420,screenWidth:390,screenHeight:844,deviceScaleFactor:1,mobile:true});
    await wait("document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')");
    await settle();
-   await positionCardVisible('.st2-thread-content',latestThreadReply,{shortViewport:true,expectedWidth:await expectedThreadWidth()});
+   await positionCardVisible('.st2-thread-content',latestThreadReply,{shortViewport:true,requireActions:true,expectedWidth:await expectedThreadWidth()});
    assert.ok(await evaluate(`(()=>{
      const view=document.querySelector('.st2-thread-content').getBoundingClientRect();
      const last=document.querySelector('${latestThreadReply}');
@@ -480,6 +512,21 @@ export async function checkRoomLayout(moderation = false, polish = false){
        document.activeElement.value==='QA thread reply' && form.bottom<=(visualViewport?.height??innerHeight)+1;
    })()`),'thread keyboard keeps a whole heading or scrolls it away, preserves the draft and keeps the composer visible');
    await capture('thread-keyboard-390x420');
+   await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:300,screenWidth:390,screenHeight:844,deviceScaleFactor:1,mobile:true});
+   await settle();
+   // At an extreme height do not require impossible simultaneous visibility.
+   // Both actions must still scroll into view, retain full touch targets and
+   // remain reachable above the fixed reply composer.
+   assert.ok(await evaluate(`(()=>{
+     const view=document.querySelector('.st2-thread-content');
+     const actions=[...view.querySelectorAll('.st2-thread-list > li:last-child .st2-card-actions button')];
+     view.scrollTop=view.scrollHeight;
+     return actions.length===2&&actions.every(e=>{
+       const b=e.getBoundingClientRect(),v=view.getBoundingClientRect();
+       return b.height>=44&&b.top>=v.top-1&&b.bottom<=v.bottom+1&&e.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2));
+     });
+   })()`),'thread actions remain reachable at 300px visible height');
+   await capture('thread-keyboard-390x300-actions');
    await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:660,deviceScaleFactor:1,mobile:true});
    await wait("!document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')");
    await settle();
