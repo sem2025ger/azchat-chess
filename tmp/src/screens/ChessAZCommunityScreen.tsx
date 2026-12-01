@@ -111,6 +111,18 @@ function MobileV2Viewport() {
           root.style.setProperty('--st-visible-height', nextHeight);
           if (feed && follow) feed.scrollTop = feed.scrollHeight;
         }
+        // A position dialog has its own scroll area and fixed submit button.
+        // On keyboard resize, reveal the focused editor inside that area only.
+        const active = document.activeElement;
+        if (keyboard && layoutChanged && active instanceof HTMLTextAreaElement) {
+          const content = active.closest<HTMLElement>('.st2-position-content');
+          if (content && current.contains(content)) {
+            const bounds = content.getBoundingClientRect();
+            const field = active.getBoundingClientRect();
+            if (field.bottom > bounds.bottom - 8) content.scrollTop += field.bottom - bounds.bottom + 8;
+            else if (field.top < bounds.top + 8) content.scrollTop += field.top - bounds.top - 8;
+          }
+        }
         const route = current.closest('[data-route-scroll]');
         if (route?.scrollTop) route.scrollTop = 0;
         if (document.scrollingElement?.scrollTop) window.scrollTo(0, 0);
