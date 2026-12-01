@@ -2,6 +2,7 @@ import { displayPlayerName } from '../../utils/displayPlayerName';
 import { useState } from 'react';
 import { Activity, ArrowRight, Calendar, ChevronDown, Crown, Lock, LogOut, MapPin, MoreHorizontal, Play, Settings, Shield, Swords, Target, Trophy, Zap } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
+import { languageOptions } from '../../translations';
 import type { MatchStats, PlayerMatchResult } from '../../utils/profileContract';
 import './PlayerPassportDesktop.css';
 
@@ -30,7 +31,7 @@ const modes = [
 ];
 
 export default function MobilePlayerPassport({ desktop = false, username, role, countryCode, joinedAt, ratings, performance, recentGames, onPlay, onSettings, onSignOut }: Props) {
-  const { language, t } = useLanguage();
+  const { language, setLanguage, t } = useLanguage();
   const words = i18n[language] || i18n.en;
   const [mode, setMode] = useState<Mode>('blitz');
   const [menuOpen, setMenuOpen] = useState(false);
@@ -55,6 +56,19 @@ export default function MobilePlayerPassport({ desktop = false, username, role, 
             <p className="text-[11px] mt-0.5 text-[#9aafa5]">{words.subtitle}</p>
           </div>
         </div>
+        <div className={desktop ? 'contents' : 'flex shrink-0 items-center gap-2'}>
+          {!desktop && (
+            <label className="passport-language-control relative flex h-11 min-w-11 items-center justify-center gap-1 rounded-xl border border-white/10 bg-[#17201d] px-2 text-[12px] font-bold text-[#d2ded7] focus-within:ring-2 focus-within:ring-teal-300">
+              <span aria-hidden="true">{language.toUpperCase()}</span>
+              <ChevronDown size={14} aria-hidden="true"/>
+              <select aria-label={t('settings.changeLanguage')} value={language} onFocus={() => setMenuOpen(false)} onChange={event => {
+                const option = languageOptions.find(item => item.id === event.target.value);
+                if (option) setLanguage(option.id);
+              }} className="absolute inset-0 h-full w-full cursor-pointer opacity-0">
+                {languageOptions.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+              </select>
+            </label>
+          )}
         <div className="relative shrink-0">
           <button type="button" aria-label={words.options} aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(value => !value)} className="w-11 h-11 rounded-xl border border-white/10 bg-[#17201d] text-[#d2ded7] flex items-center justify-center focus-visible:ring-2 focus-visible:ring-teal-300"><MoreHorizontal size={22}/></button>
           {menuOpen && (
@@ -63,6 +77,7 @@ export default function MobilePlayerPassport({ desktop = false, username, role, 
               <button role="menuitem" type="button" onClick={() => {setMenuOpen(false);void onSignOut();}} className="flex items-center gap-3 w-full min-h-11 px-3 rounded-lg text-sm text-rose-300 text-left hover:bg-rose-500/10"><LogOut size={16}/>{words.signout}</button>
             </div>
           )}
+        </div>
         </div>
       </header>
       <section className="passport-identity relative rounded-[23px] bg-[#141e1a] border border-[#78c3ac]/25 overflow-hidden mb-3 shadow-[0_14px_38px_-24px_rgba(0,0,0,.95)]">
