@@ -4,6 +4,7 @@ import { tournamentTimeControls, type TournamentTimeControl, createAiOrganizerAp
 import { tournamentErrorMessage, type TournamentCopy } from './copy';
 import { useLanguage } from '../../context/LanguageContext';
 import { startBoundedAudioRecording, type AudioCapture } from '../../utils/audioCapture';
+import { observeEditingViewport } from '../../utils/observeEditingViewport';
 
 type Draft = AiOrganizerDraft & Partial<IndividualOrganizerDraft>;
 type DraftKey = keyof Draft;
@@ -56,6 +57,10 @@ export function AiOrganizerPanel({ tr, token, onApply, onCreate, onPublish, crea
   const { language } = useLanguage();
   const lang = language as AiOrganizerLanguage;
   const inputId = useId();
+  const panelRef = useRef<HTMLElement>(null);
+  const [mobile, setMobile] = useState(() => typeof window !== 'undefined' &&
+    Boolean(window.matchMedia?.('(max-width: 767px)').matches));
+  const mobileIndividual = individual && mobile;
   const historyRef = useRef<HTMLDivElement>(null);
   const request = useRef<AbortController | null>(null);
   const recorder = useRef<AudioCapture | null>(null);
@@ -72,6 +77,44 @@ export function AiOrganizerPanel({ tr, token, onApply, onCreate, onPublish, crea
   const [visible, setVisible] = useState(0);
   const ready = hasDraft && draftFields.every(key => fieldValid(key, draft[key], draft));
   const last = history.at(-1);
+
+  useEffect(() => {
+    if (!individual || !panelRef.current) return;
+    const query = window.matchMedia('(max-width: 767px)');
+    const update = () => setMobile(query.matches);
+    update();
+    query.addEventListener('change', update);
+    return () => query.removeEventListener('change', update);
+  }, [individual]);
+
+  useEffect(() => {
+    const panel = panelRef.current;
+    if (!mobileIndividual || !panel) return;
+    const root = document.documentElement;
+    const reset = () => {
+      panel.removeAttribute('data-neo-keyboard');
+      root.style.removeProperty('--neo-visible-height');
+    };
+    const stop = observeEditingViewport(
+      active => active instanceof HTMLTextAreaElement &&
+        panel.contains(active) && Boolean(active.closest('.ai-organizer-composer')),
+      (height, keyboard) => {
+        if (!keyboard) { reset(); return; }
+        panel.setAttribute('data-neo-keyboard', '');
+        root.style.setProperty('--neo-visible-height', height + 'px');
+        // Keep the normal Spieltag route scrollable, not the document.
+        const route = panel.closest<HTMLElement>('[data-route-scroll]');
+        const composer = panel.querySelector<HTMLElement>('.ai-organizer-composer');
+        if (route && composer) {
+          const bounds = route.getBoundingClientRect();
+          const rect = composer.getBoundingClientRect();
+          if (rect.bottom > bounds.bottom - 8) route.scrollTop += rect.bottom - bounds.bottom + 8;
+          else if (rect.top < bounds.top) route.scrollTop += rect.top - bounds.top;
+        }
+      },
+    );
+    return () => { stop(); reset(); };
+  }, [mobileIndividual]);
 
   useEffect(() => {
     generation.current++;
@@ -187,7 +230,7 @@ export function AiOrganizerPanel({ tr, token, onApply, onCreate, onPublish, crea
     round_interval_minutes: tr('m3RoundInterval'), time_control: tr('onlineTimeControl'),
     max_players: tr('individualMaxPlayers'),
   };
-  return <section className="ai-organizer" aria-label={title}>
+  return <section ref={panelRef} className="ai-organizer" aria-label={title}>
     <header className="ai-organizer-header">
       <div className="ai-organizer-brand">
         <h3>{title}
@@ -274,9 +317,17 @@ export function AiOrganizerPanel({ tr, token, onApply, onCreate, onPublish, crea
     {busy === 'transcribe' && <p role="status" className="ai-organizer-status">{tr('aiOrganizerTranscribing')}</p>}
     <form onSubmit={event => void submit(event)} className="ai-organizer-composer">
       <label className="sr-only" htmlFor={inputId}>{tr('aiOrganizerPrompt')}</label>
-      <input id={inputId} value={typed} maxLength={1000}
+      {mobileIndividual ? <textarea id={inputId} rows={1} value={typed} maxLength={1000}
+        name="neo-message" autoComplete="off" autoCorrect="on" spellCheck inputMode="text" enterKeyHint="send"
         disabled={!!busy || creating} placeholder={tr('aiOrganizerPrompt')}
-        onChange={event => setTyped(event.target.value)} />
+        onChange={event => setTyped(event.target.value)}
+        onKeyDown={event => {
+          if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing || event.keyCode === 229) return;
+          event.preventDefault();
+          if (!busy && !creating && typed.trim()) event.currentTarget.form?.requestSubmit();
+        }} /> : <input id={inputId} value={typed} maxLength={1000}
+        disabled={!!busy || creating} placeholder={tr('aiOrganizerPrompt')}
+        onChange={event => setTyped(event.target.value)} />}
       {micEnabled && <button type="button" aria-label={busy === 'recording' ? tr('aiOrganizerStop') : tr('aiOrganizerVoice')}
         aria-pressed={busy === 'recording'} disabled={!!busy && busy !== 'recording' || creating}
         onClick={() => void toggleMicrophone()}>
