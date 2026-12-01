@@ -193,9 +193,18 @@ test('Settings/Profile browser geometry and mobile Settings baseline pixel ident
       if(width>=1024){assert.ok(profile.scroll<=1,'Profile scrolled '+JSON.stringify(profile));assert.ok(profile.bottom<=height,'Profile clipped '+JSON.stringify(profile));assert.ok(profile.bottomFree>=16&&profile.bottomFree<=40,'Profile bottom margin '+JSON.stringify(profile));assert.ok(Math.abs(profile.identityHeight-profile.ratingHeight)<=2&&Math.abs(profile.nextHeight-profile.performanceHeight)<=2,'Profile paired heights '+JSON.stringify(profile));assert.ok(profile.rowGap1>=0&&profile.rowGap1<=16&&profile.rowGap2>=0&&profile.rowGap2<=16,'Profile rows gaps '+JSON.stringify(profile));}
      }
      if(width===390){
-      const image=await captureRoute(phase,'profile-390');
+      // The owner approved a language selector in the passport header only.
+      // Keep the former full-page pixel gate for every other profile element.
+      if(phase==='after'){
+       await wait("!!document.querySelector('.passport-language-control select')");
+       if(capture) await captureRoute(phase,'profile-language-390');
+       await evaluate("document.querySelector('.passport-language-control').style.display='none'");
+      }
+      let image;
+      try{image=await captureRoute(phase,'profile-390');}
+      finally{if(phase==='after')await evaluate("document.querySelector('.passport-language-control').style.removeProperty('display')");}
       if(phase==='before') baselineProfileMobile=image;
-      else assert.equal(image,baselineProfileMobile,'mobile Profile differs from 8a2f0f2');
+      else assert.equal(image,baselineProfileMobile,'mobile Profile differs outside the approved language selector');
       if(capture) await writeFile(join(capture,phase+'-profile-390.png'),Buffer.from(image,'base64'));
      }
      if((width===1366||width===1920&&height===880)&&capture){
@@ -228,6 +237,36 @@ test('Settings/Profile browser geometry and mobile Settings baseline pixel ident
      await evaluate(`(${visibleGroups})[0].querySelector('button[aria-label="English"]').click()`);
      await wait("document.documentElement.lang === 'en'");
      assert.equal(await evaluate(`(${visibleGroups})[0].querySelector('[aria-pressed=true]').getAttribute('aria-label')`), 'English');
+    }
+   });
+   if(phase==='after') await t.test('mobile passport language selector is reachable, localized and persisted; desktop unchanged',async()=>{
+    for(const width of [320,360,390,430,768,1024,1440]){
+     await cdp('Page.navigate',{url:'about:blank'});
+     await cdp('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:width<768});
+     await cdp('Page.navigate',{url});
+     await wait("document.documentElement.lang==='ru'&&typeof window.qaNavigate==='function'");
+     await evaluate("window.qaNavigate('/profile')");
+     await wait("!!document.querySelector('.passport-rating')");
+     if(width>=768){
+      assert.equal(await evaluate("!!document.querySelector('.passport-language-control')"),false,'desktop/tablet unchanged at '+width);
+      continue;
+     }
+     await wait("!!document.querySelector('.passport-language-control select')");
+     const options=await evaluate("Array.from(document.querySelector('.passport-language-control select').options,o=>[o.value,o.textContent])");
+     assert.deepEqual(options,[['en','English'],['de','Deutsch'],['az','Azərbaycan'],['tr','Türkçe'],['ua','Українська'],['ru','Русский']]);
+     for(const lang of ['ru','de','en','az','tr','ua']){
+      await evaluate(`(()=>{const select=document.querySelector('.passport-language-control select');select.value=${JSON.stringify(lang)};select.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+      await wait(`document.documentElement.lang===${JSON.stringify(lang==='ua'?'uk':lang)}`);
+      const state=await evaluate(`(()=>{
+       const control=document.querySelector('.passport-language-control'),select=control.querySelector('select'),header=control.closest('header'),menu=header.querySelector('button[aria-haspopup="menu"]');
+       const a=select.getBoundingClientRect(),b=menu.getBoundingClientRect(),h=header.getBoundingClientRect();
+       return {value:select.value,saved:localStorage.getItem('app-language'),code:control.querySelector('span').textContent,
+        label:select.getAttribute('aria-label'),fits:a.left>=h.left&&b.right<=h.right+1&&a.right<=b.left&&Math.abs(a.top+a.height/2-b.top-b.height/2)<=2,
+        reachable:a.width>=44&&a.height>=42&&select.contains(document.elementFromPoint(a.left+a.width/2,a.top+a.height/2)),overflow:header.scrollWidth-header.clientWidth};
+      })()`);
+      assert.equal(state.value,lang);assert.equal(state.saved,lang);assert.equal(state.code,lang.toUpperCase());
+      assert.ok(state.label&&state.label!=='settings.changeLanguage'&&state.fits&&state.reachable&&state.overflow<=1,JSON.stringify({width,lang,state}));
+     }
     }
    });
    await server.close();server=null;
