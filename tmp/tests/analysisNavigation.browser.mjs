@@ -292,6 +292,13 @@ try {
     assert.ok(geometry.boardWidth>=width-4 && Math.abs(geometry.boardWidth-geometry.boardHeight)<1.5,JSON.stringify(geometry));
     assert.ok(geometry.playGap>=8 && geometry.noNRW,JSON.stringify(geometry));
     assert.ok(geometry.navCount===5 && geometry.minTarget>=44 && geometry.minIcon>=16 && geometry.minLabelGap>=4,JSON.stringify(geometry));
+    const navGeometry=()=>evaluate(`(()=>{const nav=document.querySelector('[data-mobile-app-nav]'),rect=el=>{const r=el.getBoundingClientRect();return [r.left,r.top,r.width,r.height]};return [rect(nav),...[...nav.querySelectorAll('.site-nav-link')].flatMap(link=>[rect(link),rect(link.querySelector('svg')),rect(link.querySelector('.site-nav-label'))])]})()`);
+    const homeNav=await navGeometry();
+    await evaluate(`document.querySelector('[data-mobile-app-nav] a[href="/game"]').click()`);
+    await waitFor(`document.querySelector('[data-mobile-app-nav] a[href="/game"][aria-current="page"]')&&document.querySelector('[data-analysis-route]')`);
+    await evaluate('document.fonts.ready');
+    const analysisNav=await navGeometry();
+    assert.ok(analysisNav.length===homeNav.length&&analysisNav.every((row,i)=>row.every((value,j)=>Math.abs(value-homeNav[i][j])<=1)),JSON.stringify({homeNav,analysisNav}));
   }
   // These are diagnostics, not an artificial guarantee of zero-millisecond navigation.
   // Regression gate: the board must render on both navigation attempts.

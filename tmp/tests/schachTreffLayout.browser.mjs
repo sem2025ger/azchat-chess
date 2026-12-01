@@ -908,8 +908,12 @@ export async function checkRoomLayout(moderation = false, polish = false){
    await settle();
    await wait("!!document.querySelector('.st-mobile-feed-position-jump')");
    const tailBeforeJump=await jumpFeedGeometry();
+   const playGeometry=()=>evaluate(`(()=>{const button=document.querySelector('.st-mobile-play'),r=button.getBoundingClientRect(),icon=button.querySelector('.st-mobile-play-emblem').getBoundingClientRect();return [r.left,r.top,r.width,r.height,icon.width,icon.height]})()`);
+   const playBeforeJump=await playGeometry();
    await tapFeedJump();
    const tailAfterJump=await jumpFeedGeometry();
+   const playAfterJump=await playGeometry();
+   assert.ok(playAfterJump.every((value,i)=>Math.abs(value-playBeforeJump[i])<=1),JSON.stringify({playBeforeJump,playAfterJump}));
    assert.ok(tailAfterJump.visible&&Math.abs(tailAfterJump.scroll-tailBeforeJump.desired)<=2,'feed jump restores the position after text messages');
    assert.equal(tailAfterJump.width,tailBeforeJump.width);
    assert.equal(tailAfterJump.pieces,tailBeforeJump.pieces);
@@ -919,6 +923,8 @@ export async function checkRoomLayout(moderation = false, polish = false){
    await wait("!document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')");
    await settle();
    const restoredFeedBoard=await jumpFeedGeometry();
+   const playAfterKeyboard=await playGeometry();
+   assert.ok([0,2,3,4,5].every(i=>Math.abs(playAfterKeyboard[i]-playBeforeJump[i])<=1),JSON.stringify({playBeforeJump,playAfterKeyboard}));
    assert.ok(restoredFeedBoard.visible&&Math.abs(restoredFeedBoard.scroll-restoredFeedBoard.desired)<=2,JSON.stringify({tailAfterJump,restoredFeedBoard}));
    assert.ok(restoredFeedBoard.width>tailAfterJump.width,'closing the keyboard restores the normal board size');
    assert.equal(restoredFeedBoard.pieces,tailAfterJump.pieces,'keyboard restoration retains the selected position');

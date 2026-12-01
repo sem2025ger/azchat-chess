@@ -2,7 +2,6 @@
 @media (max-width: 767px) {
   [data-analysis-route] {
     --mobile-analysis-safe-bottom: env(safe-area-inset-bottom, 0px);
-    --mobile-app-nav-height: calc(4.5rem + var(--mobile-analysis-safe-bottom));
     height: 100dvh;
     min-height: 0;
     overflow: hidden;
