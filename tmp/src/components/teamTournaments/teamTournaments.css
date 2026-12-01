@@ -530,19 +530,35 @@
     resize: none;
     overflow-y: auto;
   }
-  html:has(.ai-organizer[data-neo-keyboard]),
-  body:has(.ai-organizer[data-neo-keyboard]),
-  #root:has(.ai-organizer[data-neo-keyboard]),
-  #root :has(> main > [data-route-scroll] .ai-organizer[data-neo-keyboard]) {
-    height: var(--neo-visible-height, 100dvh);
+  .individual-create-hub .team-create-manual-form textarea {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    height: 44px;
+    min-height: 44px;
+    border: 1px solid #ffffff3d;
+    border-radius: 6px;
+    padding: .4rem .6rem;
+    background: #151719;
+    color: #f4eee3;
+    font-size: 16px;
+    line-height: 1.5;
+    resize: none;
+    overflow-y: auto;
+  }
+  html:has(:is(.ai-organizer[data-neo-keyboard], .team-create-manual-form[data-manual-keyboard])),
+  body:has(:is(.ai-organizer[data-neo-keyboard], .team-create-manual-form[data-manual-keyboard])),
+  #root:has(:is(.ai-organizer[data-neo-keyboard], .team-create-manual-form[data-manual-keyboard])),
+  #root :has(> main > [data-route-scroll] :is(.ai-organizer[data-neo-keyboard], .team-create-manual-form[data-manual-keyboard])) {
+    height: var(--manual-visible-height, var(--neo-visible-height, 100dvh));
     min-height: 0;
-    max-height: var(--neo-visible-height, 100dvh);
+    max-height: var(--manual-visible-height, var(--neo-visible-height, 100dvh));
     overflow: clip;
   }
-  #root :has(> main > [data-route-scroll] .ai-organizer[data-neo-keyboard]) > [data-mobile-app-nav] {
+  #root :has(> main > [data-route-scroll] :is(.ai-organizer[data-neo-keyboard], .team-create-manual-form[data-manual-keyboard])) > [data-mobile-app-nav] {
     display: none;
   }
-  #root main:has(> [data-route-scroll] .ai-organizer[data-neo-keyboard]) {
+  #root main:has(> [data-route-scroll] :is(.ai-organizer[data-neo-keyboard], .team-create-manual-form[data-manual-keyboard])) {
     min-height: 0;
     padding-bottom: 0;
   }
