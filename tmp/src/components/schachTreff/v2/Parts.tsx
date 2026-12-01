@@ -189,6 +189,7 @@ export function ThreadPanel({ clubId, root, people, onClose, onChanged, revision
   const panel = useRef<HTMLElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const justLoaded = useRef(false);
+  const followThread = useRef(false);
   async function load() {
     const current = ++version.current;
     const select = (columns: string) => supabase.from('chess_club_messages').select(columns)
@@ -221,11 +222,47 @@ export function ThreadPanel({ clubId, root, people, onClose, onChanged, revision
     if (!scrollToEnd || !scroller) return;
     const reply = mobile ? scroller.querySelector('.st2-thread-list > li:last-child') : null;
     const position = reply?.querySelector('.st2-position');
+    if (mobile) followThread.current = true;
     scroller.scrollTop = reply && position
-      ? positionScrollTop(scroller, reply, position)
+      ? positionScrollTop(scroller, reply, position, true)
       : scroller.scrollHeight;
     onScrolled?.();
   }, [replies, scrollToEnd, onScrolled, mobile]);
+
+  // Follow the latest reply through keyboard/viewport changes, but never
+  // pull a reader away from older messages they deliberately scrolled to.
+  useEffect(() => {
+    const scroller = content.current;
+    if (!mobile || !scroller) return;
+    const reply = scroller.querySelector('.st2-thread-list > li:last-child');
+    if (!reply) return;
+    const target = () => {
+      const position = reply.querySelector('.st2-position');
+      return position ? positionScrollTop(scroller, reply, position, true) :
+        Math.max(0, scroller.scrollHeight - scroller.clientHeight);
+    };
+    const geometry = () => [scroller.clientWidth, scroller.clientHeight, scroller.scrollHeight, reply.getBoundingClientRect().height];
+    let last = geometry();
+    const onScroll = () => {
+      // Resize-induced scroll clamping is not a user decision to stop following.
+      if (geometry().some((value, index) => value !== last[index])) return;
+      followThread.current = Math.abs(scroller.scrollTop - target()) <= 4 ||
+        scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop <= 4;
+    };
+    const onResize = () => {
+      last = geometry();
+      if (followThread.current) scroller.scrollTop = target();
+    };
+    const observer = new ResizeObserver(onResize);
+    observer.observe(scroller);
+    observer.observe(reply);
+    scroller.addEventListener('scroll', onScroll, { passive: true });
+    onResize();
+    return () => {
+      observer.disconnect();
+      scroller.removeEventListener('scroll', onScroll);
+    };
+  }, [mobile, replies]);
   const name = (id: string) => people.find(person => person.id === id)?.username ?? names[id] ?? '…';
   async function send(event: FormEvent) {
     event.preventDefault();
@@ -235,6 +272,7 @@ export function ThreadPanel({ clubId, root, people, onClose, onChanged, revision
     const result = await supabase.from('chess_club_messages').insert({ club_id: clubId, author_id: user.id, body: text, parent_id: root.id });
     setBusy(false);
     if (result.error) { setError(t.error); return; }
+    if (mobile) followThread.current = true;
     setBody(''); await load(); onChanged();
   }
   return <aside ref={panel} className="st-surface st2-side st2-thread" aria-label={copy.thread}>
@@ -257,8 +295,15 @@ export function ThreadPanel({ clubId, root, people, onClose, onChanged, revision
       {error && <p role="alert">{error}</p>}
     </div>
     <form className="st2-thread-form" onSubmit={send}>
-      <input aria-label={copy.replyPlaceholder} placeholder={copy.replyPlaceholder} value={body} maxLength={1200}
-        onChange={event => setBody(event.target.value)} />
+      {mobile ? <textarea aria-label={copy.replyPlaceholder} placeholder={copy.replyPlaceholder}
+        name="thread-message" rows={1} autoComplete="off" autoCorrect="on" spellCheck inputMode="text" enterKeyHint="send"
+        value={body} maxLength={1200} onChange={event => setBody(event.target.value)}
+        onKeyDown={event => {
+          if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing || event.keyCode === 229) return;
+          event.preventDefault();
+          if (!busy && body.trim()) event.currentTarget.form?.requestSubmit();
+        }} /> : <input aria-label={copy.replyPlaceholder} placeholder={copy.replyPlaceholder} value={body} maxLength={1200}
+        onChange={event => setBody(event.target.value)} />}
       <button className="st-send" aria-label={copy.send} disabled={busy || !body.trim()}><SendHorizontal size={18} aria-hidden="true" /></button>
     </form>
   </aside>;
