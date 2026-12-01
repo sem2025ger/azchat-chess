@@ -1,7 +1,7 @@
 import {useRegionalCopy} from '../i18n/regionalCopy';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, Check, Link2, Pin, ChevronDown, Settings2, X } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowUp, Check, Link2, Pin, ChevronDown, Settings2, X } from 'lucide-react';
 import type { ReactNode } from 'react';
 import VorbereitungLink from '../components/spieler/VorbereitungLink';
 import { useAuth } from '../context/AuthContext';
@@ -28,7 +28,7 @@ import { DEFAULT_POSITION } from 'chess.js';
 import { loadV2Extras, type V2Extras } from '../components/schachTreff/v2/data';
 import { Toast } from '../components/schachTreff/v2/Toast';
 import { FeedbackButton, MembersPanel, MessageTools, ReactionBar, SeekButton, ThreadPanel, PositionTrigger, nameStyle } from '../components/schachTreff/v2/Parts';
-import { positionScrollTop, positionWithTailScrollTop } from '../components/schachTreff/v2/positionScroll';
+import { positionScrollTop, positionWithTailScrollTop, latestThreadBoard, threadBoardVisible, centerThreadBoard } from '../components/schachTreff/v2/positionScroll';
 
 const latestFeedMessage = '.st-message-group:last-of-type > .st-message:last-child';
 
@@ -127,6 +127,7 @@ export default function SchachTreffDesktop({ hideRooms = false }: { hideRooms?: 
   const seekInRooms = v2Enabled && desktop && !hideRooms && !isClub;
   const feedRef = useRef<HTMLDivElement>(null);
   const followFeed = useRef(true);
+  const [feedPositionJump, setFeedPositionJump] = useState<'up' | 'down' | null>(null);
   const [latestPositionMessage, setLatestPositionMessage] = useState<HTMLElement | null>(null);
   const feedPositionLayout = useRef<{ message: Element; feedHeight: number; messageHeight: number } | null>(null);
   const mobileInput = useRef<HTMLTextAreaElement>(null);
@@ -180,6 +181,45 @@ export default function SchachTreffDesktop({ hideRooms = false }: { hideRooms?: 
       observer.disconnect();
     };
   }, [clubId, member, newestMessage, latestPositionMessage, loading, mobileV2]);
+
+  // A general-chat position can be followed by ordinary text messages.
+  // Reuse the thread's board geometry, but only move the general feed.
+  useLayoutEffect(() => {
+    const feed = feedRef.current;
+    if (!mobileV2 || isClub || thread || !feed || loading || isLoading || !member) {
+      setFeedPositionJump(null);
+      return;
+    }
+    const board = latestThreadBoard(feed);
+    if (!board) { setFeedPositionJump(null); return; }
+    const update = () => {
+      if (!feed.contains(board) || feed.clientHeight <= 0 || threadBoardVisible(feed, board)) {
+        setFeedPositionJump(null);
+      } else {
+        const top = feed.getBoundingClientRect().top + feed.clientTop;
+        setFeedPositionJump(board.getBoundingClientRect().top < top - 1 ? 'up' : 'down');
+      }
+    };
+    const observer = new ResizeObserver(update);
+    observer.observe(feed);
+    observer.observe(board);
+    const group = board.closest('.st-message-group');
+    const tail = feed.querySelector('.st-message-group:last-of-type');
+    if (group) observer.observe(group, { box: 'border-box' });
+    if (tail && tail !== group) observer.observe(tail, { box: 'border-box' });
+    feed.addEventListener('scroll', update, { passive: true });
+    update();
+    return () => { observer.disconnect(); feed.removeEventListener('scroll', update); };
+  }, [mobileV2, isClub, thread, clubId, member, loading, isLoading, messages, v2Data]);
+
+  function jumpToFeedPosition() {
+    const feed = feedRef.current;
+    const board = feed && latestThreadBoard(feed);
+    if (!feed || !board) return;
+    followFeed.current = false;
+    centerThreadBoard(feed, board);
+  }
+
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => { const previous = document.title; document.title = t.title; return () => { document.title = previous; }; }, [t.title]);
   useEffect(() => { if (panel || player) dialog.current?.showModal(); else dialog.current?.close(); }, [panel, player]);
@@ -331,7 +371,12 @@ export default function SchachTreffDesktop({ hideRooms = false }: { hideRooms?: 
     <ChallengeProvider clubId={clubId} me={user?.id ?? ''} people={profiles} enabled={member} finished={finishedChallenges} mobileV2={mobileV2} activeIds={activeIds}>
     {mobileV2 ? <div className="st-mobile-v2-top">
       <div className="st-mobile-v2-title"><h1>{t.title}</h1><button type="button" className="st-mobile-v2-more" aria-label={t.more} aria-haspopup="dialog" onClick={() => setMobileSheet('menu')}>⋯</button></div>
-      <div className="st-mobile-v2-row"><button type="button" className="st-mobile-room-trigger" aria-haspopup="dialog" onClick={() => setMobileSheet('rooms')}><span><strong>{roomName}</strong><small>{dmChat ? copy2.directChat : isClub ? copy1.myClubs : copy1.subtitle}</small></span><ChevronDown size={18} aria-hidden="true" /></button><ChallengeButton targetUserId={dmChat?.partnerId} disabled={!member || iBlocked} play /></div>
+      <div className="st-mobile-v2-row"><button type="button" className="st-mobile-room-trigger" aria-haspopup="dialog" onClick={() => setMobileSheet('rooms')}><span><strong>{roomName}</strong><small>{dmChat ? copy2.directChat : isClub ? copy1.myClubs : copy1.subtitle}</small></span><ChevronDown size={18} aria-hidden="true" /></button><ChallengeButton targetUserId={dmChat?.partnerId} disabled={!member || iBlocked} play />
+         {!isClub && !thread && member && !loading && !isLoading && feedPositionJump && <button type="button" className="st-mobile-feed-position-jump"
+           aria-label={copy1.jumpToPosition} title={copy1.jumpToPosition}
+           onPointerDown={event => { if (document.activeElement === mobileInput.current) event.preventDefault(); }}
+           onClick={jumpToFeedPosition}>{feedPositionJump === 'up' ? <ArrowUp size={20} aria-hidden="true" /> : <ArrowDown size={20} aria-hidden="true" />}</button>}
+       </div>
       {member && mobileOnline.length > 0 && <div className="st-mobile-online"><div className="st-mobile-online-label"><span className="st2-online-dot" aria-hidden="true" />{onlineIds === null ? copy1.activeNow : copy1.onlineNow} · {mobileOnline.length}</div><div className="st-mobile-online-list">{mobileOnline.slice(0,12).map(person => <button type="button" key={person.id} aria-label={person.username} onClick={() => setPlayer(person)}><span className="st-mobile-online-avatar" style={nameStyle(person.id)}>{Array.from(person.username)[0]?.toLocaleUpperCase()}</span><span>{person.username}</span></button>)}{mobileOnline.length > 12 && <button type="button" aria-label={t.members} onClick={() => setPanel('members')}>+{mobileOnline.length-12}</button>}</div></div>}
       {mobileSheet === 'rooms' && <MobileSheet title={copy2.roomSwitcher} closeLabel={t.close} onClose={() => setMobileSheet(null)}>
         <aside className="st-mobile-rooms"><GeneralRoomLink label={t.general} search={window.location.search} className="st-mobile-general" /><ClubRooms currentClubId={isClub ? clubId : null} heading={copy1.myClubs} /><DirectList currentClubId={clubId} /></aside>

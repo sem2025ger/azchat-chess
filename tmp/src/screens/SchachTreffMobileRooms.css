@@ -434,3 +434,14 @@
   .st-mobile-v2 .schach-treff.st-v2 .st-mobile-message-sheet .st2-tools button[aria-pressed=true]{background:#D9AE5B20;border-color:#D9AE5B}
   .st-mobile-v2 .schach-treff.st-v2 .st-mobile-message-sheet .st-mobile-sheet-rows>button{min-height:44px;width:100%;white-space:normal;line-height:1.35;overflow-wrap:anywhere;text-align:left}
 }
+
+/* General-feed return control: no additional row or composer height. */
+.st-mobile-feed-position-jump{display:none}
+@media(max-width:767px){
+  .st-mobile-v2 .st-mobile-feed-position-jump{
+    box-sizing:border-box;display:grid;place-items:center;flex:0 0 44px;width:44px;min-width:44px;
+    min-height:44px;align-self:stretch;padding:0;border:1px solid #778695;
+    border-radius:14px;background:#282A2E linear-gradient(180deg,#394552,#282A2E);color:#F2F4F6;
+  }
+  .st-mobile-v2 .st-mobile-feed-position-jump:focus-visible{outline:2px solid #C3CBD5;outline-offset:-2px}
+}

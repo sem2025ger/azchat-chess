@@ -360,6 +360,36 @@ export async function checkRoomLayout(moderation = false, polish = false){
      return box.top>=view.top-1&&box.bottom<=view.bottom+1&&counter.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2));
    })()`),'feed reply counter is fully visible and tappable with the keyboard open');
    await capture('feed-position-keyboard-390x420');
+   // The latest position may be above OR below the visible general feed.
+   // First verify deliberate history scrolling and a one-tap jump, with
+   // real pointer input so preserving a focused composer is exercised.
+   const feedJump='.st-mobile-feed-position-jump';
+   const jumpFeedGeometry=()=>evaluate(`(()=>{
+     const feed=document.querySelector('.st-messages'),board=[...feed.querySelectorAll('.st2-position .st2-board')].at(-1);
+     const rect=board.getBoundingClientRect(),top=feed.getBoundingClientRect().top+feed.clientTop;
+     const bottom=Math.max(rect.bottom,...[...board.querySelectorAll('.st2-file')].map(e=>e.getBoundingClientRect().bottom));
+     const h=feed.clientHeight;
+     return {width:rect.width,pieces:board.innerHTML,scroll:feed.scrollTop,visible:rect.top>=top-1&&bottom<=top+h+1,
+       desired:Math.max(0,Math.min(feed.scrollHeight-h,feed.scrollTop+rect.top-top-Math.max(0,(h-(bottom-rect.top))/2)))};
+   })()`);
+   const tapFeedJump=async()=>{
+     const point=await evaluate("(()=>{const r=document.querySelector('.st-mobile-feed-position-jump').getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()");
+     await cdp('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point]});
+     await cdp('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+     await settle();
+   };
+   await evaluate("document.querySelector('.st-messages').scrollTop=0");
+   await wait("!!document.querySelector('.st-mobile-feed-position-jump')");
+   const beforeFeedJump=await jumpFeedGeometry();
+   await tapFeedJump();
+   const afterFeedJump=await jumpFeedGeometry();
+   assert.ok(Math.abs(afterFeedJump.scroll-beforeFeedJump.desired)<=2&&afterFeedJump.visible,JSON.stringify({beforeFeedJump,afterFeedJump}));
+   assert.equal(afterFeedJump.width,beforeFeedJump.width,'feed jump keeps board size');
+   assert.equal(afterFeedJump.pieces,beforeFeedJump.pieces,'feed jump keeps board pieces');
+   assert.ok(await evaluate("document.activeElement===document.querySelector('.st-composer textarea')&&document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')&&!document.querySelector('.st-mobile-feed-position-jump')"),'feed jump preserves keyboard and hides once board is visible');
+   // Restore ordinary following before continuing the existing tests.
+   await evaluate("document.querySelector('.st-messages').scrollTop=document.querySelector('.st-messages').scrollHeight");
+   await settle();
    await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:720,deviceScaleFactor:1,mobile:true});
    await wait("!document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')");
    await evaluate("document.activeElement.blur()");
@@ -823,6 +853,52 @@ export async function checkRoomLayout(moderation = false, polish = false){
      }
    }
    await cdp('Emulation.setDeviceMetricsOverride',{width:430,height:844,deviceScaleFactor:1,mobile:true});
+   // General-chat text messages must not resize a board at a fixed
+   // keyboard viewport; the return button must fit the existing toolbar.
+   await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:844,screenWidth:390,screenHeight:844,deviceScaleFactor:1,mobile:true});
+   await cdp('Page.navigate',{url:base+'&positionFixture=1'});
+   await wait("document.querySelector('.st-chat .st2-position .st2-board')");
+   await evaluate("document.querySelector('.st-composer textarea').focus()");
+   await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:420,screenWidth:390,screenHeight:844,deviceScaleFactor:1,mobile:true});
+   await wait("document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')");
+   await settle();
+   const feedWidthBeforeTail=(await jumpFeedGeometry()).width;
+   for(const body of ['QA feed one','QA feed two','QA feed three','QA feed four','QA feed five','QA feed six']){
+     await evaluate(`(()=>{const input=document.querySelector('.st-composer textarea');
+       Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(input,${JSON.stringify(body)});
+       input.dispatchEvent(new Event('input',{bubbles:true}));})()`);
+     await evaluate("document.querySelector('.st-composer textarea').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}))");
+     await wait(`window.fixturePositionWrite?.body===${JSON.stringify(body)}&&Array.from(document.querySelectorAll('.st-mobile-message-line p')).at(-1)?.textContent===${JSON.stringify(body)}`);
+     await settle();
+     assert.equal((await jumpFeedGeometry()).width,feedWidthBeforeTail,'short text does not shrink the feed board further');
+   }
+   await evaluate("document.querySelector('.st-messages').scrollTop=document.querySelector('.st-messages').scrollHeight");
+   await wait("!!document.querySelector('.st-mobile-feed-position-jump')");
+   for(const width of [360,390,430]){
+     await cdp('Emulation.setDeviceMetricsOverride',{width,height:420,screenWidth:width,screenHeight:844,deviceScaleFactor:1,mobile:true});
+     for(const lang of ['de','en','az','tr','ua','ru']){
+       await evaluate(`window.setFixtureLanguage(${JSON.stringify(lang)})`);
+       await settle();
+       await evaluate("document.querySelector('.st-messages').scrollTop=document.querySelector('.st-messages').scrollHeight");
+       await wait("!!document.querySelector('.st-mobile-feed-position-jump')");
+       assert.ok(await evaluate(`(()=>{
+         const items=[...document.querySelectorAll('.st-mobile-v2-top .st-mobile-v2-more,.st-mobile-v2-top .st-mobile-room-trigger,.st-mobile-v2-top .st-mobile-play,.st-mobile-feed-position-jump')];
+         const rects=items.map(e=>e.getBoundingClientRect());
+         return items.length===4&&rects.every((r,i)=>r.width>=44&&r.height>=44&&r.right<=innerWidth+1&&Math.abs(r.top-rects[0].top)<=2&&(!i||r.left>=rects[i-1].right-1));
+       })()`),'feed jump toolbar fits '+width+' '+lang);
+     }
+   }
+   await evaluate("(()=>{const input=document.querySelector('.st-composer textarea');input.focus();Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(input,'Unsent QA draft');input.dispatchEvent(new Event('input',{bubbles:true}));})()");
+   await settle();
+   const tailBeforeJump=await jumpFeedGeometry();
+   await tapFeedJump();
+   const tailAfterJump=await jumpFeedGeometry();
+   assert.ok(tailAfterJump.visible&&Math.abs(tailAfterJump.scroll-tailBeforeJump.desired)<=2,'feed jump restores the position after text messages');
+   assert.equal(tailAfterJump.width,tailBeforeJump.width);
+   assert.equal(tailAfterJump.pieces,tailBeforeJump.pieces);
+   assert.ok(await evaluate("document.activeElement===document.querySelector('.st-composer textarea')&&document.activeElement.value==='Unsent QA draft'"),'feed jump preserves the unsent draft');
+   await capture('feed-return-to-position-keyboard');
+   await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:720,deviceScaleFactor:1,mobile:true});
    await cdp('Page.navigate',{url:base+'&club=44444444-4444-4444-8444-444444444444'});await wait("document.querySelector('.st-mobile-room-trigger strong')?.textContent==='Maksim'&&document.querySelector('.st-mobile-play:not(:disabled)')");
    await click('.st-mobile-play');await wait("document.querySelector('.st-mobile-challenge[open] .st-mobile-opponents button[aria-pressed=true]')?.textContent==='Maksim'");
    assert.equal(await evaluate("document.querySelector('.st-mobile-challenge-kind button:nth-of-type(2)').getAttribute('aria-pressed')"),'true');await closeSheet();
