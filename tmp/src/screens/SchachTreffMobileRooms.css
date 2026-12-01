@@ -297,6 +297,11 @@
   .st-mobile-v2 .st2-reply-note[aria-hidden=true]{visibility:hidden}
   .st-mobile-v2 .st2-position-form .st2-position-fields{flex:none;width:100%;min-width:0}
   .st-mobile-v2 .st2-position-form input{box-sizing:border-box;width:100%;min-width:0}
+  .st-mobile-v2 .st2-position-form textarea{box-sizing:border-box;width:100%;min-width:0;height:44px;min-height:44px;padding:10px 12px;border:1px solid #2A3135;border-radius:10px;background:#111416;color:#E6E1D6;font:inherit;font-size:16px;line-height:1.35;resize:none;overflow-y:auto;scroll-margin-block:8px}
+  .st-mobile-v2 .st2-position-form textarea[aria-invalid=true]{border-color:#7A3E36}
+  .st-mobile-v2 .st2-position-form textarea:focus-visible{outline:2px solid currentColor;outline-offset:-2px}
+  .st-mobile-v2[data-st-keyboard] .schach-treff.st-v2 dialog.st2-modal[open]:has(.st2-position-form){position:fixed;inset:10px 0 auto;margin:0 auto}
+  .st-mobile-v2[data-st-keyboard] .st2-position-form .st2-position-content{flex:1 1 auto}
   .st-mobile-v2 .schach-treff.st-v2 dialog.st-mobile-sheet{max-height:min(90dvh,var(--st-visible-height,100dvh))}
 }
 @media(max-width:767px){
