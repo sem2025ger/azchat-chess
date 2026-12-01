@@ -110,7 +110,14 @@ export function ChallengeButton({ targetUserId,beforeOpen,icon,composer,disabled
   const t=useSchachTreffCopy();
   const context=useContext(Context);
   const copy2=useV2Copy2();
-  if (play) return <button type="button" className="st-mobile-play" disabled={disabled || !context?.available || targetUserId === context?.me} onClick={() => context?.open(targetUserId)}><Swords size={17} aria-hidden="true" />{copy2.play}</button>;
+  if (play) return (
+    <button type="button" className="st-mobile-play" disabled={disabled || !context?.available || targetUserId === context?.me} onClick={() => context?.open(targetUserId)}>
+      <span className="st-mobile-play-emblem" aria-hidden="true">
+        <img src="/brand/mobile-matchmaking-scene.webp" alt="" />
+      </span>
+      {copy2.play}
+    </button>
+  );
   if (!context?.available || targetUserId===context.me) return null;
   return <button type="button" className={icon ? 'st-challenge-icon' : composer ? 'st-composer-challenge' : undefined}
     aria-label={icon || composer ? t.challengePlayer : undefined} title={composer ? t.challengePlayer : undefined} disabled={disabled} onClick={() => { beforeOpen?.(); context.open(targetUserId); }}>

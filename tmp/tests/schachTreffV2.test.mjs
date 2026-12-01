@@ -448,9 +448,11 @@ test('owner 13 Nov: feed headline is the motto, bronze "General chat" link, bloc
   assert.match(css, /@media\(any-pointer:fine\)\{/);
 });
 
-test('mobile Schach-Treff Play uses steel for actions and selected options', () => {
+test('mobile Schach-Treff uses dark steel actions and graphite challenge options', () => {
   const css = readFileSync(new URL('../src/screens/SchachTreffMobileRooms.css', import.meta.url), 'utf8');
-  assert.match(css, /\.st-mobile-v2 \.st-mobile-play,\s*\.st-mobile-v2 \.st-mobile-challenge \.st-mobile-primary\{\s*background:#A2AFBD linear-gradient\(180deg,#E0E6ED,#A2AFBD\)/);
+  assert.match(css, /\.st-mobile-v2 \.st-mobile-play\{\s*background:#282A2E linear-gradient\(180deg,#394552,#282A2E\);[^}]*color:#F2F4F6/);
+  assert.match(css, /\.st-mobile-v2 \.st-mobile-challenge \.st-mobile-primary\{\s*background:#36404B linear-gradient\(180deg,#4B5664,#36404B\);[^}]*color:#F2F4F6/);
+  assert.match(css, /\.st-mobile-v2 \.st-mobile-challenge fieldset button\{[^}]*background:#22262B/);
   assert.match(css, /\.st-mobile-v2 \.st-mobile-challenge fieldset button\[aria-pressed=true\]\{\s*border-color:#AEBBC9;\s*background:#303842 linear-gradient\(180deg,#454F5A,#303842\)/);
 });
 
