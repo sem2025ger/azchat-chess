@@ -6,7 +6,7 @@ import { useChallengeControls } from '../Challenges';
 import { useSchachTreffCopy } from '../copy';
 import { useV2Copy } from './copy';
 import { useV2Copy2 } from './copy2';
-import { positionScrollTop } from './positionScroll';
+import { positionScrollTop, positionWithTailScrollTop } from './positionScroll';
 import {
   REACTIONS, SEEK_CONTROLS, isMissingSchema, nameColor, readLastSeek, recentlyActive, writeLastSeek,
   type Reaction, type ReactionSummary, type SeekControl,
@@ -191,6 +191,9 @@ export function ThreadPanel({ clubId, root, people, onClose, onChanged, revision
   const justLoaded = useRef(false);
   const followThread = useRef(false);
   const followRoot = useRef(true);
+  const latestReply = replies.at(-1);
+  const hasTextTail = mobile && latestReply && (!latestReply.fen || latestReply.deleted_at);
+  const positionBeforeText = hasTextTail ? replies.findLast(reply => reply.fen && !reply.deleted_at)?.id : undefined;
   async function load() {
     const current = ++version.current;
     const select = (columns: string) => supabase.from('chess_club_messages').select(columns)
@@ -240,11 +243,18 @@ export function ThreadPanel({ clubId, root, people, onClose, onChanged, revision
     const position = message?.querySelector('.st2-position');
     if (!message || (!reply && !position)) return;
     const follow = reply ? followThread : followRoot;
+    const previousMessage = reply && !position ? scroller.querySelector('[data-st-position-before-text]') : null;
+    const previousPosition = previousMessage?.querySelector('.st2-position');
     const target = () => {
-      return position ? positionScrollTop(scroller, message, position, Boolean(reply || scroller.closest('[data-st-keyboard]'))) :
-        Math.max(0, scroller.scrollHeight - scroller.clientHeight);
+      const keyboard = Boolean(scroller.closest('[data-st-keyboard]'));
+      if (position) return positionScrollTop(scroller, message, position, Boolean(reply || keyboard));
+      const positionWithReply = keyboard && reply && previousMessage && previousPosition
+        ? positionWithTailScrollTop(scroller, previousMessage, previousPosition, reply)
+        : undefined;
+      return positionWithReply ?? Math.max(0, scroller.scrollHeight - scroller.clientHeight);
     };
-    const geometry = () => [scroller.clientWidth, scroller.clientHeight, scroller.scrollHeight, message.getBoundingClientRect().height];
+    const geometry = () => [scroller.clientWidth, scroller.clientHeight, scroller.scrollHeight,
+      message.getBoundingClientRect().height, previousMessage?.getBoundingClientRect().height];
     let last = geometry();
     const onScroll = () => {
       // Resize-induced scroll clamping is not a user decision to stop following.
@@ -259,6 +269,7 @@ export function ThreadPanel({ clubId, root, people, onClose, onChanged, revision
     const observer = new ResizeObserver(onResize);
     observer.observe(scroller);
     observer.observe(message);
+    if (previousMessage) observer.observe(previousMessage, { box: 'border-box' });
     scroller.addEventListener('scroll', onScroll, { passive: true });
     onResize();
     return () => {
@@ -284,12 +295,14 @@ export function ThreadPanel({ clubId, root, people, onClose, onChanged, revision
       <button type="button" className="st2-icon-button" aria-label={copy.closeThread} onClick={onClose}><X size={18} aria-hidden="true" /></button>
     </div>
     <div ref={content} className="st2-thread-content">
-      <blockquote className="st2-thread-root" style={nameStyle(root.author_id)}>
+      <blockquote className="st2-thread-root" style={nameStyle(root.author_id)}
+        data-st-position-before-text={hasTextTail && !positionBeforeText && rootFen ? '' : undefined}>
         <strong>{name(root.author_id)}</strong><p>{root.body ?? t.deleted}</p>
         {rootFen && renderPosition?.(rootFen)}
       </blockquote>
       <p className="st2-thread-count">{replies.length ? copy.replies(replies.length) : copy.noReplies}</p>
-      <ol className="st2-thread-list">{replies.map(reply => <li key={reply.id} style={nameStyle(reply.author_id)}>
+      <ol className="st2-thread-list">{replies.map(reply => <li key={reply.id} style={nameStyle(reply.author_id)}
+        data-st-position-before-text={reply.id === positionBeforeText ? '' : undefined}>
         <span className="st2-thread-author">{name(reply.author_id)}</span>
         <time dateTime={reply.created_at}>{new Date(reply.created_at).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}</time>
         <p>{reply.deleted_at ? t.deleted : reply.body}</p>

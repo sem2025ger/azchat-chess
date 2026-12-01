@@ -320,6 +320,9 @@
       width:min(100%,var(--st-position-board-size),max(96px,calc(100cqh - 108px)))!important;
       align-self:center
     }
+    .st-mobile-v2[data-st-keyboard] .schach-treff .st-chat .st-message:has(.st2-reaction-row) .st2-position .st2-board{
+      width:min(100%,var(--st-position-board-size),max(96px,calc(100cqh - 136px)))!important
+    }
   }
 
   @supports (height:1cqh){
@@ -335,6 +338,10 @@
     }
     .st-mobile-v2[data-st-keyboard] .schach-treff .st2-thread .st2-thread-root .st2-position .st2-board{
       width:min(100%,var(--st-position-board-size),max(160px,calc(100cqh - 148px)))!important
+    }
+    /* Leave room for the fresh text reply while the keyboard stays open. */
+    .st-mobile-v2[data-st-keyboard] .schach-treff .st2-thread [data-st-position-before-text] .st2-position .st2-board{
+      width:min(100%,var(--st-position-board-size),max(148px,calc(100cqh - 158px)))!important
     }
   }
 

@@ -28,14 +28,18 @@ import { DEFAULT_POSITION } from 'chess.js';
 import { loadV2Extras, type V2Extras } from '../components/schachTreff/v2/data';
 import { Toast } from '../components/schachTreff/v2/Toast';
 import { FeedbackButton, MembersPanel, MessageTools, ReactionBar, SeekButton, ThreadPanel, PositionTrigger, nameStyle } from '../components/schachTreff/v2/Parts';
-import { positionScrollTop } from '../components/schachTreff/v2/positionScroll';
+import { positionScrollTop, positionWithTailScrollTop } from '../components/schachTreff/v2/positionScroll';
 
 const latestFeedMessage = '.st-message-group:last-of-type > .st-message:last-child';
 
 function latestFeedScrollTop(feed: HTMLElement, mobile: boolean) {
   const message = mobile ? feed.querySelector(latestFeedMessage) : null;
   const position = message?.querySelector('.st2-position');
-  return message && position ? positionScrollTop(feed, message, position, Boolean(feed.closest('[data-st-keyboard]'))) : feed.scrollHeight - feed.clientHeight;
+  if (!message || !position) return feed.scrollHeight - feed.clientHeight;
+  const keyboard = Boolean(feed.closest('[data-st-keyboard]'));
+  const reactions = keyboard ? message.querySelector('.st2-reaction-row') : null;
+  return (reactions ? positionWithTailScrollTop(feed, message, position, reactions) : undefined)
+    ?? positionScrollTop(feed, message, position, keyboard);
 }
 
 type Panel = 'tournaments' | 'members' | 'ranking' | 'about';

@@ -30,3 +30,16 @@ export function positionScrollTop(scroller: HTMLElement, message: Element, posit
   const bottom = scroller.scrollHeight - viewportHeight;
   return Math.max(0, Math.min(bottom, scroller.scrollTop + top - viewportTop));
 }
+
+/** Keep the position card and the content below it in view when both fit. */
+export function positionWithTailScrollTop(scroller: HTMLElement, message: Element, position: Element, tail: Element): number | undefined {
+  const viewTop = scroller.getBoundingClientRect().top + scroller.clientTop;
+  const height = scroller.clientHeight;
+  const earliestTop = tail.getBoundingClientRect().bottom - height;
+  const positionTop = position.getBoundingClientRect().top;
+  if (positionTop < earliestTop) return;
+  const bodyTop = message.querySelector(':scope > p')?.getBoundingClientRect().top ?? positionTop;
+  const headingTop = message.getBoundingClientRect().top;
+  const top = headingTop >= earliestTop ? headingTop : bodyTop >= earliestTop ? bodyTop : positionTop;
+  return Math.max(0, Math.min(scroller.scrollHeight - height, scroller.scrollTop + top - viewTop));
+}

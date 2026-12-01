@@ -353,6 +353,12 @@ export async function checkRoomLayout(moderation = false, polish = false){
    await settle();
    await positionCardVisible('.st-messages',latestFeedMessage,{shortViewport:true,requireActions:true});
    assert.ok(await evaluate("document.querySelector('.st-chat .st2-position .st2-board').getBoundingClientRect().width<320&&getComputedStyle(document.querySelector('[data-mobile-app-nav]')).display==='none'&&document.activeElement===document.querySelector('.st-composer textarea')"),'feed board shrinks while composer retains focus');
+   assert.ok(await evaluate(`(()=>{
+     const feed=document.querySelector('.st-messages');
+     const counter=feed.querySelector('.st2-replies');
+     const view=feed.getBoundingClientRect(),box=counter.getBoundingClientRect();
+     return box.top>=view.top-1&&box.bottom<=view.bottom+1&&counter.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2));
+   })()`),'feed reply counter is fully visible and tappable with the keyboard open');
    await capture('feed-position-keyboard-390x420');
    await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:720,deviceScaleFactor:1,mobile:true});
    await wait("!document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')");
@@ -633,13 +639,23 @@ export async function checkRoomLayout(moderation = false, polish = false){
    await wait("document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')");
    await settle();
    assert.ok(await evaluate("document.querySelector('.st2-thread-content').scrollTop<=2"),'thread history is not forced to the end');
-   await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:720,deviceScaleFactor:1,mobile:true});
-   await wait("!document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')");
    await evaluate("document.querySelector('.st2-thread-form textarea').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,isComposing:true}))");
    assert.equal(await evaluate("document.querySelector('.st2-thread-form textarea').value"),'QA thread reply','IME Enter must not send');
    await evaluate("document.querySelector('.st2-thread-form textarea').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}))");
    await wait("window.fixturePositionWrite?.body==='QA thread reply'&&window.fixturePositionWrite?.parent_id==='message-27'&&document.querySelector('.st2-thread-list > li:last-child > p')?.textContent==='QA thread reply'");
    assert.equal(await evaluate("document.querySelector('.st2-thread-form textarea').value"),'');
+   await positionCardVisible('.st2-thread-content','.st2-thread-list > li:nth-last-child(2)',
+     {shortViewport:true,requireActions:true,minWidth:148});
+   assert.ok(await evaluate(`(()=>{
+     const scroller=document.querySelector('.st2-thread-content');
+     const reply=scroller.querySelector('.st2-thread-list > li:last-child').getBoundingClientRect();
+     const view=scroller.getBoundingClientRect();
+     return document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')&&
+       document.activeElement===document.querySelector('.st2-thread-form textarea')&&reply.top>=view.top-1&&reply.bottom<=view.bottom+1;
+   })()`),'the new text reply and the previous position share the keyboard viewport');
+   await capture('thread-text-sent-keyboard-390x420');
+   await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:720,deviceScaleFactor:1,mobile:true});
+   await wait("!document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')");
    await click('.st2-thread-head button');
    await click('.st2-position-trigger');
    assert.deepEqual(await boardCoordinates(dialogBoard),whiteCoordinates);
