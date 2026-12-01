@@ -511,3 +511,39 @@
   .individual-create-hub .team-create-hub-grid { gap: .65rem; }
   .individual-create-hub .team-create-ai .ai-organizer-history { max-height: 55vh; }
 }
+
+/* Individual Neo composer only; desktop and team creation remain unchanged. */
+@media (max-width: 767px) {
+  .individual-create-hub .ai-organizer-composer textarea {
+    flex: 1 1 auto;
+    min-width: 0;
+    box-sizing: border-box;
+    height: 44px;
+    min-height: 44px;
+    border: 1px solid #ffffff38;
+    border-radius: 6px;
+    padding: .4rem .6rem;
+    background: #11151e;
+    color: #f4eee3;
+    font-size: 16px;
+    line-height: 1.5;
+    resize: none;
+    overflow-y: auto;
+  }
+  html:has(.ai-organizer[data-neo-keyboard]),
+  body:has(.ai-organizer[data-neo-keyboard]),
+  #root:has(.ai-organizer[data-neo-keyboard]),
+  #root :has(> main > [data-route-scroll] .ai-organizer[data-neo-keyboard]) {
+    height: var(--neo-visible-height, 100dvh);
+    min-height: 0;
+    max-height: var(--neo-visible-height, 100dvh);
+    overflow: clip;
+  }
+  #root :has(> main > [data-route-scroll] .ai-organizer[data-neo-keyboard]) > [data-mobile-app-nav] {
+    display: none;
+  }
+  #root main:has(> [data-route-scroll] .ai-organizer[data-neo-keyboard]) {
+    min-height: 0;
+    padding-bottom: 0;
+  }
+}
