@@ -1,4 +1,5 @@
 import { useDesktop } from '../components/schachTreff/useDesktop';
+import { observeEditingViewport } from '../utils/observeEditingViewport';
 import SchachTreffDesktop from './SchachTreffDesktop';
 import { displayPlayerName } from '../utils/displayPlayerName';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
@@ -93,22 +94,11 @@ function MobileV2Viewport() {
   const page = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const root = document.documentElement;
-    const viewport = window.visualViewport;
-    let frame = 0;
-    let fullHeight = 0;
-    let lastWidth = window.innerWidth;
-    const update = () => {
+    const stop = observeEditingViewport(
+      active => Boolean(active.closest('.st-composer, .st2-thread-form, .st2-position-form') && page.current?.contains(active)),
+      (height, keyboard) => {
       const current = page.current;
       if (!current) return;
-      // Preserve pinch zoom and browser panning rather than fighting the user's gesture.
-      if (viewport && Math.abs(viewport.scale - 1) >= .01) return;
-      const height = Math.floor(Math.min(window.innerHeight, viewport?.height ?? window.innerHeight));
-      if (height <= 0) return;
-      const active = document.activeElement;
-      const editing = (active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement) && Boolean(active.closest('.st-composer, .st2-thread-form, .st2-position-form')) && current.contains(active);
-      if (!editing || lastWidth !== window.innerWidth || !fullHeight) fullHeight = height;
-      lastWidth = window.innerWidth;
-      const keyboard = editing && Math.max(fullHeight, window.innerHeight) - height >= 120;
       const nextHeight = height + 'px';
       const layoutChanged = current.hasAttribute('data-st-keyboard') !== keyboard ||
         root.style.getPropertyValue('--st-visible-height') !== nextHeight;
@@ -124,25 +114,11 @@ function MobileV2Viewport() {
       const route = current.closest('[data-route-scroll]');
       if (route?.scrollTop) route.scrollTop = 0;
       if (document.scrollingElement?.scrollTop) window.scrollTo(0, 0);
-    };
-    const schedule = () => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(update);
-    };
-    update();
-    window.addEventListener('resize', schedule);
-    viewport?.addEventListener('resize', schedule);
-    viewport?.addEventListener('scroll', schedule);
-    window.addEventListener('focusin', schedule);
-    window.addEventListener('focusout', schedule);
+      },
+    );
     return () => {
-      cancelAnimationFrame(frame);
+      stop();
       root.style.removeProperty('--st-visible-height');
-      window.removeEventListener('resize', schedule);
-      viewport?.removeEventListener('resize', schedule);
-      viewport?.removeEventListener('scroll', schedule);
-      window.removeEventListener('focusin', schedule);
-      window.removeEventListener('focusout', schedule);
     };
   }, []);
   return <div ref={page} className="st-mobile-page st-mobile-v2"><SchachTreffDesktop hideRooms /></div>;
