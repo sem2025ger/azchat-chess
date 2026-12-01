@@ -205,8 +205,8 @@
   .st-mobile-v2 .st2-thread-head,.st-mobile-v2 .st2-thread-form{flex:none}
   .st-mobile-v2 .st2-thread-content{display:flex;flex:1 1 0;flex-direction:column;gap:10px;min-height:0;overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere;container-type:size}
   .st-mobile-v2 .schach-treff .st2-thread-form{padding-top:4px}
-  .st-mobile-v2 .st2-thread-form input{box-sizing:border-box;min-height:44px;padding:10px 8px;border:1px solid #ffffff22;border-radius:8px;background:#0E100F;color:var(--st2-cream,#F2EEE3);font-size:16px}
-  .st-mobile-v2 .st2-thread-form input:focus-visible{outline:2px solid currentColor;outline-offset:-2px}
+  .st-mobile-v2 .st2-thread-form textarea{box-sizing:border-box;flex:1 1 0;width:0;min-width:0;height:44px;min-height:44px;padding:10px 8px;border:1px solid #ffffff22;border-radius:8px;background:#0E100F;color:var(--st2-cream,#F2EEE3);font-size:16px;line-height:1.35;resize:none;overflow-y:auto}
+  .st-mobile-v2 .st2-thread-form textarea:focus-visible{outline:2px solid currentColor;outline-offset:-2px}
   .st-mobile-v2 .st2-thread-form .st-send{min-height:44px}
   .st-mobile-v2 .schach-treff .st2-position{position:relative;gap:2px;margin-top:4px;padding:4px 2px 4px calc(2px + var(--st-position-coordinate-gutter))}
   .st-mobile-v2 .schach-treff .st2-position .st2-card-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding-inline-end:50px}
@@ -223,13 +223,16 @@
     margin:2px auto 0;
     padding:0 0 0 var(--st-position-coordinate-gutter)
   }
+  .st-mobile-v2 .schach-treff .st2-position .st2-board{width:min(100%,var(--st-position-board-size))!important}
   @supports (height:1cqh){
-    .st-mobile-v2 .schach-treff .st2-thread .st2-position{
-      /* Keep the board and its coordinates visible even in a short thread viewport. */
-      width:min(calc(var(--st-position-board-size) + var(--st-position-coordinate-gutter)),max(214px,calc(100cqh - 8px)))
+    .st-mobile-v2 .schach-treff .st2-thread .st2-position .st2-board{
+      /* Reserve room for the author, move, coordinates and actions. On short
+         viewports keep a readable board, and let the surrounding thread scroll.
+         The card/buttons keep their full width even when the board shrinks. */
+      width:min(100%,var(--st-position-board-size),max(200px,calc(100cqh - 146px)),max(120px,calc(100cqh - 22px)))!important;
+      align-self:center
     }
   }
-  .st-mobile-v2 .schach-treff .st2-position .st2-board{width:min(100%,var(--st-position-board-size))!important}
   .st-mobile-v2 :is(.st2-position,.st2-position-preview) .st2-board{margin-bottom:var(--st-position-coordinate-gutter)}
   /* Coordinates sit in the gutter. Round the corner cells now that the grid no longer clips them. */
   .st-mobile-v2 :is(.st2-position,.st2-position-preview) .st2-board:not(.st2-board-empty){overflow:visible}
