@@ -123,6 +123,8 @@ export default function SchachTreffDesktop({ hideRooms = false }: { hideRooms?: 
   const seekInRooms = v2Enabled && desktop && !hideRooms && !isClub;
   const feedRef = useRef<HTMLDivElement>(null);
   const followFeed = useRef(true);
+  const [latestPositionMessage, setLatestPositionMessage] = useState<HTMLElement | null>(null);
+  const feedPositionLayout = useRef<{ message: Element; feedHeight: number; messageHeight: number } | null>(null);
   const mobileInput = useRef<HTMLTextAreaElement>(null);
   useLayoutEffect(() => {
     const input = mobileInput.current;
@@ -156,14 +158,24 @@ export default function SchachTreffDesktop({ hideRooms = false }: { hideRooms?: 
     const followLatest = () => {
       if (followFeed.current) feed.scrollTop = latestFeedScrollTop(feed, mobileV2);
     };
-    followLatest();
-    const message = mobileV2 ? feed.querySelector(latestFeedMessage) : null;
-    if (!message?.querySelector('.st2-position')) return;
-    const observer = new ResizeObserver(followLatest);
+    const message = latestPositionMessage;
+    if (!message) {
+      followLatest();
+      return;
+    }
+    const syncPosition = () => {
+      feedPositionLayout.current = { message, feedHeight: feed.clientHeight, messageHeight: message.getBoundingClientRect().height };
+      followLatest();
+    };
+    const observer = new ResizeObserver(syncPosition);
     observer.observe(feed);
-    observer.observe(message);
-    return () => observer.disconnect();
-  }, [clubId, member, newestMessage, loading, mobileV2]);
+    observer.observe(message, { box: 'border-box' });
+    syncPosition();
+    return () => {
+      feedPositionLayout.current = null;
+      observer.disconnect();
+    };
+  }, [clubId, member, newestMessage, latestPositionMessage, loading, mobileV2]);
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => { const previous = document.title; document.title = t.title; return () => { document.title = previous; }; }, [t.title]);
   useEffect(() => { if (panel || player) dialog.current?.showModal(); else dialog.current?.close(); }, [panel, player]);
@@ -378,11 +390,15 @@ export default function SchachTreffDesktop({ hideRooms = false }: { hideRooms?: 
         </button>)}
         <div className="st-messages" aria-live="polite" ref={feedRef} onScroll={event => {
           const feed = event.currentTarget;
+          const layout = feedPositionLayout.current;
+          // A resize can emit a scroll before the position observer settles the layout.
+          if (layout && (feed.clientHeight !== layout.feedHeight || layout.message.getBoundingClientRect().height !== layout.messageHeight)) return;
           followFeed.current = feed.scrollHeight - feed.clientHeight - feed.scrollTop <= 64
             || (mobileV2 && Math.abs(feed.scrollTop - latestFeedScrollTop(feed, true)) <= 2);
         }}>
           {!messages.length && !error && <p>{t.empty}</p>}
-          <MessageItems messages={timeline} profiles={profiles} me={user?.id} onPlayer={setPlayer} stamp={stamp} moderator={moderator} openModeration={setModerationAction} v2={v2} mobileV2={mobileV2} />
+          <MessageItems messages={timeline} profiles={profiles} me={user?.id} onPlayer={setPlayer} stamp={stamp} moderator={moderator}
+            openModeration={setModerationAction} v2={v2} mobileV2={mobileV2} positionRef={mobileV2 ? setLatestPositionMessage : undefined} />
         </div>
         {moderationEnabled && moderationNotice && (v2Enabled
           ? <Toast message={moderationNotice} tone="status" closeLabel={t.close} onClose={() => setModerationNotice('')} />
@@ -449,15 +465,17 @@ type V2Items = {
   fens: Map<string, string>; results: Map<string, ChatGameResult>; replyPosition: (message: ClubMessage, fen: string) => void;
   watch: (game: ChatGameResult) => void; kindLabel: (control: string) => string;
 };
-function MessageItems({ messages, profiles, me, onPlayer, stamp, moderator, openModeration, v2, mobileV2 = false }: {
+function MessageItems({ messages, profiles, me, onPlayer, stamp, moderator, openModeration, v2, mobileV2 = false, positionRef }: {
   messages: ClubMessage[]; profiles: Profile[]; me?: string;
   onPlayer: (profile: Profile) => void; stamp: (value: string) => string;
   moderator: boolean; openModeration: (action: ModerationAction) => void; v2?: V2Items; mobileV2?: boolean;
+  positionRef?: (message: HTMLElement | null) => void;
 }) {
   const challengeIds = useChallengeMessageIds();
   const t = useSchachTreffCopy();
   const copy = useV2Copy();
   const [activeTools, setActiveTools] = useState<string | null>(null);
+  const latest = messages.at(-1);
   const selected = mobileV2 ? messages.find(message => message.id === activeTools && !message.deleted_at) : undefined;
   const closeActions = () => setActiveTools(null);
   const isSocial = (message: ClubMessage) => Boolean(v2?.reactions && !challengeIds.has(message.id) && message.kind !== 'challenge' && !message.deleted_at && !message.hidden_at);
@@ -493,7 +511,7 @@ function MessageItems({ messages, profiles, me, onPlayer, stamp, moderator, open
         const summary = v2?.summary.get(message.id) ?? [];
         const messageActions = moderationEnabled && <MessageActions message={message} own={own} moderator={moderator}
           challenge={challengeIds.has(message.id)} open={openModeration} t={t} compact={mobileV2} />;
-        return <article key={message.id}
+        return <article key={message.id} ref={message === latest && !message.deleted_at && v2?.fens.has(message.id) ? positionRef : undefined}
           className={['st-message', own && 'st-message-own', !first && 'st-message-grouped'].filter(Boolean).join(' ')}
           title={exactTime} tabIndex={first ? undefined : 0} style={v2 ? nameStyle(message.author_id) : undefined}>
           {first && <span className="st-avatar" aria-hidden="true">{Array.from(author?.username ?? '?')[0]?.toLocaleUpperCase()}</span>}

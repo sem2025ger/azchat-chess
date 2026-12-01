@@ -328,6 +328,15 @@ export async function checkRoomLayout(moderation = false, polish = false){
    };
    const latestFeedMessage='.st-message-group:last-of-type > .st-message:last-child';
    await positionCardVisible('.st-messages',latestFeedMessage,{expectedWidth:320});
+   // A scroll event can arrive before ResizeObserver while the position card is growing.
+   await evaluate(`(()=>{
+     const feed=document.querySelector('.st-messages');
+     feed.querySelector(${JSON.stringify(latestFeedMessage)}).style.paddingTop='110px';
+     feed.dispatchEvent(new Event('scroll'));
+   })()`);
+   await positionCardVisible('.st-messages',latestFeedMessage,{shortViewport:true,requireActions:true});
+   await evaluate(`document.querySelector(${JSON.stringify(latestFeedMessage)}).style.removeProperty('padding-top')`);
+   await positionCardVisible('.st-messages',latestFeedMessage,{expectedWidth:320});
    await capture('feed-position-390x720');
    for (const language of ['de','en','az','tr','ua','ru']) {
      await evaluate(`window.setFixtureLanguage(${JSON.stringify(language)})`);
