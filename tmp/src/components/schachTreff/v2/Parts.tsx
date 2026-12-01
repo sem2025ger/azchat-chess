@@ -294,7 +294,7 @@ export function ThreadPanel({ clubId, root, people, onClose, onChanged, revision
       </li>)}</ol>
       {error && <p role="alert">{error}</p>}
     </div>
-    <form className="st2-thread-form" onSubmit={send}>
+    <form className="st2-thread-form" onSubmit={send} autoComplete={mobile ? 'off' : undefined}>
       {mobile ? <textarea aria-label={copy.replyPlaceholder} placeholder={copy.replyPlaceholder}
         name="thread-message" rows={1} autoComplete="off" autoCorrect="on" spellCheck inputMode="text" enterKeyHint="send"
         value={body} maxLength={1200} onChange={event => setBody(event.target.value)}
