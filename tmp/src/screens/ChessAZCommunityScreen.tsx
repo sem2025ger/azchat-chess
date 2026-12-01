@@ -117,10 +117,15 @@ function MobileV2Viewport() {
         if (keyboard && layoutChanged && active instanceof HTMLTextAreaElement) {
           const content = active.closest<HTMLElement>('.st2-position-content');
           if (content && current.contains(content)) {
-            const bounds = content.getBoundingClientRect();
-            const field = active.getBoundingClientRect();
-            if (field.bottom > bounds.bottom - 8) content.scrollTop += field.bottom - bounds.bottom + 8;
-            else if (field.top < bounds.top + 8) content.scrollTop += field.top - bounds.top - 8;
+            // In the compact keyboard layout the editors can also scroll
+            // inside their own column. Reveal the field from inside out.
+            for (const area of [active.closest<HTMLElement>('.st2-position-fields'), content]) {
+              if (!area || area.scrollHeight <= area.clientHeight) continue;
+              const bounds = area.getBoundingClientRect();
+              const field = active.getBoundingClientRect();
+              if (field.bottom > bounds.bottom - 4) area.scrollTop += field.bottom - bounds.bottom + 4;
+              else if (field.top < bounds.top + 4) area.scrollTop += field.top - bounds.top - 4;
+            }
           }
         }
         const route = current.closest('[data-route-scroll]');
