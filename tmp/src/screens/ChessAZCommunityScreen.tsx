@@ -97,23 +97,23 @@ function MobileV2Viewport() {
     const stop = observeEditingViewport(
       active => Boolean(active.closest('.st-composer, .st2-thread-form, .st2-position-form') && page.current?.contains(active)),
       (height, keyboard) => {
-      const current = page.current;
-      if (!current) return;
-      const nextHeight = height + 'px';
-      const layoutChanged = current.hasAttribute('data-st-keyboard') !== keyboard ||
-        root.style.getPropertyValue('--st-visible-height') !== nextHeight;
-      if (layoutChanged) {
-        const feed = current.querySelector<HTMLElement>('.st-messages');
-        // The old layout is still in place. Preserve readers' scroll position,
-        // but follow the newest message if they were already near the bottom.
-        const follow = feed && feed.scrollHeight - feed.clientHeight - feed.scrollTop <= 64;
-        current.toggleAttribute('data-st-keyboard', keyboard);
-        root.style.setProperty('--st-visible-height', nextHeight);
-        if (feed && follow) feed.scrollTop = feed.scrollHeight;
-      }
-      const route = current.closest('[data-route-scroll]');
-      if (route?.scrollTop) route.scrollTop = 0;
-      if (document.scrollingElement?.scrollTop) window.scrollTo(0, 0);
+        const current = page.current;
+        if (!current) return;
+        const nextHeight = height + 'px';
+        const layoutChanged = current.hasAttribute('data-st-keyboard') !== keyboard ||
+          root.style.getPropertyValue('--st-visible-height') !== nextHeight;
+        if (layoutChanged) {
+          const feed = current.querySelector<HTMLElement>('.st-messages');
+          // The old layout is still in place. Preserve readers' scroll position,
+          // but follow the newest message if they were already near the bottom.
+          const follow = feed && feed.scrollHeight - feed.clientHeight - feed.scrollTop <= 64;
+          current.toggleAttribute('data-st-keyboard', keyboard);
+          root.style.setProperty('--st-visible-height', nextHeight);
+          if (feed && follow) feed.scrollTop = feed.scrollHeight;
+        }
+        const route = current.closest('[data-route-scroll]');
+        if (route?.scrollTop) route.scrollTop = 0;
+        if (document.scrollingElement?.scrollTop) window.scrollTo(0, 0);
       },
     );
     return () => {
