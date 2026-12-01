@@ -37,7 +37,7 @@ function App() {
       <LanguageProvider>
         <AuthProvider>
           <SocketProvider>
-            <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+            <BrowserRouter>
                 {import.meta.env.VITE_TEAM_TOURNAMENTS_ONLINE_PLAY === 'true' && <TournamentOnlineBanner />}
                 <Routes>
                   <Route path="/" element={<Layout />}>
