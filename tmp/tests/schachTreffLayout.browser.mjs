@@ -461,7 +461,24 @@ export async function checkRoomLayout(moderation = false, polish = false){
          comment:inside(field,f)&&inside(field,v),focus:document.activeElement===field,
          fits:r(d).bottom<=innerHeight+1&&d.scrollWidth<=d.clientWidth+1,width:br.width};
      })()`);
-     assert.ok(compact.square&&compact.board&&compact.controls&&compact.comment&&compact.focus&&compact.fits&&compact.width<normalReply.board.width,JSON.stringify({height,compact}));
+     assert.ok(compact.square&&compact.comment&&compact.focus&&compact.fits&&compact.width<normalReply.board.width,JSON.stringify({height,compact}));
+     // Normal keyboard height must fit everything. At 300px, scrolling
+     // is acceptable, but no controls or board squares may become unreachable.
+     if(height===420){
+       assert.ok(compact.board&&compact.controls,JSON.stringify({height,compact}));
+       assert.ok(await evaluate(`(()=>{
+         const d=document.querySelector('dialog[open]'),b=d.querySelector('.st2-board-play').getBoundingClientRect(),f=d.querySelector('textarea[name=position-comment]').getBoundingClientRect(),v=d.querySelector('.st2-position-content').getBoundingClientRect();
+         return f.top>=b.bottom&&f.width>=v.width-4&&f.height>=60&&Math.abs((b.left+b.right-v.left-v.right)/2)<=2;
+       })()`),'centered board above a full-width comment');
+     }else{
+       assert.ok(await evaluate(`(()=>{
+         const d=document.querySelector('dialog[open]'),v=d.querySelector('.st2-position-content'),b=d.querySelector('.st2-board-play'),f=d.querySelector('textarea[name=position-comment]'),send=d.querySelector('button[type=submit]');
+         v.scrollTop=0;const vr=v.getBoundingClientRect(),br=b.getBoundingClientRect();
+         const boardReachable=br.top>=vr.top-1&&br.bottom<=vr.bottom+1&&[...d.querySelectorAll('.st2-line button')].every(e=>{const r=e.getBoundingClientRect();return r.height>=44&&r.top>=vr.top-1&&r.bottom<=vr.bottom+1});
+         v.scrollTop=v.scrollHeight;const fr=f.getBoundingClientRect(),sr=send.getBoundingClientRect();
+         return boardReachable&&fr.top>=vr.top-1&&fr.bottom<=vr.bottom+1&&sr.height>=44&&sr.bottom<=innerHeight+1;
+       })()`),'short viewport permits scrolling from complete board to complete comment');
+     }
      assert.deepEqual(await boardCoordinates(dialogBoard),blackCoordinates);
      await capture('position-reply-keyboard-390x'+height);
    }
@@ -484,7 +501,7 @@ export async function checkRoomLayout(moderation = false, polish = false){
    await click('dialog[open] button[type=submit]');
    await wait("window.fixturePositionWrite?.fen?.includes(' b ')&&document.querySelectorAll('.st2-thread-list .st2-board').length===2&&!document.querySelector('dialog[open]')");
    await settle();
-   const expectedThreadWidth=()=>evaluate("(()=>{const h=document.querySelector('.st2-thread-content').clientHeight;return document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')?Math.min(320,Math.max(96,h-146)):Math.min(320,Math.max(200,h-146),Math.max(120,h-22))})()");
+   const expectedThreadWidth=()=>evaluate("(()=>{const h=document.querySelector('.st2-thread-content').clientHeight;return document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')?Math.min(320,Math.max(96,h-90)):Math.min(320,Math.max(200,h-146),Math.max(120,h-22))})()");
    await positionCardVisible('.st2-thread-content',latestThreadReply,{expectedWidth:await expectedThreadWidth()});
    await capture('thread-position-reply-390x720');
    // Real-device report: the author was clipped just below the thread title
