@@ -56,6 +56,11 @@ export function fitPositionTailBoard(scroller: HTMLElement, message: HTMLElement
   const budget = Math.floor(scroller.clientHeight - chromeAndTail - 2);
   // Do not turn a long conversation into a tiny board. If even the readable
   // minimum cannot fit, keep the normal board and follow the newest reply.
-  const minimum = scroller.closest('[data-st-keyboard]') ? 128 : 200;
+  const keyboard = Boolean(scroller.closest('[data-st-keyboard]'));
+  // Preserve the existing 148px keyboard board floor for a single reply.
+  // Only a longer text tail may use the smaller measured 128px floor.
+  const singleReply = message.nextElementSibling === tail ||
+    (message.matches('.st2-thread-root') && tail.parentElement?.childElementCount === 1);
+  const minimum = keyboard ? (singleReply ? 148 : 128) : 200;
   if (budget >= minimum && budget < board.width) message.style.setProperty(property, `${budget}px`);
 }
