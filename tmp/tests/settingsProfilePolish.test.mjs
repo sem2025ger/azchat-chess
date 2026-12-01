@@ -244,7 +244,7 @@ test('Settings/Profile browser geometry and mobile Settings baseline pixel ident
      await cdp('Page.navigate',{url:'about:blank'});
      await cdp('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:width<768});
      await cdp('Page.navigate',{url});
-     await wait("document.documentElement.lang==='ru'&&typeof window.qaNavigate==='function'");
+     await wait("document.documentElement?.lang==='ru'&&typeof window.qaNavigate==='function'");
      await evaluate("window.qaNavigate('/profile')");
      // Tablet uses the legacy profile; desktop and mobile use PlayerPassport.
      await wait(width>=768&&width<1024?"!!document.querySelector('main .panel-glow-cycle')":"!!document.querySelector('.passport-rating')");
