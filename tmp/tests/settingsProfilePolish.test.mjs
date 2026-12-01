@@ -22,7 +22,7 @@ const page=[
  "import Profile from'/src/screens/ProfileScreen.tsx';",
  "localStorage.setItem('app-language','ru');",
  "function Shell(){window.qaNavigate=useNavigate();return <Routes><Route element={<Layout/>}><Route path='/settings' element={<Settings/>}/><Route path='/profile' element={<Profile/>}/></Route></Routes>}",
- "createRoot(document.getElementById('root')).render(<ThemeProvider><LanguageProvider><MemoryRouter initialEntries={['/settings']}><Shell/></MemoryRouter></LanguageProvider></ThemeProvider>);"
+ "createRoot(document.getElementById('root')).render(<ThemeProvider><LanguageProvider><MemoryRouter initialEntries={[new URLSearchParams(location.search).has('guest')?'/profile':'/settings']}><Shell/></MemoryRouter></LanguageProvider></ThemeProvider>);"
 ].join('\n');
 function fixturePlugin(){
  return {name:'settings-profile-qa',enforce:'pre',
@@ -34,12 +34,12 @@ function fixturePlugin(){
   },
   load(id){
    if(id==='/__polish_qa.tsx')return page;
-   if(id==='\0qa-auth')return "export function useAuth(){return{user:{id:'11111111-1111-4111-8111-111111111111',user_metadata:{username:'QA Player'}},profile:{username:'QA Player',ratingBlitz:1200,ratingRapid:1300,ratingBullet:1100,createdAt:'2025-01-01'},session:{access_token:'fixture-only'},isLoading:false,signOut:async()=>{}}}";
+   if(id==='\0qa-auth')return "export function useAuth(){if(new URLSearchParams(location.search).has('guest'))return{user:null,profile:null,session:null,isLoading:false,signOut:async()=>{}};return{user:{id:'11111111-1111-4111-8111-111111111111',user_metadata:{username:'QA Player'}},profile:{username:'QA Player',ratingBlitz:1200,ratingRapid:1300,ratingBullet:1100,createdAt:'2025-01-01'},session:{access_token:'fixture-only'},isLoading:false,signOut:async()=>{}}}";
    if(id==='\0qa-db')return "export const supabase={from(){const q={select(){return q},or(){return q},eq(){return q},order(){return q},limit(){return q},then(ok,err){return Promise.resolve({data:[],error:null}).then(ok,err)}};return q}}";
    if(id==='\0qa-preload')return 'export const prefetchRoute=()=>{};export const scheduleNavigationPreload=()=>()=>{};';
   },
   configureServer(server){server.middlewares.use(async(req,res,next)=>{
-   if(req.url!=='/polish-qa')return next();
+   if(req.url?.split('?')[0]!=='/polish-qa')return next();
    res.setHeader('content-type','text/html');
    res.end(await server.transformIndexHtml('/polish-qa','<html lang="ru"><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0"><div id="root"></div><script type="module" src="/__polish_qa.tsx"></script></body></html>'));
   });}
@@ -268,6 +268,23 @@ test('Settings/Profile browser geometry and mobile Settings baseline pixel ident
       assert.equal(state.value,lang);assert.equal(state.saved,lang);assert.equal(state.code,lang.toUpperCase());
       assert.ok(state.label&&state.label!=='settings.changeLanguage'&&state.fits&&state.reachable&&state.overflow<=1,JSON.stringify({width,lang,state}));
      }
+    }
+   });
+   if(phase==='after') await t.test('login and signup use credential-specific native fields',async()=>{
+    for(const width of [390,1440]){
+     await cdp('Page.navigate',{url:'about:blank'});
+     await cdp('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:width<768});
+     await cdp('Page.navigate',{url:url+'?guest=1'});
+     await wait("!!document.querySelector('#auth-email')&&!!document.querySelector('#auth-password')");
+     const fields=()=>evaluate(`['auth-email','auth-password'].map(id=>{
+       const e=document.getElementById(id);
+       return [e.tagName,e.type,e.autocomplete,e.name,e.labels.length,e.required];
+     })`);
+     assert.deepEqual(await fields(),[['INPUT','email','username','email',1,true],['INPUT','password','current-password','password',1,true]]);
+     await evaluate("document.querySelector('#auth-email').form.parentElement.querySelectorAll('button[type=button]')[1].click()");
+     await wait("!!document.querySelector('#auth-display-name')");
+     assert.deepEqual(await fields(),[['INPUT','email','email','email',1,true],['INPUT','password','new-password','password',1,true]]);
+     assert.equal(await evaluate("document.querySelector('#auth-display-name').autocomplete"),'nickname');
     }
    });
    await server.close();server=null;
