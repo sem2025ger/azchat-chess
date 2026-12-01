@@ -886,6 +886,20 @@ export async function checkRoomLayout(moderation = false, polish = false){
          const rects=items.map(e=>e.getBoundingClientRect());
          return items.length===4&&rects.every((r,i)=>r.width>=44&&r.height>=44&&r.right<=innerWidth+1&&Math.abs(r.top-rects[0].top)<=2&&(!i||r.left>=rects[i-1].right-1));
        })()`),'feed jump toolbar fits '+width+' '+lang);
+       const expectedJumpLabel={de:'Zum Brett',en:'To board',az:'Mövqeyə',tr:'Konuma dön',ua:'До позиції',ru:'К позиции'}[lang];
+       assert.ok(await evaluate(`(()=>{
+         const jump=document.querySelector('.st-mobile-feed-position-jump'),label=jump.querySelector('.st-mobile-feed-jump-label');
+         const title=document.querySelector('.st-mobile-room-trigger strong');
+         const within=(element,container)=>{
+           const range=document.createRange();range.selectNodeContents(element);
+           const bounds=container.getBoundingClientRect();
+           return [...range.getClientRects()].every(r=>r.left>=bounds.left-1&&r.right<=bounds.right+1&&r.top>=bounds.top-1&&r.bottom<=bounds.bottom+1);
+         };
+         return label.textContent===${JSON.stringify(expectedJumpLabel)}&&jump.getAttribute('aria-label')===label.textContent
+           &&!!jump.querySelector('.st2-mini-board')&&!!jump.querySelector('.st-mobile-feed-jump-icons svg:not(.st2-mini-board)')
+           &&getComputedStyle(title).textOverflow!=='ellipsis'&&within(title,title.closest('button'))
+           &&within(label,jump)&&label.getBoundingClientRect().height>0;
+       })()`),'localized board return and full room title fit '+width+' '+lang);
      }
    }
    await evaluate("(()=>{const input=document.querySelector('.st-composer textarea');input.focus();Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(input,'Unsent QA draft');input.dispatchEvent(new Event('input',{bubbles:true}));})()");
