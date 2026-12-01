@@ -386,6 +386,10 @@ export async function checkRoomLayout(moderation = false, polish = false){
    await click(flipInFeed);
    assert.deepEqual(await boardCoordinates(feedBoard),blackCoordinates);
    assert.equal(await evaluate(`document.querySelector(${JSON.stringify(feedBoard)}).getAttribute('aria-label')`),'Позиция: Ход чёрных');
+   await click('.st-chat .st2-position .st2-secondary');
+   await wait("document.querySelector('dialog[open] .st2-board-play')");
+   assert.deepEqual(await boardCoordinates(dialogBoard),blackCoordinates,'feed reply inherits the flipped card');
+   await closeSheet();
    await click(flipInFeed);
    assert.deepEqual(await boardCoordinates(feedBoard),whiteCoordinates);
    await click('.st-chat .st2-replies');
@@ -468,13 +472,12 @@ export async function checkRoomLayout(moderation = false, polish = false){
      assert.equal(await evaluate(`document.querySelector('${send}').disabled`),!sendsAfterReset);
      await move();
    };
-   assert.deepEqual(await boardCoordinates(dialogBoard),blackCoordinates);
+   assert.deepEqual(await boardCoordinates(dialogBoard),whiteCoordinates,'root reply inherits white at the bottom, even with black to move');
    const replyBeforeFlip=await positionGeometry();
    await click(flipInDialog);
-   assert.deepEqual(await boardCoordinates(dialogBoard),whiteCoordinates);
+   assert.deepEqual(await boardCoordinates(dialogBoard),blackCoordinates);
    assert.deepEqual(await positionGeometry(),replyBeforeFlip);
    assert.equal(await evaluate("document.querySelector('dialog[open] button[type=submit]').disabled"),true);
-   await click(flipInDialog);
    await stableFirstMove('e7','e5',false);
    assert.deepEqual(await boardCoordinates(dialogBoard),blackCoordinates);
    // Regression from the owner's Android screenshots: the position editor
@@ -532,8 +535,9 @@ export async function checkRoomLayout(moderation = false, polish = false){
    await positionCardVisible('.st2-thread-content',latestThreadReply,{shortViewport:true});
    await capture('thread-position-reply');
    await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:720,deviceScaleFactor:1,mobile:true});
+   await click('.st2-thread-list .st2-position .st2-flip-board');
    await click('.st2-thread-list .st2-card-actions .st2-secondary');
-   assert.deepEqual(await boardCoordinates(dialogBoard),whiteCoordinates);
+   assert.deepEqual(await boardCoordinates(dialogBoard),blackCoordinates,'nested reply inherits the flipped card with white to move');
    await stableFirstMove('g1','f3',false);
    await click('dialog[open] button[type=submit]');
    await wait("window.fixturePositionWrite?.fen?.includes(' b ')&&document.querySelectorAll('.st2-thread-list .st2-board').length===2&&!document.querySelector('dialog[open]')");
@@ -661,6 +665,10 @@ export async function checkRoomLayout(moderation = false, polish = false){
    await wait("window.fixturePositionWrite?.fen?.startsWith('rnbqkbnr/pppppppp/8/8/8/')&&!window.fixturePositionWrite?.parent_id&&!document.querySelector('dialog[open]')");
    await wait("document.querySelector('.st-message-group:last-of-type .st2-position')");
    await positionCardVisible('.st-messages',latestFeedMessage,{expectedWidth:320});
+   const sentFen=await evaluate('window.fixturePositionWrite.fen');
+   await click(latestFeedMessage+' .st2-card-actions .st2-bronze-outline');
+   await wait("location.pathname==='/game'");
+   assert.equal(await evaluate("JSON.parse(localStorage.getItem('chess_analysis_session_v1')).initialFen"),sentFen);
    // Exercise the existing handlers, not just the presence of the sheet controls.
    await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
    const selectMessage=async own=>{await evaluate(`[...document.querySelectorAll('${own?".st-message-own":".st-message:not(.st-message-own)"} .st-mobile-reaction-trigger')].at(-1).click()`);await wait("document.querySelector('.st-mobile-message-sheet[open]')");};

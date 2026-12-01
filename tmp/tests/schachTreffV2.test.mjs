@@ -254,8 +254,8 @@ test('position replies are stored as thread replies of the original message and 
   const source = readFileSync(new URL('../src/screens/SchachTreffDesktop.tsx', import.meta.url), 'utf8');
   assert.match(source, /insert\(\{ club_id: clubId, author_id: user\.id, body, fen, \.\.\.\(root \? \{ parent_id: root\.id \} : \{\}\) \}\)/);
   assert.match(source, /if \(sent && root\) \{ setThread\(root\); setThreadRevision\(value => value \+ 1\); setThreadScroll\(true\); \}/);
-  assert.match(source, /onReply=\{fen => v2\.replyPosition\(message, fen\)\}/);
-  assert.match(source, /onReply=\{\(\) => setComposer\(\{ fen, root: thread \}\)\}/, 'replies inside a thread keep the thread root as parent');
+  assert.match(source, /onReply=\{\(fen, flipped\) => v2\.replyPosition\(message, fen, flipped\)\}/);
+  assert.match(source, /onReply=\{\(fen, flipped\) => setComposer\(\{ fen, root: thread, flipped \}\)\}/, 'replies inside a thread keep the thread root as parent');
   assert.equal((source.match(/<PositionDialog /g) ?? []).length, 1, 'a single composer');
   const parts = readFileSync(new URL('../src/components/schachTreff/v2/Parts.tsx', import.meta.url), 'utf8');
   assert.match(parts, /if \(renderPosition && result\.error && isMissingSchema\(result\.error\.code\)\) result = await select\(columns\);/);

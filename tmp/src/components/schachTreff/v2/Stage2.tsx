@@ -67,7 +67,7 @@ export function useOpenAnalysis() {
   }, [navigate]);
 }
 
-export function PositionMessage({ fen, onReply, size }: { fen: string; onReply: (fen: string) => void; size?: number }) {
+export function PositionMessage({ fen, onReply, size }: { fen: string; onReply: (fen: string, flipped: boolean) => void; size?: number }) {
   const copy = useV2Copy2();
   const open = useOpenAnalysis();
   const [flipped, setFlipped] = useState(false);
@@ -79,7 +79,7 @@ export function PositionMessage({ fen, onReply, size }: { fen: string; onReply: 
       <FlipPositionBoard flipped={flipped} onClick={() => setFlipped(value => !value)} />
     </div>
     <div className="st2-card-actions">
-      <button type="button" className="st2-secondary" onClick={() => onReply(fen)}>{copy.replyWithPosition}</button>
+      <button type="button" className="st2-secondary" onClick={() => onReply(fen, flipped)}>{copy.replyWithPosition}</button>
       <button type="button" className="st2-bronze-outline" onClick={() => open({ fen })}>{copy.openInAnalysis}</button>
     </div>
   </div>;
@@ -89,14 +89,15 @@ export function PositionMessage({ fen, onReply, size }: { fen: string; onReply: 
  * The one position composer: a new position (reply=false) or a reply to a shared position (reply=true).
  * A reply starts from the referenced position; the player continues it with legal moves and/or a comment.
  */
-export function PositionDialog({ initialFen, reply = false, mobile = false, onSend, onClose }: {
-  initialFen: string; reply?: boolean; mobile?: boolean; onSend: (fen: string, body: string) => Promise<boolean>; onClose: () => void;
+export function PositionDialog({ initialFen, initialFlipped, reply = false, mobile = false, onSend, onClose }: {
+  initialFen: string; initialFlipped?: boolean; reply?: boolean; mobile?: boolean;
+  onSend: (fen: string, body: string) => Promise<boolean>; onClose: () => void;
 }) {
   const copy = useV2Copy2();
   const t = useSchachTreffCopy();
   const dialog = useRef<HTMLDialogElement>(null);
   const [base, setBase] = useState(initialFen);
-  const [flipped, setFlipped] = useState(() => reply && !sideToMoveIsWhite(initialFen));
+  const [flipped, setFlipped] = useState(() => initialFlipped ?? (reply && !sideToMoveIsWhite(initialFen)));
   const [line, setLine] = useState<{ fen: string; san: string }[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
   const [caption, setCaption] = useState('');

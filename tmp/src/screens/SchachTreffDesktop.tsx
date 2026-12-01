@@ -78,7 +78,7 @@ export default function SchachTreffDesktop({ hideRooms = false }: { hideRooms?: 
   const [v2Data, setV2Data] = useState<V2Extras | null>(null);
   const [thread, setThread] = useState<ClubMessage | null>(null);
   // One position composer: a new position (root null) or a reply that continues the position of a thread root.
-  const [composer, setComposer] = useState<{ fen: string; root: ClubMessage | null } | null>(null);
+  const [composer, setComposer] = useState<{ fen: string; root: ClubMessage | null; flipped?: boolean } | null>(null);
   const [threadRevision, setThreadRevision] = useState(0);
   const [threadScroll, setThreadScroll] = useState(false);
   const threadScrolled = useCallback(() => setThreadScroll(false), []);
@@ -314,7 +314,7 @@ export default function SchachTreffDesktop({ hideRooms = false }: { hideRooms?: 
     summary: summarizeReactions(v2Data.reactions, user?.id), replies: v2Data.replyCounts, reactions: v2Data.reactionsAvailable,
     toggle: (id: string, reaction: Reaction, mine: boolean) => void toggleReaction(id, reaction, mine), openThread: setThread,
     fens: v2Data.fens, results: new Map(v2Data.results.map(result => [resultMessageId(result), result])),
-    replyPosition: (message: ClubMessage, fen: string) => setComposer({ fen, root: message }), watch: setViewing,
+    replyPosition: (message: ClubMessage, fen: string, flipped: boolean) => setComposer({ fen, root: message, flipped }), watch: setViewing,
     kindLabel: (control: string) => {
       const kind = SEEK_CONTROLS.find(item => item.value === control)?.kind;
       return kind === 'bullet' ? copy2.bullet : kind === 'rapid' ? copy1.rapid : copy1.blitz;
@@ -425,7 +425,7 @@ export default function SchachTreffDesktop({ hideRooms = false }: { hideRooms?: 
       {v2Enabled && (thread && v2?.reactions
         ? <ThreadPanel key={thread.id} clubId={clubId} root={thread} people={profiles} onClose={() => setThread(null)} onChanged={() => void refresh()}
             mobile={mobileV2} revision={threadRevision} rootFen={v2.fens.get(thread.id)} scrollToEnd={threadScroll} onScrolled={threadScrolled}
-            renderPosition={fen => <PositionMessage fen={fen} size={200} onReply={() => setComposer({ fen, root: thread })} />} />
+            renderPosition={fen => <PositionMessage fen={fen} size={200} onReply={(fen, flipped) => setComposer({ fen, root: thread, flipped })} />} />
         : mobileV2 ? null : hideRooms ? <details className="st-mobile-members" key={clubId}>
             <summary>{copy1.members}</summary>
             <MembersPanel members={members} messages={messages} me={user?.id} onlineIds={onlineIds} onPlayer={setPlayer}
@@ -433,7 +433,8 @@ export default function SchachTreffDesktop({ hideRooms = false }: { hideRooms?: 
           </details>
         : <MembersPanel members={members} messages={messages} me={user?.id} onlineIds={onlineIds} onPlayer={setPlayer}
             onMessage={direct.available ? person => void dmOpen.open(person.id) : undefined} />)}
-      {v2Enabled && composer && <PositionDialog mobile={mobileV2} initialFen={composer.fen} reply={Boolean(composer.root)} onSend={sendPosition} onClose={() => setComposer(null)} />}
+      {v2Enabled && composer && <PositionDialog mobile={mobileV2} initialFen={composer.fen}
+        initialFlipped={mobileV2 ? composer.flipped : undefined} reply={Boolean(composer.root)} onSend={sendPosition} onClose={() => setComposer(null)} />}
       {v2Enabled && viewing && <GameViewer game={viewing} onClose={() => setViewing(null)} />}
     </div>}
     <dialog ref={dialog} className={v2Enabled && player ? 'st2-player-dialog' : mobileV2 ? 'st-mobile-sheet' : undefined} aria-labelledby={player ? 'st-player-name' : undefined} onCancel={() => { setPanel(null); setPlayer(null); }} onClose={event => { if (!event.currentTarget.open) { setPanel(null); setPlayer(null); } }}>
@@ -462,7 +463,7 @@ function MobileSheet({ title, closeLabel, onClose, children, messageActions = fa
 type V2Items = {
   summary: Map<string, ReactionSummary[]>; replies: Map<string, number>; reactions: boolean;
   toggle: (id: string, reaction: Reaction, mine: boolean) => void; openThread: (message: ClubMessage) => void;
-  fens: Map<string, string>; results: Map<string, ChatGameResult>; replyPosition: (message: ClubMessage, fen: string) => void;
+  fens: Map<string, string>; results: Map<string, ChatGameResult>; replyPosition: (message: ClubMessage, fen: string, flipped: boolean) => void;
   watch: (game: ChatGameResult) => void; kindLabel: (control: string) => string;
 };
 function MessageItems({ messages, profiles, me, onPlayer, stamp, moderator, openModeration, v2, mobileV2 = false, positionRef }: {
@@ -532,7 +533,7 @@ function MessageItems({ messages, profiles, me, onPlayer, stamp, moderator, open
               {!first && <time className="st-mobile-grouped-time" dateTime={message.created_at}>{stamp(message.created_at)}</time>}
             </div> : moderationEnabled && message.deleted_at ? <p className="st-moderation-status">{t.deleted}</p> : <ChallengeMessage messageId={message.id} body={message.body ?? ''} />}
             {moderationEnabled && message.hidden_at && <p className="st-moderation-status">{t.hiddenMessage}</p>}
-            {v2 && !message.deleted_at && v2.fens.get(message.id) && <PositionMessage fen={v2.fens.get(message.id)!} onReply={fen => v2.replyPosition(message, fen)} />}
+            {v2 && !message.deleted_at && v2.fens.get(message.id) && <PositionMessage fen={v2.fens.get(message.id)!} onReply={(fen, flipped) => v2.replyPosition(message, fen, flipped)} />}
             {v2 && social && <>
               <ReactionBar summary={summary} replies={v2.replies.get(message.id) ?? 0}
                 onToggle={(reaction, mine) => v2.toggle(message.id, reaction, mine)} onThread={() => v2.openThread(message)} />
