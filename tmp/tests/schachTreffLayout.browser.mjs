@@ -639,29 +639,51 @@ export async function checkRoomLayout(moderation = false, polish = false){
    await wait("document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')");
    await settle();
    assert.ok(await evaluate("document.querySelector('.st2-thread-content').scrollTop<=2"),'thread history is not forced to the end');
+   // A fixed keyboard viewport keeps the same board width during typing and sending.
+   const keyboardWidthBefore=await evaluate(`document.querySelector('${latestThreadReply} .st2-board').getBoundingClientRect().width`);
+   for(const draft of ['N','QA thread reply '.repeat(12),'QA thread reply']){
+     await evaluate(`(()=>{const input=document.querySelector('${replyInput}');
+       Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(input,${JSON.stringify(draft)});
+       input.dispatchEvent(new Event('input',{bubbles:true}));})()`);
+     await settle();
+     assert.equal(await evaluate(`document.querySelector('${latestThreadReply} .st2-board').getBoundingClientRect().width`),keyboardWidthBefore,'typing does not resize the board');
+   }
    await evaluate("document.querySelector('.st2-thread-form textarea').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,isComposing:true}))");
    assert.equal(await evaluate("document.querySelector('.st2-thread-form textarea').value"),'QA thread reply','IME Enter must not send');
    await evaluate("document.querySelector('.st2-thread-form textarea').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}))");
    await wait("window.fixturePositionWrite?.body==='QA thread reply'&&window.fixturePositionWrite?.parent_id==='message-27'&&document.querySelector('.st2-thread-list > li:last-child > p')?.textContent==='QA thread reply'");
    assert.equal(await evaluate("document.querySelector('.st2-thread-form textarea').value"),'');
-   await positionCardVisible('.st2-thread-content','.st2-thread-list > li:nth-last-child(2)',
-     {shortViewport:true,requireActions:true,minWidth:148});
-   assert.ok(await evaluate(`(()=>{
-     const scroller=document.querySelector('.st2-thread-content');
-     const reply=scroller.querySelector('.st2-thread-list > li:last-child').getBoundingClientRect();
-     const view=scroller.getBoundingClientRect();
-     return document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')&&
-       document.activeElement===document.querySelector('.st2-thread-form textarea')&&reply.top>=view.top-1&&reply.bottom<=view.bottom+1;
-   })()`),'the new text reply and the previous position share the keyboard viewport');
+   await settle();
+   const singleTail=await evaluate(`(()=>{
+     const view=document.querySelector('.st2-thread-content'),v=view.getBoundingClientRect();
+     const card=view.querySelector('[data-st-position-before-text] .st2-position');
+     const board=card.querySelector('.st2-board'),b=board.getBoundingClientRect();
+     const last=view.querySelector('.st2-thread-list > li:last-child').getBoundingClientRect();
+     const inView=r=>r.top>=v.top-1&&r.bottom<=v.bottom+1;
+     const visible=inView(b)&&[...board.querySelectorAll('.st2-file,.st2-rank')].every(e=>inView(e.getBoundingClientRect()));
+     return {width:b.width,visible,canFit:last.bottom-card.getBoundingClientRect().top<=view.clientHeight,
+       latestVisible:inView(last),keyboard:document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard'),
+       focused:document.activeElement===document.querySelector('.st2-thread-form textarea')};
+   })()`);
+   assert.equal(singleTail.width,keyboardWidthBefore,'sending the first text reply does not resize the board');
+   assert.ok(singleTail.latestVisible&&singleTail.keyboard&&singleTail.focused,JSON.stringify(singleTail));
+   if(singleTail.canFit){
+     await positionCardVisible('.st2-thread-content','.st2-thread-list > li:nth-last-child(2)',
+       {shortViewport:true,requireActions:true,minWidth:160});
+   }else if(!singleTail.visible){
+     await wait("!!document.querySelector('.st2-position-jump')");
+   }
    await capture('thread-text-sent-keyboard-390x420');
-    // Android: a second short reply must use the real tail height, not a
-    // fixed single-message allowance. Closing the keyboard must refit too.
+    // A second reply may scroll the board away, but not resize it while
+    // the keyboard viewport is unchanged. Closing the keyboard may refit.
     await evaluate(`(()=>{const input=document.querySelector('${replyInput}');
       Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(input,'second QA reply');
       input.dispatchEvent(new Event('input',{bubbles:true}));})()`);
     await evaluate("document.querySelector('.st2-thread-form textarea').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}))");
     await wait("window.fixturePositionWrite?.body==='second QA reply'&&window.fixturePositionWrite?.parent_id==='message-27'&&document.querySelector('.st2-thread-list > li:last-child > p')?.textContent==='second QA reply'");
     const positionBeforeReplies='.st2-thread-list > li:nth-last-child(3)';
+    await settle();
+    assert.equal(await evaluate(`document.querySelector('${positionBeforeReplies} .st2-board').getBoundingClientRect().width`),keyboardWidthBefore,'sending the second text reply does not resize the board');
     const tailGeometry=()=>evaluate(`(()=>{
       const view=document.querySelector('.st2-thread-content');
       const message=view.querySelector('${positionBeforeReplies}'),position=message.querySelector('.st2-position');
@@ -672,7 +694,7 @@ export async function checkRoomLayout(moderation = false, polish = false){
       return {keyboard,width:board.width,square:Math.abs(board.width-board.height)<=1,
         boardVisible:board.top>=v.top-1&&board.bottom<=v.bottom+1,
         latestVisible:last.top>=v.top-1&&last.bottom<=v.bottom+1,
-        budget,minimum:keyboard?128:200};
+        budget,minimum:keyboard?160:200};
     })()`);
     for(const height of [420,480,844]){
       await cdp('Emulation.setDeviceMetricsOverride',{width:390,height,screenWidth:390,screenHeight:844,deviceScaleFactor:1,mobile:true});
@@ -680,9 +702,11 @@ export async function checkRoomLayout(moderation = false, polish = false){
       await settle();
       const tail=await tailGeometry();
       assert.ok(tail.square&&tail.latestVisible&&tail.width>=tail.minimum,JSON.stringify({height,tail}));
-      if(height!==420||tail.budget>=tail.minimum+2){
+      if(!tail.keyboard||tail.budget>=tail.width){
         assert.ok(tail.boardVisible,JSON.stringify({height,tail}));
         await positionCardVisible('.st2-thread-content',positionBeforeReplies,{shortViewport:true,requireActions:true,minWidth:tail.minimum});
+      }else if(!tail.boardVisible){
+        await wait("!!document.querySelector('.st2-position-jump')");
       }
       await capture('thread-two-text-replies-390x'+height);
     }

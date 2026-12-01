@@ -50,18 +50,16 @@ export function fitPositionTailBoard(scroller: HTMLElement, message: HTMLElement
   // Measure the normal responsive board first so the limit can grow again
   // after closing the keyboard or changing the viewport.
   message.style.removeProperty(property);
+  // Keep the viewport-based CSS width stable while the keyboard is open.
+  // Text replies may scroll the board away; the position jump brings it back.
+  if (scroller.closest('[data-st-keyboard]')) return;
   const board = position.querySelector('.st2-board')?.getBoundingClientRect();
   if (!board?.width) return;
   const chromeAndTail = tail.getBoundingClientRect().bottom - position.getBoundingClientRect().top - board.height;
   const budget = Math.floor(scroller.clientHeight - chromeAndTail - 2);
   // Do not turn a long conversation into a tiny board. If even the readable
   // minimum cannot fit, keep the normal board and follow the newest reply.
-  const keyboard = Boolean(scroller.closest('[data-st-keyboard]'));
-  // Preserve the existing 148px keyboard board floor for a single reply.
-  // Only a longer text tail may use the smaller measured 128px floor.
-  const singleReply = message.nextElementSibling === tail ||
-    (message.matches('.st2-thread-root') && tail.parentElement?.childElementCount === 1);
-  const minimum = keyboard ? (singleReply ? 148 : 128) : 200;
+  const minimum = 200;
   if (budget >= minimum && budget < board.width) message.style.setProperty(property, `${budget}px`);
 }
 

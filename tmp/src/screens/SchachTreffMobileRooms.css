@@ -344,10 +344,7 @@
       max-width:var(--st-thread-tail-board-limit,100%)!important;
       align-self:center
     }
-    /* Leave room for the fresh text reply while the keyboard stays open. */
-    .st-mobile-v2[data-st-keyboard] .schach-treff .st2-thread [data-st-position-before-text] .st2-position .st2-board{
-      width:min(100%,var(--st-position-board-size),max(148px,calc(100cqh - 158px)))!important
-    }
+    /* Text replies keep the keyboard board width defined above. */
   }
 
   /* Keyboard-only vertical workspace: centered square board above the
