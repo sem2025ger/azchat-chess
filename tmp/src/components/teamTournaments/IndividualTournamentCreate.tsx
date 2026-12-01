@@ -6,10 +6,14 @@ import { individualTournamentInput, listIndividualTournaments, saveIndividualTou
   createIndividualEventsApi, liveIndividualEvents, type IndividualTournament, type EventSummary } from '../../services/individualTournaments';
 import type { IndividualOrganizerDraft } from '../../services/teamTournaments';
 import { AiOrganizerPanel } from './AiOrganizerPanel';
+import { observeEditingViewport } from '../../utils/observeEditingViewport';
 import { tournamentCopy } from './copy';
 import { IndividualEventList, IndividualEventView, individualEventError } from './IndividualTournamentEvents';
 
-const emptyDraft: IndividualOrganizerDraft = { name: '', start_time: '', max_players: null };
+type ManualDraft = Omit<IndividualOrganizerDraft, 'max_players'> & { max_players: string };
+const emptyDraft: ManualDraft = { name: '', start_time: '', max_players: '' };
+const validMobilePlayerCount = (value: string) => /^\d+$/.test(value) && Number.isInteger(Number(value)) &&
+  Number(value) >= 2 && Number(value) <= 128;
 const signIn = '/profile?returnTo=%2Fspieltag';
 
 export default function IndividualTournamentCreate() {
@@ -31,6 +35,11 @@ function IndividualWorkspace({ organizerId, token }: { organizerId?: string; tok
   const [published, setPublished] = useState<string | null>(null);
   const [mode, setMode] = useState<'manual' | 'ai'>('manual');
   const [draft, setDraft] = useState(emptyDraft);
+  const [mobile, setMobile] = useState(() => typeof window !== 'undefined' &&
+    window.matchMedia('(max-width: 767px)').matches);
+  const manualForm = useRef<HTMLFormElement>(null);
+  const countField = useRef<HTMLTextAreaElement>(null);
+  const selected = params.get('individual');
   const [records, setRecords] = useState<IndividualTournament[]>([]);
   const [publishedEvents, setPublishedEvents] = useState<EventSummary[]>([]);
   const [loadError, setLoadError] = useState(false);
@@ -46,6 +55,43 @@ function IndividualWorkspace({ organizerId, token }: { organizerId?: string; tok
     dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Berlin',
   });
 
+  useEffect(() => {
+    const query = window.matchMedia('(max-width: 767px)');
+    const update = () => setMobile(query.matches);
+    update();
+    query.addEventListener('change', update);
+    return () => query.removeEventListener('change', update);
+  }, []);
+  useEffect(() => {
+    const field = countField.current;
+    if (field) field.setCustomValidity(!draft.max_players || validMobilePlayerCount(draft.max_players) ? '' : tr('invalid'));
+  }, [draft.max_players, mobile, language, selected, tr]);
+  useEffect(() => {
+    const form = manualForm.current;
+    if (!mobile || !form || mode !== 'manual' || (liveIndividualEvents && selected)) return;
+    const root = document.documentElement;
+    const reset = () => {
+      form.removeAttribute('data-manual-keyboard');
+      root.style.removeProperty('--manual-visible-height');
+    };
+    const stop = observeEditingViewport(
+      active => active instanceof HTMLTextAreaElement && form.contains(active),
+      (height, keyboard) => {
+        if (!keyboard) { reset(); return; }
+        form.setAttribute('data-manual-keyboard', '');
+        root.style.setProperty('--manual-visible-height', height + 'px');
+        const route = form.closest<HTMLElement>('[data-route-scroll]');
+        const active = document.activeElement;
+        if (route && active instanceof HTMLTextAreaElement) {
+          const bounds = route.getBoundingClientRect();
+          const rect = active.getBoundingClientRect();
+          if (rect.bottom > bounds.bottom - 8) route.scrollTop += rect.bottom - bounds.bottom + 8;
+          else if (rect.top < bounds.top) route.scrollTop += rect.top - bounds.top;
+        }
+      },
+    );
+    return () => { stop(); reset(); };
+  }, [mobile, mode, selected]);
   useEffect(() => () => request.current?.abort(), []);
   useEffect(() => {
     if (!organizerId) return;
@@ -99,7 +145,9 @@ function IndividualWorkspace({ organizerId, token }: { organizerId?: string; tok
   function saveManual(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const submitter = (event.nativeEvent as SubmitEvent).submitter;
-    void save(draft, 'manual', liveIndividualEvents && submitter?.getAttribute('value') === 'publish');
+    const maxPlayers = draft.max_players && (!mobile || validMobilePlayerCount(draft.max_players))
+      ? Number(draft.max_players) : null;
+    void save({ ...draft, max_players: maxPlayers }, 'manual', liveIndividualEvents && submitter?.getAttribute('value') === 'publish');
   }
 
   async function publishSaved(id: string) {
@@ -123,7 +171,6 @@ function IndividualWorkspace({ organizerId, token }: { organizerId?: string; tok
   }
 
   const publishedById = new Map(publishedEvents.map(event => [event.id,event]));
-  const selected = params.get('individual');
   if (liveIndividualEvents && selected) return <>
     {published === selected && <p role="status">{tr('individualPublished')}</p>}
     <IndividualEventView key={selected} id={selected} token={token} format={dateFormat} tr={tr} />
@@ -142,18 +189,36 @@ function IndividualWorkspace({ organizerId, token }: { organizerId?: string; tok
             <h3>{manualLabel}</h3>
             <p className="individual-create-private-note">{token ? tr('individualPrivate') : <Link to={signIn}>{tr('createHubSignIn')}</Link>}</p>
           </header>
-          <form className="team-create-manual-form" onSubmit={saveManual}>
+          <form ref={manualForm} className="team-create-manual-form" onSubmit={saveManual}>
             <label>{tr('name')}
-              <input name="name" required maxLength={120} value={draft.name ?? ''} disabled={busy || !token}
-                onChange={event => setDraft({ ...draft, name: event.target.value })} />
+              {mobile ? <textarea name="name" rows={1} required maxLength={120} value={draft.name ?? ''} disabled={busy || !token}
+                autoComplete="off" autoCorrect="on" spellCheck inputMode="text" enterKeyHint="next"
+                onChange={event => setDraft({ ...draft, name: event.target.value })}
+                onKeyDown={event => {
+                  if (event.key !== 'Enter' || event.nativeEvent.isComposing || event.keyCode === 229) return;
+                  event.preventDefault();
+                  event.currentTarget.form?.querySelector<HTMLInputElement>('[name="start_time"]')?.focus();
+                }} /> : <input name="name" required maxLength={120} value={draft.name ?? ''} disabled={busy || !token}
+                onChange={event => setDraft({ ...draft, name: event.target.value })} />}
             </label>
             <label>{tr('m3Start')}
               <input name="start_time" type="datetime-local" required value={draft.start_time ?? ''} disabled={busy || !token}
                 onChange={event => setDraft({ ...draft, start_time: event.target.value })} />
             </label>
             <label>{tr('individualMaxPlayers')}
-              <input name="max_players" type="number" min="2" max="128" required value={draft.max_players ?? ''} disabled={busy || !token}
-                onChange={event => setDraft({ ...draft, max_players: event.target.value ? event.target.valueAsNumber : null })} />
+              {mobile ? <textarea ref={countField} name="max_players" rows={1} required value={draft.max_players} disabled={busy || !token}
+                autoComplete="off" inputMode="numeric" enterKeyHint="done" spellCheck={false}
+                onChange={event => {
+                  const value = event.target.value;
+                  event.target.setCustomValidity(!value || validMobilePlayerCount(value) ? '' : tr('invalid'));
+                  setDraft({ ...draft, max_players: value });
+                }}
+                onKeyDown={event => {
+                  if (event.key !== 'Enter' || event.nativeEvent.isComposing || event.keyCode === 229) return;
+                  event.preventDefault();
+                  event.currentTarget.blur();
+                }} /> : <input name="max_players" type="number" min="2" max="128" required value={draft.max_players} disabled={busy || !token}
+                onChange={event => setDraft({ ...draft, max_players: event.target.value })} />}
             </label>
             <button type="submit" disabled={busy || !token} className="team-create-primary">{tr('individualSave')}</button>
             {liveIndividualEvents && <>
@@ -165,7 +230,7 @@ function IndividualWorkspace({ organizerId, token }: { organizerId?: string; tok
       </section>
       <section className="team-create-block team-create-ai">
         {token ? <AiOrganizerPanel key={aiSession} tr={tr} token={token} kind="individual" creating={busy} onApply={value => {
-          setDraft({ name: value.name, start_time: value.start_time, max_players: value.max_players ?? null });
+          setDraft({ name: value.name, start_time: value.start_time, max_players: value.max_players == null ? '' : String(value.max_players) });
           setMode('manual');
         }} onCreate={value => void save({
           name: value.name, start_time: value.start_time, max_players: value.max_players ?? null,
