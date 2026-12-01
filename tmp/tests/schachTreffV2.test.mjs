@@ -229,6 +229,14 @@ test('one position composer: new position keeps FEN and analysis import; reply s
     assert.doesNotMatch(reply, /Stellung \(FEN\)|Aus meiner Analyse/, 'a reply continues the position instead of replacing it');
     assert.ok(reply.includes('Mach einen Zug oder schreib einen Kommentar.'));
     assert.match(reply, /<button[^>]*disabled=""[^>]*>Stellung senden<\/button>/, 'unchanged reply cannot be sent');
+    const mobile = renderToStaticMarkup(createElement(PositionDialog, { initialFen: fen, mobile: true, onSend: async () => true, onClose() {} }));
+    const mobileReply = renderToStaticMarkup(createElement(PositionDialog, { initialFen: fen, mobile: true, reply: true, onSend: async () => true, onClose() {} }));
+    assert.match(mobile, /<textarea[^>]*name="position-fen"[^>]*autoComplete="off"/i);
+    assert.match(mobile, /<textarea[^>]*name="position-comment"[^>]*autoComplete="off"/i);
+    assert.match(mobileReply, /<textarea[^>]*name="position-comment"[^>]*autoComplete="off"/i);
+    assert.doesNotMatch(mobileReply, /name="position-fen"/);
+    assert.doesNotMatch(fresh, /<textarea/);
+    assert.doesNotMatch(reply, /<textarea/);
   });
 });
 
