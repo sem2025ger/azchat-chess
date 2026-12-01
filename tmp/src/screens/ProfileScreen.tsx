@@ -307,35 +307,36 @@ export default function ProfileScreen() {
             <form onSubmit={handleAuth} className="space-y-5 md:space-y-5 max-md:space-y-2.5">
               {!isLoginMode && (
                 <div className="space-y-1">
-                  <label className="text-base max-md:text-sm font-semibold text-neutral-200 block mb-1">
+                  <label htmlFor="auth-display-name" className="text-base max-md:text-sm font-semibold text-neutral-200 block mb-1">
                     {t('auth.usernameLabel')}
                   </label>
                   <input 
                     required 
                     value={username} 
                     onChange={e => setUsername(e.target.value)} 
-                    type="text" 
+                    type="text" id="auth-display-name" name="display-name" autoComplete="nickname"
                     className="w-full px-5 py-4 max-md:px-3 max-md:py-2.5 bg-neutral-950/70 border border-white/15 rounded-xl text-base md:text-lg text-white placeholder:text-neutral-600 focus:outline-none focus:border-chess-gold/60 focus:ring-2 focus:ring-chess-gold/20 transition-colors [&:-webkit-autofill]:!shadow-[inset_0_0_0_1000px_rgba(0,0,0,0.55)] [&:-webkit-autofill]:![-webkit-text-fill-color:#ffffff] [&:-webkit-autofill]:caret-white [&:-webkit-autofill]:transition-[background-color] [&:-webkit-autofill]:duration-[9999s]" 
                   />
                 </div>
               )}
               
               <div className="space-y-1">
-                <label className="text-base max-md:text-sm font-semibold text-neutral-200 block mb-1">
+                <label htmlFor="auth-email" className="text-base max-md:text-sm font-semibold text-neutral-200 block mb-1">
                   {t('auth.emailLabel')}
                 </label>
                 <input 
                   required 
                   value={email} 
                   onChange={e => setEmail(e.target.value)} 
-                  type="email" 
+                  type="email" id="auth-email" name="email" autoComplete={isLoginMode ? 'username' : 'email'}
+                  autoCapitalize="none" autoCorrect="off" spellCheck={false} inputMode="email" enterKeyHint="next"
                   className="w-full px-5 py-4 max-md:px-3 max-md:py-2.5 bg-neutral-950/70 border border-white/15 rounded-xl text-base md:text-lg text-white placeholder:text-neutral-600 focus:outline-none focus:border-chess-gold/60 focus:ring-2 focus:ring-chess-gold/20 transition-colors [&:-webkit-autofill]:!shadow-[inset_0_0_0_1000px_rgba(0,0,0,0.55)] [&:-webkit-autofill]:![-webkit-text-fill-color:#ffffff] [&:-webkit-autofill]:caret-white [&:-webkit-autofill]:transition-[background-color] [&:-webkit-autofill]:duration-[9999s]" 
                 />
               </div>
 
               <div className="space-y-1">
                 <div className="flex justify-between items-center mb-1">
-                  <label className="text-base max-md:text-sm font-semibold text-neutral-200 block">
+                  <label htmlFor="auth-password" className="text-base max-md:text-sm font-semibold text-neutral-200 block">
                     {t('auth.passwordLabel')}
                   </label>
                   {isLoginMode && (
@@ -353,7 +354,8 @@ export default function ProfileScreen() {
                   required 
                   value={password} 
                   onChange={e => setPassword(e.target.value)} 
-                  type="password" 
+                  type="password" id="auth-password" name="password" autoComplete={isLoginMode ? 'current-password' : 'new-password'}
+                  autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="go"
                   className="w-full px-5 py-4 max-md:px-3 max-md:py-2.5 bg-neutral-950/70 border border-white/15 rounded-xl text-base md:text-lg text-white placeholder:text-neutral-600 focus:outline-none focus:border-chess-gold/60 focus:ring-2 focus:ring-chess-gold/20 transition-colors [&:-webkit-autofill]:!shadow-[inset_0_0_0_1000px_rgba(0,0,0,0.55)] [&:-webkit-autofill]:![-webkit-text-fill-color:#ffffff] [&:-webkit-autofill]:caret-white [&:-webkit-autofill]:transition-[background-color] [&:-webkit-autofill]:duration-[9999s]" 
                 />
               </div>
