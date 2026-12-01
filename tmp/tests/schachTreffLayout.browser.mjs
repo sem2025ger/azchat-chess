@@ -203,7 +203,11 @@ export async function checkRoomLayout(moderation = false, polish = false){
           }
          }
          await click('.st-mobile-challenge-kind button:nth-of-type(2)');await wait("document.querySelector('.st-mobile-opponents button')");await click('.st-mobile-opponents button');await fitsSheet(width,height);if(take)await capture('challenge-personal');await closeSheet();
-         await click('.st-mobile-v2-more');await wait("document.querySelector('.st-mobile-sheet[open] .st-mobile-sheet-rows')");await fitsSheet(width,height);if(take)await capture('club-menu');
+         await click('.st-mobile-v2-more');await wait("document.querySelector('.st-mobile-sheet[open] .st-mobile-sheet-rows')");
+         const memberCountLabel={de:'2 Mitglieder',en:'2 members',ru:'2 участника',ua:'2 учасники',az:'2 üzv',tr:'2 üye'}[lang];
+         const menuMeta=await evaluate("document.querySelector('.st-mobile-sheet[open] .st-mobile-sheet-meta').textContent");
+         assert.equal(menuMeta.split(' · ')[0],memberCountLabel);
+         await fitsSheet(width,height);if(take)await capture('club-menu');
          await click('.st-mobile-sheet-rows>button:first-child');await wait("document.querySelector('.st-mobile-sheet[open] .st2-members li')");await fitsSheet(width,height);if(take)await capture('members');await closeSheet();
          await click('.st-mobile-v2-more');
          const rankingButton='dialog.st-mobile-sheet[open] .st-mobile-sheet-rows>button:nth-child(2)';

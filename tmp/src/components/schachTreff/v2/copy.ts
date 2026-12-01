@@ -5,6 +5,7 @@ type Copy = {
   subtitle: string; onlineNow: string; onlineInChat: string; seeking: string; seekUnavailable: string; myClubs: string;
   seek: string; seekHint: string; seekLimit: string; blitz: string; rapid: string;
   members: string; activeNow: string; challenge: string;
+  memberCount: (count: number) => string;
   reply: string; thread: string; noReplies: string; replyPlaceholder: string; closeThread: string; send: string;
   reactionNames: Record<'!!' | '!' | '!?', string>; reactions: string;
   feedbackButton: string; feedbackTitle: string; feedbackPlaceholder: string; feedbackThanks: string;
@@ -25,6 +26,7 @@ export const v2Copy: Record<Language, Copy> = {
     seek: 'Gegner suchen', seekHint: 'Bedenkzeit wählen – die Karte erscheint sofort im Chat.',
     seekLimit: 'Du hast bereits drei offene Herausforderungen.', blitz: 'Blitz', rapid: 'Schnellschach',
     members: 'Mitglieder', activeNow: 'gerade aktiv', challenge: 'Herausfordern',
+    memberCount: n => `${n} ${n === 1 ? 'Mitglied' : 'Mitglieder'}`,
     reply: 'Im Thread antworten', thread: 'Thread', noReplies: 'Noch keine Antworten',
     replyPlaceholder: 'Antworten …', closeThread: 'Thread schließen', send: 'Senden',
     reactionNames: { '!!': 'Brillant', '!': 'Guter Zug', '!?': 'Interessant' }, reactions: 'Reaktionen',
@@ -42,6 +44,7 @@ export const v2Copy: Record<Language, Copy> = {
     seek: 'Find opponent', seekHint: 'Choose a time control – the card appears in the chat right away.',
     seekLimit: 'You already have three open challenges.', blitz: 'Blitz', rapid: 'Rapid',
     members: 'Members', activeNow: 'active now', challenge: 'Challenge',
+    memberCount: n => `${n} ${n === 1 ? 'member' : 'members'}`,
     reply: 'Reply in thread', thread: 'Thread', noReplies: 'No replies yet',
     replyPlaceholder: 'Reply …', closeThread: 'Close thread', send: 'Send',
     reactionNames: { '!!': 'Brilliant', '!': 'Good move', '!?': 'Interesting' }, reactions: 'Reactions',
@@ -59,6 +62,7 @@ export const v2Copy: Record<Language, Copy> = {
     seek: 'Ищу соперника', seekHint: 'Выберите контроль — карточка сразу появится в чате.',
     seekLimit: 'У вас уже три открытых вызова.', blitz: 'Блиц', rapid: 'Рапид',
     members: 'Участники', activeNow: 'сейчас активен', challenge: 'Вызвать',
+    memberCount: slavic('участник', 'участника', 'участников'),
     reply: 'Ответить в ветке', thread: 'Ветка', noReplies: 'Пока нет ответов',
     replyPlaceholder: 'Ваш ответ…', closeThread: 'Закрыть ветку', send: 'Отправить',
     reactionNames: { '!!': 'Блестяще', '!': 'Хороший ход', '!?': 'Интересно' }, reactions: 'Реакции',
@@ -76,6 +80,7 @@ export const v2Copy: Record<Language, Copy> = {
     seek: 'Шукаю суперника', seekHint: 'Оберіть контроль — картка одразу з’явиться в чаті.',
     seekLimit: 'У вас уже три відкриті виклики.', blitz: 'Бліц', rapid: 'Рапід',
     members: 'Учасники', activeNow: 'зараз активний', challenge: 'Викликати',
+    memberCount: slavic('учасник', 'учасники', 'учасників'),
     reply: 'Відповісти в гілці', thread: 'Гілка', noReplies: 'Поки немає відповідей',
     replyPlaceholder: 'Ваша відповідь…', closeThread: 'Закрити гілку', send: 'Надіслати',
     reactionNames: { '!!': 'Блискуче', '!': 'Добрий хід', '!?': 'Цікаво' }, reactions: 'Реакції',
@@ -93,6 +98,7 @@ export const v2Copy: Record<Language, Copy> = {
     seek: 'Rəqib axtarıram', seekHint: 'Vaxt nəzarətini seçin — kart dərhal söhbətdə görünəcək.',
     seekLimit: 'Artıq üç açıq çağırışınız var.', blitz: 'Blits', rapid: 'Rapid',
     members: 'Üzvlər', activeNow: 'indi aktivdir', challenge: 'Çağır',
+    memberCount: n => `${n} üzv`,
     reply: 'Mövzuda cavab ver', thread: 'Mövzu', noReplies: 'Hələ cavab yoxdur',
     replyPlaceholder: 'Cavab yaz…', closeThread: 'Mövzunu bağla', send: 'Göndər',
     reactionNames: { '!!': 'Parlaq', '!': 'Yaxşı gediş', '!?': 'Maraqlı' }, reactions: 'Reaksiyalar',
@@ -110,6 +116,7 @@ export const v2Copy: Record<Language, Copy> = {
     seek: 'Rakip arıyorum', seekHint: 'Süreyi seçin — kart hemen sohbette görünür.',
     seekLimit: 'Zaten üç açık meydan okumanız var.', blitz: 'Blitz', rapid: 'Hızlı',
     members: 'Üyeler', activeNow: 'şu an aktif', challenge: 'Meydan oku',
+    memberCount: n => `${n} üye`,
     reply: 'Konuda yanıtla', thread: 'Konu', noReplies: 'Henüz yanıt yok',
     replyPlaceholder: 'Yanıt yaz…', closeThread: 'Konuyu kapat', send: 'Gönder',
     reactionNames: { '!!': 'Parlak', '!': 'İyi hamle', '!?': 'İlginç' }, reactions: 'Tepkiler',

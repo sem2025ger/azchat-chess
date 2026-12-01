@@ -83,6 +83,16 @@ test('v2 copy is complete in all six languages and matches the agreed owner text
     assert.equal(v2Copy.ru.replies(3), '3 ответа');
     assert.equal(v2Copy.ru.replies(11), '11 ответов');
     assert.equal(v2Copy.ua.replies(22), '22 відповіді');
+
+    const memberCounts = [0, 1, 2, 5, 6, 11, 12, 14, 21, 22, 25, 111];
+    assert.deepEqual(memberCounts.map(v2Copy.ru.memberCount), [
+      '0 участников', '1 участник', '2 участника', '5 участников', '6 участников', '11 участников',
+      '12 участников', '14 участников', '21 участник', '22 участника', '25 участников', '111 участников',
+    ]);
+    assert.deepEqual(languages.map(language => [1, 6].map(v2Copy[language].memberCount)), [
+      ['1 Mitglied', '6 Mitglieder'], ['1 member', '6 members'], ['1 участник', '6 участников'],
+      ['1 учасник', '6 учасників'], ['1 üzv', '6 üzv'], ['1 üye', '6 üye'],
+    ]);
   });
 });
 
