@@ -394,6 +394,8 @@ export async function checkRoomLayout(moderation = false, polish = false){
    assert.deepEqual(replyField.attrs,['off','text','send',1200]);
    await click('.st2-thread-root .st2-card-actions .st2-secondary');
    await wait("document.querySelector('dialog[open] .st2-board-play [aria-label=e7]')");
+   assert.equal(await evaluate("document.querySelector('dialog[open] .st2-position-form').getAttribute('autocomplete')"),'off');
+   assert.ok(await evaluate("document.querySelector('dialog[open] textarea[name=position-comment][autocomplete=off]') && !document.querySelector('dialog[open] textarea[name=position-fen]')"),'position reply offers only the comment editor');
    const replyWidth=await evaluate("document.querySelector('dialog[open] .st2-board-play').getBoundingClientRect().width");
    assert.ok(Math.abs(replyWidth-feedBoardWidth)<=1,JSON.stringify({replyWidth,feedBoardWidth}));
    assert.ok(await coordinatesFit(dialogBoard),'coordinates fit outside the reply board');
@@ -501,10 +503,37 @@ export async function checkRoomLayout(moderation = false, polish = false){
    await click('.st2-thread-head button');
    await click('.st2-position-trigger');
    assert.deepEqual(await boardCoordinates(dialogBoard),whiteCoordinates);
-   const fenBeforeFlip=await evaluate("document.querySelector('dialog[open] .st2-position-fields input').value");
+   const fenBeforeFlip=await evaluate("document.querySelector('dialog[open] .st2-position-fields textarea[name=position-fen]').value");
+   const positionEditor=async(name)=>evaluate(`(()=>{
+     const form=document.querySelector('dialog[open] .st2-position-form');
+     const el=form.querySelector('textarea[name="${name}"]');
+     return [form.getAttribute('autocomplete'),el.getAttribute('autocomplete'),el.getAttribute('inputmode'),el.maxLength,el.spellcheck];
+   })()`);
+   assert.deepEqual(await positionEditor('position-fen'),['off','off','text',100,false]);
+   assert.deepEqual(await positionEditor('position-comment'),['off','off','text',1200,true]);
+   // Exercise actual viewport reduction for both editors in the shared dialog.
+   for(const name of ['position-fen','position-comment']){
+     await evaluate(`document.querySelector('dialog[open] textarea[name="${name}"]').focus()`);
+     await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:420,screenWidth:390,screenHeight:844,deviceScaleFactor:1,mobile:true});
+     await wait("document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')");
+     await settle();
+     assert.ok(await evaluate(`(()=>{
+       const d=document.querySelector('dialog[open]'),field=document.activeElement,view=d.querySelector('.st2-position-content').getBoundingClientRect();
+       const f=field.getBoundingClientRect(),b=d.querySelector('button[type=submit]').getBoundingClientRect();
+       return field.name==='${name}'&&f.top>=view.top-1&&f.bottom<=view.bottom+1&&
+         b.height>=44&&b.bottom<=(visualViewport?.height??innerHeight)+1&&
+         getComputedStyle(document.querySelector('[data-mobile-app-nav]')).display==='none';
+     })()`),'position editor visible during keyboard: '+name);
+     await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:720,deviceScaleFactor:1,mobile:true});
+     await wait("!document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')");
+     await evaluate("document.activeElement.blur()");
+     await evaluate("document.querySelector('dialog[open] .st2-position-content').scrollTop=0");
+     await settle();
+   }
+   assert.equal(await evaluate("document.querySelector('dialog[open] textarea[name=position-fen]').value"),fenBeforeFlip,'keyboard must not change FEN');
    await click(flipInDialog);
    assert.deepEqual(await boardCoordinates(dialogBoard),blackCoordinates);
-   assert.equal(await evaluate("document.querySelector('dialog[open] .st2-position-fields input').value"),fenBeforeFlip);
+   assert.equal(await evaluate("document.querySelector('dialog[open] .st2-position-fields textarea[name=position-fen]').value"),fenBeforeFlip);
    await stableFirstMove('e2','e4',true);
    assert.deepEqual(await boardCoordinates(dialogBoard),blackCoordinates);
    await click('dialog[open] .st2-line button:last-child');
