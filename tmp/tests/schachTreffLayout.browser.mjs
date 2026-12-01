@@ -305,7 +305,7 @@ export async function checkRoomLayout(moderation = false, polish = false){
        const rect=element=>element.getBoundingClientRect();
        const viewport=rect(scroller), card=message.querySelector('.st2-position');
        const board=rect(card.querySelector('.st2-board'));
-       const text=[...message.querySelectorAll('.st-message-heading,.st-mobile-message-line,.st2-thread-author,:scope>time,:scope>p')];
+       const text=[...message.querySelectorAll('.st-message-heading,.st-mobile-message-line,.st2-thread-author,:scope>strong,:scope>time,:scope>p')];
        const labels=[...card.querySelectorAll('.st2-file,.st2-rank')];
        const status=rect(card.querySelector('.st2-position-status small'));
        const buttons=[...card.querySelectorAll('.st2-card-actions button')];
@@ -394,11 +394,22 @@ export async function checkRoomLayout(moderation = false, polish = false){
    assert.ok(compactThread.panelTop>=compactThread.header&&compactThread.formBottom<=compactThread.nav,JSON.stringify(compactThread));
    assert.ok(Math.abs(compactThread.width-compactThread.height)<=1&&compactThread.width<feedBoardWidth&&
      compactThread.height+14<=compactThread.viewportHeight,JSON.stringify(compactThread));
+   await positionCardVisible('.st2-thread-content','.st2-thread-root',{shortViewport:true,requireActions:true});
+   await cdp('Emulation.setDeviceMetricsOverride',{width:360,height:560,screenWidth:360,screenHeight:844,deviceScaleFactor:1,mobile:true});
+   await settle();
+   await evaluate("document.querySelector('.st2-thread-form textarea').focus()");
+   await cdp('Emulation.setDeviceMetricsOverride',{width:360,height:420,screenWidth:360,screenHeight:844,deviceScaleFactor:1,mobile:true});
+   await wait("document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')");
+   await positionCardVisible('.st2-thread-content','.st2-thread-root',{shortViewport:true,requireActions:true});
+   await capture('thread-root-keyboard-360x420');
+   await evaluate('document.activeElement.blur()');
    await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
+   await wait("!document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')");
    await settle();
    const fullThread=await threadGeometry();
    assert.ok(Math.abs(fullThread.width-320)<=1&&Math.abs(fullThread.width-fullThread.height)<=1&&
      fullThread.boardTop>=fullThread.viewportTop&&fullThread.boardBottom+14<=fullThread.viewportBottom,JSON.stringify(fullThread));
+   await positionCardVisible('.st2-thread-content','.st2-thread-root',{expectedWidth:320});
    await cdp('Emulation.setDeviceMetricsOverride',{width:360,height:520,deviceScaleFactor:1,mobile:true});
    await settle();
    assert.ok(await coordinatesFit('.st2-thread-root .st2-board'),'coordinates fit outside the thread board');

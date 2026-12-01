@@ -329,6 +329,10 @@
     .st-mobile-v2[data-st-keyboard] .schach-treff .st2-thread .st2-position .st2-board{
       width:min(100%,var(--st-position-board-size),max(96px,calc(100cqh - 112px)))!important
     }
+    /* The opening card also has author, message and quote padding above the board. */
+    .st-mobile-v2 .schach-treff .st2-thread .st2-thread-root .st2-position .st2-board{
+      width:min(100%,var(--st-position-board-size),max(96px,calc(100cqh - 176px)))!important
+    }
   }
 
   /* Keyboard-only vertical workspace: centered square board above the

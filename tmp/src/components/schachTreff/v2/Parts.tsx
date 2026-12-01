@@ -190,6 +190,7 @@ export function ThreadPanel({ clubId, root, people, onClose, onChanged, revision
   const content = useRef<HTMLDivElement>(null);
   const justLoaded = useRef(false);
   const followThread = useRef(false);
+  const followRoot = useRef(true);
   async function load() {
     const current = ++version.current;
     const select = (columns: string) => supabase.from('chess_club_messages').select(columns)
@@ -229,40 +230,42 @@ export function ThreadPanel({ clubId, root, people, onClose, onChanged, revision
     onScrolled?.();
   }, [replies, scrollToEnd, onScrolled, mobile]);
 
-  // Follow the latest reply through keyboard/viewport changes, but never
-  // pull a reader away from older messages they deliberately scrolled to.
+  // Keep the position in view through keyboard/viewport changes while
+  // preserving deliberate scrolling through the thread.
   useEffect(() => {
     const scroller = content.current;
     if (!mobile || !scroller) return;
     const reply = scroller.querySelector('.st2-thread-list > li:last-child');
-    if (!reply) return;
+    const message = reply ?? scroller.querySelector('.st2-thread-root');
+    const position = message?.querySelector('.st2-position');
+    if (!message || (!reply && !position)) return;
+    const follow = reply ? followThread : followRoot;
     const target = () => {
-      const position = reply.querySelector('.st2-position');
-      return position ? positionScrollTop(scroller, reply, position, true) :
+      return position ? positionScrollTop(scroller, message, position, Boolean(reply)) :
         Math.max(0, scroller.scrollHeight - scroller.clientHeight);
     };
-    const geometry = () => [scroller.clientWidth, scroller.clientHeight, scroller.scrollHeight, reply.getBoundingClientRect().height];
+    const geometry = () => [scroller.clientWidth, scroller.clientHeight, scroller.scrollHeight, message.getBoundingClientRect().height];
     let last = geometry();
     const onScroll = () => {
       // Resize-induced scroll clamping is not a user decision to stop following.
       if (geometry().some((value, index) => value !== last[index])) return;
-      followThread.current = Math.abs(scroller.scrollTop - target()) <= 4 ||
+      follow.current = Math.abs(scroller.scrollTop - target()) <= 4 ||
         scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop <= 4;
     };
     const onResize = () => {
       last = geometry();
-      if (followThread.current) scroller.scrollTop = target();
+      if (follow.current) scroller.scrollTop = target();
     };
     const observer = new ResizeObserver(onResize);
     observer.observe(scroller);
-    observer.observe(reply);
+    observer.observe(message);
     scroller.addEventListener('scroll', onScroll, { passive: true });
     onResize();
     return () => {
       observer.disconnect();
       scroller.removeEventListener('scroll', onScroll);
     };
-  }, [mobile, replies]);
+  }, [mobile, replies, rootFen]);
   const name = (id: string) => people.find(person => person.id === id)?.username ?? names[id] ?? '…';
   async function send(event: FormEvent) {
     event.preventDefault();
