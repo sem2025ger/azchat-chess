@@ -385,11 +385,13 @@ export async function checkRoomLayout(moderation = false, polish = false){
    await settle();
    assert.ok(await coordinatesFit('.st2-thread-root .st2-board'),'coordinates fit outside the thread board');
    const replyField=await evaluate(`(()=>{
-     const input=document.querySelector('.st2-thread-form input'),box=input.getBoundingClientRect();
+     const input=document.querySelector('.st2-thread-form textarea'),box=input.getBoundingClientRect();
      return {background:getComputedStyle(input).backgroundColor,height:box.height,
-       exposed:document.elementFromPoint(box.left+box.width/2,box.top+box.height/2)===input};
+       exposed:document.elementFromPoint(box.left+box.width/2,box.top+box.height/2)===input,
+       attrs:[input.getAttribute('autocomplete'),input.getAttribute('inputmode'),input.getAttribute('enterkeyhint'),input.maxLength]};
    })()`);
    assert.ok(replyField.background==='rgb(14, 16, 15)'&&replyField.height>=44&&replyField.exposed,JSON.stringify(replyField));
+   assert.deepEqual(replyField.attrs,['off','text','send',1200]);
    await click('.st2-thread-root .st2-card-actions .st2-secondary');
    await wait("document.querySelector('dialog[open] .st2-board-play [aria-label=e7]')");
    const replyWidth=await evaluate("document.querySelector('dialog[open] .st2-board-play').getBoundingClientRect().width");
@@ -448,8 +450,54 @@ export async function checkRoomLayout(moderation = false, polish = false){
    await click('dialog[open] button[type=submit]');
    await wait("window.fixturePositionWrite?.fen?.includes(' b ')&&document.querySelectorAll('.st2-thread-list .st2-board').length===2&&!document.querySelector('dialog[open]')");
    await settle();
-   await positionCardVisible('.st2-thread-content',latestThreadReply,{expectedWidth:320});
+   const expectedThreadWidth=()=>evaluate("(()=>{const h=document.querySelector('.st2-thread-content').clientHeight;return Math.min(320,Math.max(200,h-146),Math.max(120,h-22))})()");
+   await positionCardVisible('.st2-thread-content',latestThreadReply,{expectedWidth:await expectedThreadWidth()});
    await capture('thread-position-reply-390x720');
+   // Real-device report: the author was clipped just below the thread title
+   // and the old input triggered Android's credential/payment accessory.
+   await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:660,deviceScaleFactor:1,mobile:true});
+   await settle();
+   await positionCardVisible('.st2-thread-content',latestThreadReply,{expectedWidth:await expectedThreadWidth()});
+   const replyInput='.st2-thread-form textarea';
+   await evaluate(`(()=>{const input=document.querySelector('${replyInput}');
+     input.focus();Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(input,'QA thread reply');
+     input.dispatchEvent(new Event('input',{bubbles:true}));})()`);
+   assert.equal(await evaluate("document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')"),false);
+   await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:420,screenWidth:390,screenHeight:844,deviceScaleFactor:1,mobile:true});
+   await wait("document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')");
+   await settle();
+   await positionCardVisible('.st2-thread-content',latestThreadReply,{shortViewport:true,expectedWidth:await expectedThreadWidth()});
+   assert.ok(await evaluate(`(()=>{
+     const view=document.querySelector('.st2-thread-content').getBoundingClientRect();
+     const last=document.querySelector('${latestThreadReply}');
+     const form=document.querySelector('.st2-thread-form').getBoundingClientRect();
+     const whole=e=>{const r=e.getBoundingClientRect();return r.bottom<=view.top+1||r.top>=view.bottom-1||(r.top>=view.top-1&&r.bottom<=view.bottom+1)};
+     return [...last.querySelectorAll('.st2-thread-author,:scope>time,:scope>p')].every(whole) &&
+       getComputedStyle(document.querySelector('[data-mobile-app-nav]')).display==='none' &&
+       document.activeElement===document.querySelector('${replyInput}') &&
+       document.activeElement.value==='QA thread reply' && form.bottom<=(visualViewport?.height??innerHeight)+1;
+   })()`),'thread keyboard keeps a whole heading or scrolls it away, preserves the draft and keeps the composer visible');
+   await capture('thread-keyboard-390x420');
+   await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:660,deviceScaleFactor:1,mobile:true});
+   await wait("!document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')");
+   await settle();
+   await positionCardVisible('.st2-thread-content',latestThreadReply,{expectedWidth:await expectedThreadWidth()});
+   assert.equal(await evaluate("document.querySelector('.st2-thread-form textarea').value"),'QA thread reply');
+   assert.notEqual(await evaluate("getComputedStyle(document.querySelector('[data-mobile-app-nav]')).display"),'none');
+   // Deliberate history reading must not be reset by a keyboard resize.
+   await evaluate("document.querySelector('.st2-thread-content').scrollTop=0");
+   await settle();
+   await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:420,screenWidth:390,screenHeight:844,deviceScaleFactor:1,mobile:true});
+   await wait("document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')");
+   await settle();
+   assert.ok(await evaluate("document.querySelector('.st2-thread-content').scrollTop<=2"),'thread history is not forced to the end');
+   await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:720,deviceScaleFactor:1,mobile:true});
+   await wait("!document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')");
+   await evaluate("document.querySelector('.st2-thread-form textarea').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,isComposing:true}))");
+   assert.equal(await evaluate("document.querySelector('.st2-thread-form textarea').value"),'QA thread reply','IME Enter must not send');
+   await evaluate("document.querySelector('.st2-thread-form textarea').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}))");
+   await wait("window.fixturePositionWrite?.body==='QA thread reply'&&window.fixturePositionWrite?.parent_id==='message-27'&&document.querySelector('.st2-thread-list > li:last-child > p')?.textContent==='QA thread reply'");
+   assert.equal(await evaluate("document.querySelector('.st2-thread-form textarea').value"),'');
    await click('.st2-thread-head button');
    await click('.st2-position-trigger');
    assert.deepEqual(await boardCoordinates(dialogBoard),whiteCoordinates);
