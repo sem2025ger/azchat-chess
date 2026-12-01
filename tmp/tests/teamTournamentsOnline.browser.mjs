@@ -25,6 +25,7 @@ import { LanguageProvider, useLanguage } from '/src/context/LanguageContext.tsx'
 import { ThemeProvider, useThemeContext } from '/src/context/ThemeContext.tsx';
 import { premiumInterfaceThemes } from '/src/lib/interfaceThemes.ts';
 import { M3Create, M3EventPanel } from '/src/components/teamTournaments/TeamTournamentsM3Panel.tsx';
+import { AiOrganizerPanel } from '/src/components/teamTournaments/AiOrganizerPanel.tsx';
 import { TournamentRounds } from '/src/components/teamTournaments/TeamTournamentViews.tsx';
 import MyTournamentCard from '/src/components/teamTournaments/MyTournamentCard.tsx';
 import { tournamentCopy } from '/src/components/teamTournaments/copy.ts';
@@ -118,6 +119,9 @@ function Showcase() {
   window.fixtureThemes = ['Void Black','Deep Space','Velvet Gold','Champagne Light','Coffee Brown','Walnut Dark',
     'Emerald Night','Royal Blue','Royal Violet','Obsidian Gold', ...premiumInterfaceThemes.map(theme => theme.id)];
   const mode = new URLSearchParams(search).get('mode');
+  if (mode === 'individual-neo') return <section className="team-tournament-page individual-create-hub">
+    <AiOrganizerPanel tr={tr} token="fixture-token" kind="individual" creating={false} onApply={() => {}} onCreate={() => {}} />
+  </section>;
   if (mode === 'create') return <M3Create token="fixture-token" tr={tr} onCreated={() => {}} />;
   if (mode === 'play-online') return <div className="section-page team-tournament-page">
     <M3EventPanel id={id} token="fixture-token" userId={captain} ownUsername="NorthCaptain" tr={tr} />
@@ -583,6 +587,52 @@ export async function checkOnlineTeamTournaments({ cdp, evaluate, wait }) {
         assert.equal(ai.name, 'AI Bochum Cup');
         assert.notEqual(ai.client_request_id, changedBack.client_request_id);
         assert.deepEqual(aiRetry, ai);
+
+        // The individual Neo composer shares the Schach-Treff keyboard detector.
+        // A focus-only test cannot emulate a soft keyboard: also shrink the viewport.
+        await navigate('individual-neo');
+        await wait('!!document.querySelector(".ai-organizer-composer input")');
+        assert.equal(await evaluate('!!document.querySelector(".ai-organizer-composer textarea")'), false);
+        await setWidth(390);
+        await wait('!!document.querySelector(".ai-organizer-composer textarea")');
+        assert.deepEqual(await evaluate(`(() => {
+          const field = document.querySelector('.ai-organizer-composer textarea');
+          return [field.getAttribute('autocomplete'), field.getAttribute('inputmode'),
+            field.getAttribute('enterkeyhint'), field.maxLength];
+        })()`), ['off','text','send',1000]);
+        for (const locale of Object.keys(langs)) {
+          await select(locale, 'Soft Graphite');
+          await evaluate("document.querySelector('.ai-organizer-composer textarea').focus()");
+          assert.equal(await evaluate("document.querySelector('.ai-organizer').hasAttribute('data-neo-keyboard')"), false);
+          await cdp('Emulation.setDeviceMetricsOverride', {
+            width:390, height:520, screenWidth:390, screenHeight:844, deviceScaleFactor:1, mobile:true,
+          });
+          await wait("!!document.querySelector('.ai-organizer[data-neo-keyboard]')");
+          assert.ok(await evaluate(`(() => {
+            const nav = document.querySelector('[data-mobile-app-nav]');
+            const composer = document.querySelector('.ai-organizer-composer').getBoundingClientRect();
+            const field = document.querySelector('.ai-organizer-composer textarea').getBoundingClientRect();
+            return getComputedStyle(nav).display === 'none' && composer.top >= 0 &&
+              composer.bottom <= (visualViewport?.height ?? innerHeight) + 1 &&
+              field.height >= 44 && document.documentElement.scrollWidth <= innerWidth;
+          })()`), 'Neo keyboard geometry: ' + locale);
+          await capture('neo-keyboard', locale, 390);
+          await setWidth(390);
+          await wait("!document.querySelector('.ai-organizer[data-neo-keyboard]')");
+          assert.notEqual(await evaluate("getComputedStyle(document.querySelector('[data-mobile-app-nav]')).display"), 'none');
+          await evaluate("document.querySelector('.ai-organizer-composer textarea').blur()");
+        }
+        // Navigation while the keyboard is open must also release viewport ownership.
+        await evaluate("document.querySelector('.ai-organizer-composer textarea').focus()");
+        await cdp('Emulation.setDeviceMetricsOverride', {
+          width:390, height:520, screenWidth:390, screenHeight:844, deviceScaleFactor:1, mobile:true,
+        });
+        await wait("!!document.querySelector('.ai-organizer[data-neo-keyboard]')");
+        await navigate('schedule');
+        await wait("!document.querySelector('.ai-organizer')");
+        assert.equal(await evaluate("document.documentElement.style.getPropertyValue('--neo-visible-height')"), '');
+        assert.notEqual(await evaluate("getComputedStyle(document.querySelector('[data-mobile-app-nav]')).display"), 'none');
+        await setWidth(390);
       } finally { await server.close(); }
     }
   } finally { await rm(cacheDir, { recursive: true, force: true }); }
