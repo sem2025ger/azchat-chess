@@ -890,6 +890,9 @@ export async function checkRoomLayout(moderation = false, polish = false){
    }
    await evaluate("(()=>{const input=document.querySelector('.st-composer textarea');input.focus();Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(input,'Unsent QA draft');input.dispatchEvent(new Event('input',{bubbles:true}));})()");
    await settle();
+   await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:420,screenWidth:390,screenHeight:844,deviceScaleFactor:1,mobile:true});
+   await settle();
+   await wait("!!document.querySelector('.st-mobile-feed-position-jump')");
    const tailBeforeJump=await jumpFeedGeometry();
    await tapFeedJump();
    const tailAfterJump=await jumpFeedGeometry();
@@ -899,6 +902,18 @@ export async function checkRoomLayout(moderation = false, polish = false){
    assert.ok(await evaluate("document.activeElement===document.querySelector('.st-composer textarea')&&document.activeElement.value==='Unsent QA draft'"),'feed jump preserves the unsent draft');
    await capture('feed-return-to-position-keyboard');
    await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:720,deviceScaleFactor:1,mobile:true});
+   await wait("!document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')");
+   await settle();
+   const restoredFeedBoard=await jumpFeedGeometry();
+   assert.ok(restoredFeedBoard.visible&&Math.abs(restoredFeedBoard.scroll-restoredFeedBoard.desired)<=2,JSON.stringify({tailAfterJump,restoredFeedBoard}));
+   assert.ok(restoredFeedBoard.width>tailAfterJump.width,'closing the keyboard restores the normal board size');
+   assert.equal(restoredFeedBoard.pieces,tailAfterJump.pieces,'keyboard restoration retains the selected position');
+   assert.equal(await evaluate("document.querySelector('.st-composer textarea').value"),'Unsent QA draft','keyboard restoration retains the draft');
+   await capture('feed-return-to-position-keyboard-closed');
+   // Explicit navigation must not lock the reader to the board.
+   await evaluate("document.querySelector('.st-messages').scrollTop=document.querySelector('.st-messages').scrollHeight");
+   await settle();
+   assert.ok(await evaluate("(()=>{const feed=document.querySelector('.st-messages');return Math.abs(feed.scrollHeight-feed.clientHeight-feed.scrollTop)<=2;})()"),'manual scrolling can reach the end of the feed');
    await cdp('Page.navigate',{url:base+'&club=44444444-4444-4444-8444-444444444444'});await wait("document.querySelector('.st-mobile-room-trigger strong')?.textContent==='Maksim'&&document.querySelector('.st-mobile-play:not(:disabled)')");
    await click('.st-mobile-play');await wait("document.querySelector('.st-mobile-challenge[open] .st-mobile-opponents button[aria-pressed=true]')?.textContent==='Maksim'");
    assert.equal(await evaluate("document.querySelector('.st-mobile-challenge-kind button:nth-of-type(2)').getAttribute('aria-pressed')"),'true');await closeSheet();
