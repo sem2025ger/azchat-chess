@@ -692,6 +692,32 @@ export async function checkRoomLayout(moderation = false, polish = false){
     await wait("document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')");
     await settle();
     assert.ok(await evaluate("document.querySelector('.st2-thread-content').scrollTop<=2"),'text-tail fitting does not reset manually scrolled history');
+   // Explicit return-to-position must target the newest board, not the root,
+   // preserve the draft and keep board geometry unchanged.
+   for (const height of [420,844]) {
+     await cdp('Emulation.setDeviceMetricsOverride',{width:390,height,screenWidth:390,screenHeight:844,deviceScaleFactor:1,mobile:true});
+     await wait(height===844?"!document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')":"document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')");
+     await settle();
+     await evaluate("document.querySelector('.st2-thread-content').scrollTop=0");
+     await wait("!!document.querySelector('.st2-position-jump')");
+     const beforeJump=await evaluate(`(()=>{
+       const view=document.querySelector('.st2-thread-content'), board=view.querySelector('${positionBeforeReplies} .st2-board');
+       const rect=board.getBoundingClientRect(), top=view.getBoundingClientRect().top+view.clientTop;
+       const bottom=Math.max(rect.bottom,...Array.from(board.querySelectorAll('.st2-file'), el=>el.getBoundingClientRect().bottom));
+       const offset=Math.max(0,(view.clientHeight-(bottom-rect.top))/2);
+       return {target:Math.max(0,Math.min(view.scrollHeight-view.clientHeight,view.scrollTop+rect.top-top-offset)),
+         width:rect.width,draft:document.querySelector('.st2-thread-form textarea').value};
+     })()`);
+     await evaluate("document.querySelector('.st2-position-jump').click()");
+     await settle();
+     const afterJump=await evaluate(`(()=>{
+       const view=document.querySelector('.st2-thread-content'), board=view.querySelector('${positionBeforeReplies} .st2-board');
+       return {top:view.scrollTop,width:board.getBoundingClientRect().width,draft:document.querySelector('.st2-thread-form textarea').value};
+     })()`);
+     assert.ok(Math.abs(afterJump.top-beforeJump.target)<=2,JSON.stringify({height,beforeJump,afterJump}));
+     assert.equal(afterJump.width,beforeJump.width,'position return does not resize the board');
+     assert.equal(afterJump.draft,beforeJump.draft,'position return preserves the draft');
+   }
    await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:720,deviceScaleFactor:1,mobile:true});
    await wait("!document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')");
    await click('.st2-thread-head button');

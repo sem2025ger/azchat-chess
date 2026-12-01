@@ -64,3 +64,29 @@ export function fitPositionTailBoard(scroller: HTMLElement, message: HTMLElement
   const minimum = keyboard ? (singleReply ? 148 : 128) : 200;
   if (budget >= minimum && budget < board.width) message.style.setProperty(property, `${budget}px`);
 }
+
+/** The most recent shared position, never a board outside this thread. */
+export function latestThreadBoard(scroller: HTMLElement): Element | undefined {
+  return Array.from(scroller.querySelectorAll('.st2-position .st2-board')).at(-1);
+}
+
+function threadBoardBounds(board: Element) {
+  const rect = board.getBoundingClientRect();
+  return { top: rect.top, bottom: Math.max(rect.bottom,
+    ...Array.from(board.querySelectorAll('.st2-file'), label => label.getBoundingClientRect().bottom)) };
+}
+
+export function threadBoardVisible(scroller: HTMLElement, board: Element): boolean {
+  const viewTop = scroller.getBoundingClientRect().top + scroller.clientTop;
+  const bounds = threadBoardBounds(board);
+  return bounds.top >= viewTop - 1 && bounds.bottom <= viewTop + scroller.clientHeight + 1;
+}
+
+/** Center the complete board if it fits. Otherwise show its top without shrinking it. */
+export function centerThreadBoard(scroller: HTMLElement, board: Element): void {
+  const viewTop = scroller.getBoundingClientRect().top + scroller.clientTop;
+  const bounds = threadBoardBounds(board);
+  const offset = Math.max(0, (scroller.clientHeight - (bounds.bottom - bounds.top)) / 2);
+  const target = scroller.scrollTop + bounds.top - viewTop - offset;
+  scroller.scrollTop = Math.max(0, Math.min(scroller.scrollHeight - scroller.clientHeight, target));
+}

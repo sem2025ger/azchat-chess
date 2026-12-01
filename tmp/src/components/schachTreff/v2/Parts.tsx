@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
-import { Lightbulb, Mail, MessageSquare, SendHorizontal, Timer, X } from 'lucide-react';
+import { ArrowUp, Lightbulb, Mail, MessageSquare, SendHorizontal, Timer, X } from 'lucide-react';
 import { supabase } from '../../../services/supabase';
 import { useAuth } from '../../../context/AuthContext';
 import { useChallengeControls } from '../Challenges';
 import { useSchachTreffCopy } from '../copy';
 import { useV2Copy } from './copy';
 import { useV2Copy2 } from './copy2';
-import { fitPositionTailBoard, positionScrollTop, positionWithTailScrollTop } from './positionScroll';
+import { fitPositionTailBoard, positionScrollTop, positionWithTailScrollTop, latestThreadBoard, threadBoardVisible, centerThreadBoard } from './positionScroll';
 import {
   REACTIONS, SEEK_CONTROLS, isMissingSchema, nameColor, readLastSeek, recentlyActive, writeLastSeek,
   type Reaction, type ReactionSummary, type SeekControl,
@@ -191,6 +191,7 @@ export function ThreadPanel({ clubId, root, people, onClose, onChanged, revision
   const justLoaded = useRef(false);
   const followThread = useRef(false);
   const followRoot = useRef(true);
+  const [showPositionJump, setShowPositionJump] = useState(false);
   const latestReply = replies.at(-1);
   const hasTextTail = mobile && latestReply && (!latestReply.fen || latestReply.deleted_at);
   const positionBeforeText = hasTextTail ? replies.findLast(reply => reply.fen && !reply.deleted_at)?.id : undefined;
@@ -285,6 +286,33 @@ export function ThreadPanel({ clubId, root, people, onClose, onChanged, revision
       scroller.removeEventListener('scroll', onScroll);
     };
   }, [mobile, replies, rootFen]);
+
+  // Only the thread scroller moves. Never alter the position, board size,
+  // draft, or automatic following policy for ordinary incoming replies.
+  useEffect(() => {
+    const scroller = content.current;
+    if (!mobile || !scroller) { setShowPositionJump(false); return; }
+    const board = latestThreadBoard(scroller);
+    if (!board) { setShowPositionJump(false); return; }
+    const update = () => setShowPositionJump(!threadBoardVisible(scroller, board));
+    const observer = new ResizeObserver(update);
+    observer.observe(scroller);
+    observer.observe(board);
+    const list = scroller.querySelector('.st2-thread-list');
+    if (list) observer.observe(list);
+    scroller.addEventListener('scroll', update, { passive: true });
+    update();
+    return () => { observer.disconnect(); scroller.removeEventListener('scroll', update); };
+  }, [mobile, replies, rootFen]);
+
+  function jumpToPosition() {
+    const scroller = content.current;
+    const board = scroller && latestThreadBoard(scroller);
+    if (!scroller || !board) return;
+    followRoot.current = false;
+    followThread.current = false;
+    centerThreadBoard(scroller, board);
+  }
   const name = (id: string) => people.find(person => person.id === id)?.username ?? names[id] ?? '…';
   async function send(event: FormEvent) {
     event.preventDefault();
@@ -300,7 +328,13 @@ export function ThreadPanel({ clubId, root, people, onClose, onChanged, revision
   return <aside ref={panel} className="st-surface st2-side st2-thread" aria-label={copy.thread}>
     <div className="st2-thread-head">
       <h2 className="st2-side-title">{copy.thread}</h2>
-      <button type="button" className="st2-icon-button" aria-label={copy.closeThread} onClick={onClose}><X size={18} aria-hidden="true" /></button>
+      <button type="button" className="st2-icon-button" aria-label={copy.closeThread} onClick={onClose}
+        style={mobile ? { order: 2 } : undefined}><X size={18} aria-hidden="true" /></button>
+      {mobile && showPositionJump && <button type="button" className="st2-icon-button st2-position-jump"
+        aria-label={copy.jumpToPosition} title={copy.jumpToPosition}
+        style={{ marginInlineStart: 'auto', width: 'auto', display: 'flex', gap: 4, paddingInline: 6 }}
+        onPointerDown={event => { if (document.activeElement?.matches('.st2-thread-form textarea')) event.preventDefault(); }}
+        onClick={jumpToPosition}><ArrowUp size={16} aria-hidden="true" />{copy.jumpToPosition}</button>}
     </div>
     <div ref={content} className="st2-thread-content">
       <blockquote className="st2-thread-root" style={nameStyle(root.author_id)}
