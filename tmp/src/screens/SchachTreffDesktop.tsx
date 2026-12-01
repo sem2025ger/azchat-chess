@@ -32,6 +32,10 @@ import { positionScrollTop, positionWithTailScrollTop, latestThreadBoard, thread
 
 const latestFeedMessage = '.st-message-group:last-of-type > .st-message:last-child';
 
+function feedBoardLayout(feed: HTMLElement, board: Element) {
+  return [feed.clientHeight, feed.scrollHeight, board.getBoundingClientRect().height].join(':');
+}
+
 function latestFeedScrollTop(feed: HTMLElement, mobile: boolean) {
   const message = mobile ? feed.querySelector(latestFeedMessage) : null;
   const position = message?.querySelector('.st2-position');
@@ -127,6 +131,8 @@ export default function SchachTreffDesktop({ hideRooms = false }: { hideRooms?: 
   const seekInRooms = v2Enabled && desktop && !hideRooms && !isClub;
   const feedRef = useRef<HTMLDivElement>(null);
   const followFeed = useRef(true);
+  // Explicit board navigation survives a soft-keyboard resize, but not manual scrolling.
+  const feedPositionAnchor = useRef<{ board: Element; layout: string; scrollTop: number } | null>(null);
   const [feedPositionJump, setFeedPositionJump] = useState<'up' | 'down' | null>(null);
   const [latestPositionMessage, setLatestPositionMessage] = useState<HTMLElement | null>(null);
   const feedPositionLayout = useRef<{ message: Element; feedHeight: number; messageHeight: number } | null>(null);
@@ -143,7 +149,7 @@ export default function SchachTreffDesktop({ hideRooms = false }: { hideRooms?: 
       const max = 4 * parseFloat(style.lineHeight) + padding + border;
       input.style.height = '0px';
       input.style.height = `${Math.max(44, Math.min(max, input.scrollHeight + border))}px`;
-      if (feed && follow) feed.scrollTop = latestFeedScrollTop(feed, true);
+      if (feed && follow && !feedPositionAnchor.current) feed.scrollTop = latestFeedScrollTop(feed, true);
     };
     resize();
     let width = input.clientWidth;
@@ -161,7 +167,7 @@ export default function SchachTreffDesktop({ hideRooms = false }: { hideRooms?: 
     const feed = feedRef.current;
     if (!feed) return;
     const followLatest = () => {
-      if (followFeed.current) feed.scrollTop = latestFeedScrollTop(feed, mobileV2);
+      if (followFeed.current && !feedPositionAnchor.current) feed.scrollTop = latestFeedScrollTop(feed, mobileV2);
     };
     const message = latestPositionMessage;
     if (!message) {
@@ -187,12 +193,26 @@ export default function SchachTreffDesktop({ hideRooms = false }: { hideRooms?: 
   useLayoutEffect(() => {
     const feed = feedRef.current;
     if (!mobileV2 || isClub || thread || !feed || loading || isLoading || !member) {
+      feedPositionAnchor.current = null;
       setFeedPositionJump(null);
       return;
     }
     const board = latestThreadBoard(feed);
-    if (!board) { setFeedPositionJump(null); return; }
+    if (!board) { feedPositionAnchor.current = null; setFeedPositionJump(null); return; }
+    if (feedPositionAnchor.current?.board !== board) feedPositionAnchor.current = null;
     const update = () => {
+      const anchor = feedPositionAnchor.current;
+      if (anchor?.board === board && feed.contains(board) && feed.clientHeight > 0) {
+        const layout = feedBoardLayout(feed, board);
+        if (layout !== anchor.layout) {
+          // Recompute against the new viewport and board dimensions, never
+          // reuse a scroll offset measured while the keyboard was open.
+          followFeed.current = false;
+          centerThreadBoard(feed, board);
+          anchor.layout = layout;
+          anchor.scrollTop = feed.scrollTop;
+        }
+      }
       if (!feed.contains(board) || feed.clientHeight <= 0 || threadBoardVisible(feed, board)) {
         setFeedPositionJump(null);
       } else {
@@ -218,6 +238,7 @@ export default function SchachTreffDesktop({ hideRooms = false }: { hideRooms?: 
     if (!feed || !board) return;
     followFeed.current = false;
     centerThreadBoard(feed, board);
+    feedPositionAnchor.current = { board, layout: feedBoardLayout(feed, board), scrollTop: feed.scrollTop };
   }
 
   const dialog = useRef<HTMLDialogElement>(null);
@@ -311,6 +332,7 @@ export default function SchachTreffDesktop({ hideRooms = false }: { hideRooms?: 
   async function send(event: FormEvent) {
     event.preventDefault();
     if (!user || !clubId || !member || busy || !body.trim()) return;
+    feedPositionAnchor.current = null;
     if (await perform(() => supabase.from('chess_club_messages').insert({ club_id: clubId, author_id: user.id, body: body.trim() }))) setBody('');
     else if (dmChat) block.reload(); // e.g. blocked from another tab: show the real state in the header and composer
   }
@@ -333,6 +355,7 @@ export default function SchachTreffDesktop({ hideRooms = false }: { hideRooms?: 
   }
   async function sendPosition(fen: string, body: string) {
     if (!user || !clubId || !member || !composer) return false;
+    feedPositionAnchor.current = null;
     const root = composer.root;
     const sent = await perform(() => supabase.from('chess_club_messages').insert({ club_id: clubId, author_id: user.id, body, fen, ...(root ? { parent_id: root.id } : {}) }));
     // A reply lives in the thread of the original position: show it there.
@@ -439,6 +462,13 @@ export default function SchachTreffDesktop({ hideRooms = false }: { hideRooms?: 
         </button>)}
         <div className="st-messages" aria-live="polite" ref={feedRef} onScroll={event => {
           const feed = event.currentTarget;
+          const anchor = feedPositionAnchor.current;
+          if (anchor && feed.contains(anchor.board)) {
+            // The scroll event from a resize can precede ResizeObserver.
+            if (feedBoardLayout(feed, anchor.board) !== anchor.layout) return;
+            if (Math.abs(feed.scrollTop - anchor.scrollTop) <= 2) return;
+            feedPositionAnchor.current = null;
+          }
           const layout = feedPositionLayout.current;
           // A resize can emit a scroll before the position observer settles the layout.
           if (layout && (feed.clientHeight !== layout.feedHeight || layout.message.getBoundingClientRect().height !== layout.messageHeight)) return;
