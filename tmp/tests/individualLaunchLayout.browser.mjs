@@ -91,7 +91,7 @@ export async function checkIndividualLaunchLayout({cdp,evaluate,wait}) {
     if(captureRoot)await mkdir(captureRoot,{recursive:true});
     for(const signed of [false,true]){
       await evaluate('window.fixtureAuth('+signed+')');
-      await wait(signed?"document.querySelector('.ai-organizer-composer input')":"document.querySelector('.individual-create-private-note a')");
+      await wait(signed?"document.querySelector('.ai-organizer-composer :is(input,textarea)')":"document.querySelector('.individual-create-private-note a')");
       for(const lang of ['de','en','az','tr','ua','ru']){
         const tr=tournamentCopy(lang);
         await evaluate('window.fixtureLocale('+JSON.stringify(lang)+')');
@@ -109,7 +109,7 @@ export async function checkIndividualLaunchLayout({cdp,evaluate,wait}) {
             const h2=q('.individual-create-hub > h2');
             const visible=el=>el.getBoundingClientRect().height>0 && getComputedStyle(el).visibility!=='hidden' && getComputedStyle(el).display!=='none';
             return {manual:box('.team-create-manual'),neo:box('.team-create-ai'),save:box('.team-create-manual button.team-create-primary'),
-              composer:box('.ai-organizer-composer input'),innerHeight,innerWidth,scrollWidth:document.documentElement.scrollWidth,
+              composer:box('.ai-organizer-composer :is(input,textarea)'),innerHeight,innerWidth,scrollWidth:document.documentElement.scrollWidth,
               h1:[...document.querySelectorAll('.spieltag-launch h1')].filter(visible).length,
               hiddenH2:!!h2 && getComputedStyle(h2).position==='absolute' && h2.getBoundingClientRect().height<=1,
               note:note?.textContent,noteInside:!!note?.closest('.team-create-manual'),
@@ -154,7 +154,44 @@ export async function checkIndividualLaunchLayout({cdp,evaluate,wait}) {
             await writeFile(join(captureRoot,'individual-launch-'+lang+'-'+row.auth+'-'+row.viewport+'.png'),Buffer.from(screenshot.data,'base64'));
           }
           assert.ok(pass,tag+' '+JSON.stringify(m));
+          if(signed) {
+            const fieldTypes=await evaluate(`Array.from(document.querySelectorAll('.team-create-manual-form [name]'), el=>[el.name,el.tagName,el.getAttribute('type'),el.getAttribute('inputmode')])`);
+            assert.deepEqual(fieldTypes,width===390?
+              [['name','TEXTAREA',null,'text'],['start_time','INPUT','datetime-local',null],['max_players','TEXTAREA',null,'numeric']]:
+              [['name','INPUT',null,null],['start_time','INPUT','datetime-local',null],['max_players','INPUT','number',null]],tag+' manual field types');
+          }
           if(width===390){
+            if(signed) {
+              const setCount=value=>evaluate(`(()=>{
+                const field=document.querySelector('.team-create-manual-form textarea[name="max_players"]');
+                Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(field,${JSON.stringify(value)});
+                field.dispatchEvent(new Event('input',{bubbles:true}));
+              })()`);
+              for(const [value,valid] of [['',false],['1',false],['2',true],['16',true],['128',true],['129',false],['2.5',false],['-2',false],['1e2',false],['abc',false],['1000',false]]){
+                await setCount(value);
+                assert.equal(await evaluate("document.querySelector('.team-create-manual-form textarea[name=max_players]').checkValidity()"),valid,tag+' count '+value);
+              }
+              await setCount('16');
+              for(const field of ['name','max_players']){
+                await evaluate(`document.querySelector('.team-create-manual-form textarea[name="${field}"]').focus()`);
+                assert.equal(await evaluate("document.querySelector('.team-create-manual-form').hasAttribute('data-manual-keyboard')"),false);
+                await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:520,screenWidth:390,screenHeight:844,deviceScaleFactor:1,mobile:true});
+                await wait("!!document.querySelector('.team-create-manual-form[data-manual-keyboard]')");
+                assert.ok(await evaluate(`(()=>{
+                  const f=document.activeElement,r=f.getBoundingClientRect();
+                  return getComputedStyle(document.querySelector('[data-mobile-app-nav]')).display==='none' &&
+                    f.getAttribute('autocomplete')==='off' && r.top>=0 && r.bottom<=(visualViewport?.height??innerHeight)+1 &&
+                    document.documentElement.scrollWidth<=innerWidth+1;
+                })()`),tag+' keyboard '+field);
+                await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
+                await wait("!document.querySelector('.team-create-manual-form[data-manual-keyboard]')");
+                assert.notEqual(await evaluate("getComputedStyle(document.querySelector('[data-mobile-app-nav]')).display"),'none');
+                await evaluate("document.activeElement.blur()");
+              }
+              assert.equal(await evaluate("document.querySelector('.team-create-manual-form textarea[name=max_players]').value"),'16');
+              await setCount('');
+              await evaluate("document.querySelector('[data-route-scroll]')?.scrollTo(0,0)");
+            }
             await evaluate("document.querySelector('.team-create-mobile-switch button:last-child').click()");
             await wait("document.querySelector('.team-create-hub-grid').dataset.mobileMode==='ai'");
             assert.ok(await evaluate("document.querySelector('.team-create-ai').getBoundingClientRect().height>0 && document.querySelector('.team-create-manual').getBoundingClientRect().height===0 && document.documentElement.scrollWidth<=innerWidth+1"),tag+' Neo mobile');
