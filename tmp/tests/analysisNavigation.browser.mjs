@@ -252,7 +252,7 @@ try {
     await cdp('Emulation.setDeviceMetricsOverride', {mobile:true,width,height,deviceScaleFactor:1});
     await cdp('Page.navigate',{url:base+'/'});
     await waitFor("!!document.querySelector('.home-board:not(.home-board-frame) [data-square]')");
-    await evaluate('document.fonts.ready');
+    await evaluate('document.fonts.ready.then(() => true)');
     const geometry = await evaluate(`(() => {
       const r = el => el.getBoundingClientRect();
       const brand = document.querySelector('.chess-arena-reference-title');
@@ -295,8 +295,8 @@ try {
     const navGeometry=()=>evaluate(`(()=>{const nav=document.querySelector('[data-mobile-app-nav]'),rect=el=>{const r=el.getBoundingClientRect();return [r.left,r.top,r.width,r.height]};return [rect(nav),...[...nav.querySelectorAll('.site-nav-link')].flatMap(link=>[rect(link),rect(link.querySelector('svg')),rect(link.querySelector('.site-nav-label'))])]})()`);
     const homeNav=await navGeometry();
     await evaluate(`document.querySelector('[data-mobile-app-nav] a[href="/game"]').click()`);
-    await waitFor(`document.querySelector('[data-mobile-app-nav] a[href="/game"][aria-current="page"]')&&document.querySelector('[data-analysis-route]')`);
-    await evaluate('document.fonts.ready');
+    await waitFor(`!!document.querySelector('[data-mobile-app-nav] a[href="/game"][aria-current="page"]') && !!document.querySelector('[data-analysis-route]')`);
+    await evaluate('document.fonts.ready.then(() => true)');
     const analysisNav=await navGeometry();
     assert.ok(analysisNav.length===homeNav.length&&analysisNav.every((row,i)=>row.every((value,j)=>Math.abs(value-homeNav[i][j])<=1)),JSON.stringify({homeNav,analysisNav}));
   }
