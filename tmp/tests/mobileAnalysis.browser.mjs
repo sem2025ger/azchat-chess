@@ -227,9 +227,14 @@ try {
   await cdp('Page.navigate', {url:base + '/game?mobile-qa=safe-area'});
   await waitFor("!!document.querySelector('[data-mobile-analysis-header]')");
   const dockHeight = await evaluate("document.querySelector('[data-mobile-app-nav]').getBoundingClientRect().height");
-  await evaluate("document.querySelector('[data-analysis-route]').style.setProperty('--mobile-analysis-safe-bottom','34px')");
-  await waitFor(`Math.abs(document.querySelector('[data-mobile-app-nav]').getBoundingClientRect().height - ${dockHeight + 34}) < 1`);
-  assert.ok(await evaluate("document.querySelector('[data-mobile-move-navigation]').getBoundingClientRect().bottom <= document.querySelector('[data-mobile-app-nav]').getBoundingClientRect().top"), 'Simulated 34px bottom safe area preserves transport clearance on a short phone');
+  // 8810c988 moved the dock height to the shared CSS rule using the system inset.
+  await cdp('Emulation.setSafeAreaInsetsOverride', { insets: { bottom: 34 } });
+  try {
+    await waitFor(`Math.abs(document.querySelector('[data-mobile-app-nav]').getBoundingClientRect().height - ${dockHeight + 34}) < 1`);
+    assert.ok(await evaluate("document.querySelector('[data-mobile-move-navigation]').getBoundingClientRect().bottom <= document.querySelector('[data-mobile-app-nav]').getBoundingClientRect().top"), 'Simulated 34px bottom safe area preserves transport clearance on a short phone');
+  } finally {
+    await cdp('Emulation.setSafeAreaInsetsOverride', { insets: {} });
+  }
   console.log('PASS short portrait with simulated bottom safe area');
   await cdp('Emulation.setDeviceMetricsOverride', { mobile:true, width:390, height:844, deviceScaleFactor:1 });
   await cdp('Page.navigate', { url:base + '/game?mobile-qa=interactions' });
