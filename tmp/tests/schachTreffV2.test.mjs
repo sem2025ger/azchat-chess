@@ -100,7 +100,7 @@ test('v2 reaction controls render accessible chess annotations; seek stays hidde
   await withVite(async server => {
     const { ReactionBar, MessageTools, SeekButton } = await server.ssrLoadModule('/src/components/schachTreff/v2/Parts.tsx');
     const { ChallengeProvider } = await server.ssrLoadModule('/src/components/schachTreff/Challenges.tsx');
-    const { MemoryRouter } = await server.ssrLoadModule('react-router-dom');
+    const { MemoryRouter } = await import('react-router-dom');
     const bar = renderToStaticMarkup(createElement(ReactionBar, {
       summary: [{ reaction: '!!', count: 2, mine: true }, { reaction: '!?', count: 1, mine: false }],
       replies: 2, onToggle() {}, onThread() {},
@@ -175,7 +175,7 @@ test('stage 2 copy is complete in all six languages with the agreed owner texts'
 test('stage 2 components render a read-only board, a position card and a finished game card', async () => {
   await withVite(async server => {
     const { MiniBoard, PositionMessage, GameResultCard } = await server.ssrLoadModule('/src/components/schachTreff/v2/Stage2.tsx');
-    const { MemoryRouter } = await server.ssrLoadModule('react-router-dom');
+    const { MemoryRouter } = await import('react-router-dom');
     const fen = 'rnbqkb1r/1p2pppp/p2p1n2/6B1/3NP3/2N5/PPP2PPP/R2QKB1R b KQkq - 1 6';
     const board = renderToStaticMarkup(createElement(MiniBoard, { fen, label: 'Najdorf' }));
     assert.equal((board.match(/<span/g) ?? []).length, 64);
@@ -510,7 +510,7 @@ test('challenge headings follow the lifecycle in six languages, including elapse
   await withVite(async server => {
     const { ChallengeCard } = await server.ssrLoadModule('/src/components/schachTreff/Challenges.tsx');
     const { LanguageProvider } = await server.ssrLoadModule('/src/context/LanguageContext.tsx');
-    const { MemoryRouter } = await server.ssrLoadModule('react-router-dom');
+    const { MemoryRouter } = await import('react-router-dom');
     const { copy } = await server.ssrLoadModule('/src/components/schachTreff/copy.ts');
     const { translateSchachTreff: translate } = await server.ssrLoadModule('/src/components/schachTreff/i18n.ts');
     const storage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
