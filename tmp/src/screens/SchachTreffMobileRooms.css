@@ -443,6 +443,8 @@
   }
   .st-mobile-v2 .st-mobile-v2-row:has(.st-mobile-feed-position-jump) .st-mobile-room-trigger small{display:none}
   .st-mobile-v2 .st-mobile-v2-row:has(.st-mobile-feed-position-jump) .st-mobile-room-trigger svg{width:12px;height:12px}
+  /* Without the keyboard, keep the toolbar as tall as the two-line room trigger (padding, border, title line, gap, 12px subtitle line), so the feed never shifts when the board-return control appears. */
+  .st-mobile-v2:not([data-st-keyboard]) .st-mobile-v2-row:has(.st-mobile-feed-position-jump) .st-mobile-room-trigger{min-height:calc(30px + 1.5rem)}
   /* Keep Play anchored on the right, with identical metrics before and after a board return. */
   .st-mobile-v2 .st-mobile-v2-row[data-st-feed-toolbar] .st-mobile-play{
     box-sizing:border-box;align-self:center;min-width:44px;height:44px;gap:4px;padding:4px 3px;

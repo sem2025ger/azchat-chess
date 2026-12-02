@@ -912,9 +912,10 @@ export async function checkRoomLayout(moderation = false, polish = false){
        await evaluate("document.querySelector('.st-messages').scrollTop=document.querySelector('.st-messages').scrollHeight");
        await wait("!!document.querySelector('.st-mobile-feed-position-jump')");
        assert.ok(await evaluate(`(()=>{
+         // One toolbar height with or without the board return; the 44px Play stays centred (8810c988), so compare centres.
          const items=[...document.querySelectorAll('.st-mobile-v2-top .st-mobile-v2-more,.st-mobile-v2-top .st-mobile-room-trigger,.st-mobile-v2-top .st-mobile-play,.st-mobile-feed-position-jump')];
          const rects=items.map(e=>e.getBoundingClientRect());
-         return items.length===4&&rects.every((r,i)=>r.width>=44&&r.height>=44&&r.right<=innerWidth+1&&Math.abs(r.top-rects[0].top)<=2&&(!i||r.left>=rects[i-1].right-1));
+         return items.length===4&&rects.every((r,i)=>r.width>=44&&r.height>=44&&r.right<=innerWidth+1&&Math.abs((r.top+r.height/2)-(rects[0].top+rects[0].height/2))<=2&&(!i||r.left>=rects[i-1].right-1));
        })()`),'feed jump toolbar fits '+width+' '+lang);
        const expectedJumpLabel={de:'Zum Brett',en:'To board',az:'Mövqeyə',tr:'Konuma dön',ua:'До позиції',ru:'К позиции'}[lang];
        assert.ok(await evaluate(`(()=>{
@@ -963,6 +964,15 @@ export async function checkRoomLayout(moderation = false, polish = false){
    assert.equal(restoredFeedBoard.pieces,tailAfterJump.pieces,'keyboard restoration retains the selected position');
    assert.equal(await evaluate("document.querySelector('.st-composer textarea').value"),'Unsent QA draft','keyboard restoration retains the draft');
    await capture('feed-return-to-position-keyboard-closed');
+   // The board-return control must not change the toolbar height, otherwise the whole feed jumps.
+   {const keep=await evaluate("document.querySelector('.st-messages').scrollTop");
+    const toolbar=()=>evaluate("({row:document.querySelector('[data-st-feed-toolbar]').getBoundingClientRect().height,jump:!!document.querySelector('.st-mobile-feed-position-jump'),feed:document.querySelector('.st-messages').clientHeight})");
+    const withoutJump=await toolbar();
+    await evaluate("document.querySelector('.st-messages').scrollTop=document.querySelector('.st-messages').scrollHeight");
+    await wait("!!document.querySelector('.st-mobile-feed-position-jump')");await settle();
+    const withJump=await toolbar();
+    assert.ok(!withoutJump.jump&&withJump.jump&&Math.abs(withJump.row-withoutJump.row)<=0.5&&withJump.feed===withoutJump.feed,'board-return control keeps the toolbar height '+JSON.stringify({withoutJump,withJump}));
+    await evaluate(`document.querySelector('.st-messages').scrollTop=${keep}`);await settle();}
    // Explicit navigation must not lock the reader to the board.
    await evaluate("document.querySelector('.st-messages').scrollTop=document.querySelector('.st-messages').scrollHeight");
    await settle();
