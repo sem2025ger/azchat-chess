@@ -30,6 +30,8 @@ test('all NRW flags off preserves the main routing and navigation entry points',
    const flagGatedBanner = "                {import.meta.env.VITE_TEAM_TOURNAMENTS_ONLINE_PLAY === 'true' && <TournamentOnlineBanner />}\n";
    assert.ok(current.includes(bannerImport) && current.includes(flagGatedBanner));
    current=current.replace(bannerImport,'').replace(flagGatedBanner,'');
+   // React Router 7 removed the v6 future prop; both flags are now the default behaviour.
+   current=current.replace('<BrowserRouter>','<BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>');
   }
   if(path==='src/App.tsx'||path===layoutPath){
    // With tournaments off, only the original Spieltag gate controls this entry.
