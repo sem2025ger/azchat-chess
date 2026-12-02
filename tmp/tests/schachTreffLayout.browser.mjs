@@ -932,6 +932,9 @@ export async function checkRoomLayout(moderation = false, polish = false){
        })()`),'localized board return and full room title fit '+width+' '+lang);
      }
    }
+   // A user focuses the composer at full height; the keyboard then shrinks only the height.
+   await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:844,screenWidth:390,screenHeight:844,deviceScaleFactor:1,mobile:true});
+   await settle();
    await evaluate("(()=>{const input=document.querySelector('.st-composer textarea');input.focus();Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(input,'Unsent QA draft');input.dispatchEvent(new Event('input',{bubbles:true}));})()");
    await settle();
    await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:420,screenWidth:390,screenHeight:844,deviceScaleFactor:1,mobile:true});
@@ -949,7 +952,7 @@ export async function checkRoomLayout(moderation = false, polish = false){
    assert.equal(tailAfterJump.pieces,tailBeforeJump.pieces);
    assert.ok(await evaluate("document.activeElement===document.querySelector('.st-composer textarea')&&document.activeElement.value==='Unsent QA draft'"),'feed jump preserves the unsent draft');
    await capture('feed-return-to-position-keyboard');
-   await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:720,deviceScaleFactor:1,mobile:true});
+   await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:844,screenWidth:390,screenHeight:844,deviceScaleFactor:1,mobile:true});
    await wait("!document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')");
    await settle();
    const restoredFeedBoard=await jumpFeedGeometry();
