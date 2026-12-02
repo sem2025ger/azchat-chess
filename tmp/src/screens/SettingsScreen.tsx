@@ -34,12 +34,23 @@ export default function SettingsScreen() {
   } = useThemeContext();
   const { language, setLanguage, t } = useLanguage();
   const navigate = useNavigate();
+  const [isMobile, setIsMobile] = useState(() =>
+    typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches
+  );
   const [activeSubView, setActiveSubView] = useState<SubView>('main');
   const [previewGame, setPreviewGame] = useState(() => new Chess());
 
   const [showSaved, setShowSaved] = useState(false);
   const isFirstRender = useRef(true);
   const savedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    const media = window.matchMedia('(max-width: 767px)');
+    const update = () => setIsMobile(media.matches);
+    media.addEventListener('change', update);
+    update();
+    return () => media.removeEventListener('change', update);
+  }, []);
 
   const triggerSaved = () => {
     if (savedTimerRef.current) {
@@ -355,7 +366,7 @@ export default function SettingsScreen() {
       <div className="settings-mobile-decor absolute bottom-0 left-1/4 w-[600px] h-[600px] bg-chess-active/5 blur-[120px] rounded-full pointer-events-none" />
 
       <div className="settings-fixed-inner w-full max-w-[85rem] z-10 flex flex-col min-h-0 h-full justify-start">
-        <SettingsCommandCenter language={language} />
+        {!isMobile && <SettingsCommandCenter language={language} />}
                 {/* Desktop View: Unified Grid */}
         <div className="settings-desktop-grid hidden lg:grid grid-cols-12 gap-3 xl:gap-5 items-stretch flex-1 min-h-0">
           <div className="settings-options-column col-span-7 flex flex-col justify-between gap-2 xl:gap-3 pr-0 xl:pr-2 min-h-0 h-full">

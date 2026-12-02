@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Chess } from 'chess.js';
+import '@fontsource/bodoni-moda/700.css';
 import ChessBoard from '../components/ChessBoard';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
@@ -83,11 +84,11 @@ export default function HomeScreen() {
             }
             .home-screen-root .home-unified-card .home-unified-slogan-diamond {
               display: inline-block;
-              width: 7px;
-              height: 7px;
-              flex: 0 0 7px;
+              width: 6px;
+              height: 6px;
+              flex: 0 0 6px;
               transform: rotate(45deg);
-              background: linear-gradient(135deg, #eef1f4, #8d969f);
+              background: linear-gradient(135deg, #e9d1a1, rgb(var(--chessaz-bronze-frame)));
             }
           }
         `}</style>
@@ -130,35 +131,6 @@ export default function HomeScreen() {
             font-size: 0.5rem !important;
             opacity: 0.6 !important;
             font-weight: 800 !important;
-          }
-        }
-        /* Chess Arena: mobile-only, understated obsidian-gold architectural frame.
-           Keep the approved golden wordmark and the exact board dimensions. */
-        @media (max-width: 767px) {
-          .home-screen-root [data-mobile-home-stack] {
-            padding-top: 12px;
-          }
-          .home-screen-root .mobile-home-arena {
-            border: 1px solid rgba(221, 184, 110, .5);
-            border-bottom: 1px solid rgba(221, 184, 110, .3);
-            border-radius: 24px;
-            box-shadow: 0 15px 28px -18px rgba(0,0,0,.85),
-              0 0 0 1px rgba(176, 142, 85, .11),
-              inset 0 1px 0 rgba(255, 234, 182, .17),
-              inset 0 -1px 0 rgba(255, 220, 155, .04);
-          }
-          .home-screen-root .mobile-home-arena::before {
-            inset: 5px; border-radius: 19px; opacity: 1; animation: none;
-            border: 1px solid rgba(207, 171, 105, .23);
-            box-shadow: inset 0 0 14px rgba(203, 168, 103, .035);
-          }
-          .home-screen-root .mobile-home-arena::after {
-            inset: -1px; border-radius: 25px; opacity: 1; animation: none;
-            border: 1px solid transparent;
-            background:
-              linear-gradient(90deg, transparent, rgba(247,213,151,.76), transparent) top 11px center / 38% 1px no-repeat,
-              linear-gradient(90deg, transparent, rgba(166,140,212,.34), transparent) bottom 10px center / 30% 1px no-repeat;
-            box-shadow: none;
           }
         }
         /* Home-only black CBURNETT artwork retains a discreet shadow without
@@ -232,7 +204,7 @@ export default function HomeScreen() {
           .home-screen-root .desktop-home-arena.home-unified-card {
             background:
               radial-gradient(120% 70% at 30% 0%, rgba(205,215,230,0.07) 0%, rgba(205,215,230,0) 55%),
-              linear-gradient(150deg, #24272c 0%, #1d2023 32%, #16241f 68%, #0b1a15 100%);
+              linear-gradient(150deg, #28292b 0%, #332c25 30%, #192923 68%, #0b1a15 100%);
           }
           .home-screen-root .desktop-home-arena::before {
             border-color: rgba(209, 168, 96, 0.34);
@@ -256,7 +228,7 @@ export default function HomeScreen() {
             font-family: Georgia, 'Times New Roman', serif;
             font-style: normal;
             font-weight: 700;
-            letter-spacing: -0.045em;
+            letter-spacing: 0.015em;
             -webkit-text-stroke: 0.35px rgba(116, 68, 21, 0.46);
             filter: drop-shadow(0 2px 1px rgba(0, 0, 0, 0.85)) drop-shadow(0 -1px 0 rgba(255, 222, 146, 0.13));
             background-image: linear-gradient(
@@ -400,7 +372,7 @@ export default function HomeScreen() {
         }
         @media (max-width: 767px) {
           .home-screen-root .board-container {
-            max-width: calc(100vw - 8px) !important;
+            max-width: calc(100vw - 4px) !important;
           }
           /* On mobile Home, render black pieces with their original SVG colors,
              exactly as on Analysis. Preserve the existing desktop filter. */
@@ -460,6 +432,40 @@ export default function HomeScreen() {
              <span className="desktop-home-slogan-text hidden">{t('home.slogan')}</span>
           </div>
 
+          <div className="mobile-home-engraving hidden" aria-hidden="true">
+            <svg className="mobile-home-engraving-art" width="100%" height="30" focusable="false">
+              <defs>
+                <linearGradient id="home-engraving-left">
+                  <stop stopColor="#3A2B1C" stopOpacity="0" /><stop offset=".3" stopColor="#3A2B1C" /><stop offset=".75" stopColor="#B98C6C" /><stop offset="1" stopColor="#E2BFA0" />
+                </linearGradient>
+                <linearGradient id="home-engraving-right" x1="100%" x2="0%">
+                  <stop stopColor="#3A2B1C" stopOpacity="0" /><stop offset=".3" stopColor="#3A2B1C" /><stop offset=".75" stopColor="#B98C6C" /><stop offset="1" stopColor="#E2BFA0" />
+                </linearGradient>
+                <linearGradient id="home-engraving-metal" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop stopColor="#5A4130" /><stop offset=".5" stopColor="#E2BFA0" /><stop offset="1" stopColor="#2E2A26" />
+                </linearGradient>
+                <linearGradient id="home-engraving-highlight">
+                  <stop offset=".43" stopColor="#F6E2CF" stopOpacity="0" /><stop offset=".5" stopColor="#F6E2CF" stopOpacity=".55" /><stop offset=".57" stopColor="#F6E2CF" stopOpacity="0" />
+                </linearGradient>
+                <mask id="home-engraving-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="100%" height="30" style={{ maskType: 'alpha' }}>
+                  <use href="#home-engraving-shapes" />
+                </mask>
+              </defs>
+              <g id="home-engraving-shapes">
+                <rect className="mobile-home-engraving-line mobile-home-engraving-left" y="14.5" height="1" fill="url(#home-engraving-left)" />
+                <svg x="50%" y="15" width="1" height="1" overflow="visible">
+                  <g transform="rotate(45)">
+                    <path className="mobile-home-engraving-diamond" fill="url(#home-engraving-metal)" fillRule="evenodd" d="M-10 -10H10V10H-10Z M-8.5 -8.5H8.5V8.5H-8.5Z M-8.5 -8.5H0V0H-8.5Z M0 0H8.5V8.5H0Z" />
+                  </g>
+                </svg>
+                <rect className="mobile-home-engraving-line mobile-home-engraving-right" y="14.5" height="1" fill="url(#home-engraving-right)" />
+              </g>
+              <g mask="url(#home-engraving-mask)">
+                <rect className="mobile-home-engraving-sheen" width="100%" height="30" fill="url(#home-engraving-highlight)" />
+              </g>
+            </svg>
+          </div>
+
           {/* Premium Dashboard Card */}
           <div className={`mobile-home-arena desktop-home-arena w-full flex flex-col justify-center gap-2 max-md:gap-0 md:gap-4 p-3 max-md:py-5 max-md:px-4 md:p-6 rounded-[2rem] max-md:rounded-[1.75rem] md:rounded-[2.5rem] border-[2px] border-cyan-500/[0.18] border-b-[4px] border-b-cyan-500/[0.11] transition-colors relative shadow-[0_16px_34px_-18px_rgba(0,0,0,0.75)]${homeUnifiedCard ? " home-unified-card" : ""}`}>
 
@@ -480,13 +486,13 @@ export default function HomeScreen() {
             <h1 className="hidden md:block text-[2.2rem] md:text-[2.5rem] xl:text-[2.9rem] font-black text-glow-cycle leading-[0.95] tracking-[-0.03em] italic">
               Chess<span className="text-chess-active"> Arena</span>
             </h1>
-            <h1 className="chess-arena-reference-title md:hidden text-[2.2rem] text-center leading-[0.95] tracking-[-0.03em]">
-              Chess Arena
-              <span className="relative inline-block h-0 w-0 align-baseline" aria-hidden="true">
-                <span className="absolute bottom-[0px] left-[11px] h-[44px] w-[22px]">
-                  <img src="/brand/sidebar-king.svg" alt="" width="22" height="44" className="absolute inset-0 h-full w-full object-fill" />
-                  <span className="sidebar-king-sheen pointer-events-none absolute inset-0" />
-                </span>
+            <h1 className="chess-arena-reference-title md:hidden" aria-label="Chessaz.de">
+              <span className="mobile-home-wordmark whitespace-nowrap">
+                <span className="mobile-home-brand-name">Chessaz</span><span className="mobile-home-brand-domain"><span className="mobile-home-brand-dot">.</span>de</span>
+              </span>
+              <span className="mobile-home-king relative shrink-0" aria-hidden="true">
+                <img src="/brand/sidebar-king.svg" alt="" width="38" height="76" className="absolute inset-0 h-full w-full object-fill" />
+                <span className="sidebar-king-sheen pointer-events-none absolute inset-0" />
               </span>
             </h1>
           </div>
@@ -560,7 +566,7 @@ function HomeMoveControls({
           className="mobile-home-play group relative flex min-h-[50px] min-w-0 items-center justify-center overflow-hidden rounded-xl border border-white/20 btn-glow-cycle px-2 py-2 text-black shadow-[0_8px_18px_-10px_rgba(0,0,0,0.45)] transition-[transform,box-shadow] duration-200 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-200/80"
         >
           <span className="relative z-10 w-full text-center font-extrabold text-[clamp(0.85rem,3.75vw,1.01rem)] leading-tight tracking-[0.005em] uppercase text-shadow-cycle">
-            {t('home.playChessNow')}
+            {t('home.playNow')}
           </span>
         </Link>
       )}
@@ -615,7 +621,7 @@ function MobileHomeBoard() {
 
   return (
     <div className="md:hidden w-full min-w-0 space-y-2">
-      <div className="home-board w-full aspect-square overflow-hidden rounded-lg ring-1 ring-white/10 shadow-[0_18px_42px_-18px_rgba(0,0,0,0.9)]">
+      <div className="home-board mobile-home-board-frame w-full aspect-square overflow-hidden rounded-lg shadow-[0_18px_42px_-18px_rgba(0,0,0,0.9)]">
         <ChessBoard game={game} onMove={onMove} overrideBoardTheme="Classic Wood" className="!border-none !p-0" />
       </div>
       <HomeMoveControls review={review} goTo={goTo} className="grid" compactMobile />

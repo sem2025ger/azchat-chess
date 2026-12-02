@@ -5,18 +5,23 @@ import {mkdtemp,readFile,writeFile,mkdir,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';import {join} from 'node:path';
 import {createServer} from 'vite';import react from '@vitejs/plugin-react';
 
-const fixture=`import '/src/index.css';import React from 'react';import{createRoot}from'react-dom/client';import{MemoryRouter,BrowserRouter,Routes,Route}from'react-router-dom';import{LanguageProvider,useLanguage}from'/src/context/LanguageContext.tsx';import Chat from'/src/screens/ChessAZCommunityScreen.tsx';import Invite from'/src/screens/ClubInviteScreen.tsx';import Layout from'/src/components/Layout.tsx';import{ClubUnreadProvider}from'/src/components/schachTreff/unread.tsx';import{ThemeProvider}from'/src/context/ThemeContext.tsx';localStorage.setItem('app-language','ru');function Probe(){const {setLanguage}=useLanguage();window.setFixtureLanguage=setLanguage;return null}createRoot(document.getElementById('root')).render(<LanguageProvider>{import.meta.env.VITE_SCHACH_TREFF_MODERATION_ENABLED==='true'?<ThemeProvider><ClubUnreadProvider userId={new URLSearchParams(location.search).has('guest')?undefined:'11111111-1111-4111-8111-111111111111'}><BrowserRouter><Probe/><Routes><Route element={<Layout/>}><Route path='/chat' element={<Chat/>}/></Route></Routes></BrowserRouter></ClubUnreadProvider></ThemeProvider>:location.pathname==='/room-fixture'?<MemoryRouter><Probe/><Chat/></MemoryRouter>:<BrowserRouter><Probe/><Routes><Route path='/schach-treff/einladung/:token' element={<Invite/>}/><Route path='/chat' element={<Chat/>}/></Routes></BrowserRouter>}</LanguageProvider>);`;
-const db=`const uid='11111111-1111-4111-8111-111111111111', room='22222222-2222-4222-8222-222222222222', guest='33333333-3333-4333-8333-333333333333';
+const fixture=`import '@fontsource/inter/300.css';import '@fontsource/inter/400.css';import '@fontsource/inter/500.css';import '@fontsource/inter/600.css';import '@fontsource/inter/700.css';import '@fontsource/inter/800.css';import '@fontsource/inter/900.css';import '/src/index.css';import React from 'react';import{createRoot}from'react-dom/client';import{MemoryRouter,BrowserRouter,Routes,Route}from'react-router-dom';import{LanguageProvider,useLanguage}from'/src/context/LanguageContext.tsx';import Chat from'/src/screens/ChessAZCommunityScreen.tsx';import Invite from'/src/screens/ClubInviteScreen.tsx';import Layout from'/src/components/Layout.tsx';import{ClubUnreadProvider}from'/src/components/schachTreff/unread.tsx';import{ThemeProvider}from'/src/context/ThemeContext.tsx';localStorage.setItem('app-language','ru');function Probe(){const {setLanguage}=useLanguage();window.setFixtureLanguage=setLanguage;return null}createRoot(document.getElementById('root')).render(<LanguageProvider>{import.meta.env.VITE_SCHACH_TREFF_MODERATION_ENABLED==='true'?<ThemeProvider><ClubUnreadProvider userId={new URLSearchParams(location.search).has('guest')?undefined:'11111111-1111-4111-8111-111111111111'}><BrowserRouter><Probe/><Routes><Route element={<Layout/>}><Route path='/chat' element={<Chat/>}/></Route></Routes></BrowserRouter></ClubUnreadProvider></ThemeProvider>:location.pathname==='/room-fixture'?<MemoryRouter><Probe/><Chat/></MemoryRouter>:<BrowserRouter><Probe/><Routes><Route path='/schach-treff/einladung/:token' element={<Invite/>}/><Route path='/chat' element={<Chat/>}/></Routes></BrowserRouter>}</LanguageProvider>);`;
+const db=`const uid='11111111-1111-4111-8111-111111111111', room='22222222-2222-4222-8222-222222222222', guest='33333333-3333-4333-8333-333333333333', dm='44444444-4444-4444-8444-444444444444';
+const mobileFixture = new URLSearchParams(location.search).has('mobileFixture');
+const positionFixture = new URLSearchParams(location.search).has('positionFixture');
+const positionFen = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1';
 const feed = Array.from({length:28}, (_, index) => ({
   id:'message-'+index, author_id:index===20 ? uid : index>=21 && index<=24 || index>=26 ? guest : index%2 ? uid : guest,
   body:['Добро пожаловать в Schach-Treff!','Кто хочет сыграть тренировочную партию?','Я буду онлайн после восьми.','Отлично, давайте обсудим дебют после партии.'][index%4],
   created_at:new Date(Date.UTC(2026,10,4,12,0,0)+(index+(index>=24?6:0))*60000).toISOString()
 }));
+if(positionFixture) feed[27].fen=positionFen;
 const counts = { [uid]: 4, [room]: 2 };
+const reactions = [{message_id:'message-27',user_id:guest,reaction:'!'}];
 window.fixtureKeepBadges = true;
 const reports = [{message_id:'message-25',body:'Сообщение, на которое пожаловались',kind:'text',hidden:true,reasons:['spam','abuse','other']}];
 export const supabase = {
-  channel(){const channel={on(){return channel},subscribe(){return channel},presenceState(){return {}},track(){return Promise.resolve('ok')}};return channel},removeChannel(){return Promise.resolve()},
+  channel(){let sync;const channel={on(type,event,callback){if(type==='presence')sync=callback;return channel},subscribe(callback){if(mobileFixture){callback?.('SUBSCRIBED');sync?.()}return channel},presenceState(){return mobileFixture&&!new URLSearchParams(location.search).has('emptyOnline') ? {[guest]:[{}]} : {}},track(){return Promise.resolve('ok')}};return channel},removeChannel(){return Promise.resolve()},
   rpc(name, payload) {
     const ok = data => Promise.resolve({data,error:null});
     if(name==='get_club_unread_counts') return ok(Object.entries(counts).map(([id,count])=>({club_id:id,is_general:id===uid,unread_count:count})));
@@ -40,7 +45,7 @@ export const supabase = {
       return ok(null);
     }
     if(name==='revoke_club_invites') {window.fixtureRevoked=payload;return ok(null)}
-    if(name==='club_player_summary') return {abortSignal(){return Promise.resolve({data:new URLSearchParams(location.search).has('polish') ? {completed_games:24,last_games:[{opponent:'LongPlayerNameWithoutSpaces0123456789',time_control:'5+0',result:'1-0'},{opponent:'nar',time_control:'3+2',result:'1/2-1/2'}]} : {completed_games:0,last_games:[]},error:null})}};
+    if(name==='club_player_summary') return {abortSignal(){return Promise.resolve({data:new URLSearchParams(location.search).has('polish') ? {completed_games:24,last_games:[{opponent:'LongPlayerNameWithoutSpaces0123456789',time_control:'5+0',result:'1-0',color:'w'},{opponent:'nar',time_control:'3+2',result:'1-0',color:'b'},{opponent:'Maksim',time_control:'10+0',result:'1/2-1/2',color:'b'}]} : {completed_games:0,last_games:[]},error:null})}};
     if(name==='club_chat_game_results') return ok([]);
     if(name==='create_club_invite' && payload.p_club_id===room) {
       window.fixtureInvites = (window.fixtureInvites || 0) + 1;
@@ -62,48 +67,930 @@ export const supabase = {
     throw Error('Unexpected RPC '+name);
   },
   from(table) {
-    let single=false, columns='';
+    let single=false, columns='', deleting=false;
     const filters=new Map();
     const q={not(){return q},is(){return q},select(v){columns=v;return q},eq(k,v){filters.set(k,v);return q},in(){return q},gte(){return q},order(){return q},limit(){return q},
-      maybeSingle(){single=true;return q},
+      maybeSingle(){single=true;return q},delete(){deleting=true;return q},
       insert(row) {
+        if(mobileFixture && table==='chess_club_message_reactions'){window.fixtureReaction={action:'insert',...row};reactions.push(row);return Promise.resolve({error:null});}
         if(table!=='chess_club_messages') throw Error('Unexpected write');
+        if(positionFixture) window.fixturePositionWrite=row;
         feed.push({...row,id:'message-'+feed.length,created_at:new Date().toISOString()});
         return Promise.resolve({error:null});
       },
       then(resolve,reject) {
         let rows=[];
+        if(mobileFixture && table==='chess_club_message_reactions' && deleting){
+          window.fixtureReaction={action:'delete',...Object.fromEntries(filters)};
+          const index=reactions.findIndex(row=>[...filters].every(([key,value])=>row[key]===value));
+          if(index>=0)reactions.splice(index,1);
+          return Promise.resolve({error:null}).then(resolve,reject);
+        }
         if(table==='chess_clubs') {
           rows=filters.get('kind')==='room'||filters.get('id')===room
             ? [{id:room,name:'Schachverein',kind:'room',is_open:false,slug:'room-schachverein'},...(new URLSearchParams(location.search).has('duplicate') ? [{id:guest,name:'Schachverein'}] : [])]
             : [{id:uid,name:'ChessAZ Deutsch',kind:'community',is_open:true,slug:'chessaz-deutsch'}];
+          if(mobileFixture && (filters.get('kind')==='dm' || filters.get('id')===dm)) rows=[{id:dm,name:'Direct message',kind:'dm',dm_key:uid+':'+guest}];
           if(columns==='pinned_body,pinned_by' && filters.get('id')===room) rows=[{pinned_by:guest,pinned_body:('В пятницу тренировка по эндшпилю. Присоединяйтесь к разбору партий. ').repeat(6)}];
         } else if(table==='chess_club_members') {
           const params=new URLSearchParams(location.search);
           rows=[{user_id:uid,role:params.get('role') || (params.has('club')?'admin':'member')},{user_id:guest,role:'member'}];
+          if(params.has('manyMembers')) rows.push(...Array.from({length:24},(_,i)=>({user_id:'55555555-5555-4555-8555-'+String(i).padStart(12,'0'),role:'member'})));
         } else if(table==='profiles') {
           rows=[{id:uid,username:'Sofia'},{id:guest,username:'Maksim'}];
-        } else if(table==='chess_club_messages') rows=feed.slice().reverse();
+          if(new URLSearchParams(location.search).has('manyMembers')) rows.push(...Array.from({length:24},(_,i)=>({id:'55555555-5555-4555-8555-'+String(i).padStart(12,'0'),username:'Fixture player '+String(i+1)})));
+        } else if(table==='chess_club_messages') {
+          if(mobileFixture && filters.has('parent_id')) {window.fixtureThreadRoot=filters.get('parent_id');rows=feed.filter(row=>row.parent_id===filters.get('parent_id'));}
+          else if(positionFixture && columns==='id,fen') rows=feed.filter(row=>row.fen && !row.parent_id);
+          else rows=columns==='parent_id' ? (mobileFixture ? [{parent_id:'message-27'}] : []) : feed.filter(row=>!row.parent_id).reverse();
+        }
+        else if(mobileFixture && table==='chess_club_message_reactions') rows=reactions.slice();
         else if(table==='chess_club_challenges') rows=[{
           id:'challenge-26',message_id:'message-26',created_by:guest,target_user_id:uid,
           time_control:'3+2',status:'open',expires_at:'2099-12-31T23:59:59Z',room_id:null
         }];
+        if(mobileFixture && table==='chess_club_challenges') rows.push(...['cancelled','expired','accepted'].map((status,index)=>({id:'status-'+status,message_id:'message-'+(23+index),created_by:guest,target_user_id:uid,time_control:'5+0',status,expires_at:'2099-12-31T23:59:59Z',room_id:null}))); 
         return Promise.resolve({data:single?(rows[0]||null):rows,error:null}).then(resolve,reject);
       }
     };return q;
   }
 };`;
-const plugin={name:'schach-treff-fixture',enforce:'pre',resolveId(id){if(id==='/__room_fixture.tsx')return id;if(/context\/AuthContext(?:\.tsx)?$/.test(id))return '\0room-auth';if(/context\/SocketContext(?:\.tsx)?$/.test(id))return '\0room-socket';if(/services\/supabase(?:\.ts)?$/.test(id))return '\0room-db';},load(id){if(id==='/__room_fixture.tsx')return fixture;if(id==='\0room-auth')return `const user={id:'11111111-1111-4111-8111-111111111111'};export function useAuth(){return {user:new URLSearchParams(location.search).has('guest')?null:user,isLoading:false}}`;if(id==='\0room-socket')return `const socket={on(){},off(){},emit(){},timeout(){return {emit(_event,_payload,cb){cb?.(null,{ok:true})}}}};export function useSocket(){return {socket,isConnected:true}}`;if(id==='\0room-db')return db},configureServer(server){server.middlewares.use(async(req,res,next)=>{if(!/^\/(?:room-fixture(?:\?|$)|schach-treff\/einladung\/|chat(?:\?|$))/.test(req.url))return next();res.setHeader('content-type','text/html');res.end(await server.transformIndexHtml('/room-fixture','<html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0"><div id="root"></div><script type="module" src="/__room_fixture.tsx"></script></body></html>'));});}};
+const plugin={name:'schach-treff-fixture',enforce:'pre',resolveId(id){if(id==='/__room_fixture.tsx')return id;if(/context\/AuthContext(?:\.tsx)?$/.test(id))return '\0room-auth';if(/context\/SocketContext(?:\.tsx)?$/.test(id))return '\0room-socket';if(/services\/supabase(?:\.ts)?$/.test(id))return '\0room-db';},load(id){if(id==='/__room_fixture.tsx')return fixture;if(id==='\0room-auth')return `const user={id:'11111111-1111-4111-8111-111111111111'};export function useAuth(){return {user:new URLSearchParams(location.search).has('guest')?null:user,isLoading:false}}`;if(id==='\0room-socket')return `const socket={on(){},off(){},emit(){},timeout(){return {emit(event,payload,cb){if(event==='club_challenge_create')(window.fixtureChallengePayloads??=[]).push(payload);cb?.(null,{ok:true})}}}};export function useSocket(){return {socket,isConnected:true}}`;if(id==='\0room-db')return db},configureServer(server){server.middlewares.use(async(req,res,next)=>{if(!/^\/(?:room-fixture(?:\?|$)|schach-treff\/einladung\/|chat(?:\?|$))/.test(req.url))return next();res.setHeader('content-type','text/html');res.end(await server.transformIndexHtml('/room-fixture','<!doctype html><html><head><title>ChessAZ</title><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0"><div id="root"></div><script type="module" src="/__room_fixture.tsx"></script></body></html>'));});}};
 export async function checkRoomLayout(moderation = false, polish = false){
- const server=await createServer({configFile:false,define:{'import.meta.env.VITE_SCHACH_TREFF_V2':JSON.stringify(polish?'true':'false'),'import.meta.env.VITE_SCHACH_TREFF_MODERATION_ENABLED':JSON.stringify(moderation?'true':'false')},cacheDir:join(tmpdir(),'room-vite-'+process.pid),optimizeDeps:{noDiscovery:true,include:['react','react-dom/client','react-router-dom','lucide-react']},plugins:[plugin,react()],server:{host:'127.0.0.1',port:0,hmr:false,fs:{strict:false}}});let chrome,ws,profile;const pending=new Map();
+ const server=await createServer({configFile:false,define:{'import.meta.env.VITE_SCHACH_TREFF_V2':JSON.stringify(polish?'true':'false'),'import.meta.env.VITE_CLUBS_NRW_ENABLED':JSON.stringify(polish?'true':'false'),'import.meta.env.VITE_SPIELTAG_ENABLED':JSON.stringify(moderation&&polish?'true':'false'),'import.meta.env.VITE_SCHACH_TREFF_MODERATION_ENABLED':JSON.stringify(moderation?'true':'false')},cacheDir:join(tmpdir(),'room-vite-'+process.pid),optimizeDeps:{noDiscovery:true,include:['react','react-dom/client','react-router-dom','lucide-react']},plugins:[plugin,react()],server:{host:'127.0.0.1',port:0,hmr:false,fs:{strict:false}}});let chrome,ws,profile;const pending=new Map();
  try{await server.listen();const bin=process.env.CHROME_BIN||['/usr/bin/google-chrome','/usr/bin/chromium','/usr/bin/chromium-browser'].find(existsSync);assert.ok(bin,'Chromium required for Schach-Treff layout');profile=await mkdtemp(join(tmpdir(),'schach-rooms-'));chrome=spawn(bin,['--headless=new','--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--no-first-run','--remote-allow-origins=*','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:['ignore','ignore','pipe']});let stderr='';chrome.stderr.on('data',c=>stderr=(stderr+c).slice(-4000));const pause=ms=>new Promise(r=>setTimeout(r,ms));let port;for(let i=0;i<600;i++){if(chrome.exitCode!==null)throw Error(stderr);try{port=Number((await readFile(join(profile,'DevToolsActivePort'),'utf8')).split('\n')[0]);if(port)break}catch{}await pause(50)}assert.ok(port,stderr);const targets=await(await fetch('http://127.0.0.1:'+port+'/json/list')).json();ws=new WebSocket(targets.find(t=>t.type==='page').webSocketDebuggerUrl);await new Promise((r,j)=>{ws.addEventListener('open',r,{once:true});ws.addEventListener('error',j,{once:true})});let seq=0;ws.addEventListener('message',({data})=>{const m=JSON.parse(data),p=pending.get(m.id);if(p){pending.delete(m.id);clearTimeout(p.timer);m.error?p.reject(Error(JSON.stringify(m.error))):p.resolve(m.result)}});const cdp=(method,params={})=>new Promise((resolve,reject)=>{const id=++seq,timer=setTimeout(()=>{pending.delete(id);reject(Error('CDP timeout '+method))},20000);pending.set(id,{resolve,reject,timer});ws.send(JSON.stringify({id,method,params}))});const evaluate=async expression=>{let x=await cdp('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(x.exceptionDetails)throw Error(JSON.stringify(x.exceptionDetails));return x.result.value};const wait=async expression=>{for(let i=0;i<240;i++){if(await evaluate('Boolean('+expression+')'))return;await pause(50)}throw Error('Fixture did not load '+expression)};await cdp('Runtime.enable');await cdp('Page.enable');await cdp('Page.bringToFront');await cdp('Emulation.setFocusEmulationEnabled',{enabled:true});if(process.env.SECTIONS_CAPTURE)await mkdir(process.env.SECTIONS_CAPTURE,{recursive:true});
+ const waitForInter=()=>wait(`document.fonts.status==='loaded'&&[...document.fonts].some(f=>f.family.replace(/['"]/g,'')==='Inter'&&f.status==='loaded')`);
+ if (moderation && polish) {
+   const root=server.resolvedUrls.local[0], base=root+'chat?mobileFixture=1&role=member&polish=1';
+   const capture=async name=>{if(process.env.SECTIONS_CAPTURE){const shot=await cdp('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});await writeFile(join(process.env.SECTIONS_CAPTURE,'schach-treff-mobile-v2-'+name+'.png'),Buffer.from(shot.data,'base64'));}};
+   const click=async selector=>{await wait(`document.querySelector(${JSON.stringify(selector)})`);await evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);};
+   const closeSheet=async()=>{await cdp('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});await cdp('Input.dispatchKeyEvent',{type:'keyUp',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});await wait("!document.querySelector('dialog[open]')");};
+   const checkUnreadDot=async()=>{
+    await wait("document.documentElement.hasAttribute('data-schach-treff-unread')");
+    const result=await evaluate(`(()=>{const root=document.documentElement,tile=document.querySelector('[data-mobile-app-nav] a[href="/chat"]'),icon=tile.firstElementChild,style=()=>getComputedStyle(icon,'::after'),s=style(),r=icon.getBoundingClientRect(),t=tile.getBoundingClientRect(),left=r.right-parseFloat(s.right)-parseFloat(s.width),top=r.top+parseFloat(s.top);const active={content:s.content,gradient:s.backgroundImage,width:s.width,height:s.height,animation:s.animationName,inside:left>=r.right&&left+8+1.5<=t.right&&top-1.5>=t.top};root.removeAttribute('data-schach-treff-unread');const absent=style().content;root.setAttribute('data-schach-treff-unread','');return {active,absent};})()`);
+    assert.equal(result.active.gradient,'linear-gradient(135deg, rgb(91, 123, 234), rgb(157, 124, 240))');
+    assert.equal(result.active.width,'8px');assert.equal(result.active.height,'8px');assert.equal(result.active.animation,'none');assert.ok(result.active.inside,JSON.stringify(result));assert.equal(result.absent,'none');
+   };
+   const settle=()=>evaluate("new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))");
+   const viewportGeometry=()=>evaluate(`(()=>{const page=document.querySelector('.st-mobile-v2'),title=page.querySelector('.st-mobile-v2-title'),more=title.querySelector('button'),composer=page.querySelector('.st-composer'),nav=document.querySelector('[data-mobile-app-nav]'),ancestors=[];for(let e=page;e;e=e.parentElement)ancestors.push({node:e.tagName,id:e.id,overflow:e.scrollHeight-e.clientHeight,scrollTop:e.scrollTop});const r=e=>e.getBoundingClientRect();return {ancestors,scrollTop:document.scrollingElement.scrollTop,top:r(title).top,titleBottom:r(title).bottom,moreTop:r(more).top,moreBottom:r(more).bottom,keyboard:page.hasAttribute('data-st-keyboard'),navHidden:getComputedStyle(nav).display==='none',gap:(getComputedStyle(nav).display==='none'?(visualViewport?.height??innerHeight):r(nav).top)-r(composer).bottom,navBottom:r(nav).bottom,visible:visualViewport?.height??innerHeight,layout:innerHeight,feed:page.querySelector('.st-messages').clientHeight,atEnd:(()=>{const f=page.querySelector('.st-messages');return f.scrollHeight-f.clientHeight-f.scrollTop<=2})()}})()`);
+   const viewportFits=async context=>{
+     await waitForInter();
+     await settle();
+     const g=await viewportGeometry();
+     const fits=g.scrollTop===0&&g.ancestors.every(a=>a.scrollTop===0&&a.overflow<=1)&&g.top>=-1&&g.moreTop>=-1&&g.moreBottom<=g.titleBottom+1&&g.titleBottom<g.visible&&g.keyboard===g.navHidden&&g.gap>=6&&g.gap<=10&&g.navBottom<=g.visible+1&&g.feed>0;
+     if(!fits){
+       const diagnostics=await evaluate(`(()=>{
+         const overflowing=[];
+         for(let e=document.querySelector('.st-mobile-v2');e;e=e.parentElement){
+           const overflow=e.scrollHeight-e.clientHeight;
+           if(overflow<=1)continue;
+           overflowing.push({tagName:e.tagName,className:e.className,overflow,
+             children:[...e.children].map(c=>({tagName:c.tagName,className:c.getAttribute('class')??'',
+               height:c.getBoundingClientRect().height,scrollHeight:c.scrollHeight}))});
+         }
+         return {overflowing,fontStatus:document.fonts.status,
+           loadedFontFamilies:[...new Set([...document.fonts].filter(f=>f.status==='loaded').map(f=>f.family))]};
+       })()`);
+       assert.ok(fits,context+' '+JSON.stringify({...g,...diagnostics}));
+     }
+     if(context==='stress 125'){
+       const fonts=await evaluate(`({fontStatus:document.fonts.status,loadedFontFamilies:[...new Set([...document.fonts].filter(f=>f.status==='loaded').map(f=>f.family))]})`);
+       console.log(context+' '+JSON.stringify({...fonts,ancestors:g.ancestors}));
+     }
+     return g;
+   };
+   const coordinatesFit=selector=>evaluate(`(()=>{
+     const board=document.querySelector(${JSON.stringify(selector)});
+     const rect=board.getBoundingClientRect();
+     const next=board.nextElementSibling ?? board.parentElement.querySelector('.st2-position-status,.st2-line');
+     const ranks=[...board.querySelectorAll('.st2-rank')].map(label=>label.getBoundingClientRect());
+     const files=[...board.querySelectorAll('.st2-file')].map(label=>label.getBoundingClientRect());
+     return ranks.length===8&&files.length===8
+       && ranks.every(label=>label.width>0&&label.left>=0&&label.right<=rect.left+.1&&label.top>=rect.top&&label.bottom<=rect.bottom)
+       && files.every(label=>label.height>0&&label.top>=rect.bottom&&label.bottom<=next.getBoundingClientRect().top&&label.right<=innerWidth);
+   })()`);
+   const positionFits=async(width,height,captureName)=>{await click('.st2-position-trigger');await wait("document.querySelector('dialog[open] .st2-position-form .st2-board-play button')");await fitsSheet(width,height);const g=await evaluate(`(()=>{const d=document.querySelector('dialog[open]'),form=d.querySelector('.st2-position-form'),b=form.querySelector('.st2-board'),h=d.querySelector('h2'),r=b.getBoundingClientRect(),hr=h.getBoundingClientRect(),style=getComputedStyle(h);return {w:r.width,h:r.height,available:form.clientWidth,squares:b.querySelectorAll('button').length,scroll:d.scrollWidth-d.clientWidth,verticalScroll:getComputedStyle(form.querySelector('.st2-position-content')).overflowY,sendVisible:(()=>{const s=form.querySelector(':scope>button[type=submit]').getBoundingClientRect(),b=d.getBoundingClientRect();return s.height>=44&&s.top>=b.top&&s.bottom<=Math.min(b.bottom,innerHeight)})(),titleHeight:hr.height,lineHeight:parseFloat(style.lineHeight),titleFits:h.scrollWidth<=h.clientWidth+1,wordBreak:style.wordBreak,wrap:style.overflowWrap}})()`);assert.ok(Math.abs(g.w-Math.min(g.available-14,350,width-70))<=1&&Math.abs(g.w-g.h)<=1&&g.squares===64&&g.scroll<=1&&['auto','scroll'].includes(g.verticalScroll)&&g.sendVisible&&g.titleFits&&g.wordBreak==='normal'&&g.wrap==='normal',JSON.stringify(g));assert.ok(await coordinatesFit('dialog[open] .st2-board-play'),'coordinates fit outside the composer board');
+     assert.equal(await evaluate("document.querySelector('dialog[open] .st2-line-text').textContent.trim()"),'');
+     if(captureName)await capture(captureName);await closeSheet();};
+   const fitsSheet=async(width,height)=>{const box=await evaluate(`(()=>{const d=document.querySelector('dialog[open]'),r=d.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,scroll:d.scrollWidth,client:d.clientWidth}})()`);assert.ok(box.left>=-1&&box.right<=width+1&&box.top>=-1&&box.bottom<=height+1&&box.scroll<=box.client+1,JSON.stringify(box));};
+   for(const [width,height] of [[360,640],[390,844],[430,932]]){
+    await cdp('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:true});await cdp('Page.navigate',{url:base+'&manyMembers=1'});
+    await wait("document.querySelector('.st-mobile-play:not(:disabled)')");await evaluate("window.setFixtureLanguage('ru')");
+    await click('.st-mobile-play');await wait("document.querySelector('.st-mobile-challenge[open]')");
+    await waitForInter();
+    const visibleActions=()=>evaluate(`(()=>{const d=document.querySelector('.st-mobile-challenge[open]'),r=d.getBoundingClientRect();return [...d.querySelectorAll('.st-mobile-challenge-actions button')].map(b=>{const x=b.getBoundingClientRect();return x.height>=44&&x.top>=r.top&&x.bottom<=Math.min(r.bottom,innerHeight)&&x.left>=r.left&&x.right<=r.right});})()`);
+    assert.deepEqual(await visibleActions(),[true,true]);
+    await click('.st-mobile-challenge-kind button:nth-of-type(2)');await wait("document.querySelectorAll('.st-mobile-opponents button').length>=20");await settle();
+    assert.deepEqual(await visibleActions(),[true,true]);
+    const scroll=await evaluate(`(()=>{const e=document.querySelector('.st-mobile-opponents');const d=document.querySelector('.st-mobile-challenge'),content=d.querySelector('.st-mobile-challenge-content');e.scrollTop=e.scrollHeight;return {opponents:e.scrollTop,dialog:d.scrollTop,content:getComputedStyle(content).overflowY};})()`);
+    assert.ok(scroll.opponents>0&&scroll.dialog===0&&scroll.content==='auto',JSON.stringify(scroll));
+    assert.deepEqual(await visibleActions(),[true,true]);await capture('personal-actions-'+width+'x'+height);await closeSheet();
+   }
+   for(const width of [360,390,430]){const height=844;await cdp('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:true});await cdp('Page.navigate',{url:base});await wait("document.querySelector('.st-mobile-play:not(:disabled)')&&document.querySelector('.st-composer')&&document.querySelector('.st-mobile-online-list button')");
+     const emblem = '.st-mobile-play .st-mobile-play-emblem';
+     await wait(`document.querySelector('${emblem} img')?.naturalWidth > 0`);
+     await waitForInter();
+     const playArtwork = await evaluate(`(() => {
+       const frame = document.querySelector('${emblem}');
+       const image = frame.querySelector('img');
+       const {width, height} = frame.getBoundingClientRect();
+       return {src: image.getAttribute('src'), alt: image.alt, width, height, radius: getComputedStyle(frame).borderRadius};
+     })()`);
+     assert.deepEqual(playArtwork, {src:'/brand/mobile-matchmaking-scene.webp',alt:'',width:24,height:24,radius:'50%'});
+     for(const zoom of [100,125]){await evaluate(`document.documentElement.style.fontSize=17*${zoom}/100+'px'`);
+       for(const lang of ['de','en','ua','az','tr','ru']){await evaluate(`window.setFixtureLanguage('${lang}')`);await wait(`document.documentElement.lang==='${lang==='ua'?'uk':lang}'`);await waitForInter();
+         const geometry=await evaluate(`(()=>{const f=document.querySelector('.st-messages'),c=document.querySelector('.st-composer'),nav=document.querySelector('[data-mobile-app-nav]'),labels=[...nav.querySelectorAll('.site-nav-label')];return {legacy:!!document.querySelector('.st-mobile-legacy,.st-mobile-community,.st-mobile-directory,.st-mobile-members'),menu:[...document.querySelectorAll('.st-mobile-v2 button,.st-mobile-v2 summary')].filter(e=>e.getClientRects().length&&e.textContent.trim()==='⋯').length,feed:f.clientHeight,overflow:f.scrollWidth-f.clientWidth,composerOverflow:c.scrollWidth-c.clientWidth,composerBottom:c.getBoundingClientRect().bottom,navTop:nav.getBoundingClientRect().top,doc:document.documentElement.scrollWidth,title:document.title,labels:labels.map(e=>{const style=getComputedStyle(e),node=e.firstChild,r=e.getBoundingClientRect(),link=e.closest('a').getBoundingClientRect(),lines={};for(let i=0;i<node.textContent.length;i++){const range=document.createRange();range.setStart(node,i);range.setEnd(node,i+1);const rects=[...range.getClientRects()].filter(rect=>rect.width>0&&rect.height>0);const char=rects[0]??range.getBoundingClientRect();const key=char.top.toFixed(2);(lines[key]??=[]).push(node.textContent[i]);if(rects.some(rect=>rect.left<link.left-1||rect.right>link.right+1||rect.left<r.left-1||rect.right>r.right+1))return {text:e.textContent,outside:true,char:node.textContent[i],rects:rects.map(rect=>({left:rect.left,right:rect.right,top:rect.top})),label:{left:r.left,right:r.right},link:{left:link.left,right:link.right},font:style.font}}return {whiteSpace:style.whiteSpace,overflowWrap:style.overflowWrap,textOverflow:style.textOverflow,lines:Object.values(lines).map(chars=>chars.join('')),text:e.textContent,left:r.left,right:r.right,scroll:e.scrollWidth,client:e.clientWidth}}),actions:[...document.querySelectorAll('.st-message-actions>summary')].map(e=>{const header=e.closest('.st-message-heading'),r=e.getBoundingClientRect(),h=header?.getBoundingClientRect(),challenge=header?.querySelector('.st-challenge-icon')?.getBoundingClientRect();return !!h&&r.width>=44&&r.height>=44&&r.top>=h.top-1&&r.bottom<=h.bottom+1&&r.right<=h.right+1&&(!challenge||challenge.width>=44&&challenge.height>=44&&challenge.right<=r.left+1&&Math.abs(challenge.top-r.top)<=1)})}})()`);
+         assert.ok(!geometry.legacy&&geometry.menu===1&&geometry.feed>0&&geometry.overflow<=1&&geometry.composerOverflow<=1&&geometry.composerBottom<=geometry.navTop+1&&geometry.doc<=width+1&&geometry.title!=='tmp',lang+' '+zoom+' '+width+' '+JSON.stringify(geometry));
+         assert.equal(geometry.labels.length,5,'five mobile links including Spieltag');
+         assert.deepEqual(await evaluate("[...document.querySelectorAll('[data-mobile-app-nav] a')].map(a=>a.getAttribute('href'))"),['/home','/game','/chat','/spieltag','/profile']);
+         assert.ok(geometry.labels.every(l=>!l.outside&&l.textOverflow==='clip'&&l.overflowWrap==='normal'&&l.scroll<=l.client+1&&(l.text==='Schach-Treff'?(l.lines.join('')===l.text&&(l.lines.length===1||JSON.stringify(l.lines)===JSON.stringify(['Schach-','Treff']))):((l.whiteSpace==='nowrap'&&l.lines.length===1&&l.lines[0]===l.text)||(l.whiteSpace==='normal'&&l.lines.length<=2&&l.lines.map(s=>s.trim()).join(' ')===l.text)))),JSON.stringify(geometry.labels));
+         assert.ok(geometry.labels.slice(1).every((l,i)=>l.left>=geometry.labels[i].right-1),JSON.stringify(geometry.labels));
+         assert.equal(geometry.actions.length,0,'no boxed message actions in mobile headers');
+         assert.ok(await evaluate("!document.querySelector('.st-message-heading .st-challenge-icon,.st-message-grouped .st-message-heading')&&[...document.querySelectorAll('.st-message-grouped .st-mobile-grouped-time')].every(e=>{const r=e.getBoundingClientRect(),line=e.parentElement.getBoundingClientRect();return r.right<=line.right+1&&r.top>=line.top-1&&r.bottom<=line.bottom+1})"),'grouped messages have inline time, no redundant header');
+         await viewportFits(lang+' '+zoom+' '+width);
+         if(zoom===100&&lang==='de')await checkUnreadDot();
+         assert.ok(await evaluate(`(()=>{const p=document.querySelector('.st-mobile-v2'),top=p.querySelector('.st-mobile-v2-top'),chat=p.querySelector('.st-chat'),nav=document.querySelector('[data-mobile-app-nav] a[href=\"/chat\"]'),icon=nav.querySelector('div>svg'),label=nav.querySelector('.site-nav-label'),r=e=>e.getBoundingClientRect(),cx=e=>(r(e).left+r(e).right)/2;return r(top).top-r(p).top>=11&&r(top).top-r(p).top<=13&&r(chat).top-r(top).bottom>=-1&&r(chat).top-r(top).bottom<=5&&Math.abs(cx(icon)-cx(nav))<=1&&Math.abs(cx(label)-cx(nav))<=1})()`),'compact top and centered Schach-Treff icon/label');
+         // 8810c988 fixes Play at 44px and centers it within the taller feed toolbar.
+          assert.ok(await evaluate("(()=>{const top=document.querySelector('.st-mobile-v2-top'),heading=top.querySelector('h1'),strip=top.querySelector('.st-mobile-online'),menu=top.querySelector('.st-mobile-v2-more').getBoundingClientRect(),room=top.querySelector('.st-mobile-room-trigger').getBoundingClientRect(),play=top.querySelector('.st-mobile-play').getBoundingClientRect();return heading.getBoundingClientRect().height<=1&&(!strip||(getComputedStyle(strip).display==='none'&&strip.getClientRects().length===0))&&Math.abs(menu.top-room.top)<=2&&Math.abs((menu.top+menu.height/2)-(play.top+play.height/2))<=2&&menu.right<=room.left&&room.right<=play.left&&[menu,room,play].every(r=>r.width>=44&&r.height>=44)})()"),'compact toolbar and no visible title or presence row in normal viewport');
+         const take=width===390&&zoom===125&&lang==='ru';if(take){await capture('chat');await capture('bottom-nav');}
+         if(lang==='ru')await positionFits(width,height,take?'position-125':undefined);
+         await click('.st-mobile-room-trigger');await wait("document.querySelector('.st-mobile-sheet[open] .st-room-list>a')");await fitsSheet(width,height);await wait("document.querySelector('.st-mobile-sheet[open] .st-unread-badge')");assert.ok(await evaluate("[...document.querySelectorAll('.st-mobile-sheet[open] .st-unread-badge')].every(e=>{const r=e.getBoundingClientRect();return r.height>0&&r.height<=24&&Math.abs(r.width-r.height)<=1})"),'single-digit unread counts are round');if(take)await capture('rooms');await closeSheet();
+         await click('.st-mobile-play');await wait("document.querySelector('.st-mobile-challenge[open]')");await fitsSheet(width,height);
+         const challenge=await evaluate(`(()=>{const d=document.querySelector('.st-mobile-challenge[open]'),[a,b]=d.querySelectorAll('.st-mobile-challenge-kind button'),p=d.querySelector('.st-mobile-primary'),s=d.querySelector('.st-mobile-secondary');return {open:a.getAttribute('aria-pressed')==='true',separate:b.getBoundingClientRect().top>=a.getBoundingClientRect().bottom,colors:getComputedStyle(p).backgroundColor!==getComputedStyle(s).backgroundColor,targets:[...d.querySelectorAll('button')].every(e=>e.getBoundingClientRect().height>=44),opponents:!!d.querySelector('.st-mobile-opponents')}})()`);
+         assert.ok(challenge.open&&challenge.separate&&challenge.colors&&challenge.targets&&!challenge.opponents,JSON.stringify(challenge));if(take)await capture('challenge-open');
+         const controls=await evaluate(`(()=>{const f=document.querySelector('.st-mobile-times'),buttons=[...f.querySelectorAll('button')],r=buttons.map(b=>b.getBoundingClientRect());return {values:buttons.map(b=>b.querySelector('strong').textContent),labels:buttons.map(b=>b.querySelector('small').textContent),selected:buttons.filter(b=>b.getAttribute('aria-pressed')==='true').map(b=>b.querySelector('strong').textContent),equal:r.every(b=>Math.abs(b.width-r[0].width)<1&&Math.abs(b.height-r[0].height)<1&&b.width>=44&&b.height>=44),gap:getComputedStyle(f).gap,rows:r.map(b=>b.top),overflow:buttons.some(b=>b.scrollWidth>b.clientWidth+1)};})()`);
+         assert.deepEqual(controls.values,['1+0','3+0','3+2','5+0','10+0','15+10']);
+         const labels={de:['Bullet','Blitz','Schnellschach'],en:['Bullet','Blitz','Rapid'],ru:['Пуля','Блиц','Рапид'],ua:['Куля','Бліц','Рапід'],az:['Bullet','Blits','Rapid'],tr:['Bullet','Blitz','Hızlı']}[lang];
+         assert.deepEqual(controls.labels,[labels[0],labels[1],labels[1],labels[1],labels[2],labels[2]]);
+         assert.deepEqual(controls.selected,['3+2']);assert.ok(controls.equal&&!controls.overflow&&controls.gap==='8px'&&controls.rows[0]===controls.rows[2]&&controls.rows[3]===controls.rows[5]&&controls.rows[3]>controls.rows[0],JSON.stringify(controls));
+         if(zoom===100&&(lang==='de'||lang==='ru')&&(width===360||width===390))await capture('challenge-'+lang+'-'+width+'x'+height);
+         if(width===360&&zoom===100&&lang==='de'){
+          for(const [index,value] of [[1,'1+0'],[2,'3+0'],[6,'15+10'],[3,'3+2']]){
+           await click('.st-mobile-times button:nth-of-type('+index+')');await click('.st-mobile-challenge .st-mobile-primary');await wait("!document.querySelector('.st-mobile-challenge[open]')");
+           assert.equal(await evaluate('window.fixtureChallengePayloads.at(-1).timeControl'),value);
+           await click('.st-mobile-play');await wait("document.querySelector('.st-mobile-challenge[open]')");
+          }
+         }
+         await click('.st-mobile-challenge-kind button:nth-of-type(2)');await wait("document.querySelector('.st-mobile-opponents button')");await click('.st-mobile-opponents button');await fitsSheet(width,height);if(take)await capture('challenge-personal');await closeSheet();
+         await click('.st-mobile-v2-more');await wait("document.querySelector('.st-mobile-sheet[open] .st-mobile-sheet-rows')");
+         const memberCountLabel={de:'2 Mitglieder',en:'2 members',ru:'2 участника',ua:'2 учасники',az:'2 üzv',tr:'2 üye'}[lang];
+         const menuMeta=await evaluate("document.querySelector('.st-mobile-sheet[open] .st-mobile-sheet-meta').textContent");
+         assert.equal(menuMeta.split(' · ')[0],memberCountLabel);
+         await fitsSheet(width,height);if(take)await capture('club-menu');
+         await click('.st-mobile-sheet-rows>button:first-child');await wait("document.querySelector('.st-mobile-sheet[open] .st2-members li')");await fitsSheet(width,height);if(take)await capture('members');await closeSheet();
+         await click('.st-mobile-v2-more');
+         const rankingButton='dialog.st-mobile-sheet[open] .st-mobile-sheet-rows>button:nth-child(2)';
+         await wait(`document.querySelector(${JSON.stringify(rankingButton)})`);
+         const rankingTitle=await evaluate(`document.querySelector(${JSON.stringify(rankingButton)}).textContent`);
+         await click(rankingButton);
+         await wait(`document.querySelector('.st-mobile-sheet[open] h2')?.textContent===${JSON.stringify(rankingTitle)}&&!document.querySelector('.st-mobile-sheet-rows')`);
+         // A queued native close event from the previous panel must not close a reopened dialog.
+         await evaluate("document.querySelector('dialog.st-mobile-sheet[open]').dispatchEvent(new Event('close'))");
+         await settle();
+         assert.equal(await evaluate("document.querySelector('.st-mobile-sheet[open] h2')?.textContent"),rankingTitle,'stale close event cannot dismiss the reopened ranking dialog');
+         await fitsSheet(width,height);if(take)await capture('ranking');await closeSheet();
+         assert.equal(await evaluate("[...document.querySelectorAll('.st-challenge-card')].filter(e=>!e.querySelector('.st-challenge-status')&&!e.querySelector('button')).length"),3,'expired, cancelled and accepted statuses are not duplicated');
+       }
+     }
+   }
+   // Real-phone regressions: enlarged nav line boxes, shorter visible window and keyboard focus.
+   for(const zoom of [125,150])for(const toolbar of [0,56]){
+     const width=390,height=844-toolbar,suffix=zoom+(toolbar?'-toolbar':'');
+     await cdp('Emulation.setDeviceMetricsOverride',{width,height,screenWidth:width,screenHeight:844,deviceScaleFactor:1,mobile:true});
+     await cdp('Page.navigate',{url:base});
+     await wait("document.querySelector('.st-mobile-play:not(:disabled)')&&document.querySelector('.st-mobile-reaction-trigger')");
+     await evaluate(`(()=>{document.documentElement.style.fontSize=17*${zoom}/100+'px';const style=document.createElement('style');style.textContent='[data-mobile-app-nav] .site-nav-label{line-height:2.4!important}';document.head.appendChild(style);})()`);
+     await evaluate("window.setFixtureLanguage('ru')");
+     await wait("document.documentElement.lang==='ru'&&document.querySelector('.st2-reaction-row')");
+     assert.ok(await evaluate("(()=>{const form=document.querySelector('.st-composer'),input=form.querySelector('textarea');return form.autocomplete==='off'&&input.autocomplete==='off'&&input.name==='chat-message'&&input.inputMode==='text'&&input.enterKeyHint==='send'})()"),'mobile chat is identified as plain message input, not a personal-data form');
+     const before=await viewportFits('stress '+suffix);
+     assert.ok(before.visible<=height+1,'shortened visible viewport is actually applied');
+     await evaluate("(()=>{const f=document.querySelector('.st-messages');f.scrollTop=f.scrollHeight;document.querySelector('.st-composer textarea').focus();})()");
+     await viewportFits('focused '+suffix);
+     const setDraft=async body=>{await evaluate(`(()=>{const e=document.querySelector('.st-composer textarea');Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(e,${JSON.stringify(body)});e.dispatchEvent(new Event('input',{bubbles:true}));})()`);await settle();};
+     const key=async(shift=false)=>{await cdp('Input.dispatchKeyEvent',{type:'keyDown',key:'Enter',code:'Enter',windowsVirtualKeyCode:13,modifiers:shift?8:0,text:'\r'});await cdp('Input.dispatchKeyEvent',{type:'keyUp',key:'Enter',code:'Enter',windowsVirtualKeyCode:13,modifiers:shift?8:0});await settle();};
+     const one=await evaluate("document.querySelector('.st-composer textarea').getBoundingClientRect().height");
+     await setDraft('первая');await key(true);
+     assert.ok(await evaluate("document.querySelector('.st-composer textarea').value.includes('\\n')"),'Shift+Enter inserts a newline');
+     await setDraft('первая\nвторая\nтретья');const three=await evaluate("document.querySelector('.st-composer textarea').getBoundingClientRect().height");
+     assert.ok(three>one+30,'textarea grows to three lines');await capture('composer-three-lines-'+suffix);
+     await setDraft('1\n2\n3\n4\n5\n6');const cap=await evaluate("(()=>{const e=document.querySelector('.st-composer textarea');return {h:e.getBoundingClientRect().height,scroll:e.scrollHeight,client:e.clientHeight}})()");
+     assert.ok(cap.h<=110&&cap.h>three&&cap.scroll>cap.client,'textarea caps at four lines then scrolls');
+     await setDraft('mobile enter test');await key();await wait("document.querySelector('.st-composer textarea').value===''&&[...document.querySelectorAll('.st-mobile-reaction-trigger')].some(e=>e.textContent==='mobile enter test')");
+     assert.ok(await evaluate("document.querySelector('.st-send').disabled"),'Enter submits and clears input');
+     await setDraft('');await viewportFits('after multiline '+suffix);
+
+     // A focused field alone does not emulate a keyboard. Also exercise a reduced viewport.
+     const keyboardHeight=520;
+     await cdp('Emulation.setDeviceMetricsOverride',{width,height:keyboardHeight,screenWidth:width,screenHeight:844,deviceScaleFactor:1,mobile:true});
+     await wait("document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')");
+     const keyboard=await viewportFits('keyboard-sized viewport '+suffix);
+     assert.ok(keyboard.visible<=keyboardHeight+1&&keyboard.visible<before.visible-120,'viewport actually shrank');
+     assert.ok(keyboard.navHidden&&keyboard.atEnd&&keyboard.feed>before.feed-(before.visible-keyboard.visible),'keyboard hides navigation, recovers feed space and keeps the newest message visible');
+     // The 44px Play button stays centered at enlarged text sizes with the keyboard open.
+     assert.ok(await evaluate("(()=>{const top=document.querySelector('.st-mobile-v2-top'),menu=top.querySelector('.st-mobile-v2-more').getBoundingClientRect(),room=top.querySelector('.st-mobile-room-trigger').getBoundingClientRect(),play=top.querySelector('.st-mobile-play').getBoundingClientRect();return Math.abs(menu.top-room.top)<=2&&Math.abs((menu.top+menu.height/2)-(play.top+play.height/2))<=2&&menu.right<=room.left&&room.right<=play.left&&[menu,room,play].every(r=>r.height>=44&&r.width>=44)})()"),'keyboard toolbar fits in a single row with accessible targets');
+     await capture('keyboard-'+suffix);
+     assert.ok(await evaluate("document.activeElement===document.querySelector('.st-composer textarea')&&getComputedStyle(document.querySelector('.st-mobile-online')).display==='none'"),'composer stays focused; presence strip compacts');
+     await cdp('Emulation.setDeviceMetricsOverride',{width,height,screenWidth:width,screenHeight:844,deviceScaleFactor:1,mobile:true});
+     await wait("!document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')");
+     const restored=await viewportFits('restored viewport '+suffix);
+     assert.ok(!restored.navHidden&&restored.atEnd,'navigation and latest message restore after keyboard closes');
+     await evaluate("(()=>{const f=document.querySelector('.st-messages');f.scrollTop=0;})()");
+     await settle();
+     await cdp('Emulation.setDeviceMetricsOverride',{width,height:keyboardHeight,screenWidth:width,screenHeight:844,deviceScaleFactor:1,mobile:true});
+     await wait("document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')");
+     assert.ok(await evaluate("document.querySelector('.st-messages').scrollTop<=2"),'reading history must not jump to newest message on keyboard open');
+     await cdp('Emulation.setDeviceMetricsOverride',{width,height,screenWidth:width,screenHeight:844,deviceScaleFactor:1,mobile:true});
+     await wait("!document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')");
+     await evaluate("document.querySelector('.st-composer textarea').blur();document.querySelector('[data-route-scroll]').scrollTop=100;window.scrollTo(0,100)");
+     await viewportFits('blurred '+suffix);
+     assert.equal(await evaluate("document.querySelectorAll('.st2-tools').length"),0,'quick reactions start hidden');
+     assert.ok(await evaluate("Boolean(document.querySelector('.st2-reaction-row .st2-reaction')&&document.querySelector('.st2-reaction-row .st2-replies'))"),'existing reactions and reply count stay visible');
+     assert.equal(await evaluate("document.querySelectorAll('.st-message .st-message-actions,.st-message .st-challenge-icon').length"),0,'no per-message action buttons');
+     await capture('viewport-chat-'+suffix);await capture('viewport-nav-'+suffix);
+     const tap=async(own)=>{const p=await evaluate(`(()=>{const e=[...document.querySelectorAll('${own?".st-message-own":".st-message:not(.st-message-own)"} .st-mobile-reaction-trigger')].at(-1);e.scrollIntoView({block:'center',inline:'nearest'});const r=e.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2}})()`);await cdp('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[p]});await cdp('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await wait("document.querySelector('.st-mobile-message-sheet[open]')");};
+     for(const own of [true,false]){
+       await tap(own);await fitsSheet(width,height);
+       assert.ok(await evaluate("document.querySelector('.st-mobile-message-sheet .st2-tools')?.querySelectorAll('button').length===3&&[...document.querySelectorAll('.st-mobile-message-sheet button')].every(e=>{const r=e.getBoundingClientRect();return r.width>=44&&r.height>=44})"),'reaction and action sheet targets are at least 44px');
+       assert.ok(await evaluate(`(()=>{const d=document.querySelector('.st-mobile-message-sheet[open]');return d.textContent.includes('Ответить в ветке')&&d.textContent.includes('Удалить сообщение')===${own}&&d.textContent.includes('Пожаловаться на сообщение')===${!own}&&d.querySelectorAll('.st-mobile-sheet-rows>button').length===${own?2:3}})()`),'own/other action permissions');
+       await capture((own?'message-actions-own-':'message-actions-other-')+suffix);await closeSheet();
+     }
+     await tap(false);
+     const backdrop=await evaluate("(()=>{const r=document.querySelector('.st-mobile-message-sheet[open]').getBoundingClientRect();return {x:10,y:Math.max(1,r.top-10)}})()");
+     await cdp('Input.dispatchMouseEvent',{type:'mousePressed',x:backdrop.x,y:backdrop.y,button:'left',clickCount:1});await cdp('Input.dispatchMouseEvent',{type:'mouseReleased',x:backdrop.x,y:backdrop.y,button:'left',clickCount:1});
+     await wait("!document.querySelector('.st-mobile-message-sheet[open]')");
+     assert.ok(await evaluate("Boolean(document.querySelector('.st2-reaction-row .st2-reaction')&&document.querySelector('.st2-reaction-row .st2-replies'))"),'counts remain visible');
+     await viewportFits('message sheet closed '+suffix);
+     await positionFits(width,height,'viewport-position-'+suffix);
+     await click('.st-mobile-v2-more');await wait("document.querySelector('.st-mobile-sheet[open] .st-mobile-sheet-rows')");await fitsSheet(width,height);await capture('viewport-menu-'+suffix);await closeSheet();await viewportFits('closed '+suffix);
+   }
+   await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:720,deviceScaleFactor:1,mobile:true});
+   await cdp('Page.navigate',{url:base+'&positionFixture=1'});
+   await wait("document.querySelector('.st-chat .st2-position .st2-board')");
+   const positionCardVisible=async(scrollerSelector, messageSelector, {expectedWidth, minWidth=0, shortViewport=false, requireActions=false, requireBody=false}={})=>{
+     await settle();
+     const bounds=await evaluate(`(()=>{
+       const scroller=document.querySelector(${JSON.stringify(scrollerSelector)});
+       const message=scroller.querySelector(${JSON.stringify(messageSelector)});
+       const rect=element=>element.getBoundingClientRect();
+       const viewport=rect(scroller), card=message.querySelector('.st2-position');
+       const board=rect(card.querySelector('.st2-board'));
+       const text=[...message.querySelectorAll('.st-message-heading,.st-mobile-message-line,.st2-thread-author,:scope>strong,:scope>time,:scope>p')];
+       const labels=[...card.querySelectorAll('.st2-file,.st2-rank')];
+       const status=rect(card.querySelector('.st2-position-status small'));
+       const buttons=[...card.querySelectorAll('.st2-card-actions button')];
+       const [reply, analysis]=buttons.map(rect);
+       const inViewport=box=>box.top>=viewport.top-1&&box.bottom<=viewport.bottom+1;
+       const body=message.querySelector(':scope > p');
+       return {boardWidth:board.width,boardVisible:inViewport(board)&&labels.every(label=>inViewport(rect(label))),
+         bodyVisible:!!body&&inViewport(rect(body))&&rect(body).bottom<=board.top+1,
+         textVisible:text.length>0&&text.every(node=>inViewport(rect(node))),captionVisible:inViewport(status),
+         actionsVisible:inViewport(reply)&&inViewport(analysis)&&buttons.every(button=>{
+           const box=rect(button);
+           return box.height>=44&&button.scrollWidth<=button.clientWidth&&button.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2));
+         }),actionsSideBySide:Math.abs(reply.top-analysis.top)<=1&&reply.right<=analysis.left,
+         viewportHeight:viewport.height,messageTop:rect(message).top,
+         cardTop:rect(card).top,cardBottom:rect(card).bottom,viewportTop:viewport.top,viewportBottom:viewport.bottom};
+     })()`);
+     assert.ok(bounds.boardVisible&&bounds.actionsSideBySide&&
+       (!requireActions||bounds.captionVisible&&bounds.actionsVisible)&&
+       (!requireBody||bounds.bodyVisible)&&bounds.boardWidth>=minWidth-1&&
+       (shortViewport||bounds.textVisible&&bounds.captionVisible&&bounds.actionsVisible)&&
+       (expectedWidth===undefined||Math.abs(bounds.boardWidth-expectedWidth)<=1),
+       scrollerSelector+' position fits the visible area '+JSON.stringify(bounds));
+   };
+   const latestFeedMessage='.st-message-group:last-of-type > .st-message:last-child';
+   await positionCardVisible('.st-messages',latestFeedMessage,{expectedWidth:320});
+   // A scroll event can arrive before ResizeObserver while the position card is growing.
+   await evaluate(`(()=>{
+     const feed=document.querySelector('.st-messages');
+     feed.querySelector(${JSON.stringify(latestFeedMessage)}).style.paddingTop='110px';
+     feed.dispatchEvent(new Event('scroll'));
+   })()`);
+   await positionCardVisible('.st-messages',latestFeedMessage,{shortViewport:true,requireActions:true});
+   await evaluate(`document.querySelector(${JSON.stringify(latestFeedMessage)}).style.removeProperty('padding-top')`);
+   await positionCardVisible('.st-messages',latestFeedMessage,{expectedWidth:320});
+   await capture('feed-position-390x720');
+   for (const language of ['de','en','az','tr','ua','ru']) {
+     await evaluate(`window.setFixtureLanguage(${JSON.stringify(language)})`);
+     await positionCardVisible('.st-messages',latestFeedMessage,{expectedWidth:320});
+   }
+   // The general feed must retain its board coordinates and both actions
+   // while the keyboard occupies the lower part of the screen.
+   await evaluate("document.querySelector('.st-composer textarea').focus()");
+   await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:420,screenWidth:390,screenHeight:844,deviceScaleFactor:1,mobile:true});
+   await wait("document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')");
+   await settle();
+   await positionCardVisible('.st-messages',latestFeedMessage,{shortViewport:true,requireActions:true});
+   assert.ok(await evaluate("document.querySelector('.st-chat .st2-position .st2-board').getBoundingClientRect().width<320&&getComputedStyle(document.querySelector('[data-mobile-app-nav]')).display==='none'&&document.activeElement===document.querySelector('.st-composer textarea')"),'feed board shrinks while composer retains focus');
+   assert.ok(await evaluate(`(()=>{
+     const feed=document.querySelector('.st-messages');
+     const counter=feed.querySelector('.st2-replies');
+     const view=feed.getBoundingClientRect(),box=counter.getBoundingClientRect();
+     return box.top>=view.top-1&&box.bottom<=view.bottom+1&&counter.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2));
+   })()`),'feed reply counter is fully visible and tappable with the keyboard open');
+   await capture('feed-position-keyboard-390x420');
+   // The latest position may be above OR below the visible general feed.
+   // First verify deliberate history scrolling and a one-tap jump, with
+   // real pointer input so preserving a focused composer is exercised.
+   const feedJump='.st-mobile-feed-position-jump';
+   const jumpFeedGeometry=()=>evaluate(`(()=>{
+     const feed=document.querySelector('.st-messages'),board=[...feed.querySelectorAll('.st2-position .st2-board')].at(-1);
+     const rect=board.getBoundingClientRect(),top=feed.getBoundingClientRect().top+feed.clientTop;
+     const bottom=Math.max(rect.bottom,...[...board.querySelectorAll('.st2-file')].map(e=>e.getBoundingClientRect().bottom));
+     const h=feed.clientHeight;
+     return {width:rect.width,pieces:board.innerHTML,scroll:feed.scrollTop,visible:rect.top>=top-1&&bottom<=top+h+1,
+       desired:Math.max(0,Math.min(feed.scrollHeight-h,feed.scrollTop+rect.top-top-Math.max(0,(h-(bottom-rect.top))/2)))};
+   })()`);
+   const tapFeedJump=async()=>{
+     const point=await evaluate("(()=>{const r=document.querySelector('.st-mobile-feed-position-jump').getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()");
+     await cdp('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point]});
+     await cdp('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+     await settle();
+   };
+   await evaluate("document.querySelector('.st-messages').scrollTop=0");
+   await wait("!!document.querySelector('.st-mobile-feed-position-jump')");
+   const beforeFeedJump=await jumpFeedGeometry();
+   await tapFeedJump();
+   const afterFeedJump=await jumpFeedGeometry();
+   assert.ok(Math.abs(afterFeedJump.scroll-beforeFeedJump.desired)<=2&&afterFeedJump.visible,JSON.stringify({beforeFeedJump,afterFeedJump}));
+   assert.equal(afterFeedJump.width,beforeFeedJump.width,'feed jump keeps board size');
+   assert.equal(afterFeedJump.pieces,beforeFeedJump.pieces,'feed jump keeps board pieces');
+   assert.ok(await evaluate("document.activeElement===document.querySelector('.st-composer textarea')&&document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')&&!document.querySelector('.st-mobile-feed-position-jump')"),'feed jump preserves keyboard and hides once board is visible');
+   // Restore ordinary following before continuing the existing tests.
+   await evaluate("document.querySelector('.st-messages').scrollTop=document.querySelector('.st-messages').scrollHeight");
+   await settle();
+   await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:720,deviceScaleFactor:1,mobile:true});
+   await wait("!document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')");
+   await evaluate("document.activeElement.blur()");
+   await positionCardVisible('.st-messages',latestFeedMessage,{expectedWidth:320});
+   const boardCoordinates=selector=>evaluate(`(()=>{
+     const board=document.querySelector(${JSON.stringify(selector)});
+     const labels=className=>Array.from(board.querySelectorAll(className),label=>label.textContent).join('');
+     return [labels('.st2-file'),labels('.st2-rank')];
+   })()`);
+   const whiteCoordinates=['abcdefgh','87654321'];
+   const blackCoordinates=['hgfedcba','12345678'];
+   const feedBoard='.st-chat .st2-position .st2-board';
+   const flipInFeed='.st-chat .st2-position .st2-flip-board';
+   const dialogBoard='dialog[open] .st2-board-play';
+   const flipInDialog='dialog[open] .st2-flip-board';
+   for (const [width, height, expectedWidth] of [[390,844,320],[430,932,350],[360,520,290]]) {
+     await cdp('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:true});
+     await settle();
+     const bounds=await evaluate(`(()=>{
+       const board=document.querySelector('${feedBoard}');
+       const card=board.closest('.st2-position');
+       const message=card.closest('.st-message');
+       const line=message.querySelector('.st-mobile-message-line');
+       const {width,height}=board.getBoundingClientRect();
+       const cr=card.getBoundingClientRect(), mr=message.getBoundingClientRect();
+       return {width,height,fits:cr.left>=mr.left&&cr.right<=mr.right+.1&&cr.top>=line.getBoundingClientRect().bottom};
+     })()`);
+     assert.ok(Math.abs(bounds.width-expectedWidth)<=1&&Math.abs(bounds.width-bounds.height)<=1&&bounds.fits,JSON.stringify({viewportWidth:width,expectedWidth,...bounds}));
+     assert.ok(await coordinatesFit(feedBoard),'coordinates fit outside the board in the feed at '+width);
+   }
+   const feedBoardWidth=await evaluate("document.querySelector('.st-chat .st2-position .st2-board').getBoundingClientRect().width");
+   assert.deepEqual(await boardCoordinates(feedBoard),whiteCoordinates);
+   await click(flipInFeed);
+   assert.deepEqual(await boardCoordinates(feedBoard),blackCoordinates);
+   assert.equal(await evaluate(`document.querySelector(${JSON.stringify(feedBoard)}).getAttribute('aria-label')`),'Позиция: Ход чёрных');
+   await click('.st-chat .st2-position .st2-secondary');
+   await wait("document.querySelector('dialog[open] .st2-board-play')");
+   assert.deepEqual(await boardCoordinates(dialogBoard),blackCoordinates,'feed reply inherits the flipped card');
+   await closeSheet();
+   await click(flipInFeed);
+   assert.deepEqual(await boardCoordinates(feedBoard),whiteCoordinates);
+   await click('.st-chat .st2-replies');
+   await wait("document.querySelector('.st2-thread-root .st2-board')");
+   const threadGeometry=()=>evaluate(`(()=>{
+     const rect=selector=>document.querySelector(selector).getBoundingClientRect();
+     const panel=rect('.st2-thread'), form=rect('.st2-thread-form');
+     const viewport=rect('.st2-thread-content'), board=rect('.st2-thread-root .st2-board');
+     return {panelTop:panel.top,header:rect('.st-mobile-v2-top').bottom,formBottom:form.bottom,
+       nav:rect('[data-mobile-app-nav]').top,width:board.width,height:board.height,
+       boardTop:board.top,boardBottom:board.bottom,viewportTop:viewport.top,
+       viewportBottom:viewport.bottom,viewportHeight:viewport.height};
+   })()`);
+   const compactThread=await threadGeometry();
+   assert.ok(compactThread.panelTop>=compactThread.header&&compactThread.formBottom<=compactThread.nav,JSON.stringify(compactThread));
+   assert.ok(Math.abs(compactThread.width-compactThread.height)<=1&&compactThread.width<feedBoardWidth&&
+     compactThread.height+14<=compactThread.viewportHeight,JSON.stringify(compactThread));
+   await positionCardVisible('.st2-thread-content','.st2-thread-root',{shortViewport:true,requireActions:true});
+   await cdp('Emulation.setDeviceMetricsOverride',{width:360,height:560,screenWidth:360,screenHeight:844,deviceScaleFactor:1,mobile:true});
+   await settle();
+   await evaluate("document.querySelector('.st2-thread-form textarea').focus()");
+   await cdp('Emulation.setDeviceMetricsOverride',{width:360,height:420,screenWidth:360,screenHeight:844,deviceScaleFactor:1,mobile:true});
+   await wait("document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')");
+   await positionCardVisible('.st2-thread-content','.st2-thread-root',{shortViewport:true,requireActions:true,requireBody:true,minWidth:160});
+   await capture('thread-root-keyboard-360x420');
+   // A real tap blurs the composer before delivering click to the button.
+   const replyTap=await evaluate(`(()=>{
+     const button=document.querySelector('.st2-thread-root .st2-card-actions .st2-secondary');
+     const {x,y,width,height}=button.getBoundingClientRect();
+     return {x:x+width/2,y:y+height/2};
+   })()`);
+   await cdp('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[replyTap]});
+   await cdp('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+   await wait("document.querySelector('dialog[open] .st2-board-play')");
+   assert.deepEqual(await boardCoordinates(dialogBoard),whiteCoordinates);
+   await closeSheet();
+   await evaluate('document.activeElement.blur()');
+   await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
+   await wait("!document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')");
+   await settle();
+   const fullThread=await threadGeometry();
+   assert.ok(Math.abs(fullThread.width-320)<=1&&Math.abs(fullThread.width-fullThread.height)<=1&&
+     fullThread.boardTop>=fullThread.viewportTop&&fullThread.boardBottom+14<=fullThread.viewportBottom,JSON.stringify(fullThread));
+   await positionCardVisible('.st2-thread-content','.st2-thread-root',{expectedWidth:320});
+   await cdp('Emulation.setDeviceMetricsOverride',{width:360,height:520,deviceScaleFactor:1,mobile:true});
+   await settle();
+   assert.ok(await coordinatesFit('.st2-thread-root .st2-board'),'coordinates fit outside the thread board');
+   const replyField=await evaluate(`(()=>{
+     const input=document.querySelector('.st2-thread-form textarea'),box=input.getBoundingClientRect();
+     return {background:getComputedStyle(input).backgroundColor,height:box.height,
+       exposed:document.elementFromPoint(box.left+box.width/2,box.top+box.height/2)===input,
+       attrs:[input.getAttribute('autocomplete'),input.getAttribute('inputmode'),input.getAttribute('enterkeyhint'),input.maxLength]};
+   })()`);
+   assert.ok(replyField.background==='rgb(14, 16, 15)'&&replyField.height>=44&&replyField.exposed,JSON.stringify(replyField));
+   assert.deepEqual(replyField.attrs,['off','text','send',1200]);
+   await click('.st2-thread-root .st2-card-actions .st2-secondary');
+   await wait("document.querySelector('dialog[open] .st2-board-play [aria-label=e7]')");
+   assert.equal(await evaluate("document.querySelector('dialog[open] .st2-position-form').getAttribute('autocomplete')"),'off');
+   assert.ok(await evaluate("document.querySelector('dialog[open] textarea[name=position-comment][autocomplete=off]') && !document.querySelector('dialog[open] textarea[name=position-fen]')"),'position reply offers only the comment editor');
+   const replyWidth=await evaluate("document.querySelector('dialog[open] .st2-board-play').getBoundingClientRect().width");
+   assert.ok(Math.abs(replyWidth-feedBoardWidth)<=1,JSON.stringify({replyWidth,feedBoardWidth}));
+   assert.ok(await coordinatesFit(dialogBoard),'coordinates fit outside the reply board');
+   assert.equal(await evaluate("document.querySelector('dialog[open] button[type=submit]').disabled"),true);
+   const positionGeometry=()=>evaluate(`(()=>{
+     const dialog=document.querySelector('dialog[open]:has(.st2-position-form)');
+     const rect=element=>{
+       const {x,y,width,height}=element.getBoundingClientRect();
+       return {x,y,width,height};
+     };
+     return {dialog:rect(dialog),board:rect(dialog.querySelector('.st2-board-play')),
+       send:rect(dialog.querySelector('button[type=submit]'))};
+   })()`);
+   const stableFirstMove=async(from,to,sendsAfterReset)=>{
+     await settle();
+     const before=await positionGeometry();
+     const send='dialog[open] button[type=submit]';
+     const reset='dialog[open] .st2-line button:last-child';
+     const move=async()=>{
+       await click('dialog[open] .st2-board-play [aria-label='+from+']');
+       await click('dialog[open] .st2-board-play [aria-label='+to+']');
+       await wait(`document.querySelector('dialog[open] .st2-board-play [aria-label=${to}] img') && !document.querySelector('${reset}').disabled`);
+     };
+     await move();
+     await settle();
+     assert.deepEqual(await positionGeometry(),before,`dialog, board and send button stay put after ${from}–${to}`);
+     assert.equal(await evaluate(`document.querySelector('${send}').disabled`),false);
+     await click(reset);
+     await wait(`document.querySelector('dialog[open] .st2-board-play [aria-label=${from}] img') && document.querySelector('${reset}').disabled`);
+     await settle();
+     assert.deepEqual(await positionGeometry(),before,`dialog, board and send button stay put after resetting ${from}–${to}`);
+     assert.equal(await evaluate(`document.querySelector('${send}').disabled`),!sendsAfterReset);
+     await move();
+   };
+   assert.deepEqual(await boardCoordinates(dialogBoard),whiteCoordinates,'root reply inherits white at the bottom, even with black to move');
+   const replyBeforeFlip=await positionGeometry();
+   await click(flipInDialog);
+   assert.deepEqual(await boardCoordinates(dialogBoard),blackCoordinates);
+   assert.deepEqual(await positionGeometry(),replyBeforeFlip);
+   assert.equal(await evaluate("document.querySelector('dialog[open] button[type=submit]').disabled"),true);
+   await stableFirstMove('e7','e5',false);
+   assert.deepEqual(await boardCoordinates(dialogBoard),blackCoordinates);
+   // Regression from the owner's Android screenshots: the position editor
+   // must show all 64 squares, the move controls, comment and submit together.
+   await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:720,deviceScaleFactor:1,mobile:true});
+   await settle();
+   const normalReply=await positionGeometry();
+   await evaluate("document.querySelector('dialog[open] textarea[name=position-comment]').focus()");
+   for(const height of [420,300]){
+     await cdp('Emulation.setDeviceMetricsOverride',{width:390,height,screenWidth:390,screenHeight:844,deviceScaleFactor:1,mobile:true});
+     await wait("document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')");
+     await settle();
+     const compact=await evaluate(`(()=>{
+       const d=document.querySelector('dialog[open]'),view=d.querySelector('.st2-position-content'),b=d.querySelector('.st2-board-play'),field=d.querySelector('textarea[name=position-comment]'),fields=d.querySelector('.st2-position-fields');
+       const r=e=>e.getBoundingClientRect(),v=r(view),f=r(fields),br=r(b);
+       const inside=(e,box)=>{const a=r(e);return a.top>=box.top-1&&a.bottom<=box.bottom+1&&a.left>=box.left-1&&a.right<=box.right+1};
+       const buttons=[...d.querySelectorAll('.st2-line button,button[type=submit]')];
+       return {square:Math.abs(br.width-br.height)<=1&&b.querySelectorAll('button').length===64,
+         board:inside(b,v)&&[...b.querySelectorAll('.st2-coordinate')].every(e=>inside(e,v)),
+         controls:buttons.every(e=>r(e).height>=44&&inside(e,e.closest('.st2-line')?v:r(d))),
+         comment:inside(field,f)&&inside(field,v),focus:document.activeElement===field,
+         fits:r(d).bottom<=innerHeight+1&&d.scrollWidth<=d.clientWidth+1,width:br.width};
+     })()`);
+     assert.ok(compact.square&&compact.comment&&compact.focus&&compact.fits&&compact.width<normalReply.board.width,JSON.stringify({height,compact}));
+     // Normal keyboard height must fit everything. At 300px, scrolling
+     // is acceptable, but no controls or board squares may become unreachable.
+     if(height===420){
+       assert.ok(compact.board&&compact.controls,JSON.stringify({height,compact}));
+       assert.ok(await evaluate(`(()=>{
+         const d=document.querySelector('dialog[open]'),b=d.querySelector('.st2-board-play').getBoundingClientRect(),f=d.querySelector('textarea[name=position-comment]').getBoundingClientRect(),v=d.querySelector('.st2-position-content').getBoundingClientRect();
+         return f.top>=b.bottom&&f.width>=v.width-4&&f.height>=60&&Math.abs((b.left+b.right-v.left-v.right)/2)<=2;
+       })()`),'centered board above a full-width comment');
+     }else{
+       assert.ok(await evaluate(`(()=>{
+         const d=document.querySelector('dialog[open]'),v=d.querySelector('.st2-position-content'),b=d.querySelector('.st2-board-play'),f=d.querySelector('textarea[name=position-comment]'),send=d.querySelector('button[type=submit]');
+         v.scrollTop=0;const vr=v.getBoundingClientRect(),br=b.getBoundingClientRect();
+         const boardReachable=br.top>=vr.top-1&&br.bottom<=vr.bottom+1&&[...d.querySelectorAll('.st2-line button')].every(e=>{const r=e.getBoundingClientRect();return r.height>=44&&r.top>=vr.top-1&&r.bottom<=vr.bottom+1});
+         v.scrollTop=v.scrollHeight;const fr=f.getBoundingClientRect(),sr=send.getBoundingClientRect();
+         return boardReachable&&fr.top>=vr.top-1&&fr.bottom<=vr.bottom+1&&sr.height>=44&&sr.bottom<=innerHeight+1;
+       })()`),'short viewport permits scrolling from complete board to complete comment');
+     }
+     assert.deepEqual(await boardCoordinates(dialogBoard),blackCoordinates);
+     await capture('position-reply-keyboard-390x'+height);
+   }
+   await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:720,deviceScaleFactor:1,mobile:true});
+   await wait("!document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')");
+   await evaluate("document.activeElement.blur()");
+   await settle();
+   assert.deepEqual(await positionGeometry(),normalReply,'normal reply geometry restores after keyboard closes');
+   assert.deepEqual(await boardCoordinates(dialogBoard),blackCoordinates);
+   await click('dialog[open] button[type=submit]');
+   await wait("window.fixturePositionWrite?.parent_id==='message-27'&&window.fixturePositionWrite?.fen?.includes(' w ')&&document.querySelector('.st2-thread-list .st2-board')&&!document.querySelector('dialog[open]')");
+   await settle();
+   const latestThreadReply='.st2-thread-list > li:last-child';
+   await positionCardVisible('.st2-thread-content',latestThreadReply,{shortViewport:true});
+   await capture('thread-position-reply');
+   await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:720,deviceScaleFactor:1,mobile:true});
+   await click('.st2-thread-list .st2-position .st2-flip-board');
+   await click('.st2-thread-list .st2-card-actions .st2-secondary');
+   assert.deepEqual(await boardCoordinates(dialogBoard),blackCoordinates,'nested reply inherits the flipped card with white to move');
+   await stableFirstMove('g1','f3',false);
+   await click('dialog[open] button[type=submit]');
+   await wait("window.fixturePositionWrite?.fen?.includes(' b ')&&document.querySelectorAll('.st2-thread-list .st2-board').length===2&&!document.querySelector('dialog[open]')");
+   await settle();
+   const expectedThreadWidth=()=>evaluate("(()=>{const h=document.querySelector('.st2-thread-content').clientHeight;return Math.min(320,Math.max(200,h-146),Math.max(120,h-22))})()");
+   await positionCardVisible('.st2-thread-content',latestThreadReply,{expectedWidth:await expectedThreadWidth()});
+   await capture('thread-position-reply-390x720');
+   // Real-device report: the author was clipped just below the thread title
+   // and the old input triggered Android's credential/payment accessory.
+   await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:660,deviceScaleFactor:1,mobile:true});
+   await settle();
+   await positionCardVisible('.st2-thread-content',latestThreadReply,{expectedWidth:await expectedThreadWidth()});
+   const replyInput='.st2-thread-form textarea';
+   await evaluate(`(()=>{const input=document.querySelector('${replyInput}');
+     input.focus();Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(input,'QA thread reply');
+     input.dispatchEvent(new Event('input',{bubbles:true}));})()`);
+   assert.equal(await evaluate("document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')"),false);
+   await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:420,screenWidth:390,screenHeight:844,deviceScaleFactor:1,mobile:true});
+   await wait("document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')");
+   await settle();
+   await positionCardVisible('.st2-thread-content',latestThreadReply,{shortViewport:true,requireActions:true,requireBody:true,minWidth:165});
+   const keyboardThread=await evaluate(`(()=>{
+     const view=document.querySelector('.st2-thread-content').getBoundingClientRect();
+     const last=document.querySelector('${latestThreadReply}');
+     const form=document.querySelector('.st2-thread-form').getBoundingClientRect();
+     const whole=e=>{const r=e.getBoundingClientRect();return r.bottom<=view.top+1||r.top>=view.bottom-1||(r.top>=view.top-1&&r.bottom<=view.bottom+1)};
+     return {
+       heading:[...last.querySelectorAll('.st2-thread-author,:scope>time,:scope>p')].every(whole),
+       navHidden:getComputedStyle(document.querySelector('[data-mobile-app-nav]')).display==='none',
+       toolbarHidden:getComputedStyle(document.querySelector('.st-mobile-v2-top')).display==='none',
+       focused:document.activeElement===document.querySelector('${replyInput}'),
+       draft:document.activeElement.value==='QA thread reply',
+       composer:form.bottom<=(visualViewport?.height??innerHeight)+1,
+     };
+   })()`);
+   assert.deepEqual(keyboardThread,{heading:true,navHidden:true,toolbarHidden:true,focused:true,draft:true,composer:true},
+     'thread keyboard keeps a whole heading or scrolls it away, preserves the draft and keeps the composer visible');
+   await capture('thread-keyboard-390x420');
+   for (const width of [320,390]) {
+     const setThreadHeight=height=>cdp('Emulation.setDeviceMetricsOverride',{width,height,screenWidth:width,screenHeight:844,deviceScaleFactor:1,mobile:true});
+     // Set the full height at each width before simulating a keyboard.
+     await setThreadHeight(660);
+     await wait("!document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')");
+     await setThreadHeight(420);
+     await wait("document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')");
+     for (const language of ['de','en','az','tr','ua','ru']) {
+       await evaluate(`window.setFixtureLanguage(${JSON.stringify(language)})`);
+       await wait(`document.documentElement.lang==='${language==='ua'?'uk':language}'`);
+       await positionCardVisible('.st2-thread-content',latestThreadReply,{shortViewport:true,requireActions:true,requireBody:true,minWidth:165});
+     }
+   }
+   await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:300,screenWidth:390,screenHeight:844,deviceScaleFactor:1,mobile:true});
+   await settle();
+   await positionCardVisible('.st2-thread-content',latestThreadReply,{shortViewport:true,minWidth:160});
+   // At an extreme height do not require impossible simultaneous visibility.
+   // Both actions must still scroll into view, retain full touch targets and
+   // remain reachable above the fixed reply composer.
+   assert.ok(await evaluate(`(()=>{
+     const view=document.querySelector('.st2-thread-content');
+     const actions=[...view.querySelectorAll('.st2-thread-list > li:last-child .st2-card-actions button')];
+     view.scrollTop=view.scrollHeight;
+     return actions.length===2&&actions.every(e=>{
+       const b=e.getBoundingClientRect(),v=view.getBoundingClientRect();
+       return b.height>=44&&b.top>=v.top-1&&b.bottom<=v.bottom+1&&e.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2));
+     });
+   })()`),'thread actions remain reachable at 300px visible height');
+   await capture('thread-keyboard-390x300-actions');
+   await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:660,deviceScaleFactor:1,mobile:true});
+   await wait("!document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')");
+   await settle();
+   await positionCardVisible('.st2-thread-content',latestThreadReply,{expectedWidth:await expectedThreadWidth()});
+   assert.equal(await evaluate("document.querySelector('.st2-thread-form textarea').value"),'QA thread reply');
+   assert.notEqual(await evaluate("getComputedStyle(document.querySelector('[data-mobile-app-nav]')).display"),'none');
+   assert.notEqual(await evaluate("getComputedStyle(document.querySelector('.st-mobile-v2-top')).display"),'none');
+   // Deliberate history reading must not be reset by a keyboard resize.
+   await evaluate("document.querySelector('.st2-thread-content').scrollTop=0");
+   await settle();
+   await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:420,screenWidth:390,screenHeight:844,deviceScaleFactor:1,mobile:true});
+   await wait("document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')");
+   await settle();
+   assert.ok(await evaluate("document.querySelector('.st2-thread-content').scrollTop<=2"),'thread history is not forced to the end');
+   // A fixed keyboard viewport keeps the same board width during typing and sending.
+   const keyboardWidthBefore=await evaluate(`document.querySelector('${latestThreadReply} .st2-board').getBoundingClientRect().width`);
+   for(const draft of ['N','QA thread reply '.repeat(12),'QA thread reply']){
+     await evaluate(`(()=>{const input=document.querySelector('${replyInput}');
+       Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(input,${JSON.stringify(draft)});
+       input.dispatchEvent(new Event('input',{bubbles:true}));})()`);
+     await settle();
+     assert.equal(await evaluate(`document.querySelector('${latestThreadReply} .st2-board').getBoundingClientRect().width`),keyboardWidthBefore,'typing does not resize the board');
+   }
+   await evaluate("document.querySelector('.st2-thread-form textarea').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,isComposing:true}))");
+   assert.equal(await evaluate("document.querySelector('.st2-thread-form textarea').value"),'QA thread reply','IME Enter must not send');
+   await evaluate("document.querySelector('.st2-thread-form textarea').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}))");
+   await wait("window.fixturePositionWrite?.body==='QA thread reply'&&window.fixturePositionWrite?.parent_id==='message-27'&&document.querySelector('.st2-thread-list > li:last-child > p')?.textContent==='QA thread reply'");
+   assert.equal(await evaluate("document.querySelector('.st2-thread-form textarea').value"),'');
+   await settle();
+   const singleTail=await evaluate(`(()=>{
+     const view=document.querySelector('.st2-thread-content'),v=view.getBoundingClientRect();
+     const card=view.querySelector('[data-st-position-before-text] .st2-position');
+     const board=card.querySelector('.st2-board'),b=board.getBoundingClientRect();
+     const last=view.querySelector('.st2-thread-list > li:last-child').getBoundingClientRect();
+     const inView=r=>r.top>=v.top-1&&r.bottom<=v.bottom+1;
+     const visible=inView(b)&&[...board.querySelectorAll('.st2-file,.st2-rank')].every(e=>inView(e.getBoundingClientRect()));
+     return {width:b.width,visible,canFit:last.bottom-card.getBoundingClientRect().top<=view.clientHeight,
+       latestVisible:inView(last),keyboard:document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard'),
+       focused:document.activeElement===document.querySelector('.st2-thread-form textarea')};
+   })()`);
+   assert.equal(singleTail.width,keyboardWidthBefore,'sending the first text reply does not resize the board');
+   assert.ok(singleTail.latestVisible&&singleTail.keyboard&&singleTail.focused,JSON.stringify(singleTail));
+   if(singleTail.canFit){
+     await positionCardVisible('.st2-thread-content','.st2-thread-list > li:nth-last-child(2)',
+       {shortViewport:true,requireActions:true,minWidth:160});
+   }else if(!singleTail.visible){
+     await wait("!!document.querySelector('.st2-position-jump')");
+   }
+   await capture('thread-text-sent-keyboard-390x420');
+    // A second reply may scroll the board away, but not resize it while
+    // the keyboard viewport is unchanged. Closing the keyboard may refit.
+    await evaluate(`(()=>{const input=document.querySelector('${replyInput}');
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(input,'second QA reply');
+      input.dispatchEvent(new Event('input',{bubbles:true}));})()`);
+    await evaluate("document.querySelector('.st2-thread-form textarea').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}))");
+    await wait("window.fixturePositionWrite?.body==='second QA reply'&&window.fixturePositionWrite?.parent_id==='message-27'&&document.querySelector('.st2-thread-list > li:last-child > p')?.textContent==='second QA reply'");
+    const positionBeforeReplies='.st2-thread-list > li:nth-last-child(3)';
+    await settle();
+    assert.equal(await evaluate(`document.querySelector('${positionBeforeReplies} .st2-board').getBoundingClientRect().width`),keyboardWidthBefore,'sending the second text reply does not resize the board');
+    const tailGeometry=()=>evaluate(`(()=>{
+      const view=document.querySelector('.st2-thread-content');
+      const message=view.querySelector('${positionBeforeReplies}'),position=message.querySelector('.st2-position');
+      const board=position.querySelector('.st2-board').getBoundingClientRect(),card=position.getBoundingClientRect();
+      const last=view.querySelector('.st2-thread-list > li:last-child').getBoundingClientRect(),v=view.getBoundingClientRect();
+      const keyboard=document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard');
+      const budget=view.clientHeight-(last.bottom-card.top-board.height);
+      return {keyboard,width:board.width,square:Math.abs(board.width-board.height)<=1,
+        boardVisible:board.top>=v.top-1&&board.bottom<=v.bottom+1,
+        latestVisible:last.top>=v.top-1&&last.bottom<=v.bottom+1,
+        budget,minimum:keyboard?160:200};
+    })()`);
+    for(const height of [420,480,844]){
+      await cdp('Emulation.setDeviceMetricsOverride',{width:390,height,screenWidth:390,screenHeight:844,deviceScaleFactor:1,mobile:true});
+      await wait(height===844?"!document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')":"document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')");
+      await settle();
+      const tail=await tailGeometry();
+      assert.ok(tail.square&&tail.latestVisible&&tail.width>=tail.minimum,JSON.stringify({height,tail}));
+      if(!tail.keyboard||tail.budget>=tail.width){
+        assert.ok(tail.boardVisible,JSON.stringify({height,tail}));
+        await positionCardVisible('.st2-thread-content',positionBeforeReplies,{shortViewport:true,requireActions:true,minWidth:tail.minimum});
+      }else if(!tail.boardVisible){
+        await wait("!!document.querySelector('.st2-position-jump')");
+      }
+      await capture('thread-two-text-replies-390x'+height);
+    }
+    await evaluate("document.querySelector('.st2-thread-content').scrollTop=0");
+    await settle();
+    await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:420,screenWidth:390,screenHeight:844,deviceScaleFactor:1,mobile:true});
+    await wait("document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')");
+    await settle();
+    assert.ok(await evaluate("document.querySelector('.st2-thread-content').scrollTop<=2"),'text-tail fitting does not reset manually scrolled history');
+   // Explicit return-to-position must target the newest board, not the root,
+   // preserve the draft and keep board geometry unchanged.
+   for (const height of [420,844]) {
+     await cdp('Emulation.setDeviceMetricsOverride',{width:390,height,screenWidth:390,screenHeight:844,deviceScaleFactor:1,mobile:true});
+     await wait(height===844?"!document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')":"document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')");
+     await settle();
+     await evaluate("document.querySelector('.st2-thread-content').scrollTop=0");
+     await wait("!!document.querySelector('.st2-position-jump')");
+     const beforeJump=await evaluate(`(()=>{
+       const view=document.querySelector('.st2-thread-content'), board=view.querySelector('${positionBeforeReplies} .st2-board');
+       const rect=board.getBoundingClientRect(), top=view.getBoundingClientRect().top+view.clientTop;
+       const bottom=Math.max(rect.bottom,...Array.from(board.querySelectorAll('.st2-file'), el=>el.getBoundingClientRect().bottom));
+       const offset=Math.max(0,(view.clientHeight-(bottom-rect.top))/2);
+       return {target:Math.max(0,Math.min(view.scrollHeight-view.clientHeight,view.scrollTop+rect.top-top-offset)),
+         width:rect.width,draft:document.querySelector('.st2-thread-form textarea').value};
+     })()`);
+     await evaluate("document.querySelector('.st2-position-jump').click()");
+     await settle();
+     const afterJump=await evaluate(`(()=>{
+       const view=document.querySelector('.st2-thread-content'), board=view.querySelector('${positionBeforeReplies} .st2-board');
+       return {top:view.scrollTop,width:board.getBoundingClientRect().width,draft:document.querySelector('.st2-thread-form textarea').value};
+     })()`);
+     assert.ok(Math.abs(afterJump.top-beforeJump.target)<=2,JSON.stringify({height,beforeJump,afterJump}));
+     assert.equal(afterJump.width,beforeJump.width,'position return does not resize the board');
+     assert.equal(afterJump.draft,beforeJump.draft,'position return preserves the draft');
+   }
+   await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:720,deviceScaleFactor:1,mobile:true});
+   await wait("!document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')");
+   await click('.st2-thread-head button');
+   await click('.st2-position-trigger');
+   assert.deepEqual(await boardCoordinates(dialogBoard),whiteCoordinates);
+   const fenBeforeFlip=await evaluate("document.querySelector('dialog[open] .st2-position-fields textarea[name=position-fen]').value");
+   const positionEditor=async(name)=>evaluate(`(()=>{
+     const form=document.querySelector('dialog[open] .st2-position-form');
+     const el=form.querySelector('textarea[name="${name}"]');
+     return [form.getAttribute('autocomplete'),el.getAttribute('autocomplete'),el.getAttribute('inputmode'),el.maxLength,el.spellcheck];
+   })()`);
+   assert.deepEqual(await positionEditor('position-fen'),['off','off','text',100,false]);
+   assert.ok(await evaluate("(()=>{const f=document.querySelector('dialog[open] textarea[name=position-fen]');return f.scrollHeight<=f.clientHeight+1&&f.getBoundingClientRect().height>=72})()"),'initial FEN wraps completely without a clipped second line');
+   assert.deepEqual(await positionEditor('position-comment'),['off','off','text',1200,true]);
+   // Exercise actual viewport reduction for both editors in the shared dialog.
+   for(const name of ['position-fen','position-comment']){
+     await evaluate(`document.querySelector('dialog[open] textarea[name="${name}"]').focus()`);
+     await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:420,screenWidth:390,screenHeight:844,deviceScaleFactor:1,mobile:true});
+     await wait("document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')");
+     await settle();
+     assert.ok(await evaluate(`(()=>{
+       const d=document.querySelector('dialog[open]'),field=document.activeElement,view=d.querySelector('.st2-position-content').getBoundingClientRect();
+       const f=field.getBoundingClientRect(),b=d.querySelector('button[type=submit]').getBoundingClientRect();
+       return field.name==='${name}'&&f.top>=view.top-1&&f.bottom<=view.bottom+1&&
+         b.height>=44&&b.bottom<=(visualViewport?.height??innerHeight)+1&&
+         getComputedStyle(document.querySelector('[data-mobile-app-nav]')).display==='none';
+     })()`),'position editor visible during keyboard: '+name);
+     await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:720,deviceScaleFactor:1,mobile:true});
+     await wait("!document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')");
+     await evaluate("document.activeElement.blur()");
+     await evaluate("document.querySelector('dialog[open] .st2-position-content').scrollTop=0");
+     await settle();
+   }
+   assert.equal(await evaluate("document.querySelector('dialog[open] textarea[name=position-fen]').value"),fenBeforeFlip,'keyboard must not change FEN');
+   await click(flipInDialog);
+   assert.deepEqual(await boardCoordinates(dialogBoard),blackCoordinates);
+   assert.equal(await evaluate("document.querySelector('dialog[open] .st2-position-fields textarea[name=position-fen]').value"),fenBeforeFlip);
+   await stableFirstMove('e2','e4',true);
+   assert.deepEqual(await boardCoordinates(dialogBoard),blackCoordinates);
+   await click('dialog[open] .st2-line button:last-child');
+   await click('dialog[open] button[type=submit]');
+   await wait("window.fixturePositionWrite?.fen?.startsWith('rnbqkbnr/pppppppp/8/8/8/')&&!window.fixturePositionWrite?.parent_id&&!document.querySelector('dialog[open]')");
+   await wait("document.querySelector('.st-message-group:last-of-type .st2-position')");
+   await positionCardVisible('.st-messages',latestFeedMessage,{expectedWidth:320});
+   const sentFen=await evaluate('window.fixturePositionWrite.fen');
+   await click(latestFeedMessage+' .st2-card-actions .st2-bronze-outline');
+   await wait("location.pathname==='/game'");
+   assert.equal(await evaluate("JSON.parse(localStorage.getItem('chess_analysis_session_v1')).initialFen"),sentFen);
+   // Exercise the existing handlers, not just the presence of the sheet controls.
+   await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
+   const selectMessage=async own=>{await evaluate(`[...document.querySelectorAll('${own?".st-message-own":".st-message:not(.st-message-own)"} .st-mobile-reaction-trigger')].at(-1).click()`);await wait("document.querySelector('.st-mobile-message-sheet[open]')");};
+   const sheetAction=async label=>{await evaluate(`[...document.querySelectorAll('.st-mobile-message-sheet[open] button')].find(e=>e.textContent.trim()===${JSON.stringify(label)}).click()`);};
+   for(const role of ['member','moderator']){
+     await cdp('Page.navigate',{url:base.replace('role=member','role='+role)});
+     await wait("document.querySelector('.st-mobile-reaction-trigger')&&document.querySelector('.st2-reaction-row')");
+     await evaluate("window.setFixtureLanguage('ru')");
+     await wait("document.documentElement.lang==='ru'");
+     await selectMessage(false);
+     assert.equal(await evaluate("document.querySelector('.st-mobile-message-sheet').textContent.includes('Удалить сообщение')"),role==='moderator','only moderators can delete another author’s text');
+     await sheetAction('!!');await wait("window.fixtureReaction?.action==='insert'&&window.fixtureReaction?.message_id==='message-27'&&window.fixtureReaction?.reaction==='!!'&&!document.querySelector('.st-mobile-message-sheet[open]')");
+     await wait("[...document.querySelectorAll('.st2-reaction-row button')].some(e=>e.getAttribute('aria-pressed')==='true'&&e.textContent.includes('!!'))");
+     await selectMessage(false);await sheetAction('!!');await wait("window.fixtureReaction?.action==='delete'&&window.fixtureReaction?.message_id==='message-27'&&!document.querySelector('.st-mobile-message-sheet[open]')");
+     await selectMessage(false);await sheetAction('Ответить в ветке');await wait("window.fixtureThreadRoot==='message-27'&&document.querySelector('.st2-thread')");
+     await click('.st2-thread-head button');
+     await selectMessage(false);
+     await evaluate("[...document.querySelectorAll('.st-mobile-message-sheet .st-mobile-sheet-rows>button')].find(e=>!e.closest('.st-message-action-buttons')&&e.textContent!=='Ответить в ветке').click()");
+     await wait("document.querySelector('.st-mobile-challenge[open] .st-mobile-opponents button[aria-pressed=true]')?.textContent==='Maksim'");await closeSheet();
+     await selectMessage(false);await sheetAction('Пожаловаться на сообщение');await wait("document.querySelector('dialog.st-moderation-dialog[open] select')");
+     await evaluate("const select=document.querySelector('dialog[open] select');select.value='abuse';select.dispatchEvent(new Event('change',{bubbles:true}));document.querySelector('dialog[open] button[type=submit]').click()");
+     await wait("window.fixtureReport?.p_message_id==='message-27'&&window.fixtureReport?.p_reason==='abuse'&&!document.querySelector('dialog[open]')");
+     if(role==='moderator'){
+       await selectMessage(false);await sheetAction('Удалить сообщение');await wait("document.querySelector('dialog.st-moderation-dialog[open]')");
+       await evaluate("[...document.querySelectorAll('dialog[open] button')].find(e=>e.textContent==='Удалить сообщение').click()");
+       await wait("window.fixtureDelete?.p_message_id==='message-27'&&!document.querySelector('dialog[open]')");
+     }else{
+       await selectMessage(true);await sheetAction('Удалить сообщение');await wait("document.querySelector('dialog.st-moderation-dialog[open]')");
+       await evaluate("[...document.querySelectorAll('dialog[open] button')].find(e=>e.textContent==='Удалить сообщение').click()");
+       await wait("window.fixtureDelete?.p_message_id==='message-20'&&!document.querySelector('dialog[open]')");
+     }
+   }
+   await cdp('Emulation.setDeviceMetricsOverride',{width:430,height:844,deviceScaleFactor:1,mobile:true});
+   // General-chat text messages must not resize a board at a fixed
+   // keyboard viewport; the return button must fit the existing toolbar.
+   await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:844,screenWidth:390,screenHeight:844,deviceScaleFactor:1,mobile:true});
+   await cdp('Page.navigate',{url:base+'&positionFixture=1'});
+   await wait("document.querySelector('.st-chat .st2-position .st2-board')");
+   await evaluate("document.querySelector('.st-composer textarea').focus()");
+   await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:420,screenWidth:390,screenHeight:844,deviceScaleFactor:1,mobile:true});
+   await wait("document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')");
+   await settle();
+   const feedWidthBeforeTail=(await jumpFeedGeometry()).width;
+   for(const body of ['QA feed one','QA feed two','QA feed three','QA feed four','QA feed five','QA feed six']){
+     await evaluate(`(()=>{const input=document.querySelector('.st-composer textarea');
+       Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(input,${JSON.stringify(body)});
+       input.dispatchEvent(new Event('input',{bubbles:true}));})()`);
+     await evaluate("document.querySelector('.st-composer textarea').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}))");
+     await wait(`window.fixturePositionWrite?.body===${JSON.stringify(body)}&&Array.from(document.querySelectorAll('.st-mobile-message-line p')).at(-1)?.textContent===${JSON.stringify(body)}`);
+     await settle();
+     assert.equal((await jumpFeedGeometry()).width,feedWidthBeforeTail,'short text does not shrink the feed board further');
+   }
+   await evaluate("document.querySelector('.st-messages').scrollTop=document.querySelector('.st-messages').scrollHeight");
+   await wait("!!document.querySelector('.st-mobile-feed-position-jump')");
+   for(const width of [360,390,430]){
+     await cdp('Emulation.setDeviceMetricsOverride',{width,height:420,screenWidth:width,screenHeight:844,deviceScaleFactor:1,mobile:true});
+     for(const lang of ['de','en','az','tr','ua','ru']){
+       await evaluate(`window.setFixtureLanguage(${JSON.stringify(lang)})`);
+       await settle();
+       await evaluate("document.querySelector('.st-messages').scrollTop=document.querySelector('.st-messages').scrollHeight");
+       await wait("!!document.querySelector('.st-mobile-feed-position-jump')");
+       assert.ok(await evaluate(`(()=>{
+         const items=[...document.querySelectorAll('.st-mobile-v2-top .st-mobile-v2-more,.st-mobile-v2-top .st-mobile-room-trigger,.st-mobile-v2-top .st-mobile-play,.st-mobile-feed-position-jump')];
+         const rects=items.map(e=>e.getBoundingClientRect());
+         return items.length===4&&rects.every((r,i)=>r.width>=44&&r.height>=44&&r.right<=innerWidth+1&&Math.abs(r.top-rects[0].top)<=2&&(!i||r.left>=rects[i-1].right-1));
+       })()`),'feed jump toolbar fits '+width+' '+lang);
+       const expectedJumpLabel={de:'Zum Brett',en:'To board',az:'Mövqeyə',tr:'Konuma dön',ua:'До позиції',ru:'К позиции'}[lang];
+       assert.ok(await evaluate(`(()=>{
+         const jump=document.querySelector('.st-mobile-feed-position-jump'),label=jump.querySelector('.st-mobile-feed-jump-label');
+         const title=document.querySelector('.st-mobile-room-trigger strong');
+         const within=(element,container)=>{
+           const range=document.createRange();range.selectNodeContents(element);
+           const bounds=container.getBoundingClientRect();
+           return [...range.getClientRects()].every(r=>r.left>=bounds.left-1&&r.right<=bounds.right+1&&r.top>=bounds.top-1&&r.bottom<=bounds.bottom+1);
+         };
+         return label.textContent===${JSON.stringify(expectedJumpLabel)}&&jump.getAttribute('aria-label')===label.textContent
+           &&!!jump.querySelector('.st2-mini-board')&&!!jump.querySelector('.st-mobile-feed-jump-icons svg:not(.st2-mini-board)')
+           &&getComputedStyle(title).textOverflow!=='ellipsis'&&within(title,title.closest('button'))
+           &&within(label,jump)&&label.getBoundingClientRect().height>0;
+       })()`),'localized board return and full room title fit '+width+' '+lang);
+     }
+   }
+   // A user focuses the composer at full height; the keyboard then shrinks only the height.
+   await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:844,screenWidth:390,screenHeight:844,deviceScaleFactor:1,mobile:true});
+   await settle();
+   await evaluate("(()=>{const input=document.querySelector('.st-composer textarea');input.focus();Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(input,'Unsent QA draft');input.dispatchEvent(new Event('input',{bubbles:true}));})()");
+   await settle();
+   await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:420,screenWidth:390,screenHeight:844,deviceScaleFactor:1,mobile:true});
+   await settle();
+   await wait("!!document.querySelector('.st-mobile-feed-position-jump')");
+   const tailBeforeJump=await jumpFeedGeometry();
+   const playGeometry=()=>evaluate(`(()=>{const button=document.querySelector('.st-mobile-play'),r=button.getBoundingClientRect(),icon=button.querySelector('.st-mobile-play-emblem').getBoundingClientRect();return [r.left,r.top,r.width,r.height,icon.width,icon.height]})()`);
+   const playBeforeJump=await playGeometry();
+   await tapFeedJump();
+   const tailAfterJump=await jumpFeedGeometry();
+   const playAfterJump=await playGeometry();
+   assert.ok(playAfterJump.every((value,i)=>Math.abs(value-playBeforeJump[i])<=1),JSON.stringify({playBeforeJump,playAfterJump}));
+   assert.ok(tailAfterJump.visible&&Math.abs(tailAfterJump.scroll-tailBeforeJump.desired)<=2,'feed jump restores the position after text messages');
+   assert.equal(tailAfterJump.width,tailBeforeJump.width);
+   assert.equal(tailAfterJump.pieces,tailBeforeJump.pieces);
+   assert.ok(await evaluate("document.activeElement===document.querySelector('.st-composer textarea')&&document.activeElement.value==='Unsent QA draft'"),'feed jump preserves the unsent draft');
+   await capture('feed-return-to-position-keyboard');
+   await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:844,screenWidth:390,screenHeight:844,deviceScaleFactor:1,mobile:true});
+   await wait("!document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')");
+   await settle();
+   const restoredFeedBoard=await jumpFeedGeometry();
+   const playAfterKeyboard=await playGeometry();
+   assert.ok([0,2,3,4,5].every(i=>Math.abs(playAfterKeyboard[i]-playBeforeJump[i])<=1),JSON.stringify({playBeforeJump,playAfterKeyboard}));
+   assert.ok(restoredFeedBoard.visible&&Math.abs(restoredFeedBoard.scroll-restoredFeedBoard.desired)<=2,JSON.stringify({tailAfterJump,restoredFeedBoard}));
+   assert.ok(restoredFeedBoard.width>tailAfterJump.width,'closing the keyboard restores the normal board size');
+   assert.equal(restoredFeedBoard.pieces,tailAfterJump.pieces,'keyboard restoration retains the selected position');
+   assert.equal(await evaluate("document.querySelector('.st-composer textarea').value"),'Unsent QA draft','keyboard restoration retains the draft');
+   await capture('feed-return-to-position-keyboard-closed');
+   // Explicit navigation must not lock the reader to the board.
+   await evaluate("document.querySelector('.st-messages').scrollTop=document.querySelector('.st-messages').scrollHeight");
+   await settle();
+   assert.ok(await evaluate("(()=>{const feed=document.querySelector('.st-messages');return Math.abs(feed.scrollHeight-feed.clientHeight-feed.scrollTop)<=2;})()"),'manual scrolling can reach the end of the feed');
+   await cdp('Page.navigate',{url:base+'&club=44444444-4444-4444-8444-444444444444'});await wait("document.querySelector('.st-mobile-room-trigger strong')?.textContent==='Maksim'&&document.querySelector('.st-mobile-play:not(:disabled)')");
+   await click('.st-mobile-play');await wait("document.querySelector('.st-mobile-challenge[open] .st-mobile-opponents button[aria-pressed=true]')?.textContent==='Maksim'");
+   assert.equal(await evaluate("document.querySelector('.st-mobile-challenge-kind button:nth-of-type(2)').getAttribute('aria-pressed')"),'true');await closeSheet();
+   await cdp('Page.navigate',{url:base+'&emptyOnline=1'});await wait("document.querySelector('.st-mobile-play:not(:disabled)')&&document.querySelector('.st-composer')");assert.equal(await evaluate("Boolean(document.querySelector('.st-mobile-online'))"),false,'empty online strip is hidden');
+   return;
+ }
  if (polish) {
    const fixtureUrl=server.resolvedUrls.local[0]+'room-fixture?club=22222222-2222-4222-8222-222222222222&polish=1';
    for (const width of [375,1366,1920]) {
      await cdp('Emulation.setDeviceMetricsOverride',{width,height:width===375?844:900,deviceScaleFactor:1,mobile:width===375});
      await cdp('Page.navigate',{url:fixtureUrl});
-     await wait("document.querySelector('.st-messages .st-name') && document.querySelector('.st-challenge-icon')");
+     await wait(width===375 ? "document.querySelector('.st-messages .st-name') && document.querySelector('.st-composer textarea')" : "document.querySelector('.st-messages .st-name') && document.querySelector('.st-challenge-icon') && document.querySelector('.st-composer input')");
+     await waitForInter();
      assert.equal(await evaluate("Boolean(document.querySelector('.schach-treff>header>.st2-feedback'))"),false);
+     if(width===375){
+       await evaluate("document.querySelector('.st-mobile-v2-more').click()");
+       await wait("document.querySelector('.st-mobile-sheet[open] .st2-feedback')");
+       await evaluate("document.querySelector('.st-mobile-sheet[open] .st2-feedback').click()");
+       await wait("document.querySelector('.st2-feedback-dialog[open] textarea')");
+       await evaluate("document.querySelector('.st2-feedback-dialog .st2-icon-button').click()");
+       await wait("!document.querySelector('.st2-feedback-dialog[open]')");
+       await evaluate("document.querySelector('.st-mobile-sheet[open] .st-mobile-sheet-head>button').click()");
+       await wait("!document.querySelector('.st-mobile-sheet[open]')");
+     }else{
      assert.equal(await evaluate("document.querySelector('.st-menu nav').hidden"),true);
      await evaluate("document.querySelector('.st-menu>button').click()");
      await wait("!document.querySelector('.st-menu nav').hidden");
@@ -112,27 +999,18 @@ export async function checkRoomLayout(moderation = false, polish = false){
      await evaluate("document.querySelector('.st2-feedback-dialog .st2-icon-button').click()");
      await wait("!document.querySelector('.st2-feedback-dialog[open]')");
      await evaluate("document.querySelector('.st-menu>button').click()");
+     }
      if (width>=1024) {
        assert.equal(await evaluate("getComputedStyle(document.querySelector('.st2-side:not(.st2-thread)>.st2-side-title')).color"),'rgb(195, 161, 122)');
-       const paint=await evaluate(`(()=>{
-         const title=document.querySelector('.schach-treff>header h1'),link=document.querySelector('.st-general-link');
-         const animation=title.getAnimations().find(a=>a.animationName==='st2TitleMetalShift');
-         if(!animation) return null;
-         animation.pause();animation.currentTime=0;
-         const first=title.getBoundingClientRect().toJSON(),start=getComputedStyle(title).backgroundPosition;
-         animation.currentTime=6000;
-         const second=title.getBoundingClientRect().toJSON(),end=getComputedStyle(title).backgroundPosition;
-         animation.play();
-         return {first,second,start,end,font:getComputedStyle(title).fontFamily,size:getComputedStyle(title).fontSize,
-           duration:getComputedStyle(title).animationDuration,linkAnimation:getComputedStyle(link).animationName};
+       const compact=await evaluate(`(()=>{
+         const header=document.querySelector('.schach-treff>header'),title=header.querySelector('h1'),nrw=header.querySelector('.st-region-entry'),menu=header.querySelector('.st-menu>button'),chat=document.querySelector('.st-chat'),style=getComputedStyle(header),r=title.getBoundingClientRect();
+         return {titleWidth:r.width,titleHeight:r.height,titleText:title.textContent,nrwHidden:!!nrw&&getComputedStyle(nrw).display==='none',menuHeight:menu.getBoundingClientRect().height,headerHeight:header.getBoundingClientRect().height,margin:style.marginBottom,chatHeight:chat.getBoundingClientRect().height,chatTop:chat.getBoundingClientRect().top,chatBottom:chat.getBoundingClientRect().bottom};
        })()`);
-       assert.ok(paint && paint.start!==paint.end,'title paint moves');
-       assert.deepEqual(paint.first,paint.second,'title geometry remains fixed during animation');
-       assert.ok(paint.font.includes('Bodoni Moda') && paint.size==='42.5px','approved 2.5rem title at the existing 17px root: '+JSON.stringify(paint));
-       assert.equal(paint.duration,'12s');assert.equal(paint.linkAnimation,'none');
-       await cdp('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
-       assert.equal(await evaluate("getComputedStyle(document.querySelector('.schach-treff>header h1')).animationName"),'none');
-       await cdp('Emulation.setEmulatedMedia',{features:[]});
+       assert.ok(compact.titleText&&compact.titleWidth<=1&&compact.titleHeight<=1,'duplicate title is visually hidden but accessible');
+       assert.ok(compact.nrwHidden,'duplicate NRW link hidden on desktop');
+       assert.ok(compact.menuHeight>=44&&compact.headerHeight<=compact.menuHeight+1&&compact.margin==='0px','compact header preserves menu: '+JSON.stringify(compact));
+       assert.ok(Math.abs(compact.chatHeight-(900-93))<=1&&compact.chatTop<=53&&compact.chatBottom<=901,'chat gains the reclaimed 52px without bottom clipping: '+JSON.stringify(compact));
+
      }
      await evaluate("document.querySelector('.st-messages .st-name').click()");
      await wait("document.querySelector('dialog.st2-player-dialog[open] .st-player-history li')");
@@ -142,6 +1020,13 @@ export async function checkRoomLayout(moderation = false, polish = false){
      for (const lang of ['de','en','az','tr','ua','ru']) {
        await evaluate(`window.setFixtureLanguage('${lang}')`);
        await wait(`document.documentElement.lang==='${lang==='ua'?'uk':lang}'`);
+       if(lang==='de'||lang==='ru'){
+        const results=await evaluate("[...document.querySelectorAll('.st-player-outcome')].map(e=>[e.dataset.outcome,e.textContent])");
+        const words=lang==='ru'?['Победа','Поражение','Ничья']:['Sieg','Niederlage','Remis'];
+        assert.deepEqual(results,[['win',words[0]],['loss',words[1]],['draw',words[2]]]);
+        assert.deepEqual(await evaluate("[...document.querySelectorAll('.st-player-score')].map(e=>e.textContent.trim())"),['· 1-0','· 1-0','· 1/2-1/2']);
+        if(process.env.SECTIONS_CAPTURE){const shot=await cdp('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});await writeFile(join(process.env.SECTIONS_CAPTURE,'player-outcomes-'+lang+'-'+width+'.png'),Buffer.from(shot.data,'base64'));}
+       }
        const layout=await evaluate(`(()=>{
          const d=document.querySelector('dialog[open]'),r=d.getBoundingClientRect(),name=d.querySelector('h2');
          return {left:r.left,right:r.right,bottom:r.bottom,top:r.top,scroll:d.scrollWidth,client:d.clientWidth,
@@ -165,14 +1050,25 @@ export async function checkRoomLayout(moderation = false, polish = false){
        await cdp('Page.navigate',{url:server.resolvedUrls.local[0]+'room-fixture?polish=1'});
        await wait("document.querySelector('.st-general-link[aria-current=page]') && document.querySelector('.st-composer')");
        assert.equal(await evaluate("getComputedStyle(document.querySelector('.st-general-link')).animationName"),'none');
+       for (const lang of ['de','en','az','tr','ua','ru']) {
+         await evaluate(`window.setFixtureLanguage('${lang}')`);
+         await wait(`document.documentElement.lang==='${lang==='ua'?'uk':lang}'`);
+         const layout=await evaluate(`(()=>{
+           const chat=document.querySelector('.st-chat'),feed=chat.querySelector('.st-messages'),composer=chat.querySelector('.st-composer'),online=chat.querySelector('.st2-online'),seek=document.querySelector('.st2-rooms-seek .st2-seek-trigger'),settings=document.querySelector('.st-rooms .st2-settings-link'),motto=chat.querySelector('.st2-general-motto'),menu=document.querySelector('.st-menu>button'),nrw=document.querySelector('.st-region-entry'),title=document.querySelector('.schach-treff>header h1');
+           return {onlineHidden:!!online&&getComputedStyle(online).display==='none',nrwHidden:!!nrw&&getComputedStyle(nrw).display==='none',titleHidden:title.getBoundingClientRect().width<=1,seekVisible:!!seek&&seek.getBoundingClientRect().width>0,seekUnique:document.querySelectorAll('.st2-seek-trigger').length===1,seekBelowSettings:!!settings&&!!seek&&seek.getBoundingClientRect().top>=settings.getBoundingClientRect().bottom,seekNearComposer:!!seek&&Math.abs(seek.getBoundingClientRect().bottom-composer.getBoundingClientRect().bottom)<=20,mottoCentered:getComputedStyle(motto).textAlign==='center'&&Math.abs((motto.getBoundingClientRect().left+motto.getBoundingClientRect().right-chat.getBoundingClientRect().left-chat.getBoundingClientRect().right)/2)<=2,menuVisible:menu.getBoundingClientRect().height>=44,feedHeight:feed.clientHeight,chatHeight:chat.getBoundingClientRect().height,composerBottom:composer.getBoundingClientRect().bottom,chatBottom:chat.getBoundingClientRect().bottom,docWidth:document.documentElement.scrollWidth};
+         })()`);
+         assert.ok(layout.onlineHidden&&layout.nrwHidden&&layout.titleHidden&&layout.seekVisible&&layout.seekUnique&&layout.seekBelowSettings&&layout.seekNearComposer&&layout.mottoCentered&&layout.menuVisible,'desktop controls '+lang+' '+JSON.stringify(layout));
+         assert.ok(layout.feedHeight>0&&Math.abs(layout.chatHeight-(900-93))<=1&&layout.composerBottom<=layout.chatBottom+1&&layout.chatBottom<=901&&layout.docWidth<=width+1,'chat fits '+lang+' '+JSON.stringify(layout));
+       }
+       await evaluate("document.querySelector('.st2-rooms-seek .st2-seek-trigger').click()");
+       await wait("document.querySelector('.st2-rooms-seek .st2-seek-popover')");
+       const popupFits=await evaluate(`(()=>{const p=document.querySelector('.st2-rooms-seek .st2-seek-popover').getBoundingClientRect(),r=document.querySelector('.st-rooms').getBoundingClientRect();return p.left>=r.left&&p.right<=r.right&&p.top>=r.top&&p.bottom<=r.bottom})()`);
+       assert.ok(popupFits,'Seek popover fits in room column');
+       await evaluate("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}))");
+       await wait("!document.querySelector('.st2-rooms-seek .st2-seek-popover')");
        if(process.env.SECTIONS_CAPTURE) {
          const shot=await cdp('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});
-         await writeFile(join(process.env.SECTIONS_CAPTURE,'schach-treff-title-static-general-'+width+'.png'),Buffer.from(shot.data,'base64'));
-         for(const phase of [0,6000]) {
-           await evaluate(`(()=>{const a=document.querySelector('.schach-treff>header h1').getAnimations()[0];a.pause();a.currentTime=${phase};})()`);
-           const frame=await cdp('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});
-           await writeFile(join(process.env.SECTIONS_CAPTURE,'schach-treff-dark-metal-'+width+'-'+phase+'.png'),Buffer.from(frame.data,'base64'));
-         }
+         await writeFile(join(process.env.SECTIONS_CAPTURE,'schach-treff-compact-general-'+width+'.png'),Buffer.from(shot.data,'base64'));
 
        }
      }
@@ -185,7 +1081,7 @@ export async function checkRoomLayout(moderation = false, polish = false){
    const url = root + 'chat?club=' + room;
    const capture = async (name, width) => {
      if (!process.env.SECTIONS_CAPTURE || width === 1280) return;
-     await evaluate('document.fonts.ready');
+     await evaluate('document.fonts.ready.then(()=>true)');
      const image = await cdp('Page.captureScreenshot', {format:'png',captureBeyondViewport:false});
      await writeFile(join(process.env.SECTIONS_CAPTURE, 'schach-treff-' + name + '-' + width + '.png'), Buffer.from(image.data,'base64'));
    };
@@ -202,11 +1098,15 @@ export async function checkRoomLayout(moderation = false, polish = false){
      await cdp('Emulation.setDeviceMetricsOverride',{width,height:width===375?844:1080,deviceScaleFactor:1,mobile:width===375});
      await cdp('Page.navigate',{url});
      await wait("document.querySelector('.st-room-list .st-unread-badge') && document.querySelector('.st-chat-header .st-pin-menu button')");
+     await waitForInter();
      await evaluate("window.fixtureKeepBadges=true");
-     await wait(`document.documentElement.hasAttribute('data-schach-treff-unread') && [...document.querySelectorAll('.site-nav-link[href="/chat"] > div:first-child')].some(el => el.offsetWidth > 0 && getComputedStyle(el,'::after').backgroundColor === 'rgb(241, 187, 107)')`);
+     await wait(`document.documentElement.hasAttribute('data-schach-treff-unread') && [...document.querySelectorAll('.site-nav-link[href="/chat"] > div:first-child')].some(el => el.offsetWidth > 0 && getComputedStyle(el,'::after').content !== 'none' && (matchMedia('(max-width: 767px)').matches ? getComputedStyle(el,'::after').backgroundImage === 'linear-gradient(135deg, rgb(91, 123, 234), rgb(157, 124, 240))' : getComputedStyle(el,'::after').backgroundColor === 'rgb(241, 187, 107)'))`);
      await wait("document.querySelector('.st-unread-badge[aria-label=\"Непрочитанные сообщения 4\"]')");
+     if(width===375) await evaluate("document.querySelector('.st-mobile-directory>summary').click()");
      await fits('.st-room-list a',width);
+     if(width===375) assert.ok(await evaluate("document.querySelector('.st-unread-badge').getBoundingClientRect().height<=24"));
      await capture('badges',width);
+     if(width===375) await evaluate("document.querySelector('.st-mobile-directory>summary').click()");
      await wait("window.fixtureMarked?.p_club_id === '" + room + "'");
      await evaluate("document.querySelector('.st-pin-menu button').click()");
      await fits('.st-pin-actions',width);
@@ -261,7 +1161,7 @@ export async function checkRoomLayout(moderation = false, polish = false){
    }
    return;
  }
- for(const width of [1280,1920,375]){const height=width===375?844:1080;await cdp('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:width===375});await cdp('Page.navigate',{url:server.resolvedUrls.local[0]+'room-fixture'});await wait("document.querySelector('.st-room-list>a') && document.querySelector('.st-create-room') && document.querySelector('.st-composer')");await evaluate('document.fonts.ready');const x=await evaluate(`(()=>{const mobile=innerWidth<1024;const panel=document.querySelector(mobile?'.st-mobile-rooms':'.st-rooms');const general=panel.querySelector(mobile?'.st-mobile-general':'.st-general-link');const chat=document.querySelector('.st-chat');const heading=panel.querySelector('.st-club-heading');const button=panel.querySelector('.st-create-room');const club=panel.querySelector('.st-room-list>a');const rect=e=>{const r=e.getBoundingClientRect();return{left:r.left,right:r.right,width:r.width,scroll:e.scrollWidth,client:e.clientWidth}};return{width:document.documentElement.scrollWidth,panel:rect(panel),general:rect(general),chat:chat?rect(chat):null,club:rect(club),button:rect(button),sizes:[general,heading,button,club].map(e=>getComputedStyle(e).fontSize),weights:[general,heading,button,club].map(e=>getComputedStyle(e).fontWeight),current:general.getAttribute('aria-current'),visible:document.body.innerText}})()`);assert.ok(x.width<=width+1,JSON.stringify(x));assert.deepEqual(x.sizes,['17px','16px','16px','15px']);assert.deepEqual(x.weights,['600','600','600','400']);assert.equal(x.current,'page');assert.ok(await evaluate("!document.querySelector('.st-message-actions,.st-unread-badge,.st-moderation-dialog')"));assert.ok(x.general.left>=x.panel.left&&x.general.right<=x.panel.right,JSON.stringify(x));assert.ok(x.button.right<=x.panel.right&&x.club.right<=x.panel.right,JSON.stringify(x));if(width!==375){assert.ok(x.panel.right<=x.chat.left,JSON.stringify(x));assert.ok(await evaluate("!document.querySelector('.st-right') && Math.abs(document.querySelector('.schach-treff').getBoundingClientRect().right - document.querySelector('.st-chat').getBoundingClientRect().right - 24) <= 1"));assert.ok(!x.visible.includes('ChessAZ Deutsch'),'general chat should not show the old room title');const form=await evaluate(`(()=>{const f=document.querySelector('.st-composer');const button=f.querySelector('button');return {whiteSpace:getComputedStyle(button).whiteSpace,input:f.querySelector('input').getBoundingClientRect().width,scroll:f.scrollWidth,client:f.clientWidth}})()`);assert.equal(form.whiteSpace,'nowrap');assert.ok(form.input>0&&form.scroll<=form.client+1,JSON.stringify(form));}if(process.env.SECTIONS_CAPTURE && width===1920){let image=await cdp('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});await writeFile(join(process.env.SECTIONS_CAPTURE,'schach-treff-desktop-general-1920.png'),Buffer.from(image.data,'base64'))}for(const lang of ['de','en','az','tr','ua','ru']){await evaluate(`window.setFixtureLanguage('${lang}')`);await wait(`document.documentElement.lang==='${lang==='ua'?'uk':lang}'`);const t=await evaluate(`(()=>{const p=document.querySelector(innerWidth<1024?'.st-mobile-rooms':'.st-rooms'),b=p.querySelector('.st-create-room'),h=p.querySelector('.st-club-heading'),g=p.querySelector(innerWidth<1024?'.st-mobile-general':'.st-general-link');let range=document.createRange();range.selectNodeContents(b);return {width:document.documentElement.scrollWidth,panel:p.getBoundingClientRect().right,button:b.getBoundingClientRect().right,scroll:b.scrollWidth,client:b.clientWidth,rects:[...range.getClientRects()].map(r=>({top:r.top,left:r.left,right:r.right})),text:b.textContent,lines:range.getClientRects().length,sizes:[g,h,b].map(e=>getComputedStyle(e).fontSize)}})()`);assert.ok(t.width<=width+1&&t.button<=t.panel,lang+' '+JSON.stringify(t));assert.deepEqual(t.sizes,['17px','16px','16px']);if(width>=1280&&['de','ru'].includes(lang)){assert.equal(t.lines,1,lang+' button wraps '+JSON.stringify(t));assert.ok(t.scroll<=t.client,lang+' button overflows '+JSON.stringify(t))}}}
+ for(const width of [1280,1920,375]){const height=width===375?844:1080;await cdp('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:width===375});await cdp('Page.navigate',{url:server.resolvedUrls.local[0]+'room-fixture'});await wait("document.querySelector('.st-room-list>a') && document.querySelector('.st-create-room') && document.querySelector('.st-composer')");await waitForInter();if(width===375){assert.equal(await evaluate("document.querySelector('.st-mobile-directory').open"),false);await evaluate("document.querySelector('.st-mobile-directory>summary').click()")}const x=await evaluate(`(()=>{const mobile=innerWidth<1024;const panel=document.querySelector(mobile?'.st-mobile-rooms':'.st-rooms');const general=panel.querySelector(mobile?'.st-mobile-general':'.st-general-link');const chat=document.querySelector('.st-chat');const heading=panel.querySelector('.st-club-heading');const button=panel.querySelector('.st-create-room');const club=panel.querySelector('.st-room-list>a');const rect=e=>{const r=e.getBoundingClientRect();return{left:r.left,right:r.right,width:r.width,scroll:e.scrollWidth,client:e.clientWidth}};return{width:document.documentElement.scrollWidth,panel:rect(panel),general:rect(general),chat:chat?rect(chat):null,club:rect(club),button:rect(button),sizes:[general,heading,button,club].map(e=>getComputedStyle(e).fontSize),weights:[general,heading,button,club].map(e=>getComputedStyle(e).fontWeight),current:general.getAttribute('aria-current'),visible:document.body.innerText}})()`);assert.ok(x.width<=width+1,JSON.stringify(x));assert.deepEqual(x.sizes,['17px','16px','16px','15px']);assert.deepEqual(x.weights,['600','600','600','400']);assert.equal(x.current,'page');assert.ok(await evaluate("!document.querySelector('.st-message-actions,.st-unread-badge,.st-moderation-dialog')"));assert.ok(x.general.left>=x.panel.left&&x.general.right<=x.panel.right,JSON.stringify(x));assert.ok(x.button.right<=x.panel.right&&x.club.right<=x.panel.right,JSON.stringify(x));if(width!==375){assert.ok(x.panel.right<=x.chat.left,JSON.stringify(x));assert.ok(await evaluate("!document.querySelector('.st-right') && Math.abs(document.querySelector('.schach-treff').getBoundingClientRect().right - document.querySelector('.st-chat').getBoundingClientRect().right - 24) <= 1"));assert.ok(!x.visible.includes('ChessAZ Deutsch'),'general chat should not show the old room title');const form=await evaluate(`(()=>{const f=document.querySelector('.st-composer');const button=f.querySelector('button');return {whiteSpace:getComputedStyle(button).whiteSpace,input:f.querySelector('input').getBoundingClientRect().width,scroll:f.scrollWidth,client:f.clientWidth}})()`);assert.equal(form.whiteSpace,'nowrap');assert.ok(form.input>0&&form.scroll<=form.client+1,JSON.stringify(form));}if(process.env.SECTIONS_CAPTURE && width===1920){let image=await cdp('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});await writeFile(join(process.env.SECTIONS_CAPTURE,'schach-treff-desktop-general-1920.png'),Buffer.from(image.data,'base64'))}for(const lang of ['de','en','az','tr','ua','ru']){await evaluate(`window.setFixtureLanguage('${lang}')`);await wait(`document.documentElement.lang==='${lang==='ua'?'uk':lang}'`);const t=await evaluate(`(()=>{const p=document.querySelector(innerWidth<1024?'.st-mobile-rooms':'.st-rooms'),b=p.querySelector('.st-create-room'),h=p.querySelector('.st-club-heading'),g=p.querySelector(innerWidth<1024?'.st-mobile-general':'.st-general-link');let range=document.createRange();range.selectNodeContents(b);return {width:document.documentElement.scrollWidth,panel:p.getBoundingClientRect().right,button:b.getBoundingClientRect().right,scroll:b.scrollWidth,client:b.clientWidth,rects:[...range.getClientRects()].map(r=>({top:r.top,left:r.left,right:r.right})),text:b.textContent,lines:range.getClientRects().length,sizes:[g,h,b].map(e=>getComputedStyle(e).fontSize)}})()`);assert.ok(t.width<=width+1&&t.button<=t.panel,lang+' '+JSON.stringify(t));assert.deepEqual(t.sizes,['17px','16px','16px']);if(width>=1280&&['de','ru'].includes(lang)){assert.equal(t.lines,1,lang+' button wraps '+JSON.stringify(t));assert.ok(t.scroll<=t.client,lang+' button overflows '+JSON.stringify(t))}}}
  const roomFixture=server.resolvedUrls.local[0]+'room-fixture?club=22222222-2222-4222-8222-222222222222';
  for (const width of [1280,1920,375]) {
    await cdp('Emulation.setDeviceMetricsOverride',{width,height:width===375?844:1080,deviceScaleFactor:1,mobile:width===375});

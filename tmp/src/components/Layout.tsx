@@ -84,11 +84,14 @@ export default function Layout() {
           <div className="h-16 xl:h-auto xl:py-3 flex items-center justify-center xl:justify-start px-2 xl:px-4 border-b border-white/[0.03] shrink-0 bg-white/[0.01]">
             <div className="flex flex-col overflow-hidden xl:overflow-visible justify-center w-full items-center xl:items-start">
               <div className="flex w-full items-center justify-center xl:justify-start gap-1.5 xl:gap-0" aria-label="Chessaz.de">
-                <span className="font-black text-[0.55rem] md:text-[0.6rem] xl:text-[1.72rem] xl:leading-[1.8rem] tracking-tight not-italic leading-none whitespace-nowrap text-center xl:text-left">
+                <span className="xl:hidden font-black text-[0.55rem] md:text-[0.6rem] xl:text-[1.72rem] xl:leading-[1.8rem] tracking-tight not-italic leading-none whitespace-nowrap text-center xl:text-left">
                   <span className="sidebar-brand-silver"><span className="xl:text-[1.08em]">Ch</span>essaz.</span><span className="sidebar-brand-de inline-block xl:text-[1.06em]">de</span>
                 </span>
-                <span className="relative hidden xl:block h-[62px] w-[31px] shrink-0 -translate-x-[2px] -translate-y-[6px]" aria-hidden="true">
-                  <img src="/brand/sidebar-king.svg" alt="" width="31" height="62" className="absolute inset-0 h-full w-full object-fill" />
+                <span className="hidden xl:inline font-black text-[0.55rem] md:text-[0.6rem] xl:text-[1.72rem] xl:leading-[1.8rem] tracking-tight not-italic leading-none whitespace-nowrap text-center xl:text-left">
+                  <span className="sidebar-brand-silver"><span className="xl:text-[1.08em]">Ch</span>essaz<span className="xl:text-[0.8em]">.</span></span><span className="sidebar-brand-de inline-block xl:text-[1.06em] xl:-ml-px">de</span>
+                </span>
+                <span className="relative hidden xl:block h-[56px] w-[28px] shrink-0 -translate-x-[5px] -translate-y-[6px]" aria-hidden="true">
+                  <img src="/brand/sidebar-king.svg" alt="" width="28" height="56" className="absolute inset-0 h-full w-full object-fill" />
                   <span className="sidebar-king-sheen pointer-events-none absolute inset-0" />
                 </span>
               </div>
@@ -96,7 +99,7 @@ export default function Layout() {
                 role="img"
                 aria-label="Germany • Azerbaijan"
                 title="Germany • Azerbaijan"
-                className="mt-6 hidden xl:flex items-center justify-center gap-[9px] w-fit xl:ml-[4px] min-h-[58px] xl:-translate-x-[2px] xl:origin-center xl:scale-[0.96] px-[10px] py-[7px] rounded-full border border-transparent bg-[linear-gradient(120deg,#20242D_0%,#0B0F14_42%,#111827_76%,#161C27_100%),linear-gradient(135deg,rgba(220,196,151,0.56)_0%,rgba(231,232,234,0.38)_46%,rgba(126,133,147,0.4)_100%)] [background-origin:border-box] [background-clip:padding-box,border-box] shadow-[0_8px_18px_-10px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(245,238,222,0.07),inset_0_-1px_0_rgba(120,141,173,0.06)] select-none pointer-events-none shrink-0"
+                className="mt-6 hidden xl:flex items-center justify-center gap-[9px] w-fit xl:ml-[12px] min-h-[58px] xl:-translate-x-[2px] xl:origin-center xl:scale-[0.96] px-[9px] py-[6px] rounded-full border border-transparent bg-[linear-gradient(120deg,#20242D_0%,#0B0F14_42%,#111827_76%,#161C27_100%),linear-gradient(135deg,rgba(220,196,151,0.56)_0%,rgba(231,232,234,0.38)_46%,rgba(126,133,147,0.4)_100%)] [background-origin:border-box] [background-clip:padding-box,border-box] shadow-[0_8px_18px_-10px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(245,238,222,0.07),inset_0_-1px_0_rgba(120,141,173,0.06)] select-none pointer-events-none shrink-0"
               >
                 <SidebarGermanyFlag />
                 <NightEarthGlobe />
@@ -108,7 +111,7 @@ export default function Layout() {
           <nav className="px-3 xl:px-4 pt-10 xl:pt-9 pb-4 space-y-1 flex-1">
             <NavItem to="/home" icon={<Home size={20} />} label={t('nav.home')} themeColor="theme-premium" alwaysGlow={!desktop} />
             <NavItem to="/game" icon={<Grid size={20} />} label={t('nav.game')} themeColor="theme-emerald" />
-            <NavItem to="/chat" icon={<MessageSquare size={20} />} label="Schach-Treff" themeColor="theme-violet" bronzeLabel />
+            <NavItem to="/chat" icon={<MessageSquare size={20} className="schach-treff-chat-icon"><defs><linearGradient id="sidebar-chat-dot-gradient" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stopColor="#3153A3" /><stop offset="48%" stopColor="#AD85ED" /><stop offset="78%" stopColor="#E9C36D" /><stop offset="100%" stopColor="#C49242" /></linearGradient></defs><circle className="schach-treff-chat-dot" cx="12" cy="10.5" r="3" aria-hidden="true" /></MessageSquare>} label="Schach-Treff" themeColor="theme-violet" bronzeLabel />
             {import.meta.env.VITE_CLUBS_NRW_ENABLED === 'true' && <NavItem to="/region/nrw" icon={<MapPin size={20} />} label="NRW – Schach" themeColor="theme-gold" bronzeLabel />}
             {desktop && showSpieltag && <NavItem to="/spieltag" icon={<Grid size={20} />} label={t("nav.spieltag")} themeColor="theme-gold" />}
             <NavItem to="/profile" icon={<User size={20} />} label={t('nav.profile')} themeColor="theme-blue" />
@@ -165,11 +168,11 @@ export default function Layout() {
       <nav data-mobile-app-nav data-spieltag-enabled={showSpieltag || undefined} className="md:hidden fixed bottom-0 left-0 right-0 bg-[#11110f]/97 border-t border-white/[0.05] flex items-center justify-around px-1 z-50 pb-safe pt-1.5 h-[calc(4.5rem+env(safe-area-inset-bottom,0px))]">
         <MobileNavItem to="/home" icon={<Home size={20} />} label={t('nav.home')} premiumHome />
         <MobileNavItem to="/game" icon={<Grid size={20} />} label={t('nav.game')} accent="analysis" />
-        <MobileNavItem to="/chat" icon={<MessageSquare size={20} />} label="Schach-Treff" accent="chat" />
+        <MobileNavItem to="/chat" icon={<MobileSchachTreffIcon />} label="Schach-Treff" accent="chat" />
         {showSpieltag && <MobileNavItem to="/spieltag" icon={<CalendarDays size={20} />}
           label={t('nav.spieltag')} accent="settings" />}
         <MobileNavItem to="/profile" icon={<User size={20} />} label={t('nav.profile')} accent="profile" />
-        <MobileNavItem to="/settings" icon={<Settings size={20} />} label={t('nav.settings')} accent="settings" />
+        {!showSpieltag && <MobileNavItem to="/settings" icon={<Settings size={20} />} label={t('nav.settings')} accent="settings" />}
       </nav>
 
       {/* Main Content Area */}
@@ -205,6 +208,7 @@ function NavItem({ to, icon, label, themeColor = 'theme-cyan', alwaysGlow = fals
       className={({ isActive }) =>
         cx(
           "site-nav-link flex items-center px-4 border border-transparent rounded-2xl font-semibold text-[0.94rem] normal-case tracking-normal relative group active:scale-95 sidebar-item",
+          to === '/chat' && "site-nav-link--schach-treff",
           isActive
             ? `sidebar-item-active ${themeColor}`
             : cx("text-neutral-500 sidebar-item-hover", alwaysGlow && themeColor)
@@ -238,6 +242,16 @@ const mobileActiveAccent = {
   settings: 'text-[#EACB9F] bg-[linear-gradient(150deg,rgba(145,107,69,.22),rgba(30,23,19,.9))] ring-1 ring-[#C6A174]/40 shadow-[inset_0_1px_0_rgba(255,227,191,.11)]',
 } as const;
 
+function MobileSchachTreffIcon() {
+  return (
+    <svg data-mobile-schach-treff-icon width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">
+      <defs><linearGradient id="mobile-chat-titanium" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stopColor="#66717C" /><stop offset="100%" stopColor="#929BA4" /></linearGradient></defs>
+      <path d="M7 3.5h10a4 4 0 0 1 4 4v7a4 4 0 0 1-4 4h-6l-5 3v-3.1a4 4 0 0 1-3-3.9v-7a4 4 0 0 1 4-4Z" stroke="url(#mobile-chat-titanium)" strokeWidth="1.6" strokeLinejoin="round" />
+      <path d="M8 16v-1.6c0-1.6 1.5-2.7 3.2-4l-2 .4-1.3-.9 2.3-3.1.3-1.6 1.6 1.1c3.1-.1 4.8 2.1 4.8 5.3v4.4H8Z" fill="url(#mobile-chat-titanium)" />
+    </svg>
+  );
+}
+
 function MobileNavItem({ to, icon, label, premiumHome = false, accent }: { to: string, icon: React.ReactNode, label: string, premiumHome?: boolean, accent?: keyof typeof mobileActiveAccent }) {
   const { pathname } = useLocation();
   const destination = to === '/home' && pathname === '/' ? '/' : to;
@@ -261,7 +275,7 @@ function MobileNavItem({ to, icon, label, premiumHome = false, accent }: { to: s
     >
       <div className="relative">
         {icon}
-        <Circle size={4} className="absolute -top-1 -right-1 opacity-0 group-[.active]:opacity-100 text-current fill-current" />
+        {to !== '/chat' && <Circle size={4} className="absolute -top-1 -right-1 opacity-0 group-[.active]:opacity-100 text-current fill-current" />}
       </div>
       <span className="site-nav-label text-[0.75rem] font-semibold normal-case tracking-normal">{label}</span>
     </NavLink>
@@ -272,12 +286,12 @@ function SidebarGermanyFlag() {
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
-      width="46"
-      height="31"
+      width="39"
+      height="26"
       viewBox="0 0 5 3"
       preserveAspectRatio="none"
       aria-hidden="true"
-      className="w-[46px] h-[31px] rounded-[6px] shrink-0 ring-1 ring-[#F4DC9C]/[0.26] shadow-[0_4px_10px_rgba(0,0,0,0.75)]"
+      className="w-[39px] h-[26px] rounded-[6px] shrink-0 ring-1 ring-[#F4DC9C]/[0.26] shadow-[0_4px_10px_rgba(0,0,0,0.75)]"
     >
       <rect width="5" height="3" y="0" x="0" fill="#0B0C10" />
       <rect width="5" height="2" y="1" x="0" fill="#D00" />
@@ -290,11 +304,11 @@ function SidebarAzerbaijanFlag() {
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
-      width="46"
-      height="31"
+      width="39"
+      height="26"
       viewBox="150 0 900 600"
       aria-hidden="true"
-      className="w-[46px] h-[31px] rounded-[6px] shrink-0 ring-1 ring-[#F4DC9C]/[0.26] shadow-[0_4px_10px_rgba(0,0,0,0.75)]"
+      className="w-[39px] h-[26px] rounded-[6px] shrink-0 ring-1 ring-[#F4DC9C]/[0.26] shadow-[0_4px_10px_rgba(0,0,0,0.75)]"
     >
       <rect width="1200" height="200" fill="#00b5e2" />
       <rect width="1200" height="200" y="200" fill="#ef3340" />

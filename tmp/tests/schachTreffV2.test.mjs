@@ -83,6 +83,16 @@ test('v2 copy is complete in all six languages and matches the agreed owner text
     assert.equal(v2Copy.ru.replies(3), '3 ответа');
     assert.equal(v2Copy.ru.replies(11), '11 ответов');
     assert.equal(v2Copy.ua.replies(22), '22 відповіді');
+
+    const memberCounts = [0, 1, 2, 5, 6, 11, 12, 14, 21, 22, 25, 111];
+    assert.deepEqual(memberCounts.map(v2Copy.ru.memberCount), [
+      '0 участников', '1 участник', '2 участника', '5 участников', '6 участников', '11 участников',
+      '12 участников', '14 участников', '21 участник', '22 участника', '25 участников', '111 участников',
+    ]);
+    assert.deepEqual(languages.map(language => [1, 6].map(v2Copy[language].memberCount)), [
+      ['1 Mitglied', '6 Mitglieder'], ['1 member', '6 members'], ['1 участник', '6 участников'],
+      ['1 учасник', '6 учасників'], ['1 üzv', '6 üzv'], ['1 üye', '6 üye'],
+    ]);
   });
 });
 
@@ -110,12 +120,14 @@ test('v2 reaction controls render accessible chess annotations; seek stays hidde
 test('flag off keeps the existing Schach-Treff markup paths', () => {
   const source = readFileSync(new URL('../src/screens/SchachTreffDesktop.tsx', import.meta.url), 'utf8');
   assert.match(source, /className=\{v2Enabled \? 'schach-treff st-v2' : 'schach-treff'\}/);
-  assert.match(source, /\{v2Enabled \? \(dmChat \? <ChallengeButton composer targetUserId=\{dmChat\.partnerId\} disabled=\{iBlocked\} \/> : isClub && hideRooms \? <SeekButton \/> : null\) : <ChallengeButton composer \/>\}/);
+  assert.match(source, /\{!mobileV2 && \(v2Enabled \? \(dmChat \? <ChallengeButton composer targetUserId=\{dmChat\.partnerId\} disabled=\{iBlocked\} \/> : isClub && hideRooms \? <SeekButton \/> : null\) : <ChallengeButton composer \/>\)\}/);
+  assert.match(source, /const mobileV2 = v2Enabled && !desktop && hideRooms;/);
+  assert.match(source, /<ChallengeButton targetUserId=\{dmChat\?\.partnerId\} disabled=\{!member \|\| iBlocked\} play \/>/);
   assert.match(source, /\{v2Enabled && <FeedbackButton \/>\}/);
   assert.match(source, /\{\(v2Enabled \|\| menu\) && <nav hidden=\{!menu\}/, 'feedback stays mounted in the collapsed header menu');
   assert.doesNotMatch(source, /<FeedbackButton \/>\}<div className="st-menu"/, 'no standalone feedback pill in the header');
-  assert.match(source, /\(isClub \|\| hasChatActions \|\| v2Enabled\)/);
-  assert.match(source, /\{v2Enabled && !isClub && <div className="st2-general-heading">/);
+  assert.match(source, /\(mobileV2 \? hasChatActions \|\| Boolean\(dmChat\) \|\| canInvite : isClub \|\| hasChatActions \|\| v2Enabled\)/);
+  assert.match(source, /\{!mobileV2 && v2Enabled && !isClub && <div className="st2-general-heading">/);
   assert.match(source, /let threaded = v2Enabled;/);
   assert.match(source, /threaded \? query\.is\('parent_id', null\) : query/);
   const challenges = readFileSync(new URL('../src/components/schachTreff/Challenges.tsx', import.meta.url), 'utf8');
@@ -227,6 +239,14 @@ test('one position composer: new position keeps FEN and analysis import; reply s
     assert.doesNotMatch(reply, /Stellung \(FEN\)|Aus meiner Analyse/, 'a reply continues the position instead of replacing it');
     assert.ok(reply.includes('Mach einen Zug oder schreib einen Kommentar.'));
     assert.match(reply, /<button[^>]*disabled=""[^>]*>Stellung senden<\/button>/, 'unchanged reply cannot be sent');
+    const mobile = renderToStaticMarkup(createElement(PositionDialog, { initialFen: fen, mobile: true, onSend: async () => true, onClose() {} }));
+    const mobileReply = renderToStaticMarkup(createElement(PositionDialog, { initialFen: fen, mobile: true, reply: true, onSend: async () => true, onClose() {} }));
+    assert.match(mobile, /<textarea[^>]*name="position-fen"[^>]*autoComplete="off"/i);
+    assert.match(mobile, /<textarea[^>]*name="position-comment"[^>]*autoComplete="off"/i);
+    assert.match(mobileReply, /<textarea[^>]*name="position-comment"[^>]*autoComplete="off"/i);
+    assert.doesNotMatch(mobileReply, /name="position-fen"/);
+    assert.doesNotMatch(fresh, /<textarea/);
+    assert.doesNotMatch(reply, /<textarea/);
   });
 });
 
@@ -234,8 +254,8 @@ test('position replies are stored as thread replies of the original message and 
   const source = readFileSync(new URL('../src/screens/SchachTreffDesktop.tsx', import.meta.url), 'utf8');
   assert.match(source, /insert\(\{ club_id: clubId, author_id: user\.id, body, fen, \.\.\.\(root \? \{ parent_id: root\.id \} : \{\}\) \}\)/);
   assert.match(source, /if \(sent && root\) \{ setThread\(root\); setThreadRevision\(value => value \+ 1\); setThreadScroll\(true\); \}/);
-  assert.match(source, /onReply=\{fen => v2\.replyPosition\(message, fen\)\}/);
-  assert.match(source, /onReply=\{\(\) => setComposer\(\{ fen, root: thread \}\)\}/, 'replies inside a thread keep the thread root as parent');
+  assert.match(source, /onReply=\{\(fen, flipped\) => v2\.replyPosition\(message, fen, flipped\)\}/);
+  assert.match(source, /onReply=\{\(fen, flipped\) => setComposer\(\{ fen, root: thread, flipped \}\)\}/, 'replies inside a thread keep the thread root as parent');
   assert.equal((source.match(/<PositionDialog /g) ?? []).length, 1, 'a single composer');
   const parts = readFileSync(new URL('../src/components/schachTreff/v2/Parts.tsx', import.meta.url), 'utf8');
   assert.match(parts, /if \(renderPosition && result\.error && isMissingSchema\(result\.error\.code\)\) result = await select\(columns\);/);
@@ -254,7 +274,10 @@ test('desktop layout fits one screen: chat columns are not resized by the app si
 
 test('thread scrolls to the newest reply once after a position reply', () => {
   const parts = readFileSync(new URL('../src/components/schachTreff/v2/Parts.tsx', import.meta.url), 'utf8');
-  assert.match(parts, /if \(!scrollToEnd \|\| !panel\.current\) return;\n\s*panel\.current\.scrollTop = panel\.current\.scrollHeight;\n\s*onScrolled\?\.\(\);/);
+  assert.match(parts, /const scroller = mobile \? content\.current : panel\.current;/);
+  assert.match(parts, /if \(!scrollToEnd \|\| !scroller\) return;/);
+  assert.match(parts, /positionScrollTop\(scroller, reply, position, true\)\s*:\s*scroller\.scrollHeight;\s*onScrolled\?\.\(\);/);
+  assert.match(parts, /<div ref=\{content\} className="st2-thread-content">/);
   assert.match(parts, /<aside ref=\{panel\} className="st-surface st2-side st2-thread"/);
   const screen = readFileSync(new URL('../src/screens/SchachTreffDesktop.tsx', import.meta.url), 'utf8');
   assert.match(screen, /setThreadRevision\(value => value \+ 1\); setThreadScroll\(true\);/);
@@ -335,11 +358,12 @@ test('challenge card links both players to the started game; composer position b
 
 test('finished challenge games: no "Open game" link, card says the game is over; unread badges are not stretched', () => {
   const challenges = readFileSync(new URL('../src/components/schachTreff/Challenges.tsx', import.meta.url), 'utf8');
-  assert.match(challenges, /<p className="st-challenge-status">\{finished \? t\.gameFinished : row\.room_id \? t\.gameStarted : t\.gameStarting\}<\/p>\{!finished && row\.room_id/);
+  assert.match(challenges, /\{!mobileV2 && <p className="st-challenge-status">\{finished \? t\.gameFinished : row\.room_id \? t\.gameStarted : t\.gameStarting\}<\/p>\}\{!finished && row\.room_id/);
+  assert.match(challenges, /row\.status==='accepted' \? \(finished \? t\.gameFinished : row\.room_id \? t\.gameStarted : t\.gameStarting\)/);
   assert.match(challenges, /finished=\{context\.finished\.has\(row\.id\)\}/);
   const screen = readFileSync(new URL('../src/screens/SchachTreffDesktop.tsx', import.meta.url), 'utf8');
   assert.match(screen, /const finishedChallenges = new Set\(v2Data\?\.results\.map\(result => result\.challenge_id\) \?\? \[\]\);/);
-  assert.match(screen, /enabled=\{member\} finished=\{finishedChallenges\}>/);
+  assert.match(screen, /enabled=\{member\} finished=\{finishedChallenges\} mobileV2=\{mobileV2\} activeIds=\{activeIds\}>/);
   const i18n = readFileSync(new URL('../src/components/schachTreff/i18n.ts', import.meta.url), 'utf8');
   assert.match(i18n, /"Partie beendet": \{\n    "de": "Partie beendet",\n    "en": "Game over",[\s\S]*?"ru": "Партия завершена"/);
   const index = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8');
@@ -363,7 +387,8 @@ test('notices float as toasts (no layout jump); a blocked DM partner disables th
   assert.match(screen, /\{error && \(v2Enabled \? <Toast message=\{error\} closeLabel=\{t\.close\} onClose=\{\(\) => setError\(''\)\} \/> : <p role="alert">\{error\}<\/p>\)\}/, 'flag off keeps the old inline alert');
   assert.match(screen, /dmOpen\.error && \(v2Enabled \? <Toast/);
   assert.match(screen, /const iBlocked = Boolean\(dmChat && block\.blocked\);/);
-  assert.match(screen, /disabled=\{iBlocked\} \/>\n\s*<button className="st-send" disabled=\{busy \|\| iBlocked \|\| !body\.trim\(\)\}>/);
+  assert.match(screen, /<textarea[^\n]*disabled=\{iBlocked\}[\s\S]*?\/> : <input[^\n]*disabled=\{iBlocked\} \/>\}/, 'both mobile textarea and desktop input are disabled when blocked');
+  assert.match(screen, /disabled=\{iBlocked\} \/>\}\n\s*<button className="st-send" disabled=\{busy \|\| iBlocked \|\| !body\.trim\(\)\}>/, 'send stays disabled when blocked or empty');
   const challenges = readFileSync(new URL('../src/components/schachTreff/Challenges.tsx', import.meta.url), 'utf8');
   assert.match(challenges, /\{error && !shown && \(v2Enabled \? <Toast/);
 });
@@ -439,6 +464,14 @@ test('owner 13 Nov: feed headline is the motto, bronze "General chat" link, bloc
   });
   // Message actions (⋯) sit in the hover toolbar on mouse devices instead of an extra line.
   assert.match(css, /@media\(any-pointer:fine\)\{/);
+});
+
+test('mobile Schach-Treff uses dark steel actions and graphite challenge options', () => {
+  const css = readFileSync(new URL('../src/screens/SchachTreffMobileRooms.css', import.meta.url), 'utf8');
+  assert.match(css, /\.st-mobile-v2 \.st-mobile-play\{\s*background:#282A2E linear-gradient\(180deg,#394552,#282A2E\);[^}]*color:#F2F4F6/);
+  assert.match(css, /\.st-mobile-v2 \.st-mobile-challenge \.st-mobile-primary\{\s*background:#36404B linear-gradient\(180deg,#4B5664,#36404B\);[^}]*color:#F2F4F6/);
+  assert.match(css, /\.st-mobile-v2 \.st-mobile-challenge fieldset button\{[^}]*background:#22262B/);
+  assert.match(css, /\.st-mobile-v2 \.st-mobile-challenge fieldset button\[aria-pressed=true\]\{\s*border-color:#AEBBC9;\s*background:#303842 linear-gradient\(180deg,#454F5A,#303842\)/);
 });
 
 test('challenge cards look like the finished-game cards (v2 only, same markup for flag off)', async () => {

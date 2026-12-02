@@ -166,16 +166,51 @@ try {
         labelSize:getComputedStyle(document.querySelector('.mobile-analysis-engine')).fontSize,
         tabSize:getComputedStyle(document.querySelector('.mobile-analysis-tabs button')).fontSize };
     })()`);
+    assert.deepEqual(await evaluate(`(() => {
+      const style = getComputedStyle(document.querySelector('.mobile-analysis-engine'));
+      return [style.color, style.fontWeight];
+    })()`), ['rgb(242, 244, 246)', '700'], 'Mobile Stockfish label uses strong silver text');
     assert.equal(bounds.scrollWidth, width, 'Page must not scroll horizontally');
     assert.ok(Math.abs(bounds.board.width - bounds.board.height) < 1, 'Board frame must stay square');
     assert.ok(Math.abs(bounds.grid.width - bounds.grid.height) < 1, 'Actual square grid must stay square');
     assert.equal(bounds.rows, 2, 'Both line slots are visible without expansion');
-    assert.ok(bounds.lineFontSize >= 21 && bounds.lineWeight >= 900, 'PV moves remain large and bold');
-    assert.ok(bounds.lineBounds.every(row => row.height <= 47), 'Engine rows remain compact');
+    assert.ok(bounds.lineFontSize >= 17.9 && bounds.lineFontSize <= 18.1 && bounds.lineWeight >= 900, 'PV moves remain bold at the approved compact size');
+    assert.ok(bounds.lineBounds.every(row => row.height >= 44 && row.height <= 45.5), 'Engine rows remain compact');
     assert.ok(bounds.lineBounds.every(row => row.top >= bounds.details.top && row.bottom <= bounds.details.bottom + 1), 'Both complete rows fit inside the analysis panel');
     assert.equal(bounds.labelSize, bounds.tabSize, 'Engine label matches tab typography');
     assert.ok(bounds.details.top >= bounds.header.bottom - 1 && bounds.board.top >= bounds.details.bottom - 1, 'Two engine rows sit between header and board');
     assert.ok(bounds.controls.every(button=>button.width >= 44 && button.height >= 44), 'Five controls keep 44px touch targets');
+    const appearance = await evaluate(`(() => {
+      const style = (selector, keys) => {
+        const styles = getComputedStyle(document.querySelector(selector));
+        return keys.map(key => styles[key]);
+      };
+      return {
+        enabled: style('[data-mobile-move-navigation] button:not(:disabled)', ['backgroundImage', 'borderTopColor', 'color']),
+        disabled: style('[data-mobile-move-navigation] button:disabled', ['backgroundColor', 'borderTopColor', 'color', 'opacity']),
+        active: style('.mobile-analysis-tabs button[aria-pressed=true]', ['backgroundImage', 'borderTopColor', 'color']),
+        inactive: style('.mobile-analysis-tabs button[aria-pressed=false]', ['color']),
+        container: style('.mobile-analysis-tabs', ['backgroundColor']),
+      };
+    })()`);
+    assert.deepEqual(appearance, {
+      enabled: ['linear-gradient(rgb(43, 45, 49), rgb(30, 32, 35))', 'rgba(190, 198, 208, 0.4)', 'rgb(226, 230, 234)'],
+      disabled: ['rgb(27, 28, 30)', 'rgba(255, 255, 255, 0.07)', 'rgb(128, 134, 141)', '1'],
+      active: ['linear-gradient(rgb(47, 50, 55), rgb(35, 37, 41))', 'rgba(195, 203, 213, 0.45)', 'rgb(240, 242, 244)'],
+      inactive: ['rgb(170, 174, 173)'],
+      container: ['rgb(22, 23, 24)'],
+    }, 'Mobile analysis uses the approved steel and graphite colors');
+    const dockAppearance = await evaluate(`(() => {
+      const active = document.querySelector('[data-mobile-app-nav] a[href="/game"][aria-current="page"]');
+      const style = getComputedStyle(active);
+      return [style.backgroundColor, style.backgroundImage, style.boxShadow, style.animationName,
+        getComputedStyle(active, '::before').borderTopColor,
+        getComputedStyle(active.querySelector('.site-nav-label')).color,
+        getComputedStyle(active.querySelector('svg')).color];
+    })()`);
+    assert.deepEqual(dockAppearance, ['rgb(30, 32, 35)', 'none', 'none', 'none',
+      'rgba(190, 198, 208, 0.28)', 'rgb(232, 235, 238)', 'rgb(213, 218, 224)']);
+    assert.ok(bounds.moves.top - bounds.board.bottom >= 12 && bounds.moves.top - bounds.board.bottom <= 16, 'Board and controls retain a 14px gap: ' + JSON.stringify(bounds));
     if (height > width) {
       assert.ok(bounds.moves.top >= 0 && bounds.moves.bottom <= bounds.dock.top && bounds.details.bottom <= bounds.board.top,
         'Board, navigation and two lines must fit together above the dock in portrait: ' + JSON.stringify(bounds));
@@ -183,7 +218,7 @@ try {
       await evaluate("document.querySelector('#mobile-analysis-details').scrollIntoView({block:'end'})");
       assert.ok(await evaluate("document.querySelector('#mobile-analysis-details').getBoundingClientRect().bottom <= document.querySelector('[data-mobile-app-nav]').getBoundingClientRect().top"), 'Short landscape keeps lines reachable by scrolling');
     }
-    if (width === 393 || width === 320) await capture(`analysis-${width}x${height}`);
+    if (width === 393 || width === 320 || width === 390) await capture(`analysis-${width}x${height}`);
     if (width === 320) assert.ok(bounds.board.width >= 256, 'Short portrait board uses the reclaimed space');
     if (width === 360) assert.ok(bounds.board.width >= 328, 'Medium portrait board uses the reclaimed space');
     console.log(`PASS mobile geometry ${width}x${height}`);
@@ -192,9 +227,14 @@ try {
   await cdp('Page.navigate', {url:base + '/game?mobile-qa=safe-area'});
   await waitFor("!!document.querySelector('[data-mobile-analysis-header]')");
   const dockHeight = await evaluate("document.querySelector('[data-mobile-app-nav]').getBoundingClientRect().height");
-  await evaluate("document.querySelector('[data-analysis-route]').style.setProperty('--mobile-analysis-safe-bottom','34px')");
-  await waitFor(`Math.abs(document.querySelector('[data-mobile-app-nav]').getBoundingClientRect().height - ${dockHeight + 34}) < 1`);
-  assert.ok(await evaluate("document.querySelector('[data-mobile-move-navigation]').getBoundingClientRect().bottom <= document.querySelector('[data-mobile-app-nav]').getBoundingClientRect().top"), 'Simulated 34px bottom safe area preserves transport clearance on a short phone');
+  // 8810c988 moved the dock height to the shared CSS rule using the system inset.
+  await cdp('Emulation.setSafeAreaInsetsOverride', { insets: { bottom: 34 } });
+  try {
+    await waitFor(`Math.abs(document.querySelector('[data-mobile-app-nav]').getBoundingClientRect().height - ${dockHeight + 34}) < 1`);
+    assert.ok(await evaluate("document.querySelector('[data-mobile-move-navigation]').getBoundingClientRect().bottom <= document.querySelector('[data-mobile-app-nav]').getBoundingClientRect().top"), 'Simulated 34px bottom safe area preserves transport clearance on a short phone');
+  } finally {
+    await cdp('Emulation.setSafeAreaInsetsOverride', { insets: {} });
+  }
   console.log('PASS short portrait with simulated bottom safe area');
   await cdp('Emulation.setDeviceMetricsOverride', { mobile:true, width:390, height:844, deviceScaleFactor:1 });
   await cdp('Page.navigate', { url:base + '/game?mobile-qa=interactions' });
@@ -208,7 +248,7 @@ try {
   console.log('PASS real Stockfish 19 UCI identity: ' + realEngineIdentity);
   console.log('PASS real Stockfish worker and two visible PV lines');
   await waitFor("document.querySelectorAll('.mobile-analysis-figurine').length > 0 && [...document.querySelectorAll('.mobile-analysis-figurine')].every(img => img.complete && img.naturalWidth > 0)");
-  assert.ok(await evaluate("[...document.querySelectorAll('.mobile-analysis-figurine')].every(img => img.complete && img.naturalWidth > 0 && Math.abs(img.getBoundingClientRect().width - 33) < 0.5)"), 'Figurines load from existing assets at fixed readable size');
+  assert.ok(await evaluate("[...document.querySelectorAll('.mobile-analysis-figurine')].every(img => img.complete && img.naturalWidth > 0 && Math.abs(img.getBoundingClientRect().width - 28) < 0.5)"), 'Figurines load from existing assets at fixed readable size');
   assert.ok(await evaluate("!document.querySelector('.mobile-analysis-lines-heading') && getComputedStyle(document.querySelector('#mobile-analysis-details .sr-only')).position === 'absolute'"), 'Engine variant heading consumes no visible row');
   await capture('analysis-mobile-new');
   await evaluate("document.querySelector('.desktop-analysis-main-board [data-square=e2]').click()");
@@ -342,10 +382,50 @@ try {
   // Lobby layout is independent of game/analysis layout and needs no account.
   await cdp('Page.navigate', { url:'about:blank' });
   await waitFor("location.href === 'about:blank'");
+  // The existing later browser screenshot artifact is available on GitHub Actions.
+  // Keep the new captures in a distinct subdirectory without changing the workflow.
+  const playCaptureDir = process.env.MOBILE_QA_SCREENSHOT_DIR ||
+    (process.env.RUNNER_TEMP ? join(process.env.RUNNER_TEMP, 'bochum-cup', 'mobile-play-round2') : null);
+  const capturePlay = async (name, width, height) => {
+    if (!playCaptureDir || !((width === 390 && height === 844) || (width === 360 && height === 640))) return;
+    await evaluate('document.fonts.ready');
+    await evaluate("Promise.all([...document.images].filter(img=>img.getClientRects().length).map(img=>img.decode().catch(()=>{})))");
+    await mkdir(playCaptureDir, { recursive:true });
+    const shot = await cdp('Page.captureScreenshot', { format:'png' });
+    await writeFile(join(playCaptureDir, name + '-' + width + 'x' + height + '.png'), Buffer.from(shot.data, 'base64'));
+  };
+  const friendLabelGeometry = () => evaluate(`(() => {
+    const button=document.querySelector('.mobile-arena-footer button'),label=button.querySelector('span'),range=document.createRange(),rect=button.getBoundingClientRect();
+    range.selectNodeContents(label);const textRects=[...range.getClientRects()].filter(r=>r.width>0);
+    return {text:label.textContent,height:rect.height,font:parseFloat(getComputedStyle(button).fontSize),lines:new Set(textRects.map(r=>Math.round(r.top))).size,fits:textRects.every(r=>r.left>=rect.left-.5&&r.right<=rect.right+.5)};
+  })()`);
+  const assertFriendLabel = async language => {
+    const geometry=await friendLabelGeometry();
+    assert.ok(geometry.height<=48 && geometry.font>=12 && geometry.lines===1 && geometry.fits,'Friend label overflow '+language+' '+JSON.stringify(geometry));
+  };
+  const friendFit = () => evaluate(`(() => {
+    const dialog = document.querySelector('.mobile-friend-sheet');
+    return { rect:dialog.getBoundingClientRect().toJSON(), width:innerWidth, height:innerHeight,
+      scrolls:dialog.scrollHeight > dialog.clientHeight + 1 };
+  })()`);
+  const assertFriendFit = async language => {
+    const {rect, width, height, scrolls} = await friendFit();
+    assert.ok(rect.top >= 0 && Math.abs(rect.bottom-height) < 1 && Math.abs(rect.width-width) < 1 && !scrolls,
+      'Friend bottom sheet fits at ' + width + 'x' + height + ' in ' + language + ' ' + JSON.stringify(rect));
+  };
+  await cdp('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'no-preference'}]});
   for (const [width, height] of [[375,667], [393,720], [390,844], [360,640]]) {
-    await cdp('Emulation.setDeviceMetricsOverride', { mobile:true, width, height, deviceScaleFactor:1 });
+    await cdp('Emulation.setDeviceMetricsOverride', { mobile:true, width, height, deviceScaleFactor:width===390||width===360?2:1 });
     await cdp('Page.navigate', { url:base + '/play?mobile-qa=arena' });
-    await waitFor("!!document.querySelector('.mobile-arena-time[aria-haspopup=dialog]')");
+    await waitFor("!!document.querySelector('.mobile-arena-more[aria-haspopup=dialog]')");
+    const shimmer=await evaluate(`(()=>{const s=getComputedStyle(document.querySelector('.mobile-arena-start'));return {name:s.animationName,duration:s.animationDuration,direction:s.animationDirection,background:s.backgroundImage};})()`);
+    assert.equal(shimmer.name,'mobileSoftSweep');assert.equal(shimmer.duration,'22s');assert.equal(shimmer.direction,'alternate');
+    assert.ok(shimmer.background.includes('rgb(74, 138, 133)')&&shimmer.background.includes('rgb(102, 86, 143)'),JSON.stringify(shimmer));
+    await assertFriendLabel('ru');
+    await capturePlay('lobby-ru-default-dpr2',width,height);
+    await cdp('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
+    assert.equal(await evaluate("getComputedStyle(document.querySelector('.mobile-arena-start')).animationName"),'none');
+    await cdp('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'no-preference'}]});
     const geometry = await evaluate(`(() => {
       const panel = document.querySelector('.mobile-arena-panel');
       const board = document.querySelector('.play-lobby-board').getBoundingClientRect();
@@ -353,20 +433,22 @@ try {
       return {panel:panel.getBoundingClientRect().toJSON(),board:board.toJSON(),nav:nav.toJSON(),
         internalScroll:panel.scrollHeight > panel.clientHeight + 2,
         lobby:document.querySelectorAll('.online-lobby').length,
-        clocks:panel.querySelectorAll('.mobile-arena-time').length,nativeLists:panel.querySelectorAll('select').length,
-        timeHeight:panel.querySelector('.mobile-arena-time').getBoundingClientRect().height,
+        clocks:panel.querySelectorAll('.mobile-arena-times button').length,nativeLists:panel.querySelectorAll('select').length,
+        timeHeights:[...panel.querySelectorAll('.mobile-arena-times button')].map(b=>b.getBoundingClientRect().height),
+        pressed:[...panel.querySelectorAll('.mobile-arena-times button[aria-pressed=true]')].map(b=>b.textContent),
         scrollOwners:[...document.querySelectorAll('main,main div')].filter(n=>/auto|scroll/.test(getComputedStyle(n).overflowY)).map(n=>({client:n.clientHeight,scroll:n.scrollHeight}))};
     })()`);
     assert.ok(geometry.panel.bottom <= geometry.nav.top, 'All mobile arena actions stay above navigation: ' + JSON.stringify(geometry));
     assert.ok(Math.abs(geometry.board.width - geometry.board.height) < 1, 'Lobby board stays square');
     assert.equal(geometry.internalScroll, false);
     assert.equal(geometry.lobby, 0, 'Desktop lobby must not mount on mobile');
-    assert.equal(geometry.clocks, 1);
+    assert.equal(geometry.clocks, 5);
+    assert.deepEqual(geometry.pressed, ['3 мин.']);
     assert.equal(geometry.nativeLists, 0);
-    assert.ok(geometry.timeHeight >= 44 && geometry.timeHeight <= 50, 'Compact time trigger keeps a touch target');
-    assert.ok(geometry.board.width >= Math.min(width - 8, height - 344), 'Board uses the recovered vertical space');
+    assert.ok(geometry.timeHeights.every(h=>h>=44), 'All time chips keep touch targets');
+    assert.ok(geometry.board.width >= Math.min(width - 4, geometry.nav.top - geometry.panel.height - 23) - 1, 'Board uses available vertical space: '+JSON.stringify(geometry));
     assert.ok(geometry.scrollOwners.every(n=>n.scroll<=n.client+2), 'Pre-game screen needs no nested vertical scrolling: '+JSON.stringify(geometry));
-    await evaluate("document.querySelector('.mobile-arena-time').click()");
+    await evaluate("document.querySelector('.mobile-arena-more').click()");
     await waitFor("document.querySelector('.mobile-time-dialog')?.open");
     const picker = await evaluate(`(() => {
       const d=document.querySelector('.mobile-time-dialog'); const r=d.getBoundingClientRect();
@@ -377,31 +459,99 @@ try {
     assert.equal(picker.buttons, 9);
     assert.deepEqual(picker.groups, ['Bullet','Blitz','Rapid']);
     assert.ok(picker.rect.top >= 0 && picker.rect.bottom <= height);
-    assert.ok(Math.abs((picker.rect.top + picker.rect.bottom)/2 - height/2) < 2, 'Time picker is centered');
+    assert.ok(Math.abs(picker.rect.bottom-height)<1 && Math.abs(picker.rect.width-width)<1, 'Time picker is a full-width bottom sheet');
+    assert.equal(await evaluate("document.activeElement === document.querySelector('.mobile-time-options button[aria-pressed=true]')"), true);
+    assert.equal(await evaluate("document.body.style.overflow"), 'hidden');
     await evaluate("[...document.querySelectorAll('.mobile-time-options button')].find(b=>b.textContent === '5 мин.').click()");
-    await waitFor("document.querySelector('.mobile-arena-clock strong').textContent === '5 мин.'");
-    assert.equal(await evaluate("document.querySelector('.mobile-time-dialog').open"), true, 'Selection remains visible until confirmed');
-    assert.equal(await evaluate("document.querySelector('.mobile-time-options button[aria-pressed=true]').textContent"), '5 мин.');
-    await evaluate("document.querySelector('.mobile-time-done').click()");
     await waitFor("!document.querySelector('.mobile-time-dialog')");
-    assert.equal(await evaluate("document.activeElement === document.querySelector('.mobile-arena-time')"), true);
-    await evaluate("document.querySelector('.mobile-arena-time').click()");
+    assert.equal(await evaluate("document.querySelector('.mobile-arena-times button[aria-pressed=true]').textContent"), '5 мин.');
+    assert.equal(await evaluate("document.activeElement === document.querySelector('.mobile-arena-more')"), true);
+    assert.notEqual(await evaluate("document.body.style.overflow"), 'hidden');
+    await evaluate("document.querySelector('.mobile-arena-more').click()");
     await waitFor("document.querySelector('.mobile-time-dialog')?.open");
+    await evaluate("[...document.querySelectorAll('.mobile-time-options button')].find(b=>b.textContent === '3 + 2').click()");
+    await waitFor("!document.querySelector('.mobile-time-dialog')");
+    assert.equal(await evaluate("document.querySelector('.mobile-arena-more span').textContent"), '3 + 2');
+    assert.equal(await evaluate("document.querySelectorAll('.mobile-arena-times button[aria-pressed=true]').length"), 0);
+    assert.equal(await evaluate("document.querySelector('.mobile-arena-more').dataset.selected"), 'true');
+    await evaluate("document.querySelector('.mobile-arena-more').click()");
+    await waitFor("document.querySelector('.mobile-time-dialog')?.open");
+    assert.equal(await evaluate("document.activeElement.textContent"), '3 + 2');
     await evaluate("document.querySelector('.mobile-time-options button[aria-pressed=true]').click()");
     await waitFor("!document.querySelector('.mobile-time-dialog')");
-    await evaluate("document.querySelector('.mobile-arena-time').click()");
+    await evaluate("document.querySelector('.mobile-arena-more').click()");
     await waitFor("document.querySelector('.mobile-time-dialog')?.open");
     await evaluate("document.querySelector('.mobile-time-close').click()");
     await waitFor("!document.querySelector('.mobile-time-dialog')");
+    await evaluate("document.querySelector('.mobile-arena-more').click()");
+    await waitFor("document.querySelector('.mobile-time-dialog')?.open");
+    await cdp('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27,nativeVirtualKeyCode:27});
+    await cdp('Input.dispatchKeyEvent',{type:'keyUp',key:'Escape',code:'Escape',windowsVirtualKeyCode:27,nativeVirtualKeyCode:27});
+    await waitFor("!document.querySelector('.mobile-time-dialog')");
+    assert.equal(await evaluate("document.activeElement === document.querySelector('.mobile-arena-more')"), true);
+    await evaluate("document.querySelector('.mobile-arena-more').click()");
+    await waitFor("document.querySelector('.mobile-time-dialog')?.open");
+    await cdp('Input.dispatchMouseEvent',{type:'mousePressed',x:width/2,y:4,button:'left',clickCount:1});
+    await cdp('Input.dispatchMouseEvent',{type:'mouseReleased',x:width/2,y:4,button:'left',clickCount:1});
+    await waitFor("!document.querySelector('.mobile-time-dialog')");
+    await evaluate("[...document.querySelectorAll('.mobile-arena-times button[aria-pressed]')].find(b=>b.textContent === '3 мин.').click()");
+    await waitFor("document.querySelector('.mobile-arena-times button[aria-pressed=true]')?.textContent === '3 мин.'");
     await evaluate("document.querySelector('.mobile-arena-footer button').focus();document.querySelector('.mobile-arena-footer button').click()");
     await waitFor("!!document.querySelector('[role=dialog]')");
-    const dialog = await evaluate("document.querySelector('[role=dialog]').getBoundingClientRect().toJSON()");
-    assert.ok(dialog.top >= 0 && dialog.bottom <= height, 'Friend dialog fits mobile viewport');
+    const assertFriendDialog = async selected => {
+      await assertFriendFit('ru');
+      const dialog = await evaluate(`(() => {
+        const sheet = document.querySelector('.mobile-friend-sheet');
+        const chip = sheet.querySelector('button[aria-pressed=true]');
+        const lobby = document.querySelector('.mobile-arena-times button[aria-pressed=true], .mobile-arena-times button[data-selected=true]');
+        const primary = getComputedStyle(sheet.querySelector('.mobile-friend-primary'));
+        const chipStyle = element => {
+          const style = getComputedStyle(element);
+          return [style.borderTopColor, style.borderTopWidth, style.backgroundImage, style.color, style.boxShadow];
+        };
+        return {buttons:[...sheet.querySelectorAll('button')].map(b=>b.textContent.trim()),
+          selection:chip.textContent, chip:chipStyle(chip), lobby:chipStyle(lobby),
+          primary:[primary.animationName, primary.backgroundImage, primary.color, primary.borderTopColor],
+          header:sheet.querySelector('h2 + p').textContent};
+      })()`);
+      assert.ok(dialog.buttons.every(label => !label.includes('|')), 'Raw time label ' + JSON.stringify(dialog));
+      assert.equal(dialog.selection, selected);
+      assert.equal(dialog.chip[0], 'rgba(208, 215, 223, 0.8)');
+      assert.deepEqual(dialog.chip, dialog.lobby, 'Friend and lobby selected chips use identical steel styling');
+      assert.deepEqual(dialog.primary, ['none', 'linear-gradient(rgb(59, 63, 69) 0%, rgb(42, 45, 50) 100%)',
+        'rgb(242, 244, 246)', 'rgba(208, 215, 223, 0.6)']);
+      assert.ok(dialog.header.startsWith(selected+' · '), 'Time summary ' + JSON.stringify(dialog));
+    };
+    await assertFriendDialog('3 мин.');
+    await capturePlay('friend-ru-3-min-dpr2',width,height);
+    await evaluate("[...document.querySelectorAll('[role=dialog] button[aria-pressed]')].find(b=>b.textContent === '15 + 10').click()");
+    await waitFor("document.querySelector('[role=dialog] button[aria-pressed=true]')?.textContent === '15 + 10'");
+    await waitFor("getComputedStyle(document.querySelector('.mobile-friend-sheet button[aria-pressed=true]')).borderTopColor === 'rgba(208, 215, 223, 0.8)'");
+    await assertFriendDialog('15 + 10');
+    await capturePlay('friend-ru-15-plus-10-dpr2',width,height);
     await evaluate("document.querySelector('[aria-label=\"Закрыть\"]').click()");
     await waitFor("!document.querySelector('[role=dialog]')");
     assert.equal(await evaluate("document.activeElement === document.querySelector('.mobile-arena-footer button')"), true, 'Closing the friend dialog restores focus to its visible trigger');
-    console.log('PASS larger board, centered time grid, selection/close/focus and friend dialog at', width, height);
+    if(width===360){
+      for(const language of ['en','de','az','tr','ua']){
+        const script=await cdp('Page.addScriptToEvaluateOnNewDocument',{source:"localStorage.setItem('app-language',"+JSON.stringify(language)+");"});
+        try{
+          await cdp('Page.navigate',{url:base+'/play?mobile-qa=arena'});
+          await waitFor("document.documentElement?.lang === "+JSON.stringify(language==='ua'?'uk':language)+" && !!document.querySelector('.mobile-arena-footer button')");
+          await assertFriendLabel(language);
+          await evaluate("document.querySelector('.mobile-arena-footer button').focus();document.querySelector('.mobile-arena-footer button').click()");
+          await waitFor("!!document.querySelector('.mobile-friend-sheet')");
+          await evaluate('document.fonts.ready');
+          await assertFriendFit(language);
+          await evaluate("document.querySelector('.mobile-friend-sheet button').click()");
+          await waitFor("!document.querySelector('.mobile-friend-sheet')");
+          assert.equal(await evaluate("document.activeElement === document.querySelector('.mobile-arena-footer button')"), true);
+        }finally{await cdp('Page.removeScriptToEvaluateOnNewDocument',{identifier:script.identifier});}
+      }
+    }
+    console.log('PASS larger board, bottom sheet, immediate selection/close/focus and friend dialog at', width, height);
   }
+  await cdp('Emulation.setEmulatedMedia',{features:[]});
   await cdp('Page.navigate', { url:'about:blank' });
   await waitFor("location.href === 'about:blank'");
   await cdp('Emulation.setDeviceMetricsOverride', { mobile:false, width:1440, height:900, deviceScaleFactor:1 });

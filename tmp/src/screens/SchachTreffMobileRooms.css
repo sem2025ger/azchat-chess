@@ -16,3 +16,451 @@
 .st-mobile-page .st-chat input{min-height:44px;background:#0E100F;color:#F2EEE3;border:1px solid #ffffff22;border-radius:8px}
 .st-mobile-page .st-chat .st-composer button{min-height:44px}
 }
+
+/* Mobile-only chat shell: the directory and roster expand on demand. */
+@media (max-width:1023px){
+  .st-mobile-page{box-sizing:border-box;position:relative;display:flex;flex-direction:column;gap:8px;padding:10px;min-width:0;min-height:400px;height:100dvh;width:100%}
+  [data-route-scroll]>.st-mobile-page{height:100%;flex:1 0 auto}
+  .st-mobile-page .st-mobile-header{flex:none;padding-right:48px}
+  .st-mobile-page .st-mobile-header h1{font-size:24px;line-height:1.25;margin:0;padding:6px 0}
+  .st-mobile-page .st-mobile-header h1:after{display:none}
+  .st-mobile-controls{display:flex;align-items:stretch;gap:6px;flex:none;min-width:0}
+  .st-mobile-directory{position:relative;flex:1 1 0;min-width:0}
+  .st-mobile-directory>summary,.st-mobile-members>summary,.st-mobile-page .st-mobile-community{box-sizing:border-box;display:flex;align-items:center;gap:6px;min-height:44px;padding:7px 10px;border:1px solid #ffffff22;border-radius:10px;background:#121413;color:#E3D3B4;font-size:13px;line-height:1.25;cursor:pointer;overflow-wrap:anywhere}
+  .st-mobile-directory>summary{height:100%}
+  .st-mobile-directory>summary span{flex:1;min-width:0}
+  .st-mobile-directory>summary svg{flex:none}
+  .st-mobile-directory>summary::after,.st-mobile-members>summary::after{content:'';display:block;flex:none;width:7px;height:7px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg);margin:0 3px 3px auto}
+  .st-mobile-directory[open]>summary::after,.st-mobile-members[open]>summary::after{transform:rotate(225deg);margin-bottom:0}
+  .st-mobile-directory>summary::-webkit-details-marker,.st-mobile-members>summary::-webkit-details-marker{display:none}
+  .st-mobile-directory[open]>summary,.st-mobile-members[open]>summary{border-color:#B8916A}
+  .st-mobile-page .st-mobile-community{flex:0 1 auto;max-width:44%;margin:0}
+  .st-mobile-page .st-mobile-rooms{position:absolute;top:calc(100% + 6px);left:0;width:min(440px,calc(100vw - 24px));box-sizing:border-box;z-index:32;margin:0;padding:10px;max-height:min(58dvh,480px);overflow-y:auto;overscroll-behavior:contain;box-shadow:0 12px 28px #0009}
+  .st-mobile-page .st-mobile-rooms h2{margin:8px 0 4px;padding-top:8px}
+  .st-mobile-page .st-mobile-rooms .st-room-list>a,.st-mobile-page .st-mobile-rooms .st2-direct>a{display:flex;align-items:center;gap:8px;min-height:44px;padding:7px 9px;margin:0;border-radius:9px;overflow-wrap:anywhere}
+  .st-mobile-page .st-mobile-rooms .st-unread-badge{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;align-self:center;min-width:22px;min-height:22px;width:auto;height:22px;padding:0 5px;margin-left:auto;border-radius:999px;line-height:1;font-size:11px}
+  .st-mobile-page .st-mobile-rooms .st-create-room{margin-top:6px}
+  .st-mobile-page .st-mobile-rooms .st2-settings-link{margin-top:6px}
+  .st-mobile-page>.schach-treff{display:flex;flex-direction:column;flex:1 1 0;min-height:0;min-width:0;max-width:100%;width:100%}
+  .st-mobile-page>.schach-treff>header{display:block;position:absolute;right:10px;top:10px;z-index:35}
+  .st-mobile-page>.schach-treff>header>h1,.st-mobile-page>.schach-treff>header>.st-region-entry{display:none}
+  .st-mobile-page .st-menu>button{min-width:44px;min-height:44px;border:1px solid #ffffff22;border-radius:10px;background:#121413;color:#E3D3B4}
+  .st-mobile-page .st-menu nav:not([hidden]){display:grid;position:absolute;top:calc(100% + 6px);right:0;z-index:36;width:min(260px,calc(100vw - 24px));padding:6px;border:1px solid #ffffff22;border-radius:12px;background:#1b1c1f;box-shadow:0 12px 28px #0009}
+  .st-mobile-page .st-menu nav>button{min-height:44px;text-align:left;padding:8px;overflow-wrap:anywhere}
+  .st-mobile-page .schach-treff .st-columns{display:flex;flex:1 1 0;flex-direction:column;gap:6px;min-height:0;min-width:0}
+  .st-mobile-page .schach-treff .st-columns>.st-chat{box-sizing:border-box;flex:1 1 0;height:auto;min-height:240px;max-height:none;width:100%;padding:8px;overflow:visible}
+  .st-mobile-page .st-mobile-members{position:relative;order:-1;flex:none;min-width:0}
+  .st-mobile-page .st-mobile-members>summary{justify-content:space-between}
+  .st-mobile-page .schach-treff.st-v2 .st-mobile-members>.st2-side{box-sizing:border-box;position:absolute;top:calc(100% + 6px);left:0;right:0;z-index:31;display:flex;width:100%;min-height:0;height:auto;max-height:min(52dvh,420px);overflow:auto;border:1px solid #ffffff22;border-radius:12px;padding:10px;gap:6px;background:#141617;box-shadow:0 12px 28px #0009}
+  .st-mobile-page .st-mobile-members>.st2-side>.st2-side-title{display:none}
+  .st-mobile-page .schach-treff.st-v2 .st-mobile-members .st2-members{overflow:visible}
+  .st-mobile-page .schach-treff .st-messages{min-width:0;max-width:100%;overflow-y:auto;overflow-x:auto;scrollbar-width:thin}
+  .st-mobile-page .schach-treff .st-message-group,.st-mobile-page .schach-treff .st-message-content,.st-mobile-page .schach-treff .st-challenge-card,.st-mobile-page .schach-treff .st2-game-main{min-width:0;max-width:100%;overflow-wrap:anywhere}
+  .st-mobile-page .schach-treff .st-message-group{grid-template-columns:minmax(0,1fr)}
+  .st-mobile-page .schach-treff .st2-tools{max-width:100%;flex-wrap:wrap}
+  .st-mobile-page .schach-treff .st2-position .st2-board{max-width:100%;height:auto!important;aspect-ratio:1}
+  .st-mobile-page .schach-treff .st2-card-actions{min-width:0;max-width:100%}
+  .st-mobile-page .schach-treff .st2-card-actions button{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+  #root .st-mobile-page .schach-treff.st-v2 .st2-general-heading .st2-general-motto{font-size:17px;line-height:1.25}
+  .st-mobile-page .schach-treff.st-v2 .st-chat-header:has(.st2-general-heading){gap:4px;padding:4px 0 6px}
+  .st-mobile-page .schach-treff .st-chat .st-composer{min-width:0;gap:5px}
+  .st-mobile-page .schach-treff .st-chat .st-composer input{min-width:0}
+  .st-mobile-page .schach-treff.st-v2 .st-chat .st-composer input{font-size:16px}
+  .st-mobile-page .schach-treff .st-chat .st-composer .st-send{white-space:nowrap}
+  .st-mobile-page .st-mobile-legacy{flex:1 1 0;min-height:0;overflow:auto}
+}
+@media(max-width:767px){
+  .st-mobile-page{height:calc(100dvh - 72px - env(safe-area-inset-bottom,0px))}
+  [data-route-scroll]>.st-mobile-page{height:100%}
+}
+
+/* V2-only mobile surfaces. The legacy layout and desktop rules remain intact. */
+@media(max-width:1023px){
+  .st-mobile-page.st-mobile-v2{height:100%;min-height:0;padding:10px;gap:0;flex:1 1 auto;font-family:Inter,ui-sans-serif,system-ui,sans-serif}
+  .st-mobile-v2>.schach-treff{min-height:0;flex:1 1 0;gap:8px}
+  .st-mobile-v2-top{display:grid;grid-template-columns:44px minmax(0,1fr);align-items:stretch;gap:6px;min-width:0;flex:none}
+  .st-mobile-v2-title,.st-mobile-v2-row{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+  /* Keep a semantic page heading without spending a visible toolbar row on it. */
+  .st-mobile-v2-title{position:relative;align-items:stretch}
+  .st-mobile-v2-title h1{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .st-mobile-v2-title h1::after{display:none}
+  .st-mobile-v2-title .st-mobile-v2-more,.st-mobile-v2 .st-mobile-sheet-head>button{display:grid;place-items:center;flex:none;width:44px;height:44px;min-height:44px;border:1px solid #ffffff22;border-radius:14px;background:#161816;color:#F2EEE3;padding:0}
+  .st-mobile-v2-title .st-mobile-v2-more{box-sizing:border-box;width:44px;min-width:44px;height:auto;min-height:44px;align-self:stretch}
+  .st-mobile-v2-row{gap:6px;align-items:stretch}
+  .st-mobile-v2 .st-mobile-room-trigger{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:1 1 0;min-width:0;text-align:left;background:#161816;border:1px solid #ffffff22;border-radius:14px;padding:8px 10px;color:#F2EEE3;min-height:58px}
+  .st-mobile-room-trigger>span{display:grid;min-width:0;gap:2px}
+  .st-mobile-room-trigger strong,.st-mobile-room-trigger small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
+  .st-mobile-room-trigger small,.st-mobile-sheet-meta{color:#A9A396;font-size:12px}
+  .st-mobile-room-trigger svg{flex:none;color:#B8916A}
+  .st-mobile-v2 .st-mobile-play{flex:none;display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:8px 12px;border-radius:14px;font-weight:700}
+  .st-mobile-v2 .st-mobile-play:disabled{opacity:.55}
+  .st-mobile-v2 .st-mobile-play-emblem{
+    position:relative;flex:none;width:24px;height:24px;overflow:hidden;
+    border:1px solid #AEBBC9;border-radius:50%;background:#191A1B;
+  }
+  .st-mobile-v2 .st-mobile-play-emblem img{
+    /* Match the framing in the opponent search overlay. */
+    position:absolute;width:188%;max-width:none;height:auto;left:-43.5%;top:-24.5%;
+  }
+  .st-mobile-v2 .schach-treff.st-v2 .st-columns>.st-chat{min-height:0;padding:8px;flex:1 1 0;border-radius:14px;max-height:none}
+  .st-mobile-v2 .st-chat-header{display:flex;min-height:0;flex-wrap:wrap;justify-content:flex-end;gap:6px;padding:0 0 4px}
+  .st-mobile-v2 .st-chat-header .st-pin-menu,.st-mobile-v2 .st-chat-header .st-invite-control{margin:0}
+  .st-mobile-v2 .st-chat-header .st2-block{min-height:44px;white-space:normal}
+  .st-mobile-v2 .schach-treff.st-v2 dialog.st-mobile-sheet{box-sizing:border-box;position:fixed;inset:auto 0 0;width:100%;max-width:100%;max-height:min(90dvh,100%);margin:0;padding:16px 14px calc(16px + env(safe-area-inset-bottom,0px));border:1px solid #ffffff22;border-radius:22px 22px 0 0;background:#121413;color:#F2EEE3;overflow-y:auto;overscroll-behavior:contain}
+  .st-mobile-v2 .st-mobile-sheet-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
+  .st-mobile-v2 .st-mobile-sheet-head h2{font-family:'Bodoni Moda',Georgia,serif;font-size:23px;margin:0;min-width:0;overflow-wrap:anywhere}
+  .st-mobile-v2 .st-mobile-sheet .st-mobile-rooms{position:static;width:100%;max-height:none;overflow:visible;margin:0;padding:0;border:0;border-radius:0;box-shadow:none;background:transparent}
+  .st-mobile-v2 .st-mobile-sheet-rows{display:grid;gap:6px}
+  .st-mobile-v2 .st-mobile-sheet-rows>button,.st-mobile-v2 .st-mobile-sheet-rows>a{display:flex;align-items:center;gap:8px;min-height:48px;text-align:left;padding:10px 12px;border:1px solid #ffffff17;border-radius:14px;background:#161816;color:#F2EEE3;text-decoration:none;overflow-wrap:anywhere}
+  .st-mobile-v2 .st-mobile-sheet .st2-side:not(.st2-thread){display:flex;height:auto;max-height:none;min-height:0;padding:0;border:0;background:transparent}
+  .st-mobile-v2 .st-mobile-sheet .st2-side-title{display:none}
+  .st-mobile-v2 .st-mobile-sheet .st2-members{overflow:visible}
+  .st-mobile-v2 .st-mobile-sheet .st2-members li{min-width:0;min-height:44px}
+  .st-mobile-v2 .st-mobile-sheet .st2-icon-small{min-width:44px;min-height:44px}
+  .st-mobile-v2 .st-chat .st-composer .st-send{background:#D9AE5B;color:#17130E;white-space:nowrap}
+  .st-mobile-v2 .st-chat .st-messages{overflow-x:hidden;min-height:0;flex:1 1 0}
+}
+
+@media(max-width:1023px){
+  .st-mobile-v2 .st-mobile-challenge>h2{font-family:'Bodoni Moda',Georgia,serif;font-size:23px;margin:0 0 12px}
+  .st-mobile-v2 .schach-treff.st-v2 dialog.st-mobile-challenge[open]{display:flex;flex-direction:column;overflow:hidden;padding-bottom:0}
+  .st-mobile-v2 .st-mobile-challenge>h2{flex:none}
+  .st-mobile-v2 .st-mobile-challenge form{display:flex;flex-direction:column;gap:0;min-width:0;min-height:0;overflow:hidden}
+  .st-mobile-v2 .st-mobile-challenge-content{display:grid;gap:12px;min-width:0;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-bottom:12px}
+  .st-mobile-v2 .st-mobile-challenge-actions{display:grid;gap:8px;flex:none;position:sticky;bottom:0;background:#121413;border-top:1px solid #ffffff17;padding:10px 0 calc(12px + env(safe-area-inset-bottom,0px))}
+  .st-mobile-v2 .st-mobile-challenge fieldset{display:grid;gap:6px;border:0;margin:0;padding:0;min-width:0}
+  .st-mobile-v2 .st-mobile-challenge legend{color:#A9A396;font-size:13px;margin:0 0 7px}
+  .st-mobile-v2 .st-mobile-challenge fieldset button{min-height:44px;background:#22262B;border:1px solid #626C77;border-radius:14px;color:#DFE3E8;padding:10px;font-weight:600;overflow-wrap:anywhere}
+  .st-mobile-v2 .st-mobile-challenge fieldset button[aria-pressed=true]{
+    border-color:#AEBBC9;
+    background:#303842 linear-gradient(180deg,#454F5A,#303842);
+    color:#F2F4F6;
+  }
+  .st-mobile-v2 .st-mobile-challenge .st-mobile-opponents{display:flex;flex-wrap:wrap;align-content:start;max-height:clamp(88px,18dvh,160px);overflow-y:auto;overscroll-behavior:contain}
+  .st-mobile-v2 .st-mobile-opponents button{max-width:100%}
+  .st-mobile-v2 .st-mobile-challenge .st-mobile-times{grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:1fr;gap:8px}
+  .st-mobile-v2 .st-mobile-times button{display:grid;justify-items:center;gap:4px;padding:8px 4px;min-width:0}
+  .st-mobile-v2 .st-mobile-times small{font-size:11px;color:#B5BFC9;max-width:100%;overflow-wrap:anywhere}
+  .st-mobile-v2 .st-mobile-times button[aria-pressed=true] small{color:#DFE3E8}
+  .st-mobile-v2 .st-mobile-challenge .st-mobile-challenge-summary{color:#A9A396;font-size:13px;line-height:1.45;margin:0}
+  .st-mobile-v2 .st-mobile-challenge .st-mobile-primary,.st-mobile-v2 .st-mobile-challenge .st-mobile-secondary{min-height:48px;border-radius:14px;font-weight:700;white-space:normal}
+  .st-mobile-v2 .st-mobile-play{
+    background:#282A2E linear-gradient(180deg,#394552,#282A2E);
+    border:1px solid #778695;
+    color:#F2F4F6;
+  }
+  .st-mobile-v2 .st-mobile-challenge .st-mobile-primary{
+    background:#36404B linear-gradient(180deg,#4B5664,#36404B);
+    border:1px solid #8997A5;
+    color:#F2F4F6;
+  }
+  .st-mobile-v2 .st-mobile-play:focus-visible,
+  .st-mobile-v2 .st-mobile-challenge button:focus-visible{outline:2px solid #C3CBD5;outline-offset:2px}
+  .st-mobile-v2 .st-mobile-challenge .st-mobile-primary:disabled{opacity:.55}
+  .st-mobile-v2 .st-mobile-challenge .st-mobile-secondary{background:#161816;color:#F2EEE3;border:1px solid #ffffff22}
+}
+
+@media(max-width:1023px){
+  /* Keep presence and member access in the overflow menu, without a toolbar row. */
+  .st-mobile-v2 .st-mobile-online{display:none}
+  .st-mobile-v2 .st-mobile-online-label{display:none}
+  .st-mobile-v2 .st-mobile-online-list{display:flex;gap:5px;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin}
+  .st-mobile-v2 .st-mobile-online-list:empty{display:none}
+  .st-mobile-v2 .st-mobile-online-list>button{display:flex;align-items:center;gap:5px;flex:none;min-height:44px;max-width:150px;padding:5px 8px;border:1px solid #ffffff17;border-radius:14px;background:#161816;color:#F2EEE3;font-size:12px}
+  .st-mobile-v2 .st-mobile-online-list>button>span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .st-mobile-v2 .st-mobile-online-avatar{flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;border:1px solid #B8916A;color:var(--st-name,#F2EEE3)}
+  .st-mobile-v2 .schach-treff.st-v2 .st-message-heading{gap:6px;min-height:44px}
+  .st-mobile-v2 .schach-treff.st-v2 .st-message-heading .st-message-actions{position:relative;flex:none;margin:0}
+  .st-mobile-v2 .schach-treff.st-v2 .st-message-heading:not(:has(.st-challenge-icon)) .st-message-actions{margin-left:auto}
+  .st-mobile-v2 .schach-treff.st-v2 .st-message-heading .st-message-actions>summary,.st-mobile-v2 .schach-treff.st-v2 .st-chat .st-message-heading .st-challenge-icon{box-sizing:border-box;display:grid;place-items:center;flex:none;width:44px;height:44px;min-width:44px;min-height:44px;padding:0;border:1px solid #2C3337;border-radius:10px;background:#1B2023;color:#E3D3B4}
+  .st-mobile-v2 .schach-treff.st-v2 .st-message-heading .st-message-actions[open] .st-message-action-buttons{position:absolute;top:0;right:calc(100% + 6px);z-index:5;max-width:min(260px,70vw)}
+  .st-mobile-v2 .schach-treff.st-v2 .st-message-action-buttons button{min-height:44px;white-space:normal;overflow-wrap:normal;text-overflow:clip;line-height:1.3}
+}
+
+@media(max-width:1023px){
+  .st-mobile-page .st-mobile-rooms .st-mobile-general{display:flex;align-items:center;gap:8px}
+  /* The global aside [role=img] rule is intended for profile images, not unread counts. */
+  #root .st-mobile-page .st-mobile-rooms .st-unread-badge[role=img]{box-sizing:border-box;margin-top:0!important;min-height:22px!important;height:22px;max-height:22px;min-width:22px;width:auto;flex:0 0 auto;padding:0 5px;border-radius:999px;color:#241b10;-webkit-text-fill-color:#241b10}
+  .st-mobile-page.st-mobile-v2 .schach-treff .st-chat .st-composer .st-send{white-space:nowrap}
+  #root .st-mobile-v2 .st-mobile-sheet-head h2,#root .st-mobile-v2 .st-mobile-challenge>h2{font-family:'Bodoni Moda',Georgia,serif!important}
+  .st-mobile-v2 .st-chat .st-message-content{min-width:0;max-width:100%}
+  .st-mobile-v2 .st-mobile-sheet .st-close{min-height:44px;margin:0 0 8px auto;display:block}
+}
+
+/* Mobile v2: one viewport owner, with the navigation in normal flex flow.
+   Do not reserve a second, guessed navigation height in the chat. */
+@media(max-width:1023px){
+  html:has(.st-mobile-v2),body:has(.st-mobile-v2),#root:has(.st-mobile-v2){height:var(--st-visible-height,100dvh);min-height:0;max-height:var(--st-visible-height,100dvh);overflow:clip;overscroll-behavior:none}
+  #root :has(> main > [data-route-scroll] > .st-mobile-v2){height:var(--st-visible-height,100dvh);min-height:0;max-height:var(--st-visible-height,100dvh);overflow:clip}
+  #root main:has(> [data-route-scroll] > .st-mobile-v2){min-height:0;min-width:0;padding-bottom:0;overflow:clip}
+  #root [data-route-scroll]:has(> .st-mobile-v2){min-height:0;min-width:0;overflow:clip}
+  /* Shared preferred size for the feed, thread and position dialog. */
+  .st-mobile-page.st-mobile-v2{box-sizing:border-box;height:var(--st-visible-height,100dvh);min-height:0;max-height:100%;padding-bottom:0;overflow:clip;flex:1 1 0;--st-position-board-size:clamp(0px,calc(100vw - 70px),350px);--st-position-coordinate-gutter:14px}
+  [data-route-scroll]>.st-mobile-page.st-mobile-v2{height:100%;flex:1 1 0}
+  .st-mobile-page.st-mobile-v2>.schach-treff.st-v2{height:100%;min-height:0;max-height:100%;padding:0;margin:0;overflow:clip;flex:1 1 0}
+  .st-mobile-v2 .st-mobile-v2-top{flex:0 0 auto}
+  .st-mobile-v2 .schach-treff.st-v2 .st-columns{min-height:0;flex:1 1 0;overflow:clip}
+  .st-mobile-v2 .st-columns:has(>.st2-thread){position:relative}
+  .st-mobile-v2 .schach-treff.st-v2 .st-columns>.st2-thread{position:absolute;inset:0;z-index:6;height:auto;min-height:0;padding:6px 10px;gap:4px;border-radius:14px;overflow:hidden}
+  .st-mobile-v2 .st2-thread-head,.st-mobile-v2 .st2-thread-form{flex:none}
+  .st-mobile-v2 .st2-thread-content{display:flex;flex:1 1 0;flex-direction:column;gap:10px;min-height:0;overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere;container-type:size}
+  .st-mobile-v2 .schach-treff .st2-thread-form{padding-top:4px}
+  .st-mobile-v2 .st2-thread-form textarea{box-sizing:border-box;flex:1 1 0;width:0;min-width:0;height:44px;min-height:44px;padding:10px 8px;border:1px solid #ffffff22;border-radius:8px;background:#0E100F;color:var(--st2-cream,#F2EEE3);font-size:16px;line-height:1.35;resize:none;overflow-y:auto}
+  .st-mobile-v2 .st2-thread-form textarea:focus-visible{outline:2px solid currentColor;outline-offset:-2px}
+  .st-mobile-v2 .st2-thread-form .st-send{min-height:44px}
+  .st-mobile-v2 .schach-treff .st2-position{position:relative;gap:2px;margin-top:4px;padding:4px 2px 4px calc(2px + var(--st-position-coordinate-gutter))}
+  .st-mobile-v2 .schach-treff .st2-position .st2-card-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding-inline-end:50px}
+  .st-mobile-v2 .st2-position-status>.st2-flip-board{position:absolute;inset-inline-end:2px;bottom:4px}
+  .st-mobile-v2 .st2-thread .st2-position-status>.st2-flip-board{inset-inline-end:0;bottom:0}
+  .st-mobile-v2 .schach-treff .st2-position .st2-card-actions button{min-width:0;min-height:44px;padding:4px 6px;line-height:1.2}
+  /* Use the avatar column, grid gap and 4px message inset below the heading. */
+  .st-mobile-v2 .st-chat .st-message-content>.st2-position{margin-inline-start:-42px;max-width:calc(100% + 42px)}
+  .st-mobile-v2 .st2-thread-root:has(>.st2-position){padding:8px 2px}
+  .st-mobile-v2 .schach-treff .st2-thread-list li:has(>.st2-thread-position)>p{margin-top:0;line-height:1.3}
+  .st-mobile-v2 .st2-thread-root:has(>.st2-position)>:is(strong,p){margin-inline:10px}
+  .st-mobile-v2 .schach-treff .st2-thread .st2-position{
+    width:calc(var(--st-position-board-size) + var(--st-position-coordinate-gutter));
+    margin:2px auto 0;
+    padding:0 0 0 var(--st-position-coordinate-gutter)
+  }
+  .st-mobile-v2 .schach-treff .st2-position .st2-board{width:min(100%,var(--st-position-board-size))!important}
+  @supports (height:1cqh){
+    .st-mobile-v2 .schach-treff .st2-thread .st2-position .st2-board{
+      /* Reserve room for the author, move, coordinates and actions. On short
+         viewports keep a readable board, and let the surrounding thread scroll.
+         The card/buttons keep their full width even when the board shrinks. */
+      width:min(100%,var(--st-position-board-size),max(200px,calc(100cqh - 146px)),max(120px,calc(100cqh - 22px)))!important;
+      align-self:center
+    }
+  }
+  .st-mobile-v2 :is(.st2-position,.st2-position-preview) .st2-board{margin-bottom:var(--st-position-coordinate-gutter)}
+  /* Coordinates sit in the gutter. Round the corner cells now that the grid no longer clips them. */
+  .st-mobile-v2 :is(.st2-position,.st2-position-preview) .st2-board:not(.st2-board-empty){overflow:visible}
+  .st-mobile-v2 :is(.st2-position,.st2-position-preview) .st2-board>:first-child{border-top-left-radius:6px}
+  .st-mobile-v2 :is(.st2-position,.st2-position-preview) .st2-board>:nth-child(8){border-top-right-radius:6px}
+  .st-mobile-v2 :is(.st2-position,.st2-position-preview) .st2-board>:nth-child(57){border-bottom-left-radius:6px}
+  .st-mobile-v2 :is(.st2-position,.st2-position-preview) .st2-board>:last-child{border-bottom-right-radius:6px}
+  .st-mobile-v2 .schach-treff :is(.st2-position,.st2-position-preview) .st2-coordinate{color:var(--st2-muted)}
+  .st-mobile-v2 :is(.st2-position,.st2-position-preview) .st2-board .st2-rank{
+    top:50%;left:calc(-1 * var(--st-position-coordinate-gutter));width:var(--st-position-coordinate-gutter);
+    text-align:center;transform:translateY(-50%)
+  }
+  .st-mobile-v2 :is(.st2-position,.st2-position-preview) .st2-board .st2-file{
+    top:calc(100% + 3px);right:0;bottom:auto;left:0;text-align:center
+  }
+  .st-mobile-v2 .schach-treff.st-v2 .st-columns>.st-chat{height:auto;min-height:0;max-height:100%;flex:1 1 0;padding-bottom:0;overflow:clip}
+  .st-mobile-v2 .schach-treff.st-v2 .st-chat .st-composer{box-sizing:border-box;flex:0 0 auto;min-height:0;margin:0}
+  /* Keep room selection and play available, but prioritize the conversation. */
+  .st-mobile-page.st-mobile-v2:not([data-st-keyboard]){padding-top:12px}
+  .st-mobile-page.st-mobile-v2:not([data-st-keyboard])>.schach-treff.st-v2{gap:4px}
+  .st-mobile-v2:not([data-st-keyboard]) .st-mobile-v2-top{row-gap:4px}
+  .st-mobile-v2:not([data-st-keyboard]) .st-mobile-room-trigger{min-height:48px;padding-block:4px}
+  .st-mobile-v2[data-st-keyboard] .st-mobile-online,
+  .st-mobile-v2[data-st-keyboard] .st-mobile-room-trigger small{display:none}
+  /* While typing, compress the already single-row toolbar. */
+  .st-mobile-v2[data-st-keyboard] .st-mobile-play{box-sizing:border-box;min-width:44px;min-height:44px;padding:4px 8px;white-space:nowrap}
+  .st-mobile-v2[data-st-keyboard] .st-mobile-room-trigger{box-sizing:border-box;min-width:44px}
+  .st-mobile-v2[data-st-keyboard] .schach-treff.st-v2 .st-columns>.st-chat{padding-inline:4px;padding-top:4px;padding-bottom:8px}
+  .st-mobile-v2[data-st-keyboard] .schach-treff.st-v2 .st-messages{padding-block:2px}
+  .st-mobile-v2[data-st-keyboard] .schach-treff.st-v2 .st-message-group{padding-block:2px}
+  .st-mobile-v2[data-st-keyboard] .schach-treff.st-v2 .st-message-group+.st-message-group{margin-top:4px}
+  .st-mobile-v2[data-st-keyboard] .schach-treff.st-v2 .st-message-heading .st-message-actions>summary{background:transparent;border-color:transparent}
+  .st-mobile-v2[data-st-keyboard] .schach-treff.st-v2 .st-chat .st-composer{padding-top:4px}
+  .st-mobile-v2[data-st-keyboard] .st-mobile-room-trigger{min-height:44px;padding-block:4px}
+  .st-mobile-v2[data-st-keyboard]>.schach-treff.st-v2{gap:4px}
+  .st-mobile-v2[data-st-keyboard]:has(.st2-thread) .st-mobile-v2-top{display:none}
+  .st-mobile-v2 .schach-treff.st-v2 .st-message-group{row-gap:2px;padding-block:4px}
+  .st-mobile-v2 .schach-treff.st-v2 .st-message-group+.st-message-group{margin-top:6px}
+  .st-mobile-v2 .schach-treff.st-v2 .st-message{gap:6px;padding-inline:4px}
+  .st-mobile-v2 .schach-treff.st-v2 .st-message-content>p{line-height:1.4}
+  .st-mobile-v2 .schach-treff.st-v2 .st-messages{min-height:0;flex:1 1 0;overscroll-behavior:contain}
+  .st-mobile-v2 .st-messages:has(>.st-message-group:last-of-type>.st-message:last-child .st2-position){overflow-anchor:none}
+  .st-mobile-v2 .st-mobile-reaction-trigger{cursor:pointer;touch-action:manipulation}
+  .st-mobile-v2 .st-mobile-reaction-trigger:focus-visible{outline:2px solid #D9AE5B;outline-offset:2px}
+  .st-mobile-v2 .schach-treff.st-v2 .st2-tools{position:static;opacity:1;width:max-content;max-width:100%;margin-top:4px;padding:0;border:0;background:transparent;flex-wrap:wrap}
+  .st-mobile-v2 .schach-treff.st-v2 .st2-tools button{box-sizing:border-box;width:44px;min-width:44px;height:44px;min-height:44px}
+  .st-mobile-v2 .schach-treff.st-v2 dialog.st2-modal:has(.st2-position-form){width:min(480px,calc(100vw - 20px));max-width:100%;max-height:calc(var(--st-visible-height,100dvh) - 20px);padding:12px;overflow:auto;overscroll-behavior:contain}
+  .st-mobile-v2 .st2-modal:has(.st2-position-form) .st2-modal-head{align-items:center;gap:6px;margin-bottom:8px}
+  .st-mobile-v2 .st2-modal:has(.st2-position-form) h2{min-width:0;font-size:clamp(17px,5vw,21px);line-height:1.3;white-space:normal;overflow-wrap:normal;word-break:normal;hyphens:manual}
+  .st-mobile-v2 .schach-treff.st-v2 dialog.st2-modal[open]:has(.st2-position-form){display:flex;flex-direction:column}
+  .st-mobile-v2 .st2-modal:has(.st2-position-form) .st2-modal-head{flex:none}
+  .st-mobile-v2 .schach-treff .st2-modal .st2-position-form{display:flex;flex-direction:column;flex-wrap:nowrap;gap:10px;min-width:0;min-height:0}
+  .st-mobile-v2 .st2-position-content{display:flex;flex-direction:column;gap:10px;min-height:0;overflow:auto;overscroll-behavior:contain}
+  .st-mobile-v2 .st2-position-form>.st2-primary{flex:none;width:100%}
+  .st-mobile-v2 .st2-position-form .st2-position-preview{
+    box-sizing:border-box;width:min(100%,calc(var(--st-position-board-size) + var(--st-position-coordinate-gutter)));
+    padding-left:var(--st-position-coordinate-gutter);align-self:center;min-width:0;flex:none
+  }
+  .st-mobile-v2 .st2-position-preview .st2-board{box-sizing:border-box;width:100%!important;height:auto!important;aspect-ratio:1}
+  /* Keep the centered dialog at the same height when the move line or reply hint changes. */
+  .st-mobile-v2 .st2-line-text{position:relative;display:grid;align-items:center;min-height:44px}
+  .st-mobile-v2 .st2-line-moves{position:absolute;inset:0;align-content:safe center;overflow:auto;overscroll-behavior:contain}
+  .st-mobile-v2 .st2-reply-note[aria-hidden=true]{visibility:hidden}
+  .st-mobile-v2 .st2-position-form .st2-position-fields{flex:none;width:100%;min-width:0}
+  .st-mobile-v2 .st2-position-form input{box-sizing:border-box;width:100%;min-width:0}
+  .st-mobile-v2 .st2-position-form textarea{box-sizing:border-box;width:100%;min-width:0;height:44px;min-height:44px;padding:10px 12px;border:1px solid #2A3135;border-radius:10px;background:#111416;color:#E6E1D6;font:inherit;font-size:16px;line-height:1.35;resize:none;overflow-y:auto;scroll-margin-block:8px}
+  /* FEN is technical text: wrap visually without changing its value or
+     restoring a native input that triggers Android autofill. */
+  .st-mobile-v2 .st2-position-form textarea[name=position-fen]{
+    height:76px;min-height:76px;padding:7px 10px;font-size:14px;line-height:1.4;overflow-wrap:anywhere
+  }
+  .st-mobile-v2 .st2-position-form textarea[aria-invalid=true]{border-color:#7A3E36}
+  .st-mobile-v2 .st2-position-form textarea:focus-visible{outline:2px solid currentColor;outline-offset:-2px}
+  .st-mobile-v2[data-st-keyboard] .schach-treff.st-v2 dialog.st2-modal[open]:has(.st2-position-form){position:fixed;inset:10px 0 auto;margin:0 auto}
+  .st-mobile-v2[data-st-keyboard] .st2-position-form .st2-position-content{flex:1 1 auto}
+
+  /* The feed must follow the same keyboard-only height budget as the thread.
+     Keep card/actions wide even when its square board needs to shrink. */
+  @supports (height:1cqh){
+    .st-mobile-v2[data-st-keyboard] .schach-treff.st-v2 .st-messages{container-type:size}
+    .st-mobile-v2[data-st-keyboard] .st-chat .st-message-content>.st2-position{
+      width:calc(var(--st-position-board-size) + var(--st-position-coordinate-gutter) + 6px)
+    }
+    .st-mobile-v2[data-st-keyboard] .schach-treff .st-chat .st2-position .st2-board{
+      width:min(100%,var(--st-position-board-size),max(96px,calc(100cqh - 108px)))!important;
+      align-self:center
+    }
+    .st-mobile-v2[data-st-keyboard] .schach-treff .st-chat .st-message:has(.st2-reaction-row) .st2-position .st2-board{
+      width:min(100%,var(--st-position-board-size),max(96px,calc(100cqh - 136px)))!important
+    }
+  }
+
+  @supports (height:1cqh){
+    /* The opening card also has author, message and quote padding above the board. */
+    .st-mobile-v2 .schach-treff .st2-thread .st2-thread-root .st2-position .st2-board{
+      width:min(100%,var(--st-position-board-size),max(96px,calc(100cqh - 176px)))!important
+    }
+    /* Fit a move line, coordinates and wrapped actions. On very short screens
+       the thread scrolls so the board can stay readable. */
+    .st-mobile-v2[data-st-keyboard] .st2-thread-list>li:last-child>.st2-thread-position{min-height:100cqh}
+    .st-mobile-v2[data-st-keyboard] .schach-treff .st2-thread .st2-position .st2-board{
+      width:min(100%,var(--st-position-board-size),max(160px,calc(100cqh - 130px)))!important
+    }
+    .st-mobile-v2[data-st-keyboard] .schach-treff .st2-thread .st2-thread-root .st2-position .st2-board{
+      width:min(100%,var(--st-position-board-size),max(160px,calc(100cqh - 148px)))!important
+    }
+    /* A measured limit only applies to the most recent position before text replies. */
+    .st-mobile-v2 .schach-treff .st2-thread [data-st-position-before-text] .st2-position .st2-board{
+      max-width:var(--st-thread-tail-board-limit,100%)!important;
+      align-self:center
+    }
+    /* Text replies keep the keyboard board width defined above. */
+  }
+
+  /* Keyboard-only vertical workspace: centered square board above the
+     full-width editor, with move controls beside the board. On extremely
+     short viewports scroll the content, never the pinned submit button. */
+  @supports (height:1cqh){
+    .st-mobile-v2[data-st-keyboard] .schach-treff.st-v2 dialog.st2-modal[open]:has(.st2-position-form){
+      height:calc(var(--st-visible-height,100dvh) - 20px)
+    }
+    .st-mobile-v2[data-st-keyboard] .schach-treff .st2-modal .st2-position-form{
+      flex:1 1 0;gap:6px
+    }
+    .st-mobile-v2[data-st-keyboard] .st2-position-form .st2-position-content{
+      flex:1 1 0;container-type:size;display:grid;
+      grid-template-columns:minmax(0,1fr);
+      grid-template-rows:minmax(112px,1fr) max-content;
+      gap:6px;align-items:stretch;align-content:stretch;overflow-anchor:none
+    }
+    .st-mobile-v2[data-st-keyboard] .st2-position-content:has(textarea[name=position-fen]){
+      grid-template-rows:minmax(112px,1fr) minmax(96px,45%)
+    }
+    .st-mobile-v2[data-st-keyboard] .st2-position-form .st2-position-preview{
+      width:100%;padding:0;align-self:stretch;container-type:size;
+      display:grid;grid-template-columns:minmax(44px,1fr) auto minmax(44px,1fr);
+      grid-template-rows:repeat(2,minmax(44px,1fr));gap:0;align-items:center
+    }
+    .st-mobile-v2[data-st-keyboard] .st2-position-preview .st2-board{
+      grid-column:2;grid-row:1/3;justify-self:center;align-self:center;
+      width:min(var(--st-position-board-size),calc(100cqw - 108px),max(96px,calc(100cqh - 16px)))!important;
+      margin-bottom:var(--st-position-coordinate-gutter)
+    }
+    .st-mobile-v2[data-st-keyboard] .st2-position-preview .st2-line{display:contents}
+    .st-mobile-v2[data-st-keyboard] .st2-position-preview .st2-line-text{
+      grid-column:1;grid-row:1/3;min-width:0;width:100%;padding-inline-end:var(--st-position-coordinate-gutter);box-sizing:border-box
+    }
+    .st-mobile-v2[data-st-keyboard] .st2-position-preview .st2-line>button{
+      grid-column:3;justify-self:center
+    }
+    .st-mobile-v2[data-st-keyboard] .st2-position-preview .st2-line>button:nth-of-type(1){grid-row:1}
+    .st-mobile-v2[data-st-keyboard] .st2-position-preview .st2-line>button:nth-of-type(2){grid-row:2}
+    .st-mobile-v2[data-st-keyboard] .st2-position-form .st2-position-fields{
+      min-height:0;gap:4px;overflow:auto;overscroll-behavior:contain
+    }
+    /* A reply has just one editor: never squeeze it into a tiny nested
+       scroller. The outer content can scroll when the viewport is too short. */
+    .st-mobile-v2[data-st-keyboard] .st2-position-content:not(:has(textarea[name=position-fen]))>.st2-position-fields{
+      overflow:visible
+    }
+    .st-mobile-v2[data-st-keyboard] .st2-position-fields>*{flex:none}
+    .st-mobile-v2[data-st-keyboard] .st2-position-fields .st2-secondary{
+      box-sizing:border-box;min-height:44px;max-width:100%;white-space:normal;overflow-wrap:anywhere
+    }
+    .st-mobile-v2[data-st-keyboard] .st2-position-fields label{min-width:0;overflow-wrap:anywhere;gap:4px}
+    .st-mobile-v2[data-st-keyboard] .st2-position-fields textarea[name=position-comment]{
+      height:62px;min-height:62px
+    }
+    .st-mobile-v2[data-st-keyboard] .st2-reply-note[aria-hidden=true]{display:none}
+  }
+  .st-mobile-v2 .schach-treff.st-v2 dialog.st-mobile-sheet{max-height:min(90dvh,var(--st-visible-height,100dvh))}
+}
+@media(max-width:767px){
+  #root :has(> main > [data-route-scroll] > .st-mobile-v2){display:flex;flex-direction:column}
+  #root :has(> main > [data-route-scroll] > .st-mobile-v2)>[data-mobile-app-nav]{position:static;order:2;flex:0 0 auto;height:var(--mobile-app-nav-height);min-height:var(--mobile-app-nav-height);align-items:center}
+  #root :has(> main > [data-route-scroll] > .st-mobile-v2[data-st-keyboard])>[data-mobile-app-nav]{display:none}
+  .st-mobile-v2:not([data-st-keyboard]) .schach-treff.st-v2 .st-columns>.st-chat{padding-bottom:8px}
+  #root main:has(> [data-route-scroll] > .st-mobile-v2){order:1;flex:1 1 0}
+}
+
+/* Mobile v2 message composer and action sheet; desktop and legacy stay unchanged. */
+@media(max-width:1023px){
+  .st-mobile-v2 .schach-treff.st-v2 .st-chat .st-composer{align-items:flex-end}
+  .st-mobile-v2 .schach-treff.st-v2 .st-chat .st-composer textarea{box-sizing:border-box;flex:1 1 0;width:0;min-width:0;min-height:44px;max-height:110px;padding:10px 8px;border:1px solid #ffffff22;border-radius:8px;background:#0E100F;color:var(--st2-cream,#F2EEE3);font-size:16px;line-height:22px;resize:none;overflow-y:auto;overscroll-behavior:contain}
+  .st-mobile-v2 .schach-treff.st-v2 .st-chat .st-composer textarea:focus-visible{outline:2px solid currentColor;outline-offset:-2px}
+  .st-mobile-v2 .schach-treff.st-v2 .st-message-heading{min-height:22px;gap:6px}
+  .st-mobile-v2 .schach-treff.st-v2 .st-message .st-message-content{min-width:0}
+  .st-mobile-v2 .st-mobile-message-line{display:flex;align-items:flex-start;gap:8px;min-width:0}
+  .st-mobile-v2 .st-mobile-message-line>p{flex:1;min-width:0;margin:0;padding:2px 0;color:var(--st2-cream,#F2EEE3);font-size:15px;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere}
+  .st-mobile-v2 .st-mobile-grouped-time{flex:none;margin-left:auto;align-self:baseline;font-size:11px;color:#A8A293;white-space:nowrap}
+  .st-mobile-v2 .st-mobile-card-target{flex:1;min-width:0;cursor:pointer}
+  .st-mobile-v2 .schach-treff.st-v2 dialog.st-mobile-message-sheet{display:flex;flex-direction:column;gap:8px}
+  .st-mobile-v2 .schach-treff.st-v2 .st-mobile-message-sheet .st2-tools{position:static;opacity:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%;margin:0;gap:6px}
+  .st-mobile-v2 .schach-treff.st-v2 .st-mobile-message-sheet .st2-tools button{width:100%;min-height:44px;border:1px solid #ffffff22;background:#161816}
+  .st-mobile-v2 .schach-treff.st-v2 .st-mobile-message-sheet .st2-tools button[aria-pressed=true]{background:#D9AE5B20;border-color:#D9AE5B}
+  .st-mobile-v2 .schach-treff.st-v2 .st-mobile-message-sheet .st-mobile-sheet-rows>button{min-height:44px;width:100%;white-space:normal;line-height:1.35;overflow-wrap:anywhere;text-align:left}
+}
+
+/* General-feed return control: keep a single toolbar row and readable room name. */
+.st-mobile-feed-position-jump{display:none}
+@media(max-width:767px){
+  .st-mobile-v2 .st-mobile-v2-row:has(.st-mobile-feed-position-jump){gap:4px}
+  .st-mobile-v2 .st-mobile-v2-row:has(.st-mobile-feed-position-jump) .st-mobile-room-trigger{
+    padding-inline:5px;gap:3px
+  }
+  .st-mobile-v2 .st-mobile-v2-row:has(.st-mobile-feed-position-jump) .st-mobile-room-trigger strong{
+    white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;font-size:.8125rem;line-height:1.15
+  }
+  .st-mobile-v2 .st-mobile-v2-row:has(.st-mobile-feed-position-jump) .st-mobile-room-trigger small{display:none}
+  .st-mobile-v2 .st-mobile-v2-row:has(.st-mobile-feed-position-jump) .st-mobile-room-trigger svg{width:12px;height:12px}
+  /* Keep Play anchored on the right, with identical metrics before and after a board return. */
+  .st-mobile-v2 .st-mobile-v2-row[data-st-feed-toolbar] .st-mobile-play{
+    box-sizing:border-box;align-self:center;min-width:44px;height:44px;gap:4px;padding:4px 3px;
+    font-size:.8125rem;white-space:nowrap;transition:none;animation:none;transform:none;scale:none;
+    -webkit-tap-highlight-color:transparent
+  }
+  .st-mobile-v2 .st-mobile-v2-row[data-st-feed-toolbar] .st-mobile-play:disabled{
+    opacity:1;border-style:dashed;cursor:not-allowed
+  }
+  .st-mobile-v2 .st-mobile-feed-position-jump{
+    box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:1px;
+    flex:0 0 66px;width:66px;min-width:66px;min-height:44px;align-self:stretch;padding:2px;
+    border:1px solid #778695;border-radius:14px;background:#282A2E linear-gradient(180deg,#394552,#282A2E);color:#F2F4F6;
+  }
+  .st-mobile-feed-position-jump .st-mobile-feed-jump-icons{display:flex;align-items:center;gap:3px}
+  .st-mobile-feed-position-jump .st2-mini-board{width:14px;height:14px;flex:none}
+  .st-mobile-feed-position-jump .st-mobile-feed-jump-label{
+    display:block;font-size:.6875rem;line-height:1.05;text-align:center;white-space:normal;overflow-wrap:anywhere
+  }
+  .st-mobile-v2 .st-mobile-feed-position-jump:focus-visible{outline:2px solid #C3CBD5;outline-offset:-2px}
+}

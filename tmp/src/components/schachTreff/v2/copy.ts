@@ -5,7 +5,8 @@ type Copy = {
   subtitle: string; onlineNow: string; onlineInChat: string; seeking: string; seekUnavailable: string; myClubs: string;
   seek: string; seekHint: string; seekLimit: string; blitz: string; rapid: string;
   members: string; activeNow: string; challenge: string;
-  reply: string; thread: string; noReplies: string; replyPlaceholder: string; closeThread: string; send: string;
+  memberCount: (count: number) => string;
+  reply: string; thread: string; noReplies: string; replyPlaceholder: string; closeThread: string; jumpToPosition: string; send: string;
   reactionNames: Record<'!!' | '!' | '!?', string>; reactions: string;
   feedbackButton: string; feedbackTitle: string; feedbackPlaceholder: string; feedbackThanks: string;
   feedbackLimit: string; feedbackShort: string; feedbackLogin: string;
@@ -25,8 +26,9 @@ export const v2Copy: Record<Language, Copy> = {
     seek: 'Gegner suchen', seekHint: 'Bedenkzeit wählen – die Karte erscheint sofort im Chat.',
     seekLimit: 'Du hast bereits drei offene Herausforderungen.', blitz: 'Blitz', rapid: 'Schnellschach',
     members: 'Mitglieder', activeNow: 'gerade aktiv', challenge: 'Herausfordern',
+    memberCount: n => `${n} ${n === 1 ? 'Mitglied' : 'Mitglieder'}`,
     reply: 'Im Thread antworten', thread: 'Thread', noReplies: 'Noch keine Antworten',
-    replyPlaceholder: 'Antworten …', closeThread: 'Thread schließen', send: 'Senden',
+    replyPlaceholder: 'Antworten …', closeThread: 'Thread schließen', jumpToPosition: 'Zum Brett', send: 'Senden',
     reactionNames: { '!!': 'Brillant', '!': 'Guter Zug', '!?': 'Interessant' }, reactions: 'Reaktionen',
     feedbackButton: 'Feedback: Ideen und Probleme',
     feedbackTitle: 'Was können wir verbessern? Schreib uns eine Idee oder ein Problem – das sieht nur das ChessAZ-Team.',
@@ -42,8 +44,9 @@ export const v2Copy: Record<Language, Copy> = {
     seek: 'Find opponent', seekHint: 'Choose a time control – the card appears in the chat right away.',
     seekLimit: 'You already have three open challenges.', blitz: 'Blitz', rapid: 'Rapid',
     members: 'Members', activeNow: 'active now', challenge: 'Challenge',
+    memberCount: n => `${n} ${n === 1 ? 'member' : 'members'}`,
     reply: 'Reply in thread', thread: 'Thread', noReplies: 'No replies yet',
-    replyPlaceholder: 'Reply …', closeThread: 'Close thread', send: 'Send',
+    replyPlaceholder: 'Reply …', closeThread: 'Close thread', jumpToPosition: 'To board', send: 'Send',
     reactionNames: { '!!': 'Brilliant', '!': 'Good move', '!?': 'Interesting' }, reactions: 'Reactions',
     feedbackButton: 'Feedback: ideas and problems',
     feedbackTitle: 'What can we improve? Write an idea or a problem – only the ChessAZ team sees it.',
@@ -59,8 +62,9 @@ export const v2Copy: Record<Language, Copy> = {
     seek: 'Ищу соперника', seekHint: 'Выберите контроль — карточка сразу появится в чате.',
     seekLimit: 'У вас уже три открытых вызова.', blitz: 'Блиц', rapid: 'Рапид',
     members: 'Участники', activeNow: 'сейчас активен', challenge: 'Вызвать',
+    memberCount: slavic('участник', 'участника', 'участников'),
     reply: 'Ответить в ветке', thread: 'Ветка', noReplies: 'Пока нет ответов',
-    replyPlaceholder: 'Ваш ответ…', closeThread: 'Закрыть ветку', send: 'Отправить',
+    replyPlaceholder: 'Ваш ответ…', closeThread: 'Закрыть ветку', jumpToPosition: 'К позиции', send: 'Отправить',
     reactionNames: { '!!': 'Блестяще', '!': 'Хороший ход', '!?': 'Интересно' }, reactions: 'Реакции',
     feedbackButton: 'Ваше мнение: идеи и проблемы',
     feedbackTitle: 'Что можно улучшить? Напишите идею или проблему — это видит только команда ChessAZ.',
@@ -76,8 +80,9 @@ export const v2Copy: Record<Language, Copy> = {
     seek: 'Шукаю суперника', seekHint: 'Оберіть контроль — картка одразу з’явиться в чаті.',
     seekLimit: 'У вас уже три відкриті виклики.', blitz: 'Бліц', rapid: 'Рапід',
     members: 'Учасники', activeNow: 'зараз активний', challenge: 'Викликати',
+    memberCount: slavic('учасник', 'учасники', 'учасників'),
     reply: 'Відповісти в гілці', thread: 'Гілка', noReplies: 'Поки немає відповідей',
-    replyPlaceholder: 'Ваша відповідь…', closeThread: 'Закрити гілку', send: 'Надіслати',
+    replyPlaceholder: 'Ваша відповідь…', closeThread: 'Закрити гілку', jumpToPosition: 'До позиції', send: 'Надіслати',
     reactionNames: { '!!': 'Блискуче', '!': 'Добрий хід', '!?': 'Цікаво' }, reactions: 'Реакції',
     feedbackButton: 'Ваша думка: ідеї та проблеми',
     feedbackTitle: 'Що можна покращити? Напишіть ідею або проблему — це бачить лише команда ChessAZ.',
@@ -93,8 +98,9 @@ export const v2Copy: Record<Language, Copy> = {
     seek: 'Rəqib axtarıram', seekHint: 'Vaxt nəzarətini seçin — kart dərhal söhbətdə görünəcək.',
     seekLimit: 'Artıq üç açıq çağırışınız var.', blitz: 'Blits', rapid: 'Rapid',
     members: 'Üzvlər', activeNow: 'indi aktivdir', challenge: 'Çağır',
+    memberCount: n => `${n} üzv`,
     reply: 'Mövzuda cavab ver', thread: 'Mövzu', noReplies: 'Hələ cavab yoxdur',
-    replyPlaceholder: 'Cavab yaz…', closeThread: 'Mövzunu bağla', send: 'Göndər',
+    replyPlaceholder: 'Cavab yaz…', closeThread: 'Mövzunu bağla', jumpToPosition: 'Mövqeyə', send: 'Göndər',
     reactionNames: { '!!': 'Parlaq', '!': 'Yaxşı gediş', '!?': 'Maraqlı' }, reactions: 'Reaksiyalar',
     feedbackButton: 'Rəyiniz: ideyalar və problemlər',
     feedbackTitle: 'Nəyi yaxşılaşdıra bilərik? İdeya və ya problem yazın — bunu yalnız ChessAZ komandası görür.',
@@ -110,8 +116,9 @@ export const v2Copy: Record<Language, Copy> = {
     seek: 'Rakip arıyorum', seekHint: 'Süreyi seçin — kart hemen sohbette görünür.',
     seekLimit: 'Zaten üç açık meydan okumanız var.', blitz: 'Blitz', rapid: 'Hızlı',
     members: 'Üyeler', activeNow: 'şu an aktif', challenge: 'Meydan oku',
+    memberCount: n => `${n} üye`,
     reply: 'Konuda yanıtla', thread: 'Konu', noReplies: 'Henüz yanıt yok',
-    replyPlaceholder: 'Yanıt yaz…', closeThread: 'Konuyu kapat', send: 'Gönder',
+    replyPlaceholder: 'Yanıt yaz…', closeThread: 'Konuyu kapat', jumpToPosition: 'Konuma dön', send: 'Gönder',
     reactionNames: { '!!': 'Parlak', '!': 'İyi hamle', '!?': 'İlginç' }, reactions: 'Tepkiler',
     feedbackButton: 'Görüşünüz: fikirler ve sorunlar',
     feedbackTitle: 'Neyi iyileştirebiliriz? Bir fikir veya sorun yazın — bunu yalnızca ChessAZ ekibi görür.',

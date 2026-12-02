@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
-import { Lightbulb, Mail, MessageSquare, SendHorizontal, Timer, X } from 'lucide-react';
+import { ArrowUp, Lightbulb, Mail, MessageSquare, SendHorizontal, Timer, X } from 'lucide-react';
 import { supabase } from '../../../services/supabase';
 import { useAuth } from '../../../context/AuthContext';
 import { useChallengeControls } from '../Challenges';
 import { useSchachTreffCopy } from '../copy';
 import { useV2Copy } from './copy';
 import { useV2Copy2 } from './copy2';
+import { fitPositionTailBoard, positionScrollTop, positionWithTailScrollTop, latestThreadBoard, threadBoardVisible, centerThreadBoard } from './positionScroll';
 import {
   REACTIONS, SEEK_CONTROLS, isMissingSchema, nameColor, readLastSeek, recentlyActive, writeLastSeek,
   type Reaction, type ReactionSummary, type SeekControl,
@@ -168,13 +169,13 @@ export function MembersPanel({ members, messages, me, onlineIds, onPlayer, onMes
 }
 
 type Reply = { id: string; author_id: string; body: string | null; created_at: string; deleted_at?: string | null; fen?: string | null };
-export function ThreadPanel({ clubId, root, people, onClose, onChanged, revision = 0, rootFen, renderPosition, scrollToEnd = false, onScrolled }: {
+export function ThreadPanel({ clubId, root, people, onClose, onChanged, revision = 0, rootFen, renderPosition, scrollToEnd = false, onScrolled, mobile = false }: {
   clubId: string; root: { id: string; author_id: string; body: string | null };
   people: Person[]; onClose: () => void; onChanged: () => void;
   /** Stage 2: bump to reload after a position reply; positions of the root and replies are drawn by renderPosition. */
   revision?: number; rootFen?: string; renderPosition?: (fen: string) => ReactNode;
-  /** After the next load, scroll the panel to the newest reply (set by the parent after sending a position reply). */
-  scrollToEnd?: boolean; onScrolled?: () => void;
+  /** After sending a position reply, bring the newest reply into view once it loads. */
+  scrollToEnd?: boolean; onScrolled?: () => void; mobile?: boolean;
 }) {
   const copy = useV2Copy();
   const t = useSchachTreffCopy();
@@ -186,7 +187,14 @@ export function ThreadPanel({ clubId, root, people, onClose, onChanged, revision
   const [error, setError] = useState('');
   const version = useRef(0);
   const panel = useRef<HTMLElement>(null);
+  const content = useRef<HTMLDivElement>(null);
   const justLoaded = useRef(false);
+  const followThread = useRef(false);
+  const followRoot = useRef(true);
+  const [showPositionJump, setShowPositionJump] = useState(false);
+  const latestReply = replies.at(-1);
+  const hasTextTail = mobile && latestReply && (!latestReply.fen || latestReply.deleted_at);
+  const positionBeforeText = hasTextTail ? replies.findLast(reply => reply.fen && !reply.deleted_at)?.id : undefined;
   async function load() {
     const current = ++version.current;
     const select = (columns: string) => supabase.from('chess_club_messages').select(columns)
@@ -215,10 +223,96 @@ export function ThreadPanel({ clubId, root, people, onClose, onChanged, revision
   useEffect(() => {
     if (!justLoaded.current) return;
     justLoaded.current = false;
-    if (!scrollToEnd || !panel.current) return;
-    panel.current.scrollTop = panel.current.scrollHeight;
+    const scroller = mobile ? content.current : panel.current;
+    if (!scrollToEnd || !scroller) return;
+    const reply = mobile ? scroller.querySelector('.st2-thread-list > li:last-child') : null;
+    const position = reply?.querySelector('.st2-position');
+    if (mobile) followThread.current = true;
+    scroller.scrollTop = reply && position
+      ? positionScrollTop(scroller, reply, position, true)
+      : scroller.scrollHeight;
     onScrolled?.();
-  }, [replies, scrollToEnd, onScrolled]);
+  }, [replies, scrollToEnd, onScrolled, mobile]);
+
+  // Keep the position in view through keyboard/viewport changes while
+  // preserving deliberate scrolling through the thread.
+  useEffect(() => {
+    const scroller = content.current;
+    if (!mobile || !scroller) return;
+    const reply = scroller.querySelector('.st2-thread-list > li:last-child');
+    const message = reply ?? scroller.querySelector('.st2-thread-root');
+    const position = message?.querySelector('.st2-position');
+    if (!message || (!reply && !position)) return;
+    const follow = reply ? followThread : followRoot;
+    const previousMessage = reply && !position ? scroller.querySelector<HTMLElement>('[data-st-position-before-text]') : null;
+    const previousPosition = previousMessage?.querySelector('.st2-position');
+    const target = () => {
+      const keyboard = Boolean(scroller.closest('[data-st-keyboard]'));
+      if (position) return positionScrollTop(scroller, message, position, Boolean(reply || keyboard));
+      const positionWithReply = reply && previousMessage && previousPosition
+        ? positionWithTailScrollTop(scroller, previousMessage, previousPosition, reply)
+        : undefined;
+      return positionWithReply ?? Math.max(0, scroller.scrollHeight - scroller.clientHeight);
+    };
+    const geometry = () => [scroller.clientWidth, scroller.clientHeight, scroller.scrollHeight,
+      message.getBoundingClientRect().height, previousMessage?.getBoundingClientRect().height];
+    let last = geometry();
+    const onScroll = () => {
+      // Resize-induced scroll clamping is not a user decision to stop following.
+      if (geometry().some((value, index) => value !== last[index])) return;
+      follow.current = Math.abs(scroller.scrollTop - target()) <= 4 ||
+        scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop <= 4;
+    };
+    const onResize = () => {
+      if (reply && previousMessage && previousPosition) {
+        fitPositionTailBoard(scroller, previousMessage, previousPosition, reply);
+      }
+      last = geometry();
+      if (follow.current) scroller.scrollTop = target();
+    };
+    const observer = new ResizeObserver(onResize);
+    observer.observe(scroller);
+    observer.observe(message);
+    if (previousMessage) {
+      observer.observe(previousMessage, { box: 'border-box' });
+      const list = scroller.querySelector('.st2-thread-list');
+      if (list) observer.observe(list, { box: 'border-box' });
+    }
+    scroller.addEventListener('scroll', onScroll, { passive: true });
+    onResize();
+    return () => {
+      observer.disconnect();
+      previousMessage?.style.removeProperty('--st-thread-tail-board-limit');
+      scroller.removeEventListener('scroll', onScroll);
+    };
+  }, [mobile, replies, rootFen]);
+
+  // Only the thread scroller moves. Never alter the position, board size,
+  // draft, or automatic following policy for ordinary incoming replies.
+  useEffect(() => {
+    const scroller = content.current;
+    if (!mobile || !scroller) { setShowPositionJump(false); return; }
+    const board = latestThreadBoard(scroller);
+    if (!board) { setShowPositionJump(false); return; }
+    const update = () => setShowPositionJump(!threadBoardVisible(scroller, board));
+    const observer = new ResizeObserver(update);
+    observer.observe(scroller);
+    observer.observe(board);
+    const list = scroller.querySelector('.st2-thread-list');
+    if (list) observer.observe(list);
+    scroller.addEventListener('scroll', update, { passive: true });
+    update();
+    return () => { observer.disconnect(); scroller.removeEventListener('scroll', update); };
+  }, [mobile, replies, rootFen]);
+
+  function jumpToPosition() {
+    const scroller = content.current;
+    const board = scroller && latestThreadBoard(scroller);
+    if (!scroller || !board) return;
+    followRoot.current = false;
+    followThread.current = false;
+    centerThreadBoard(scroller, board);
+  }
   const name = (id: string) => people.find(person => person.id === id)?.username ?? names[id] ?? '…';
   async function send(event: FormEvent) {
     event.preventDefault();
@@ -228,28 +322,46 @@ export function ThreadPanel({ clubId, root, people, onClose, onChanged, revision
     const result = await supabase.from('chess_club_messages').insert({ club_id: clubId, author_id: user.id, body: text, parent_id: root.id });
     setBusy(false);
     if (result.error) { setError(t.error); return; }
+    if (mobile) followThread.current = true;
     setBody(''); await load(); onChanged();
   }
   return <aside ref={panel} className="st-surface st2-side st2-thread" aria-label={copy.thread}>
     <div className="st2-thread-head">
       <h2 className="st2-side-title">{copy.thread}</h2>
-      <button type="button" className="st2-icon-button" aria-label={copy.closeThread} onClick={onClose}><X size={18} aria-hidden="true" /></button>
+      <button type="button" className="st2-icon-button" aria-label={copy.closeThread} onClick={onClose}
+        style={mobile ? { order: 2 } : undefined}><X size={18} aria-hidden="true" /></button>
+      {mobile && showPositionJump && <button type="button" className="st2-icon-button st2-position-jump"
+        aria-label={copy.jumpToPosition} title={copy.jumpToPosition}
+        style={{ marginInlineStart: 'auto', width: 'auto', display: 'flex', gap: 4, paddingInline: 6 }}
+        onPointerDown={event => { if (document.activeElement?.matches('.st2-thread-form textarea')) event.preventDefault(); }}
+        onClick={jumpToPosition}><ArrowUp size={16} aria-hidden="true" />{copy.jumpToPosition}</button>}
     </div>
-    <blockquote className="st2-thread-root" style={nameStyle(root.author_id)}>
-      <strong>{name(root.author_id)}</strong><p>{root.body ?? t.deleted}</p>
-      {rootFen && renderPosition?.(rootFen)}
-    </blockquote>
-    <p className="st2-thread-count">{replies.length ? copy.replies(replies.length) : copy.noReplies}</p>
-    <ol className="st2-thread-list">{replies.map(reply => <li key={reply.id} style={nameStyle(reply.author_id)}>
-      <span className="st2-thread-author">{name(reply.author_id)}</span>
-      <time dateTime={reply.created_at}>{new Date(reply.created_at).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}</time>
-      <p>{reply.deleted_at ? t.deleted : reply.body}</p>
-      {!reply.deleted_at && reply.fen && renderPosition && <div className="st2-thread-position">{renderPosition(reply.fen)}</div>}
-    </li>)}</ol>
-    {error && <p role="alert">{error}</p>}
-    <form className="st2-thread-form" onSubmit={send}>
-      <input aria-label={copy.replyPlaceholder} placeholder={copy.replyPlaceholder} value={body} maxLength={1200}
-        onChange={event => setBody(event.target.value)} />
+    <div ref={content} className="st2-thread-content">
+      <blockquote className="st2-thread-root" style={nameStyle(root.author_id)}
+        data-st-position-before-text={hasTextTail && !positionBeforeText && rootFen ? '' : undefined}>
+        <strong>{name(root.author_id)}</strong><p>{root.body ?? t.deleted}</p>
+        {rootFen && renderPosition?.(rootFen)}
+      </blockquote>
+      <p className="st2-thread-count">{replies.length ? copy.replies(replies.length) : copy.noReplies}</p>
+      <ol className="st2-thread-list">{replies.map(reply => <li key={reply.id} style={nameStyle(reply.author_id)}
+        data-st-position-before-text={reply.id === positionBeforeText ? '' : undefined}>
+        <span className="st2-thread-author">{name(reply.author_id)}</span>
+        <time dateTime={reply.created_at}>{new Date(reply.created_at).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}</time>
+        <p>{reply.deleted_at ? t.deleted : reply.body}</p>
+        {!reply.deleted_at && reply.fen && renderPosition && <div className="st2-thread-position">{renderPosition(reply.fen)}</div>}
+      </li>)}</ol>
+      {error && <p role="alert">{error}</p>}
+    </div>
+    <form className="st2-thread-form" onSubmit={send} autoComplete={mobile ? 'off' : undefined}>
+      {mobile ? <textarea aria-label={copy.replyPlaceholder} placeholder={copy.replyPlaceholder}
+        name="thread-message" rows={1} autoComplete="off" autoCorrect="on" spellCheck inputMode="text" enterKeyHint="send"
+        value={body} maxLength={1200} onChange={event => setBody(event.target.value)}
+        onKeyDown={event => {
+          if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing || event.keyCode === 229) return;
+          event.preventDefault();
+          if (!busy && body.trim()) event.currentTarget.form?.requestSubmit();
+        }} /> : <input aria-label={copy.replyPlaceholder} placeholder={copy.replyPlaceholder} value={body} maxLength={1200}
+        onChange={event => setBody(event.target.value)} />}
       <button className="st-send" aria-label={copy.send} disabled={busy || !body.trim()}><SendHorizontal size={18} aria-hidden="true" /></button>
     </form>
   </aside>;
