@@ -132,7 +132,27 @@ export async function checkRoomLayout(moderation = false, polish = false){
    };
    const settle=()=>evaluate("new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))");
    const viewportGeometry=()=>evaluate(`(()=>{const page=document.querySelector('.st-mobile-v2'),title=page.querySelector('.st-mobile-v2-title'),more=title.querySelector('button'),composer=page.querySelector('.st-composer'),nav=document.querySelector('[data-mobile-app-nav]'),ancestors=[];for(let e=page;e;e=e.parentElement)ancestors.push({node:e.tagName,id:e.id,overflow:e.scrollHeight-e.clientHeight,scrollTop:e.scrollTop});const r=e=>e.getBoundingClientRect();return {ancestors,scrollTop:document.scrollingElement.scrollTop,top:r(title).top,titleBottom:r(title).bottom,moreTop:r(more).top,moreBottom:r(more).bottom,keyboard:page.hasAttribute('data-st-keyboard'),navHidden:getComputedStyle(nav).display==='none',gap:(getComputedStyle(nav).display==='none'?(visualViewport?.height??innerHeight):r(nav).top)-r(composer).bottom,navBottom:r(nav).bottom,visible:visualViewport?.height??innerHeight,layout:innerHeight,feed:page.querySelector('.st-messages').clientHeight,atEnd:(()=>{const f=page.querySelector('.st-messages');return f.scrollHeight-f.clientHeight-f.scrollTop<=2})()}})()`);
-   const viewportFits=async context=>{await settle();const g=await viewportGeometry();assert.ok(g.scrollTop===0&&g.ancestors.every(a=>a.scrollTop===0&&a.overflow<=1)&&g.top>=-1&&g.moreTop>=-1&&g.moreBottom<=g.titleBottom+1&&g.titleBottom<g.visible&&g.keyboard===g.navHidden&&g.gap>=6&&g.gap<=10&&g.navBottom<=g.visible+1&&g.feed>0,context+' '+JSON.stringify(g));return g;};
+   const viewportFits=async context=>{
+     await settle();
+     const g=await viewportGeometry();
+     const fits=g.scrollTop===0&&g.ancestors.every(a=>a.scrollTop===0&&a.overflow<=1)&&g.top>=-1&&g.moreTop>=-1&&g.moreBottom<=g.titleBottom+1&&g.titleBottom<g.visible&&g.keyboard===g.navHidden&&g.gap>=6&&g.gap<=10&&g.navBottom<=g.visible+1&&g.feed>0;
+     if(!fits){
+       const diagnostics=await evaluate(`(()=>{
+         const overflowing=[];
+         for(let e=document.querySelector('.st-mobile-v2');e;e=e.parentElement){
+           const overflow=e.scrollHeight-e.clientHeight;
+           if(overflow<=1)continue;
+           overflowing.push({tagName:e.tagName,className:e.className,overflow,
+             children:[...e.children].map(c=>({tagName:c.tagName,className:c.getAttribute('class')??'',
+               height:c.getBoundingClientRect().height,scrollHeight:c.scrollHeight}))});
+         }
+         return {overflowing,fontStatus:document.fonts.status,
+           loadedFontFamilies:[...new Set([...document.fonts].filter(f=>f.status==='loaded').map(f=>f.family))]};
+       })()`);
+       assert.ok(fits,context+' '+JSON.stringify({...g,...diagnostics}));
+     }
+     return g;
+   };
    const coordinatesFit=selector=>evaluate(`(()=>{
      const board=document.querySelector(${JSON.stringify(selector)});
      const rect=board.getBoundingClientRect();
