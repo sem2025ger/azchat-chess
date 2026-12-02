@@ -2282,6 +2282,10 @@ aside nav{padding-top:12px!important}
   [data-home-route] [data-route-scroll], .home-screen-root [data-mobile-home-stack]{scrollbar-width:none;}
   [data-home-route] [data-route-scroll]::-webkit-scrollbar, .home-screen-root [data-mobile-home-stack]::-webkit-scrollbar{display:none;}
 }
+@media (min-width:430px) and (max-width:767px) {
+  /* Keep the Ukrainian Settings label inside its tile without shifting its center. */
+  :root[lang="uk"] [data-mobile-app-nav] .site-nav-link[href="/settings"] { flex-basis:6px; margin-inline:-2px; }
+}
 
 /* Desktop sidebar: equal centered rows, one-line labels across all six locales. */
 @media(min-width:768px){aside .site-nav-link.sidebar-item{height:54px;min-height:54px;padding:0 14px;display:flex;align-items:center;justify-content:flex-start;box-sizing:border-box;gap:0}aside .site-nav-link .site-nav-copy{align-self:center;align-items:center;min-height:100%;min-width:0;white-space:nowrap}aside .site-nav-link .site-nav-label{font-family:Inter,system-ui,sans-serif;font-size:16px;font-weight:600;line-height:20px;white-space:nowrap;overflow:visible;text-overflow:clip;margin:0;padding:0}aside .site-nav-link>div:first-child{align-self:center;align-items:center}}
