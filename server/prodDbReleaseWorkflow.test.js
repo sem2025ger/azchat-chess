@@ -42,3 +42,16 @@ test('Production DB workflow is manually dispatched, pinned and gated', () => {
     if (inRun) assert.doesNotMatch(line, /\$\{\{\s*secrets\./);
   }
 });
+
+test('Backup preserves and verifies the ChessAZ signup trigger omitted by the CLI', () => {
+  const signupTrigger = readFileSync(resolve(root, 'scripts/prod-db/signup_trigger.sql'), 'utf8');
+  assert.match(signupTrigger, /^BEGIN READ ONLY;$/m);
+  assert.match(signupTrigger, /tgrelid = 'auth\.users'::regclass/);
+  assert.match(signupTrigger, /tgenabled = 'O'/);
+  assert.match(signupTrigger, /tgfoid = 'private\.handle_new_user\(\)'::regprocedure/);
+  assert.match(signupTrigger, /pg_get_triggerdef\(oid\)/);
+  assert.match(workflow, /signup_trigger >"\$WORK\/signup_trigger\.sql" 2>/);
+  assert.match(workflow, /cat "\$WORK\/signup_trigger\.sql" >> "\$WORK\/schema\.sql"/);
+  assert.match(workflow, /cmp -s "\$WORK\/signup_trigger\.sql" "\$WORK\/signup_trigger_restored\.sql"/);
+  assert.ok(workflow.indexOf('Signup trigger restore mismatch') < workflow.indexOf('Restore PASS'));
+});
