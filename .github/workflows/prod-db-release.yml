@@ -276,6 +276,12 @@ jobs:
     steps:
       - name: Main ref guard
         run: test "$GITHUB_REF" = refs/heads/main || { echo "::error::Only main is allowed"; exit 1; }
+      - name: Exact apply confirmation
+        env:
+          APPLY_MODE: ${{ inputs.mode }}
+          APPLY_CONFIRM: ${{ inputs.confirm }}
+        run: |
+          test "$APPLY_MODE" = apply && test "$APPLY_CONFIRM" = 'APPLY 266d5c8' || { echo "::error::Exact apply confirmation required"; exit 1; }
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
