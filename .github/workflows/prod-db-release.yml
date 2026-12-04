@@ -226,22 +226,26 @@ jobs:
           cmp -s "$WORK/signup_trigger.sql" "$WORK/signup_trigger_restored.sql" || { echo "::error::Signup trigger restore mismatch"; exit 1; }
           counts "$WORK/counts_restored.tsv"
           cmp -s "$WORK/counts_before.tsv" "$WORK/counts_restored.tsv" || { echo "::error::Restore count mismatch"; exit 1; }
-          psql_safe -At -v VERBOSITY=sqlstate -v check_existing=true -f /w/scripts/prod-db/verify_catchup.sql > "$WORK/existing.tsv"
+          verify_history() {
+            psql_safe -At -v VERBOSITY=sqlstate -f /w/scripts/prod-db/verify_catchup.sql "$@"
+          }
+          verify_history -v capture_baseline=true > "$WORK/history_before.json"
           psql_safe -v VERBOSITY=terse -f "/w/$BUNDLE" > "$WORK/rehearse.out"
-          psql_safe -v VERBOSITY=sqlstate -v check_existing=false -f /w/scripts/prod-db/verify_catchup.sql > "$WORK/verify.out"
+          verify_history -v capture_baseline=false -v baseline_json="$(<"$WORK/history_before.json")" > "$WORK/history_rehearsed.json"
           counts "$WORK/counts_rehearsed.tsv"
-          if ! compare_counts "$WORK/counts_before.tsv" "$WORK/counts_rehearsed.tsv" rehearse; then
-            echo 'Already-present bundle migration versions:'
-            grep -Ex '[0-9]{8,14}' "$WORK/existing.tsv" || true
-            exit 1
-          fi
+          compare_counts "$WORK/counts_before.tsv" "$WORK/counts_rehearsed.tsv" rehearse
+          psql_safe --rehearsal-dump | sha256sum > "$WORK/rehearsed.sha256"
           if bash "$GITHUB_WORKSPACE/scripts/prod-db/psql.sh" -v VERBOSITY=terse -f "/w/$BUNDLE" >"$WORK/repeat.out" 2>"$WORK/repeat.err"; then
             echo "::error::Bundle unexpectedly succeeded twice"; exit 1
           fi
           grep -Eq '^psql:.*: ERROR:[[:space:]]+PREFLIGHT:.*public\.durable_games' "$WORK/repeat.err" || { echo "::error::Repeat failed outside expected PREFLIGHT"; exit 1; }
           counts "$WORK/counts_repeat.tsv"
           cmp -s "$WORK/counts_rehearsed.tsv" "$WORK/counts_repeat.tsv" || { echo "::error::Repeat changed counts"; exit 1; }
-          printf 'Restore PASS\n\nRehearsal PASS\n\nPREFLIGHT re-run PASS\n' >> "$GITHUB_STEP_SUMMARY"
+          verify_history -v capture_baseline=false -v baseline_json="$(<"$WORK/history_before.json")" > "$WORK/history_repeat.json"
+          cmp -s "$WORK/history_rehearsed.json" "$WORK/history_repeat.json" || { echo "::error::Repeat changed migration history"; exit 1; }
+          psql_safe --rehearsal-dump | sha256sum > "$WORK/repeat.sha256"
+          cmp -s "$WORK/rehearsed.sha256" "$WORK/repeat.sha256" || { echo "::error::Repeat changed the logical database dump"; exit 1; }
+          printf 'Restore PASS\n\nRehearsal PASS\n\nMigration history PASS (6 original + 28 expected, 34 total)\n\nPREFLIGHT re-run PASS (history and logical database dump unchanged)\n' >> "$GITHUB_STEP_SUMMARY"
       - name: Encrypt backup
         env:
           BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
@@ -358,17 +362,12 @@ jobs:
           printf '%s' "$BACKUP_COUNTS" | base64 -d > "$WORK/counts_before.tsv"
           counts "$WORK/counts_pre_apply.tsv"
           compare_counts "$WORK/counts_before.tsv" "$WORK/counts_pre_apply.tsv" minimum
-          psql_safe -At -v VERBOSITY=sqlstate -v check_existing=true -f /w/scripts/prod-db/verify_catchup.sql > "$WORK/existing.tsv"
-          if [[ -s "$WORK/existing.tsv" ]]; then
-            echo "::error::Bundle migration versions already exist; no changes applied"
-            grep -Ex '[0-9]{8,14}' "$WORK/existing.tsv" || true
-            exit 1
-          fi
+          psql_safe -At -v VERBOSITY=sqlstate -v capture_baseline=true -f /w/scripts/prod-db/verify_catchup.sql > "$WORK/history_before.json"
           psql_safe -v VERBOSITY=terse -f "/w/$BUNDLE" > "$WORK/apply.out"
-          psql_safe -v VERBOSITY=sqlstate -v check_existing=false -f /w/scripts/prod-db/verify_catchup.sql > "$WORK/verify.out"
+          psql_safe -At -v VERBOSITY=sqlstate -v capture_baseline=false -v baseline_json="$(<"$WORK/history_before.json")" -f /w/scripts/prod-db/verify_catchup.sql > "$WORK/history_applied.json"
           counts "$WORK/counts_applied.tsv"
           compare_counts "$WORK/counts_pre_apply.tsv" "$WORK/counts_applied.tsv" applied
-          printf 'APPLIED\n\n28 additional migration history rows\n\nVerification PASS\n' >> "$GITHUB_STEP_SUMMARY"
+          printf 'APPLIED\n\nMigration history PASS (6 original + 28 expected, 34 total)\n\nVerification PASS\n' >> "$GITHUB_STEP_SUMMARY"
       - name: Clean private workspace
         if: always()
         run: |

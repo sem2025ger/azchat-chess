@@ -53,6 +53,13 @@ cmd = ["docker", "run", "--rm", "--network", "host",
        "-e", "PGURL", *[item for k in values for item in ("-e", k)],
        "-v", os.environ["GITHUB_WORKSPACE"] + ":/w:ro",
        "-v", os.environ["WORK"] + ":/b:ro", "-w", "/w",
-       os.environ["PG_IMAGE"], "psql", "-X", "-q", "-v", "ON_ERROR_STOP=1", *args]
-os.execvpe("docker", cmd, env)
+       os.environ["PG_IMAGE"]]
+if args == ["--rehearsal-dump"]:
+    if not local:
+        fail()
+    # The plain dump is only hashed. A stable key makes both digests comparable.
+    args = ["pg_dump", "--create", "--restrict-key=ChessAZRehearsalDigest"]
+else:
+    args = ["psql", "-X", "-q", "-v", "ON_ERROR_STOP=1", *args]
+os.execvpe("docker", cmd + args, env)
 PY

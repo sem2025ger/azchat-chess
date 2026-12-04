@@ -14,6 +14,10 @@ const generator = resolve(root, 'supabase/releases/buildProdCatchup.cjs');
 const bundle = readFileSync(resolve(root, 'supabase/releases/prod_catchup_266d5c8.sql'));
 const sql = bundle.toString('utf8');
 const readMigration = file => readFileSync(resolve(root, 'supabase/migrations', file), 'utf8');
+// Execute the same query as psql, using a driver parameter for its baseline variable.
+const historyCheck = readFileSync(resolve(root, 'scripts/prod-db/verify_catchup.sql'), 'utf8')
+  .match(/^WITH additions[\s\S]+?(?=^\\gset)/m)[0]
+  .replace(":'baseline_json'", '$1');
 const connectionString = process.env.DURABLE_TEST_DATABASE_URL;
 const databaseTest = { skip: connectionString === undefined, timeout: 60000 };
 const historyInsert = 'INSERT INTO supabase_migrations.schema_migrations (version, name) VALUES';
@@ -327,5 +331,85 @@ test('D. Failure is atomic', databaseTest, t => withBaseline(t, async client => 
 test('E. Legacy guard', databaseTest, t => withBaseline(t, async client => {
   await assert.rejects(client.query(readMigration(legacy[0])), {
     code: '42710', message: /constraint "matches_result_allowed_check" for relation "matches" already exists/,
+  });
+}));
+
+async function verifyHistory(client, original = []) {
+  const { rows: [result] } = await client.query(historyCheck, [JSON.stringify(original)]);
+  return result;
+}
+
+test('F. Migration history validation checks exact pairs and original rows', databaseTest, t => withBaseline(t, async client => {
+  const historyTable = 'supabase_migrations.schema_migrations';
+  const captured = await verifyHistory(client);
+  assert.equal(captured.baseline_ok, true);
+  assert.equal(captured.history_json.length, 6);
+  const original = captured.history_json;
+  const [first, second] = original;
+  const newPair = versionName(selected[0]);
+
+  async function withChangedHistory(statement, params, check) {
+    await client.query('BEGIN');
+    try {
+      await client.query(statement, params);
+      await check();
+    } finally {
+      await client.query('ROLLBACK');
+    }
+  }
+
+  await t.test('rejects a baseline with a bundle version even when the count is six', async () => {
+    await withChangedHistory(
+      'UPDATE ' + historyTable + ' SET version = $1 WHERE version = $2',
+      [newPair.version, first.version],
+      async () => assert.equal((await verifyHistory(client)).baseline_ok, false),
+    );
+  });
+
+  await applyBundle(client);
+  const applied = await verifyHistory(client, original);
+  assert.equal(applied.history_ok, true);
+  assert.equal(applied.tables_ok, true);
+  assert.equal(applied.history_json.length, 34);
+
+  const invalid = [
+    ['incorrect new name',
+      'SET name = $1 WHERE version = $2', ['incorrect_name', newPair.version], 34],
+    ['correct new name under an incorrect version',
+      'SET version = $1 WHERE version = $2', ['19990101000000', newPair.version], 34],
+    ['swapped original names',
+      'SET name = CASE version WHEN $1 THEN $3 ELSE $4 END WHERE version IN ($1, $2)',
+      [first.version, second.version, second.name, first.name], 34],
+    ['changed statements on an original record',
+      "SET statements = ARRAY['changed'] WHERE version = $1", [first.version], 34],
+  ];
+
+  for (const [label, update, params, count] of invalid) {
+    await t.test('rejects ' + label, async () => {
+      await withChangedHistory('UPDATE ' + historyTable + ' ' + update, params, async () => {
+        const result = await verifyHistory(client, original);
+        assert.equal(result.history_json.length, count);
+        assert.equal(result.history_ok, false);
+      });
+    });
+  }
+
+  await t.test('rejects a missing pair', async () => {
+    await withChangedHistory('DELETE FROM ' + historyTable + ' WHERE version = $1', [newPair.version], async () => {
+      const result = await verifyHistory(client, original);
+      assert.equal(result.history_json.length, 33);
+      assert.equal(result.history_ok, false);
+    });
+  });
+
+  await t.test('rejects an unexpected extra pair', async () => {
+    await withChangedHistory(
+      'INSERT INTO ' + historyTable + ' (version, name) VALUES ($1, $2)', ['19990101000000', 'extra_history'],
+      async () => {
+        const result = await verifyHistory(client, original);
+        assert.equal(result.history_json.length, 35);
+        assert.equal(result.history_ok, false);
+      },
+    );
   });
 }));
