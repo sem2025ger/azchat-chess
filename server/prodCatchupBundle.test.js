@@ -15,7 +15,8 @@ const bundle = readFileSync(resolve(root, 'supabase/releases/prod_catchup_266d5c
 const sql = bundle.toString('utf8');
 const readMigration = file => readFileSync(resolve(root, 'supabase/migrations', file), 'utf8');
 // Execute the same query as psql, using a driver parameter for its baseline variable.
-const historyCheck = readFileSync(resolve(root, 'scripts/prod-db/verify_catchup.sql'), 'utf8')
+const historyScript = readFileSync(resolve(root, 'scripts/prod-db/verify_catchup.sql'), 'utf8');
+const historyCheck = historyScript
   .match(/^WITH additions[\s\S]+?(?=^\\gset)/m)[0]
   .replace(":'baseline_json'", '$1');
 const connectionString = process.env.DURABLE_TEST_DATABASE_URL;
@@ -340,6 +341,12 @@ async function verifyHistory(client, original = []) {
 }
 
 test('F. Migration history validation checks exact pairs and original rows', databaseTest, t => withBaseline(t, async client => {
+  // psql executes these statements only on failure, so validate the error paths too.
+  const failStatements = historyScript.split('\n').filter(line => line.trimStart().startsWith('DO '));
+  assert.equal(failStatements.length, 3);
+  for (const statement of failStatements) {
+    await assert.rejects(client.query(statement), { code: 'P0001' });
+  }
   const historyTable = 'supabase_migrations.schema_migrations';
   const captured = await verifyHistory(client);
   assert.equal(captured.baseline_ok, true);

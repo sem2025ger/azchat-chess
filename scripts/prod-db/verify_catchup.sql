@@ -74,16 +74,16 @@ SELECT
 \if :capture_baseline
   \if :baseline_ok
   \else
-    DO $$ BEGIN RAISE EXCEPTION 'Expected six original history rows and no bundle versions'; END; $;
+    DO $history_error$ BEGIN RAISE EXCEPTION 'Expected six original history rows and no bundle versions'; END; $history_error$;
   \endif
 \else
   \if :history_ok
   \else
-    DO $$ BEGIN RAISE EXCEPTION 'Migration history differs from the original six rows and 28 expected pairs'; END; $;
+    DO $history_error$ BEGIN RAISE EXCEPTION 'Migration history differs from the original six rows and 28 expected pairs'; END; $history_error$;
   \endif
   \if :tables_ok
   \else
-    DO $$ BEGIN RAISE EXCEPTION 'Required catch-up table missing'; END; $;
+    DO $history_error$ BEGIN RAISE EXCEPTION 'Required catch-up table missing'; END; $history_error$;
   \endif
 \endif
 COMMIT;
