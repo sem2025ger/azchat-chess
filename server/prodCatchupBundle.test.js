@@ -1,9 +1,10 @@
 'use strict';
 
 const assert = require('node:assert/strict');
-const { execFileSync } = require('node:child_process');
+const { execFileSync, spawnSync } = require('node:child_process');
 const { randomUUID } = require('node:crypto');
-const { readFileSync } = require('node:fs');
+const { mkdtempSync, readFileSync, rmSync, writeFileSync } = require('node:fs');
+const { tmpdir } = require('node:os');
 const { resolve } = require('node:path');
 const { setTimeout: delay } = require('node:timers/promises');
 const { test } = require('node:test');
@@ -142,6 +143,7 @@ CREATE TABLE auth.users (
   raw_user_meta_data jsonb DEFAULT '{}',
   created_at timestamptz DEFAULT now()
 );
+CREATE TABLE auth.identities (id uuid PRIMARY KEY);
 CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$
   SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid
 $$;
@@ -326,6 +328,62 @@ test('D. Failure is atomic', databaseTest, t => withBaseline(t, async client => 
   assert.deepEqual(await snapshot(client), before);
   assert.deepEqual(await tables(client), beforeTables);
   await applyBundle(client);
+  await expectApplied(client, beforeTables, before.history);
+}));
+
+test('Release transaction freezes, rolls back and verifies before commit', databaseTest, t => withBaseline(t, async client => {
+  const before = await snapshot(client);
+  const beforeTables = await tables(client);
+  const work = mkdtempSync(resolve(tmpdir(), 'chessaz-catchup-'));
+  t.after(() => rmSync(work, { recursive: true, force: true }));
+  const bodyPath = resolve(work, 'catchup-body.sql');
+  const body = execFileSync(process.execPath, [generator, '--transaction-body'], { encoding: 'utf8' });
+  writeFileSync(bodyPath, body);
+
+  function runTransaction(commit = false) {
+    const result = spawnSync('psql', [
+      '-Xwq', '-v', 'VERBOSITY=verbose', '-v', 'bundle_body=' + bodyPath,
+      ...(commit ? ['-v', 'commit_catchup=on'] : []),
+      '-f', resolve(root, 'scripts/prod-db/catchup_transaction.sql'),
+    ], {
+      env: {
+        ...process.env,
+        PGHOST: client.host,
+        PGPORT: String(client.port),
+        PGUSER: client.user,
+        PGPASSWORD: client.password,
+        PGDATABASE: client.database,
+        PGCONNECT_TIMEOUT: '5',
+      },
+      encoding: 'utf8',
+      timeout: 15000,
+    });
+    if (result.error) throw result.error;
+    return result;
+  }
+
+  await client.query('BEGIN; LOCK TABLE auth.identities IN ROW EXCLUSIVE MODE;');
+  try {
+    const blocked = runTransaction();
+    assert.equal(blocked.status, 3, blocked.stderr);
+    assert.match(blocked.stderr, /55P03/);
+  } finally { await client.query('ROLLBACK'); }
+
+  const dryRun = runTransaction();
+  assert.equal(dryRun.status, 0, dryRun.stderr);
+  assert.deepEqual(await snapshot(client), before);
+  assert.deepEqual(await tables(client), beforeTables);
+
+  writeFileSync(bodyPath, body + "UPDATE supabase_migrations.schema_migrations SET name = 'wrong' WHERE version = '20260713';\n");
+  const failed = runTransaction(true);
+  assert.equal(failed.status, 3, failed.stderr);
+  assert.match(failed.stderr, /Migration history differs from the original six rows and 28 expected pairs/);
+  assert.deepEqual(await snapshot(client), before);
+  assert.deepEqual(await tables(client), beforeTables);
+
+  writeFileSync(bodyPath, body);
+  const applied = runTransaction(true);
+  assert.equal(applied.status, 0, applied.stderr);
   await expectApplied(client, beforeTables, before.history);
 }));
 

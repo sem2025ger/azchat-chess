@@ -1,5 +1,8 @@
 \set QUIET 1
-BEGIN READ ONLY;
+\if :{?catchup_in_transaction}
+\else
+  BEGIN READ ONLY;
+\endif
 \if :capture_baseline
 \set baseline_json '[]'
 \endif
@@ -86,5 +89,8 @@ SELECT
     DO $history_error$ BEGIN RAISE EXCEPTION 'Required catch-up table missing'; END; $history_error$;
   \endif
 \endif
-COMMIT;
-\echo :history_json
+\if :{?catchup_in_transaction}
+\else
+  COMMIT;
+  \echo :history_json
+\endif

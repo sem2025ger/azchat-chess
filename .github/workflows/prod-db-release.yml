@@ -44,6 +44,7 @@ jobs:
           printf '%s  %s\n' "$BUNDLE_SHA256" "$BUNDLE" | sha256sum -c -
           work=$(mktemp -d "$RUNNER_TEMP/prod-db.XXXXXXXX")
           chmod 700 "$work"
+          node supabase/releases/buildProdCatchup.cjs --transaction-body > "$work/catchup-body.sql"
           printf 'WORK=%s\n' "$work" >> "$GITHUB_ENV"
       - name: Guard production connection and record counts
         id: backup_counts
@@ -230,7 +231,15 @@ jobs:
             psql_safe -At -v VERBOSITY=sqlstate -f /w/scripts/prod-db/verify_catchup.sql "$@"
           }
           verify_history -v capture_baseline=true > "$WORK/history_before.json"
-          psql_safe -v VERBOSITY=terse -f "/w/$BUNDLE" > "$WORK/rehearse.out"
+          rehearse_catchup() {
+            psql_safe -v VERBOSITY=sqlstate -v bundle_body=/b/catchup-body.sql \
+              "$@" -f /w/scripts/prod-db/catchup_transaction.sql
+          }
+          psql_safe --rehearsal-dump | sha256sum > "$WORK/before_dry_run.sha256"
+          rehearse_catchup > "$WORK/rollback.out"
+          psql_safe --rehearsal-dump | sha256sum > "$WORK/after_dry_run.sha256"
+          cmp -s "$WORK/before_dry_run.sha256" "$WORK/after_dry_run.sha256" || { echo "::error::Rollback changed the logical database dump"; exit 1; }
+          rehearse_catchup -v commit_catchup=on > "$WORK/rehearse.out"
           verify_history -v capture_baseline=false -v baseline_json="$(<"$WORK/history_before.json")" > "$WORK/history_rehearsed.json"
           counts "$WORK/counts_rehearsed.tsv"
           compare_counts "$WORK/counts_before.tsv" "$WORK/counts_rehearsed.tsv" rehearse
@@ -245,7 +254,7 @@ jobs:
           cmp -s "$WORK/history_rehearsed.json" "$WORK/history_repeat.json" || { echo "::error::Repeat changed migration history"; exit 1; }
           psql_safe --rehearsal-dump | sha256sum > "$WORK/repeat.sha256"
           cmp -s "$WORK/rehearsed.sha256" "$WORK/repeat.sha256" || { echo "::error::Repeat changed the logical database dump"; exit 1; }
-          printf 'Restore PASS\n\nRehearsal PASS\n\nMigration history PASS (6 original + 28 expected, 34 total)\n\nPREFLIGHT re-run PASS (history and logical database dump unchanged)\n' >> "$GITHUB_STEP_SUMMARY"
+          printf 'Restore PASS\n\nFreeze and rollback rehearsal PASS (logical database dump unchanged)\n\nRehearsal PASS\n\nMigration history PASS (6 original + 28 expected, 34 total)\n\nPREFLIGHT re-run PASS (history and logical database dump unchanged)\n' >> "$GITHUB_STEP_SUMMARY"
       - name: Encrypt backup
         env:
           BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
@@ -306,6 +315,7 @@ jobs:
           printf '%s  %s\n' "$BUNDLE_SHA256" "$BUNDLE" | sha256sum -c -
           work=$(mktemp -d "$RUNNER_TEMP/prod-db.XXXXXXXX")
           chmod 700 "$work"
+          node supabase/releases/buildProdCatchup.cjs --transaction-body > "$work/catchup-body.sql"
           printf 'WORK=%s\n' "$work" >> "$GITHUB_ENV"
       - name: Guard compare apply and verify
         env:
@@ -363,7 +373,8 @@ jobs:
           counts "$WORK/counts_pre_apply.tsv"
           compare_counts "$WORK/counts_before.tsv" "$WORK/counts_pre_apply.tsv" minimum
           psql_safe -At -v VERBOSITY=sqlstate -v capture_baseline=true -f /w/scripts/prod-db/verify_catchup.sql > "$WORK/history_before.json"
-          psql_safe -v VERBOSITY=terse -f "/w/$BUNDLE" > "$WORK/apply.out"
+          psql_safe -v VERBOSITY=sqlstate -v bundle_body=/b/catchup-body.sql -v commit_catchup=on \
+            -f /w/scripts/prod-db/catchup_transaction.sql > "$WORK/apply.out"
           psql_safe -At -v VERBOSITY=sqlstate -v capture_baseline=false -v baseline_json="$(<"$WORK/history_before.json")" -f /w/scripts/prod-db/verify_catchup.sql > "$WORK/history_applied.json"
           counts "$WORK/counts_applied.tsv"
           compare_counts "$WORK/counts_pre_apply.tsv" "$WORK/counts_applied.tsv" applied
