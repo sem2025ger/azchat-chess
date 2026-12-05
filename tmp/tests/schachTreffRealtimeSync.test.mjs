@@ -1,0 +1,359 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { once } from 'node:events';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { createServer } from 'vite';
+import react from '@vitejs/plugin-react';
+
+const A = '11111111-1111-4111-8111-111111111111';
+const B = '22222222-2222-4222-8222-222222222222';
+const CLUB = '33333333-3333-4333-8333-333333333333';
+const people = [{ id: A, username: 'Sync sender' }, { id: B, username: 'Sync receiver' }];
+const auth = `
+const user = { id: new URLSearchParams(location.search).get('account') };
+export const useAuth = () => ({ user, isLoading: false });
+`;
+const page = `
+import React from 'react';
+import { createRoot } from 'react-dom/client';
+import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { useAuth } from '/src/context/AuthContext';
+import { LanguageProvider } from '/src/context/LanguageContext';
+import { ThemeProvider } from '/src/context/ThemeContext';
+import { ClubUnreadProvider } from '/src/components/schachTreff/unread';
+import Layout from '/src/components/Layout';
+import Chat from '/src/screens/ChessAZCommunityScreen';
+import '/src/index.css';
+const { user } = useAuth();
+localStorage.setItem('app-language','en');
+createRoot(document.querySelector('#root')).render(<LanguageProvider><ThemeProvider>
+  <ClubUnreadProvider userId={user.id}><BrowserRouter><Routes><Route element={<Layout/>}>
+    <Route path="/chat" element={<Chat/>}/>
+  </Route></Routes></BrowserRouter></ClubUnreadProvider>
+</ThemeProvider></LanguageProvider>);
+`;
+const mock = `
+const club = ${JSON.stringify(CLUB)};
+const people = ${JSON.stringify(people)};
+const account = new URLSearchParams(location.search).get('account');
+const membership = people.map(({ id }) => ({ user_id: id, role: 'member' }));
+const ok = data => ({ data, error: null });
+const json = async (rows = undefined) => {
+  const request = rows === undefined ? undefined : {
+    method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(rows)
+  };
+  const response = await fetch('/__sync_fixture_messages?account=' + encodeURIComponent(account), request);
+  if (!response.ok) throw new Error('Rejected fixture request: ' + response.status);
+  return response.json();
+};
+export const supabase = {
+  channel() {
+    const channel = {on: () => channel, subscribe(callback) {callback?.('SUBSCRIBED');return channel},
+      track: async () => 'ok', presenceState: () => ({})};
+    return channel;
+  },
+  removeChannel: async () => 'ok',
+  rpc: async () => ok([]),
+  from(table) {
+    const filters = [], order = [];
+    let take = Infinity, one = false;
+    const q = {
+      select: () => q,
+      eq(key, value) {filters.push(row => row[key] === value);return q},
+      is(key, value) {filters.push(row => (row[key] ?? null) === value);return q},
+      not(key, operator, value) {if(operator==='is')filters.push(row => (row[key] ?? null) !== value);return q},
+      in(key, values) {filters.push(row => values.includes(row[key]));return q},
+      limit(count) {take = count;return q},
+      order(key, {ascending}={ascending:true}) {order.push([key,ascending]);return q},
+      maybeSingle() {one=true;return q},
+      async insert(row) {
+        if (table !== 'chess_club_messages') throw new Error('Unexpected fixture write to ' + table);
+        await json(row);return ok(null);
+      },
+      then(resolve, reject) {
+        const run = async () => {
+          let rows = [];
+          if(table === 'chess_clubs') rows = [{id:club,kind:'community',slug:'chessaz-deutsch',is_open:true}];
+          if(table === 'chess_club_members') rows = membership.map(row => ({...row,club_id:club}));
+          if(table === 'profiles') rows = people;
+          if(table === 'chess_club_messages') rows = await json();
+          rows = rows.filter(row => filters.every(filter => filter(row)));
+          rows.sort((a,b) => {
+            for(const [key,ascending] of order) {
+              const c=String(a[key] ?? '').localeCompare(String(b[key] ?? ''));
+              if(c) return ascending ? c : -c;
+            }
+            return 0;
+          });
+          rows = rows.slice(0,take);
+          return ok(one ? rows[0] ?? null : rows);
+        };
+        return run().then(resolve,reject);
+      }
+    };
+    return q;
+  }
+};
+`;
+const socket = `
+const socket = { on() {}, off() {}, emit() {},
+  timeout() { return { emit(_event, _payload, callback) { callback?.(null,{ok:true}); } }; },
+};
+export const useSocket = () => ({socket,isConnected:true});
+`;
+
+async function startFixture() {
+  const seed = (id, body, parent_id = null) => ({
+    id, body, parent_id, club_id: CLUB, author_id: A, created_at: '2026-10-04T12:00:00Z',
+  });
+  const rows = [
+    seed('root-open', 'Seed thread for live response'),
+    seed('root-closed', 'Seed thread for closed counter'),
+    seed('older-reply-open', 'Original first reply', 'root-open'),
+    seed('older-reply-closed', 'Original second reply', 'root-closed'),
+  ];
+  const asset = {
+    '/__sync_fixture.tsx': page,
+    '\0sync-auth': auth,
+    '\0sync-socket': socket,
+    '\0sync-db': mock,
+  };
+  const plugin = {
+    name: 'schach-treff-isolated-two-account-sync',
+    enforce: 'pre',
+    resolveId(id) {
+      if (id === '/__sync_fixture.tsx') return id;
+      if (/context\/AuthContext(?:\.tsx)?$/.test(id)) return '\0sync-auth';
+      if (/context\/SocketContext(?:\.tsx)?$/.test(id)) return '\0sync-socket';
+      if (/services\/supabase(?:\.ts)?$/.test(id)) return '\0sync-db';
+    },
+    load(id) { return asset[id]; },
+    configureServer(server) {
+      server.middlewares.use(async (req, res, next) => {
+        const url = new URL(req.url, 'http://127.0.0.1');
+        if (url.pathname === '/chat') {
+          res.setHeader('content-type', 'text/html');
+          res.end(await server.transformIndexHtml('/chat', '<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><div id="root"></div><script type="module" src="/__sync_fixture.tsx"></script>'));
+          return;
+        }
+        if (url.pathname !== '/__sync_fixture_messages') return next();
+        const account = url.searchParams.get('account');
+        if (![A, B].includes(account)) { res.statusCode = 403;res.end();return; }
+        if (req.method === 'POST') {
+          let data = '';
+          for await (const chunk of req) data += chunk;
+          const row = JSON.parse(data);
+          if (row.club_id !== CLUB || row.author_id !== account
+              || (row.parent_id && !rows.some(parent => parent.id === row.parent_id))) {
+            res.statusCode = 400;res.end();return;
+          }
+          rows.push({ ...row, id: 'new-' + rows.length, created_at: new Date().toISOString() });
+        }
+        res.setHeader('content-type', 'application/json');
+        res.end(JSON.stringify(rows));
+      });
+    },
+  };
+  const server = await createServer({
+    configFile: false,
+    define: {
+      'import.meta.env.VITE_SCHACH_TREFF_V2': '"true"',
+      'import.meta.env.VITE_SCHACH_TREFF_MODERATION_ENABLED': '"true"',
+      'import.meta.env.VITE_SUPABASE_URL': '"http://127.0.0.1:9"',
+      'import.meta.env.VITE_SUPABASE_ANON_KEY': '"local-mock-only"',
+    },
+    cacheDir: join(tmpdir(), 'chessaz-sync-vite-' + process.pid),
+    optimizeDeps: { noDiscovery: true, include: ['react','react-dom/client','react-router-dom','lucide-react'] },
+    plugins: [plugin, react()],
+    server: { host: '127.0.0.1', port: 0, hmr: false, fs: { strict: false } },
+  });
+  await server.listen();
+  return { server, rows, url: new URL('chat', server.resolvedUrls.local[0]) };
+}
+
+async function startPhone(url, account) {
+  const bin = process.env.CHROME_BIN || ['/usr/bin/google-chrome','/usr/bin/chromium','/usr/bin/chromium-browser'].find(existsSync);
+  assert.ok(bin, 'Chromium required for the Schach-Treff synchronization test');
+  const profile = await mkdtemp(join(tmpdir(), 'chessaz-sync-phone-'));
+  const child = spawn(bin, [
+    '--headless=new','--no-sandbox','--disable-gpu','--disable-dev-shm-usage','--no-first-run',
+    '--disable-background-networking','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost',
+    '--proxy-server=http://127.0.0.1:9','--remote-allow-origins=*','--remote-debugging-port=0',
+    '--user-data-dir=' + profile, 'about:blank',
+  ], {stdio: ['ignore','ignore','pipe']});
+  let ws, serial = 0, stderr = '';
+  const requests = new Map();
+  child.stderr.on('data', chunk => { stderr = (stderr + chunk).slice(-2000); });
+  const close = async () => {
+    ws?.close();
+    for (const [, request] of requests) clearTimeout(request.timer);
+    if (child.exitCode === null && child.signalCode === null) {
+      const exited = once(child, 'close');child.kill('SIGKILL');await exited;
+    }
+    await rm(profile, {recursive:true,force:true,maxRetries:10,retryDelay:100});
+  };
+  try {
+    let port;
+    for (let i=0; i<200 && !port; ++i) {
+      if (child.exitCode !== null || child.signalCode !== null) throw Error(stderr);
+      try { port = Number((await readFile(join(profile, 'DevToolsActivePort'), 'utf8')).split('\n')[0]); }
+      catch { await sleep(50); }
+    }
+    assert.ok(port, 'Chromium debugging port was not published. ' + stderr);
+    const targets = await (await fetch('http://127.0.0.1:' + port + '/json/list')).json();
+    ws = new WebSocket(targets.find(target => target.type === 'page').webSocketDebuggerUrl);
+    await new Promise((resolve,reject) => {
+      ws.addEventListener('open',resolve,{once:true});ws.addEventListener('error',reject,{once:true});
+    });
+    ws.addEventListener('message', ({data}) => {
+      const message = JSON.parse(data), request = requests.get(message.id);
+      if (!request) return;
+      clearTimeout(request.timer);requests.delete(message.id);
+      if(message.error) request.reject(Error(JSON.stringify(message.error)));else request.resolve(message.result);
+    });
+    const cdp = (method,params={}) => new Promise((resolve,reject) => {
+      const id=++serial, timer=setTimeout(() => {requests.delete(id);reject(Error('CDP timeout: '+method));},15000);
+      requests.set(id,{resolve,reject,timer});ws.send(JSON.stringify({id,method,params}));
+    });
+    const evaluate = async expression => {
+      const {result,exceptionDetails} = await cdp('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});
+      if (exceptionDetails) throw Error(JSON.stringify(exceptionDetails));
+      return result.value;
+    };
+    await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
+    const target = new URL(url);target.searchParams.set('account',account);
+    await cdp('Page.navigate',{url:target.toString()});
+    const wait = async (expression, label, timeout=8000) => {
+      const start = performance.now();
+      do {
+        if (await evaluate('Boolean('+expression+')')) return Math.round(performance.now()-start);
+        await sleep(50);
+      } while (performance.now()-start<timeout);
+      const state = await evaluate("JSON.stringify({hidden:document.hidden,url:location.href,feed:document.querySelector('.st-messages')?.textContent?.slice(-350),thread:document.querySelector('.st2-thread')?.textContent?.slice(-350)})");
+      assert.fail(label + ' [timeout ' + timeout + ' ms]: ' + state);
+    };
+    await wait("!!document.querySelector('.st-message')&&!document.hidden",'Independent phone and feed did not start',15000);
+    const setOffline = async offline => {
+      await cdp('Network.enable');
+      await cdp('Network.emulateNetworkConditions',{offline,latency:0,downloadThroughput:-1,uploadThroughput:-1});
+      await wait('navigator.onLine === '+!offline, 'Browser connectivity simulation did not take effect');
+    };
+    return {evaluate,wait,close,setOffline};
+  } catch (error) {await close();throw error;}
+}
+
+const quoted = JSON.stringify;
+const bodyIn = (selector, text) => 'Array.from(document.querySelectorAll('+quoted(selector)+')).some(e=>e.textContent==='+quoted(text)+')';
+const root = text => 'Array.from(document.querySelectorAll(".st-message")).find(e=>e.querySelector(".st-mobile-message-line p")?.textContent==='+quoted(text)+')';
+const counter = (text,n) => '(/\\b'+n+'\\b/).test(('+root(text)+')?.querySelector(".st2-replies")?.textContent??"")';
+const open = (phone,text) => phone.evaluate('('+root(text)+').querySelector(".st2-replies").click()');
+const click = (phone, selector) => phone.evaluate('document.querySelector('+quoted(selector)+').click()');
+const shut = phone => click(phone,'.st2-thread-head button');
+const fill = (phone, selector, text) => phone.evaluate(
+  '(()=>{const e=document.querySelector('+quoted(selector)+'); e.focus();'+
+  'Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value").set.call(e,'+quoted(text)+');'+
+  'e.dispatchEvent(new Event("input",{bubbles:true}));})()');
+async function send(phone, form, text) {
+  await fill(phone, form+' textarea', text);
+  await phone.wait('!document.querySelector('+quoted(form+' button[type=submit], '+form+' .st-send')+').disabled','Composer did not become ready');
+  await phone.evaluate('document.querySelector('+quoted(form)+').requestSubmit()');
+}
+
+async function sendPosition(phone, comment) {
+  await fill(phone,'dialog[open] textarea[name=position-comment]',comment);
+  await phone.wait('document.querySelector("dialog[open] button[type=submit]")?.disabled===false','Position cannot be submitted');
+  await click(phone,'dialog[open] button[type=submit]');
+}
+
+test('Schach-Treff mobile: two independent accounts sync the feed, open thread and closed counter before the slow refresh', {timeout:60000}, async t => {
+  const {server,rows,url} = await startFixture();
+  let sender, receiver;
+  try {
+    const [startA,startB] = await Promise.allSettled([startPhone(url,A),startPhone(url,B)]);
+    if (startA.status === 'fulfilled') sender = startA.value;
+    if (startB.status === 'fulfilled') receiver = startB.value;
+    if (startA.status === 'rejected') throw startA.reason;
+    if (startB.status === 'rejected') throw startB.reason;
+    const deadline = 4500;
+    const measured = [];
+    await send(sender,'.st-composer','From A: new feed message');
+    measured.push(await receiver.wait(bodyIn('.st-messages .st-mobile-message-line p','From A: new feed message'),'Receiver feed did not synchronize',deadline));
+    assert.equal(rows.at(-1).author_id,A);
+    assert.equal(rows.at(-1).parent_id,undefined);
+
+    const opened = 'Seed thread for live response';
+    await Promise.all([open(sender,opened), open(receiver,opened)]);
+    await Promise.all([sender,receiver].map(phone => phone.wait(bodyIn('.st2-thread-list li p','Original first reply'),'Thread seed did not load')));
+    await fill(receiver,'.st2-thread-form textarea','Unsent receiver draft');
+    await send(sender,'.st2-thread-form','From A: open thread response');
+    measured.push(await receiver.wait(bodyIn('.st2-thread-list li p','From A: open thread response'),'Receiver open thread did not synchronize',deadline));
+    assert.equal(await receiver.evaluate('document.querySelector(".st2-thread-form textarea").value'),'Unsent receiver draft');
+    assert.equal(await receiver.evaluate('document.activeElement === document.querySelector(".st2-thread-form textarea")'),true,
+      'Receiving a reply must not move focus out of the draft');
+    assert.equal(rows.at(-1).parent_id,'root-open');
+    await Promise.all([shut(sender),shut(receiver)]);
+
+    const closed = 'Seed thread for closed counter';
+    await receiver.wait(counter(closed,1),'Receiver did not show initial reply count');
+    await open(sender,closed);
+    await sender.wait(bodyIn('.st2-thread-list li p','Original second reply'),'Closed test seed did not load in sender');
+    await send(sender,'.st2-thread-form','From A: closed thread response');
+    measured.push(await receiver.wait(counter(closed,2),'Receiver closed thread counter did not synchronize',deadline));
+    assert.equal(await receiver.evaluate('Boolean(document.querySelector(".st2-thread"))'),false,'Receiving a reply must not open the thread');
+    assert.equal(await receiver.evaluate(bodyIn('.st-messages .st-mobile-message-line p','From A: closed thread response')),false,'Replies must not enter the main feed');
+    assert.equal(rows.at(-1).parent_id,'root-closed');
+
+    await open(receiver,closed);
+    await receiver.wait(bodyIn('.st2-thread-list li p','From A: closed thread response'),'Previously closed thread did not show the synchronized reply');
+    await send(receiver,'.st2-thread-form','From B: response back to A');
+    measured.push(await sender.wait(bodyIn('.st2-thread-list li p','From B: response back to A'),'Sender did not receive the reverse reply',deadline));
+    assert.equal(rows.at(-1).author_id,B);
+    assert.equal(rows.at(-1).parent_id,'root-closed');
+    await Promise.all([shut(sender),shut(receiver)]);
+    const position = 'From A: initial position';
+    const initialFen = 'rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2';
+    const replyFen = 'r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3';
+    await click(sender,'.st2-position-trigger');
+    await sender.wait('document.querySelector("dialog[open] textarea[name=position-fen]")','Position editor did not open');
+    await fill(sender,'dialog[open] textarea[name=position-fen]',initialFen);
+    await sendPosition(sender, position);
+    measured.push(await receiver.wait('('+root(position)+')?.querySelector(".st2-position .st2-board")',
+      'Receiver did not get the position board', deadline));
+    const sentPosition = rows.at(-1);
+    assert.deepEqual([sentPosition.author_id,sentPosition.body,sentPosition.fen],[A,position,initialFen]);
+    await receiver.evaluate('('+root(position)+').querySelector(".st2-position .st2-secondary").click()');
+    await receiver.wait('document.querySelector("dialog[open] .st2-board-play [aria-label=b8] img")','Reply editor did not load original position');
+    await click(receiver,'dialog[open] .st2-board-play [aria-label=b8]');
+    await click(receiver,'dialog[open] .st2-board-play [aria-label=c6]');
+    await receiver.wait('document.querySelector("dialog[open] .st2-board-play [aria-label=c6] img")','Legal reply move was not applied');
+    const positionedReply = 'From B: position after Nc6';
+    await sendPosition(receiver,positionedReply);
+    measured.push(await sender.wait(counter(position,1),'Sender did not get the position reply count',deadline));
+    assert.deepEqual([rows.at(-1).author_id,rows.at(-1).parent_id,rows.at(-1).fen],[B,sentPosition.id,replyFen]);
+    await open(sender,position);
+    await sender.wait(bodyIn('.st2-thread-list li p',positionedReply) + ' && document.querySelector(".st2-thread-position .st2-board")',
+      'Sender did not get the position-reply board');
+    await Promise.all([shut(sender),shut(receiver)]);
+
+    await receiver.setOffline(true);
+    const missed = 'From A: written while receiver offline';
+    await send(sender,'.st-composer',missed);
+    await sender.wait(bodyIn('.st-messages .st-mobile-message-line p',missed),'Offline test message was not persisted');
+    assert.equal(await receiver.evaluate(bodyIn('.st-messages .st-mobile-message-line p',missed)),false);
+    await receiver.setOffline(false);
+    measured.push(await receiver.wait(bodyIn('.st-messages .st-mobile-message-line p',missed),'Receiver did not catch up on reconnect',deadline));
+    await sleep(2200);
+    assert.equal(await receiver.evaluate('Array.from(document.querySelectorAll(".st-messages .st-mobile-message-line p")).filter(e=>e.textContent==='+quoted(missed)+').length'),1,
+      'Catching up and subsequent refresh must not create duplicates');
+    assert.equal(rows.filter(row => row.body===missed).length,1);
+    t.diagnostic('Observed local update times in ms (feed/open/counter/reverse/position/position-reply/reconnect): '+measured.join('/'));
+  } finally {
+    await Promise.allSettled([sender?.close(), receiver?.close()]);
+    await server.close();
+  }
+});

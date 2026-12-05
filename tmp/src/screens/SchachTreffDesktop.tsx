@@ -251,7 +251,7 @@ export default function SchachTreffDesktop({ hideRooms = false }: { hideRooms?: 
     const club = await (requested && /^[0-9a-f-]{36}$/i.test(requested) ? query.eq('id',requested) : query.eq('slug','chessaz-deutsch')).maybeSingle();
     if (club.error) throw club.error;
     const clubData = club.data as { id: string; kind?: string; is_open?: boolean; slug?: string } | null;
-    if (moderationEnabled && version !== refreshVersion.current) return;
+    if (moderationEnabled && version !== refreshVersion.current) return false;
     setClubId(clubData?.id ?? null);
     let pinnedAuthor: string | null = null;
     let pinMigrationAvailable = false;
@@ -267,10 +267,10 @@ export default function SchachTreffDesktop({ hideRooms = false }: { hideRooms?: 
       } else { pinMigrationAvailable = true; pinnedAuthor = pinInfo.data?.pinned_by ?? null; setPin(pinInfo.data?.pinned_body ? { body: pinInfo.data.pinned_body, author: pinnedAuthor } : null); }
     } else setPin(null);
     setPinAvailable(pinMigrationAvailable);
-    if (!user || !clubData) { setModerator(false); setPrivateAdmin(false); setCanInvite(false); setCanPin(false); setMember(false); setMessages([]); setProfiles([]); setV2Data(null); return; }
+    if (!user || !clubData) { setModerator(false); setPrivateAdmin(false); setCanInvite(false); setCanPin(false); setMember(false); setMessages([]); setProfiles([]); setV2Data(null); return false; }
     const membership = await supabase.from('chess_club_members').select('user_id,role').eq('club_id', clubData.id).eq('user_id', user.id).maybeSingle();
     if (membership.error) throw membership.error;
-    if (moderationEnabled && version !== refreshVersion.current) return;
+    if (moderationEnabled && version !== refreshVersion.current) return false;
     if (moderationEnabled) {
       setModerator(['admin', 'moderator'].includes(membership.data?.role ?? ''));
       setPrivateAdmin(membership.data?.role === 'admin' && clubData.kind === 'room' && !clubData.is_open && clubData.slug !== 'chessaz-deutsch');
@@ -278,7 +278,7 @@ export default function SchachTreffDesktop({ hideRooms = false }: { hideRooms?: 
     setMember(Boolean(membership.data));
     setCanInvite(Boolean(requested) && ['admin','moderator'].includes(membership.data?.role ?? ''));
     setCanPin(pinMigrationAvailable && ['admin','moderator'].includes(membership.data?.role ?? ''));
-    if (!membership.data) { setMessages([]); setProfiles([]); setV2Data(null); return; }
+    if (!membership.data) { setMessages([]); setProfiles([]); setV2Data(null); return false; }
     const feedQuery = (threaded = false) => {
       const query = (moderationEnabled
         ? supabase.from('chess_club_messages').select('id,author_id,body,created_at,kind,deleted_at,hidden_at')
@@ -303,10 +303,11 @@ export default function SchachTreffDesktop({ hideRooms = false }: { hideRooms?: 
     const people = ids.length ? await supabase.from('profiles').select('id,username').in('id', ids) : { data: [], error: null };
     if (people.error) throw people.error;
     const extras = threaded ? await loadV2Extras(clubData.id, feed.data.map(m => m.id), feed.data.length >= 50 ? feed.data.at(-1)?.created_at : undefined) : null;
-    if ((moderationEnabled || v2Enabled) && version !== refreshVersion.current) return;
+    if ((moderationEnabled || v2Enabled) && version !== refreshVersion.current) return false;
     setV2Data(extras);
     setProfiles(people.data ?? []); setRoster(members.data.map(m => m.user_id));
     setMessages([...feed.data].reverse() as ClubMessage[]);
+    return true;
   }, [user]);
   useEffect(() => {
     let active = true;
@@ -324,6 +325,64 @@ export default function SchachTreffDesktop({ hideRooms = false }: { hideRooms?: 
     const timer = window.setInterval(() => { if (!document.hidden && !isLoading) void update(); }, 12000);
     return () => { active = false; if (moderationEnabled) refreshVersion.current++; window.clearInterval(timer); };
   }, [refresh, isLoading]);
+  // Check only the newest visible message (including replies) between the regular
+  // full refreshes. The normal Supabase reads still enforce room membership/RLS;
+  // no message data or room activity is broadcast on the presence channel.
+  useEffect(() => {
+    if (!v2Enabled || isLoading || loading || !clubId || !member || !user?.id) return;
+    let active = true;
+    let checking = false;
+    let latest: string | null | undefined;
+    let catchUp = false;
+    let retryAt = 0;
+    let failures = 0;
+    const check = async () => {
+      if (!active || checking || document.hidden || !navigator.onLine || Date.now() < retryAt) return;
+      checking = true;
+      let forced = false;
+      try {
+        const { data, error } = await supabase.from('chess_club_messages').select('id')
+          .eq('club_id', clubId).order('created_at', { ascending: false })
+          .order('id', { ascending: false }).limit(1).maybeSingle();
+        if (!active) return;
+        if (error) throw error;
+        const id = data?.id ?? null;
+        if (id === latest && !catchUp) { failures = 0; retryAt = 0; return; }
+        forced = catchUp;
+        catchUp = false;
+        const applied = await refresh();
+        if (!active) return;
+        if (!applied) { catchUp ||= forced; return; }
+        failures = 0;
+        retryAt = 0;
+        latest = id;
+        // An open thread reloads in place. A closed thread stays closed.
+        setThreadRevision(value => value + 1);
+      } catch {
+        // Preserve the last successful marker and retry without clearing the UI.
+        catchUp ||= forced;
+        retryAt = Date.now() + Math.min(12000, 2000 * 2 ** Math.min(++failures, 3));
+      } finally {
+        checking = false;
+      }
+    };
+    const resume = () => {
+      if (document.hidden) return;
+      catchUp = true;
+      retryAt = 0;
+      void check();
+    };
+    void check();
+    const timer = window.setInterval(() => void check(), 2000);
+    document.addEventListener('visibilitychange', resume);
+    window.addEventListener('online', resume);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', resume);
+      window.removeEventListener('online', resume);
+    };
+  }, [clubId, isLoading, loading, member, refresh, user?.id]);
   async function perform(action: () => PromiseLike<{ error: unknown }>) {
     setBusy(true); setError('');
     try { const result = await action(); if (result.error) throw result.error; await refresh(); return true; }
@@ -484,7 +543,7 @@ export default function SchachTreffDesktop({ hideRooms = false }: { hideRooms?: 
           ? <Toast message={moderationNotice} tone="status" closeLabel={t.close} onClose={() => setModerationNotice('')} />
           : <p role="status">{moderationNotice}</p>)}
         {moderationEnabled && moderationAction && <ModerationDialog clubId={clubId} action={moderationAction}
-          close={() => setModerationAction(null)} refresh={refresh} onNotice={setModerationNotice}
+          close={() => setModerationAction(null)} refresh={async () => { await refresh(); }} onNotice={setModerationNotice}
           onRevoked={() => setInviteRevision(value => value + 1)} />}
         {dmChat && <p className="st2-note st2-dm-note">{block.blocked ? copy2.blockedNote : copy2.directChat}</p>}
         {dmOpen.error && (v2Enabled ? <Toast message={dmOpen.error} closeLabel={t.close} onClose={dmOpen.clear} /> : <p role="alert">{dmOpen.error}</p>)}
