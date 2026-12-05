@@ -103,12 +103,20 @@ function build() {
 
 try {
   const args = process.argv.slice(2);
-  if (args.length > 1 || (args[0]?.startsWith('-') && args[0] !== '--stdout')) {
-    throw new Error('Usage: node buildProdCatchup.cjs [--stdout | output-path]');
+  const [mode] = args;
+  if (args.length > 1 || (mode?.startsWith('-') && !['--stdout', '--transaction-body'].includes(mode))) {
+    throw new Error('Usage: node buildProdCatchup.cjs [--stdout | --transaction-body | output-path]');
   }
   const sql = build();
-  if (args[0] === '--stdout') process.stdout.write(sql);
-  else writeFileSync(args[0] ?? resolve(__dirname, 'prod_catchup_266d5c8.sql'), sql, 'utf8');
+  const bundlePath = resolve(__dirname, 'prod_catchup_266d5c8.sql');
+  if (mode === '--transaction-body') {
+    if (sql !== readFileSync(bundlePath, 'utf8')) {
+      throw new Error('The generated SQL differs from the checked-in release bundle');
+    }
+    // The calling psql script owns the transaction and verifies before commit.
+    process.stdout.write(sql.replace(/^BEGIN;\n/m, '').replace(/\nCOMMIT;\n$/, '\n'));
+  } else if (mode === '--stdout') process.stdout.write(sql);
+  else writeFileSync(mode ?? bundlePath, sql, 'utf8');
 } catch (error) {
   console.error(`buildProdCatchup: ${error.message}`);
   process.exitCode = 1;
