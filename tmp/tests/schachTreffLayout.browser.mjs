@@ -18,6 +18,16 @@ const feed = Array.from({length:28}, (_, index) => ({
 }));
 if(positionFixture) feed[27].fen=positionFen;
 if(longThreadFixture) {
+  const polls = new Map();
+  const schedule = window.setInterval.bind(window);
+  const cancel = window.clearInterval.bind(window);
+  window.setInterval = (callback, delay, ...args) => {
+    const id = schedule(callback, delay, ...args);
+    if(delay===12000) polls.set(id,()=>callback(...args));
+    return id;
+  };
+  window.clearInterval = id => {polls.delete(id);cancel(id);};
+  window.pollFixtureThread = () => {for(const poll of polls.values()) poll();};
   feed[27].fen=positionFen;
   feed.push(...Array.from({length:27}, (_, index) => ({
     id:'thread-reply-'+index, parent_id:'message-27', author_id:guest,
@@ -118,6 +128,9 @@ export const supabase = {
           if(longThreadFixture && filters.get('parent_id')==='message-27' && !window.releaseFixtureThread) {
             return new Promise(release=>{window.releaseFixtureThread=()=>release({data:rows,error:null});}).then(resolve,reject);
           }
+          if(longThreadFixture && filters.get('parent_id')==='message-27') {
+            window.fixtureThreadPolls = (window.fixtureThreadPolls || 0) + 1;
+          }
         }
         else if(mobileFixture && table==='chess_club_message_reactions') rows=reactions.slice();
         else if(table==='chess_club_challenges') rows=[{
@@ -173,6 +186,35 @@ export async function checkRoomLayout(moderation = false, polish = false){
    assert.ok(openingFrames.every(frame=>Math.abs(frame.left-openingFrames[0].left)<=1
       && Math.abs(frame.width-openingFrames[0].width)<=1),
      'opening a long thread keeps the board horizontally stable: '+JSON.stringify(openingFrames));
+   await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:720,deviceScaleFactor:1,mobile:true});
+   await settle();
+   await wait("document.querySelector('.st2-position-jump')");
+   const jumpFrames=await evaluate(`(async()=>{
+     const scroller=document.querySelector('.st2-thread-content');
+     const item=scroller.querySelector('.st2-thread-list > li:last-child');
+     const board=item.querySelector('.st2-board');
+     const card=item.querySelector('.st2-position');
+     const actions=card.querySelector('.st2-card-actions');
+     const read=()=>({top:card.getBoundingClientRect().top,width:board.getBoundingClientRect().width,
+       actionsTop:actions.getBoundingClientRect().top,scroll:scroller.scrollTop,polls:window.fixtureThreadPolls||0});
+     const start=scroller.scrollTop;
+     const frames=[];
+     document.querySelector('.st2-position-jump').click();
+     const landed=read();
+     for(let i=0;i<12;i++){
+       await new Promise(resolve=>requestAnimationFrame(resolve));
+       frames.push(read());
+       if(i===2) window.pollFixtureThread();
+     }
+     return {start,landed,frames};
+   })()`);
+   assert.ok(jumpFrames.landed.scroll>jumpFrames.start,'the jump reaches the latest position below');
+   assert.ok(jumpFrames.frames.at(-1).polls>jumpFrames.landed.polls,'the thread refreshed after the jump');
+   assert.ok(jumpFrames.frames.every(frame=>frame.scroll===jumpFrames.landed.scroll
+      && Math.abs(frame.top-jumpFrames.landed.top)<0.25
+      && Math.abs(frame.actionsTop-jumpFrames.landed.actionsTop)<0.25
+      && Math.abs(frame.width-jumpFrames.landed.width)<0.25),
+     'the latest position and its actions stay at the landing point through a reply refresh: '+JSON.stringify(jumpFrames));
    const viewportGeometry=()=>evaluate(`(()=>{const page=document.querySelector('.st-mobile-v2'),title=page.querySelector('.st-mobile-v2-title'),more=title.querySelector('button'),composer=page.querySelector('.st-composer'),nav=document.querySelector('[data-mobile-app-nav]'),ancestors=[];for(let e=page;e;e=e.parentElement)ancestors.push({node:e.tagName,id:e.id,overflow:e.scrollHeight-e.clientHeight,scrollTop:e.scrollTop});const r=e=>e.getBoundingClientRect();return {ancestors,scrollTop:document.scrollingElement.scrollTop,top:r(title).top,titleBottom:r(title).bottom,moreTop:r(more).top,moreBottom:r(more).bottom,keyboard:page.hasAttribute('data-st-keyboard'),navHidden:getComputedStyle(nav).display==='none',gap:(getComputedStyle(nav).display==='none'?(visualViewport?.height??innerHeight):r(nav).top)-r(composer).bottom,navBottom:r(nav).bottom,visible:visualViewport?.height??innerHeight,layout:innerHeight,feed:page.querySelector('.st-messages').clientHeight,atEnd:(()=>{const f=page.querySelector('.st-messages');return f.scrollHeight-f.clientHeight-f.scrollTop<=2})()}})()`);
    const viewportFits=async context=>{
      await waitForInter();

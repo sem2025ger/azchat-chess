@@ -191,6 +191,7 @@ export function ThreadPanel({ clubId, root, people, onClose, onChanged, revision
   const justLoaded = useRef(false);
   const followThread = useRef(false);
   const followRoot = useRef(true);
+  const positionJumpOffset = useRef<number | null>(null);
   const [showPositionJump, setShowPositionJump] = useState(false);
   const latestReply = replies.at(-1);
   const hasTextTail = mobile && latestReply && (!latestReply.fen || latestReply.deleted_at);
@@ -227,7 +228,10 @@ export function ThreadPanel({ clubId, root, people, onClose, onChanged, revision
     if (!scrollToEnd || !scroller) return;
     const reply = mobile ? scroller.querySelector('.st2-thread-list > li:last-child') : null;
     const position = reply?.querySelector('.st2-position');
-    if (mobile) followThread.current = true;
+    if (mobile) {
+      positionJumpOffset.current = null;
+      followThread.current = true;
+    }
     scroller.scrollTop = reply && position
       ? positionScrollTop(scroller, reply, position, true)
       : scroller.scrollHeight;
@@ -260,6 +264,9 @@ export function ThreadPanel({ clubId, root, people, onClose, onChanged, revision
     const onScroll = () => {
       // Resize-induced scroll clamping is not a user decision to stop following.
       if (geometry().some((value, index) => value !== last[index])) return;
+      // Landing near the bottom after a jump must not resume following replies.
+      if (scroller.scrollTop === positionJumpOffset.current) return;
+      positionJumpOffset.current = null;
       follow.current = Math.abs(scroller.scrollTop - target()) <= 4 ||
         scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop <= 4;
     };
@@ -312,6 +319,7 @@ export function ThreadPanel({ clubId, root, people, onClose, onChanged, revision
     followRoot.current = false;
     followThread.current = false;
     centerThreadBoard(scroller, board);
+    positionJumpOffset.current = scroller.scrollTop;
   }
   const name = (id: string) => people.find(person => person.id === id)?.username ?? names[id] ?? '…';
   async function send(event: FormEvent) {
@@ -322,7 +330,10 @@ export function ThreadPanel({ clubId, root, people, onClose, onChanged, revision
     const result = await supabase.from('chess_club_messages').insert({ club_id: clubId, author_id: user.id, body: text, parent_id: root.id });
     setBusy(false);
     if (result.error) { setError(t.error); return; }
-    if (mobile) followThread.current = true;
+    if (mobile) {
+      positionJumpOffset.current = null;
+      followThread.current = true;
+    }
     setBody(''); await load(); onChanged();
   }
   const title = <h2 className="st2-side-title">{copy.thread}</h2>;
