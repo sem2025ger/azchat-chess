@@ -236,8 +236,8 @@ export function ThreadPanel({ clubId, root, people, onClose, onChanged, revision
     scroller.scrollTop = reply && position
       ? positionScrollTop(scroller, reply, position, true)
       : scroller.scrollHeight;
-    if (mobile) automaticScrollOffset.current = scroller.scrollTop;
     onScrolled?.();
+    if (mobile) automaticScrollOffset.current = scroller.scrollTop;
   }, [replies, scrollToEnd, onScrolled, mobile]);
 
   // Keep the position in view through keyboard/viewport changes while
