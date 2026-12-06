@@ -347,6 +347,12 @@ test('Schach-Treff mobile: two independent accounts sync the feed, open thread a
     await open(sender,position);
     await sender.wait(bodyIn('.st2-thread-list li p',positionedReply) + ' && document.querySelector(".st2-thread-position .st2-board")',
       'Sender did not get the position-reply board');
+    await shut(receiver);
+    const firstReplyTrigger='('+root(position)+')?.querySelector(".st2-replies")';
+    await receiver.wait(counter(position,1)+' && '+isVisible(firstReplyTrigger),
+      'Phone cannot see or tap its first position reply in the feed without reload',deadline);
+    await open(receiver,position);
+    await receiver.wait(bodyIn('.st2-thread-list li p',positionedReply),'Phone could not reopen its own first position reply');
     await Promise.all([shut(sender),shut(receiver)]);
 
     await receiver.setOffline(true);
@@ -374,6 +380,7 @@ const isVisible = target => '(element=>{' +
   'if(!element||!element.getClientRects().length)return false;' +
   'const r=element.getBoundingClientRect(),v=visualViewport;' +
   'if(r.width<1||r.height<1||r.top<v.offsetTop-1||r.bottom>v.offsetTop+v.height+1||r.left<v.offsetLeft-1||r.right>v.offsetLeft+v.width+1)return false;' +
+  'const feed=element.closest(".st-messages");if(feed){const f=feed.getBoundingClientRect();if(r.top<f.top+feed.clientTop-1||r.bottom>f.top+feed.clientTop+feed.clientHeight+1)return false;}' +
   'const style=getComputedStyle(element);if(style.visibility!=="visible"||Number(style.opacity)===0)return false;' +
   'return element.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));})('+target+')';
 
@@ -431,9 +438,7 @@ test('Schach-Treff: mobile position thread keeps the 4→5 reply count visible a
     }
     await shut(phone);
     await phone.wait(counter(COUNTER_ROOT,5),'Mobile feed counter did not update after thread closure');
-    t.diagnostic('Mobile feed hit test on closing the thread, before scrolling: '+await phone.evaluate(isVisible(feedTrigger)));
-    await phone.evaluate(feedTrigger+'.scrollIntoView({block:"center"})');
-    await phone.wait(isVisible(feedTrigger),'Mobile feed counter is not visible or tappable after thread closure');
+    await phone.wait(isVisible(feedTrigger),'Mobile feed counter is not visible or tappable after thread closure without scrolling or reload');
     await open(phone,COUNTER_ROOT);
     await phone.wait(bodyIn('.st2-thread-list li p','Fifth reply from phone'),'Tapping the count did not reopen the position thread');
     assert.deepEqual(obscured,[],'Mobile count is outside its visible thread');

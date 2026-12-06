@@ -41,7 +41,8 @@ function latestFeedScrollTop(feed: HTMLElement, mobile: boolean) {
   const position = message?.querySelector('.st2-position');
   if (!message || !position) return feed.scrollHeight - feed.clientHeight;
   const keyboard = Boolean(feed.closest('[data-st-keyboard]'));
-  const reactions = keyboard ? message.querySelector('.st2-reaction-row') : null;
+  const reactions = keyboard || message.querySelector('.st2-replies')
+    ? message.querySelector('.st2-reaction-row') : null;
   return (reactions ? positionWithTailScrollTop(feed, message, position, reactions) : undefined)
     ?? positionScrollTop(feed, message, position, keyboard);
 }
@@ -130,6 +131,7 @@ export default function SchachTreffDesktop({ hideRooms = false }: { hideRooms?: 
   const mobileV2 = v2Enabled && !desktop && hideRooms;
   const seekInRooms = v2Enabled && desktop && !hideRooms && !isClub;
   const feedRef = useRef<HTMLDivElement>(null);
+  const returningThread = useRef<string | null>(null);
   const followFeed = useRef(true);
   // Explicit board navigation survives a soft-keyboard resize, but not manual scrolling.
   const feedPositionAnchor = useRef<{ board: Element; layout: string; scrollTop: number } | null>(null);
@@ -162,7 +164,7 @@ export default function SchachTreffDesktop({ hideRooms = false }: { hideRooms?: 
   }, [body, mobileV2, member, loading, isLoading, language]);
   const newestMessage = messages.at(-1)?.id;
   useMarkClubRead(clubId, v2Data?.newestId ?? newestMessage, member && !loading && !isLoading, feedRef, user?.id);
-  useEffect(() => { setThread(null); }, [clubId]);
+  useEffect(() => { returningThread.current = null; setThread(null); }, [clubId]);
   useLayoutEffect(() => {
     const feed = feedRef.current;
     if (!feed) return;
@@ -187,6 +189,26 @@ export default function SchachTreffDesktop({ hideRooms = false }: { hideRooms?: 
       observer.disconnect();
     };
   }, [clubId, member, newestMessage, latestPositionMessage, loading, mobileV2]);
+
+  // Return to the actual thread trigger, not just the position board. The
+  // button can be outside the feed's scrollport even when it is in the DOM.
+  useLayoutEffect(() => {
+    const id = returningThread.current;
+    const feed = feedRef.current;
+    if (!mobileV2 || thread || !id || !feed) return;
+    const root = Array.from(feed.querySelectorAll<HTMLElement>('[data-st-message-id]'))
+      .find(message => message.dataset.stMessageId === id);
+    if (!root) { returningThread.current = null; return; }
+    const trigger = root.querySelector<HTMLButtonElement>('.st2-replies');
+    if (!trigger) return; // Wait for an in-flight reply count refresh.
+    returningThread.current = null;
+    const bounds = trigger.getBoundingClientRect();
+    const top = feed.getBoundingClientRect().top + feed.clientTop;
+    const bottom = top + feed.clientHeight;
+    const inset = 4;
+    if (bounds.bottom > bottom - inset) feed.scrollTop += bounds.bottom - bottom + inset;
+    else if (bounds.top < top + inset) feed.scrollTop -= top + inset - bounds.top;
+  }, [thread, mobileV2, messages, v2Data]);
 
   // A general-chat position can be followed by ordinary text messages.
   // Reuse the thread's board geometry, but only move the general feed.
@@ -520,7 +542,10 @@ export default function SchachTreffDesktop({ hideRooms = false }: { hideRooms?: 
           title={pinExpanded ? t.showLess : t.showMore} onClick={() => setPinExpanded(!pinExpanded)}>
           <Pin size={15} aria-hidden="true" /><span className="st-pin-title">{t.pinned}</span><span className="st-pin-text">{pin.body}</span>
         </button>)}
-        <div className="st-messages" aria-live="polite" ref={feedRef} onScroll={event => {
+        <div className="st-messages" aria-live="polite" ref={feedRef}
+          onPointerDown={() => { returningThread.current = null; }}
+          onWheel={() => { returningThread.current = null; }}
+          onScroll={event => {
           const feed = event.currentTarget;
           const anchor = feedPositionAnchor.current;
           if (anchor && feed.contains(anchor.board)) {
@@ -562,7 +587,14 @@ export default function SchachTreffDesktop({ hideRooms = false }: { hideRooms?: 
         </form>
       </section>
       {v2Enabled && (thread && v2?.reactions
-        ? <ThreadPanel key={thread.id} clubId={clubId} root={thread} people={profiles} onClose={() => setThread(null)} onChanged={() => void refresh()}
+        ? <ThreadPanel key={thread.id} clubId={clubId} root={thread} people={profiles} onClose={() => {
+              if (mobileV2) {
+                returningThread.current = thread.id;
+                followFeed.current = false;
+                feedPositionAnchor.current = null;
+              }
+              setThread(null);
+            }} onChanged={() => void refresh()}
             mobile={mobileV2} revision={threadRevision} rootFen={v2.fens.get(thread.id)} scrollToEnd={threadScroll} onScrolled={threadScrolled}
             renderPosition={fen => <PositionMessage fen={fen} size={200} onReply={(fen, flipped) => setComposer({ fen, root: thread, flipped })} />} />
         : mobileV2 ? null : hideRooms ? <details className="st-mobile-members" key={clubId}>
@@ -651,7 +683,7 @@ function MessageItems({ messages, profiles, me, onPlayer, stamp, moderator, open
         const summary = v2?.summary.get(message.id) ?? [];
         const messageActions = moderationEnabled && <MessageActions message={message} own={own} moderator={moderator}
           challenge={challengeIds.has(message.id)} open={openModeration} t={t} compact={mobileV2} />;
-        return <article key={message.id} ref={message === latest && !message.deleted_at && v2?.fens.has(message.id) ? positionRef : undefined}
+        return <article key={message.id} data-st-message-id={message.id} ref={message === latest && !message.deleted_at && v2?.fens.has(message.id) ? positionRef : undefined}
           className={['st-message', own && 'st-message-own', !first && 'st-message-grouped'].filter(Boolean).join(' ')}
           title={exactTime} tabIndex={first ? undefined : 0} style={v2 ? nameStyle(message.author_id) : undefined}>
           {first && <span className="st-avatar" aria-hidden="true">{Array.from(author?.username ?? '?')[0]?.toLocaleUpperCase()}</span>}
