@@ -9,6 +9,7 @@ const fixture=`import '@fontsource/inter/300.css';import '@fontsource/inter/400.
 const db=`const uid='11111111-1111-4111-8111-111111111111', room='22222222-2222-4222-8222-222222222222', guest='33333333-3333-4333-8333-333333333333', dm='44444444-4444-4444-8444-444444444444';
 const mobileFixture = new URLSearchParams(location.search).has('mobileFixture');
 const positionFixture = new URLSearchParams(location.search).has('positionFixture');
+const longThreadFixture = new URLSearchParams(location.search).has('longThreadFixture');
 const positionFen = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1';
 const feed = Array.from({length:28}, (_, index) => ({
   id:'message-'+index, author_id:index===20 ? uid : index>=21 && index<=24 || index>=26 ? guest : index%2 ? uid : guest,
@@ -16,6 +17,15 @@ const feed = Array.from({length:28}, (_, index) => ({
   created_at:new Date(Date.UTC(2026,10,4,12,0,0)+(index+(index>=24?6:0))*60000).toISOString()
 }));
 if(positionFixture) feed[27].fen=positionFen;
+if(longThreadFixture) {
+  feed[27].fen=positionFen;
+  feed.push(...Array.from({length:27}, (_, index) => ({
+    id:'thread-reply-'+index, parent_id:'message-27', author_id:guest,
+    body:index===26?'1... Nh6':'Thread reply '+(index+1),
+    created_at:new Date(Date.UTC(2026,10,4,13,index)).toISOString(),
+    ...(index===26 ? {fen:'rnbqkb1r/pppppppp/7n/8/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 1 2'} : {})
+  })));
+}
 const counts = { [uid]: 4, [room]: 2 };
 const reactions = [{message_id:'message-27',user_id:guest,reaction:'!'}];
 window.fixtureKeepBadges = true;
@@ -102,7 +112,12 @@ export const supabase = {
         } else if(table==='chess_club_messages') {
           if(mobileFixture && filters.has('parent_id')) {window.fixtureThreadRoot=filters.get('parent_id');rows=feed.filter(row=>row.parent_id===filters.get('parent_id'));}
           else if(positionFixture && columns==='id,fen') rows=feed.filter(row=>row.fen && !row.parent_id);
-          else rows=columns==='parent_id' ? (mobileFixture ? [{parent_id:'message-27'}] : []) : feed.filter(row=>!row.parent_id).reverse();
+          else rows=columns==='parent_id'
+            ? (longThreadFixture ? feed.filter(row=>row.parent_id) : mobileFixture ? [{parent_id:'message-27'}] : [])
+            : feed.filter(row=>!row.parent_id).reverse();
+          if(longThreadFixture && filters.get('parent_id')==='message-27' && !window.releaseFixtureThread) {
+            return new Promise(release=>{window.releaseFixtureThread=()=>release({data:rows,error:null});}).then(resolve,reject);
+          }
         }
         else if(mobileFixture && table==='chess_club_message_reactions') rows=reactions.slice();
         else if(table==='chess_club_challenges') rows=[{
@@ -132,6 +147,32 @@ export async function checkRoomLayout(moderation = false, polish = false){
     assert.equal(result.active.width,'8px');assert.equal(result.active.height,'8px');assert.equal(result.active.animation,'none');assert.ok(result.active.inside,JSON.stringify(result));assert.equal(result.absent,'none');
    };
    const settle=()=>evaluate("new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))");
+   // The first opening paints the root while replies are still being fetched.
+   // A long thread needs a scrollbar as soon as the replies arrive.
+   await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
+   await cdp('Page.navigate',{url:base+'&longThreadFixture=1'});
+   await wait("document.querySelector('.st2-replies')?.textContent.includes('27')");
+   await waitForInter();
+   await click('.st2-replies');
+   await wait("window.releaseFixtureThread && document.querySelector('.st2-thread-root .st2-board')");
+   const openingFrames=await evaluate(`(async()=>{
+     const scroller=document.querySelector('.st2-thread-content');
+     const board=scroller.querySelector('.st2-thread-root .st2-board');
+     const frames=[];
+     for(let i=0;i<18;i++){
+       await new Promise(resolve=>requestAnimationFrame(resolve));
+       const {left,width}=board.getBoundingClientRect();
+       frames.push({left,width,available:scroller.clientWidth,
+         replies:scroller.querySelectorAll('.st2-thread-list > li').length});
+       if(i===2) window.releaseFixtureThread();
+     }
+     return frames;
+   })()`);
+   assert.equal(openingFrames[0].replies,0,'measure the board before replies arrive');
+   assert.equal(openingFrames.at(-1).replies,27,'measure the board after all replies arrive');
+   assert.ok(openingFrames.every(frame=>Math.abs(frame.left-openingFrames[0].left)<=1
+      && Math.abs(frame.width-openingFrames[0].width)<=1),
+     'opening a long thread keeps the board horizontally stable: '+JSON.stringify(openingFrames));
    const viewportGeometry=()=>evaluate(`(()=>{const page=document.querySelector('.st-mobile-v2'),title=page.querySelector('.st-mobile-v2-title'),more=title.querySelector('button'),composer=page.querySelector('.st-composer'),nav=document.querySelector('[data-mobile-app-nav]'),ancestors=[];for(let e=page;e;e=e.parentElement)ancestors.push({node:e.tagName,id:e.id,overflow:e.scrollHeight-e.clientHeight,scrollTop:e.scrollTop});const r=e=>e.getBoundingClientRect();return {ancestors,scrollTop:document.scrollingElement.scrollTop,top:r(title).top,titleBottom:r(title).bottom,moreTop:r(more).top,moreBottom:r(more).bottom,keyboard:page.hasAttribute('data-st-keyboard'),navHidden:getComputedStyle(nav).display==='none',gap:(getComputedStyle(nav).display==='none'?(visualViewport?.height??innerHeight):r(nav).top)-r(composer).bottom,navBottom:r(nav).bottom,visible:visualViewport?.height??innerHeight,layout:innerHeight,feed:page.querySelector('.st-messages').clientHeight,atEnd:(()=>{const f=page.querySelector('.st-messages');return f.scrollHeight-f.clientHeight-f.scrollTop<=2})()}})()`);
    const viewportFits=async context=>{
      await waitForInter();
