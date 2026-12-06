@@ -31,6 +31,26 @@ import { FeedbackButton, MembersPanel, MessageTools, ReactionBar, SeekButton, Th
 import { positionScrollTop, positionWithTailScrollTop, latestThreadBoard, threadBoardVisible, centerThreadBoard } from '../components/schachTreff/v2/positionScroll';
 
 const latestFeedMessage = '.st-message-group:last-of-type > .st-message:last-child';
+const feedBoardLimitProperty = '--st-feed-board-limit';
+
+function fitFeedPositionReplyCard(feed: HTMLElement, message: HTMLElement) {
+  const tail = message.querySelector('.st2-reaction-row:has(.st2-replies)');
+  const board = message.querySelector('.st2-position .st2-board');
+  if (!tail || !board || feed.closest('[data-st-keyboard]')) {
+    message.style.removeProperty(feedBoardLimitProperty);
+    return;
+  }
+  const heightWithoutBoard = tail.getBoundingClientRect().bottom - message.getBoundingClientRect().top
+    - board.getBoundingClientRect().height;
+  const available = Math.floor(feed.clientHeight - heightWithoutBoard - 8);
+  // Keep the board readable when a long comment or very short viewport
+  // needs scrolling even with a smaller board.
+  const limit = available >= 200 ? `${available}px` : '';
+  if (message.style.getPropertyValue(feedBoardLimitProperty) !== limit) {
+    if (limit) message.style.setProperty(feedBoardLimitProperty, limit);
+    else message.style.removeProperty(feedBoardLimitProperty);
+  }
+}
 
 function feedBoardLayout(feed: HTMLElement, board: Element) {
   return [feed.clientHeight, feed.scrollHeight, board.getBoundingClientRect().height].join(':');
@@ -41,7 +61,12 @@ function latestFeedScrollTop(feed: HTMLElement, mobile: boolean) {
   const position = message?.querySelector('.st2-position');
   if (!message || !position) return feed.scrollHeight - feed.clientHeight;
   const keyboard = Boolean(feed.closest('[data-st-keyboard]'));
-  const reactions = keyboard ? message.querySelector('.st2-reaction-row') : null;
+  const tail = message.querySelector('.st2-reaction-row');
+  // Outside keyboard mode, never trade the approved complete position heading
+  // for the reply counter. Returning from a thread has its own targeted scroll.
+  const reactions = tail && (keyboard || (message.querySelector('.st2-replies') &&
+    tail.getBoundingClientRect().bottom - message.getBoundingClientRect().top <= feed.clientHeight))
+    ? tail : null;
   return (reactions ? positionWithTailScrollTop(feed, message, position, reactions) : undefined)
     ?? positionScrollTop(feed, message, position, keyboard);
 }
@@ -130,6 +155,7 @@ export default function SchachTreffDesktop({ hideRooms = false }: { hideRooms?: 
   const mobileV2 = v2Enabled && !desktop && hideRooms;
   const seekInRooms = v2Enabled && desktop && !hideRooms && !isClub;
   const feedRef = useRef<HTMLDivElement>(null);
+  const returningThread = useRef<string | null>(null);
   const followFeed = useRef(true);
   // Explicit board navigation survives a soft-keyboard resize, but not manual scrolling.
   const feedPositionAnchor = useRef<{ board: Element; layout: string; scrollTop: number } | null>(null);
@@ -162,7 +188,7 @@ export default function SchachTreffDesktop({ hideRooms = false }: { hideRooms?: 
   }, [body, mobileV2, member, loading, isLoading, language]);
   const newestMessage = messages.at(-1)?.id;
   useMarkClubRead(clubId, v2Data?.newestId ?? newestMessage, member && !loading && !isLoading, feedRef, user?.id);
-  useEffect(() => { setThread(null); }, [clubId]);
+  useEffect(() => { returningThread.current = null; setThread(null); }, [clubId]);
   useLayoutEffect(() => {
     const feed = feedRef.current;
     if (!feed) return;
@@ -175,18 +201,56 @@ export default function SchachTreffDesktop({ hideRooms = false }: { hideRooms?: 
       return;
     }
     const syncPosition = () => {
+      fitFeedPositionReplyCard(feed, message);
       feedPositionLayout.current = { message, feedHeight: feed.clientHeight, messageHeight: message.getBoundingClientRect().height };
       followLatest();
     };
-    const observer = new ResizeObserver(syncPosition);
+    let frame = 0;
+    const observer = new ResizeObserver(() => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        syncPosition();
+      });
+    });
     observer.observe(feed);
     observer.observe(message, { box: 'border-box' });
     syncPosition();
     return () => {
       feedPositionLayout.current = null;
       observer.disconnect();
+      cancelAnimationFrame(frame);
+      message.style.removeProperty(feedBoardLimitProperty);
     };
   }, [clubId, member, newestMessage, latestPositionMessage, loading, mobileV2]);
+
+  // Return to the actual thread trigger, not just the position board. The
+  // button can be outside the feed's scrollport even when it is in the DOM.
+  useLayoutEffect(() => {
+    const id = returningThread.current;
+    const feed = feedRef.current;
+    if (!mobileV2 || thread || !id || !feed) return;
+    const root = Array.from(feed.querySelectorAll<HTMLElement>('[data-st-message-id]'))
+      .find(message => message.dataset.stMessageId === id);
+    if (!root) { returningThread.current = null; return; }
+    const trigger = root.querySelector<HTMLButtonElement>('.st2-replies');
+    if (!trigger) return; // Wait for an in-flight reply count refresh.
+    returningThread.current = null;
+    if (root === latestPositionMessage && !feed.closest('[data-st-keyboard]')) {
+      fitFeedPositionReplyCard(feed, root);
+      const tail = trigger.closest('.st2-reaction-row');
+      if (tail && tail.getBoundingClientRect().bottom - root.getBoundingClientRect().top <= feed.clientHeight) {
+        feed.scrollTop = latestFeedScrollTop(feed, true);
+        return;
+      }
+    }
+    const bounds = trigger.getBoundingClientRect();
+    const top = feed.getBoundingClientRect().top + feed.clientTop;
+    const bottom = top + feed.clientHeight;
+    const inset = 4;
+    if (bounds.bottom > bottom - inset) feed.scrollTop += bounds.bottom - bottom + inset;
+    else if (bounds.top < top + inset) feed.scrollTop -= top + inset - bounds.top;
+  }, [thread, mobileV2, messages, v2Data, latestPositionMessage]);
 
   // A general-chat position can be followed by ordinary text messages.
   // Reuse the thread's board geometry, but only move the general feed.
@@ -251,7 +315,7 @@ export default function SchachTreffDesktop({ hideRooms = false }: { hideRooms?: 
     const club = await (requested && /^[0-9a-f-]{36}$/i.test(requested) ? query.eq('id',requested) : query.eq('slug','chessaz-deutsch')).maybeSingle();
     if (club.error) throw club.error;
     const clubData = club.data as { id: string; kind?: string; is_open?: boolean; slug?: string } | null;
-    if (moderationEnabled && version !== refreshVersion.current) return;
+    if (moderationEnabled && version !== refreshVersion.current) return false;
     setClubId(clubData?.id ?? null);
     let pinnedAuthor: string | null = null;
     let pinMigrationAvailable = false;
@@ -267,10 +331,10 @@ export default function SchachTreffDesktop({ hideRooms = false }: { hideRooms?: 
       } else { pinMigrationAvailable = true; pinnedAuthor = pinInfo.data?.pinned_by ?? null; setPin(pinInfo.data?.pinned_body ? { body: pinInfo.data.pinned_body, author: pinnedAuthor } : null); }
     } else setPin(null);
     setPinAvailable(pinMigrationAvailable);
-    if (!user || !clubData) { setModerator(false); setPrivateAdmin(false); setCanInvite(false); setCanPin(false); setMember(false); setMessages([]); setProfiles([]); setV2Data(null); return; }
+    if (!user || !clubData) { setModerator(false); setPrivateAdmin(false); setCanInvite(false); setCanPin(false); setMember(false); setMessages([]); setProfiles([]); setV2Data(null); return false; }
     const membership = await supabase.from('chess_club_members').select('user_id,role').eq('club_id', clubData.id).eq('user_id', user.id).maybeSingle();
     if (membership.error) throw membership.error;
-    if (moderationEnabled && version !== refreshVersion.current) return;
+    if (moderationEnabled && version !== refreshVersion.current) return false;
     if (moderationEnabled) {
       setModerator(['admin', 'moderator'].includes(membership.data?.role ?? ''));
       setPrivateAdmin(membership.data?.role === 'admin' && clubData.kind === 'room' && !clubData.is_open && clubData.slug !== 'chessaz-deutsch');
@@ -278,7 +342,7 @@ export default function SchachTreffDesktop({ hideRooms = false }: { hideRooms?: 
     setMember(Boolean(membership.data));
     setCanInvite(Boolean(requested) && ['admin','moderator'].includes(membership.data?.role ?? ''));
     setCanPin(pinMigrationAvailable && ['admin','moderator'].includes(membership.data?.role ?? ''));
-    if (!membership.data) { setMessages([]); setProfiles([]); setV2Data(null); return; }
+    if (!membership.data) { setMessages([]); setProfiles([]); setV2Data(null); return false; }
     const feedQuery = (threaded = false) => {
       const query = (moderationEnabled
         ? supabase.from('chess_club_messages').select('id,author_id,body,created_at,kind,deleted_at,hidden_at')
@@ -303,10 +367,11 @@ export default function SchachTreffDesktop({ hideRooms = false }: { hideRooms?: 
     const people = ids.length ? await supabase.from('profiles').select('id,username').in('id', ids) : { data: [], error: null };
     if (people.error) throw people.error;
     const extras = threaded ? await loadV2Extras(clubData.id, feed.data.map(m => m.id), feed.data.length >= 50 ? feed.data.at(-1)?.created_at : undefined) : null;
-    if ((moderationEnabled || v2Enabled) && version !== refreshVersion.current) return;
+    if ((moderationEnabled || v2Enabled) && version !== refreshVersion.current) return false;
     setV2Data(extras);
     setProfiles(people.data ?? []); setRoster(members.data.map(m => m.user_id));
     setMessages([...feed.data].reverse() as ClubMessage[]);
+    return true;
   }, [user]);
   useEffect(() => {
     let active = true;
@@ -324,6 +389,64 @@ export default function SchachTreffDesktop({ hideRooms = false }: { hideRooms?: 
     const timer = window.setInterval(() => { if (!document.hidden && !isLoading) void update(); }, 12000);
     return () => { active = false; if (moderationEnabled) refreshVersion.current++; window.clearInterval(timer); };
   }, [refresh, isLoading]);
+  // Check only the newest visible message (including replies) between the regular
+  // full refreshes. The normal Supabase reads still enforce room membership/RLS;
+  // no message data or room activity is broadcast on the presence channel.
+  useEffect(() => {
+    if (!v2Enabled || isLoading || loading || !clubId || !member || !user?.id) return;
+    let active = true;
+    let checking = false;
+    let latest: string | null | undefined;
+    let catchUp = false;
+    let retryAt = 0;
+    let failures = 0;
+    const check = async () => {
+      if (!active || checking || document.hidden || !navigator.onLine || Date.now() < retryAt) return;
+      checking = true;
+      let forced = false;
+      try {
+        const { data, error } = await supabase.from('chess_club_messages').select('id')
+          .eq('club_id', clubId).order('created_at', { ascending: false })
+          .order('id', { ascending: false }).limit(1).maybeSingle();
+        if (!active) return;
+        if (error) throw error;
+        const id = data?.id ?? null;
+        if (id === latest && !catchUp) { failures = 0; retryAt = 0; return; }
+        forced = catchUp;
+        catchUp = false;
+        const applied = await refresh();
+        if (!active) return;
+        if (!applied) { catchUp ||= forced; return; }
+        failures = 0;
+        retryAt = 0;
+        latest = id;
+        // An open thread reloads in place. A closed thread stays closed.
+        setThreadRevision(value => value + 1);
+      } catch {
+        // Preserve the last successful marker and retry without clearing the UI.
+        catchUp ||= forced;
+        retryAt = Date.now() + Math.min(12000, 2000 * 2 ** Math.min(++failures, 3));
+      } finally {
+        checking = false;
+      }
+    };
+    const resume = () => {
+      if (document.hidden) return;
+      catchUp = true;
+      retryAt = 0;
+      void check();
+    };
+    void check();
+    const timer = window.setInterval(() => void check(), 2000);
+    document.addEventListener('visibilitychange', resume);
+    window.addEventListener('online', resume);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', resume);
+      window.removeEventListener('online', resume);
+    };
+  }, [clubId, isLoading, loading, member, refresh, user?.id]);
   async function perform(action: () => PromiseLike<{ error: unknown }>) {
     setBusy(true); setError('');
     try { const result = await action(); if (result.error) throw result.error; await refresh(); return true; }
@@ -461,7 +584,10 @@ export default function SchachTreffDesktop({ hideRooms = false }: { hideRooms?: 
           title={pinExpanded ? t.showLess : t.showMore} onClick={() => setPinExpanded(!pinExpanded)}>
           <Pin size={15} aria-hidden="true" /><span className="st-pin-title">{t.pinned}</span><span className="st-pin-text">{pin.body}</span>
         </button>)}
-        <div className="st-messages" aria-live="polite" ref={feedRef} onScroll={event => {
+        <div className="st-messages" aria-live="polite" ref={feedRef}
+          onPointerDown={() => { returningThread.current = null; }}
+          onWheel={() => { returningThread.current = null; }}
+          onScroll={event => {
           const feed = event.currentTarget;
           const anchor = feedPositionAnchor.current;
           if (anchor && feed.contains(anchor.board)) {
@@ -484,7 +610,7 @@ export default function SchachTreffDesktop({ hideRooms = false }: { hideRooms?: 
           ? <Toast message={moderationNotice} tone="status" closeLabel={t.close} onClose={() => setModerationNotice('')} />
           : <p role="status">{moderationNotice}</p>)}
         {moderationEnabled && moderationAction && <ModerationDialog clubId={clubId} action={moderationAction}
-          close={() => setModerationAction(null)} refresh={refresh} onNotice={setModerationNotice}
+          close={() => setModerationAction(null)} refresh={async () => { await refresh(); }} onNotice={setModerationNotice}
           onRevoked={() => setInviteRevision(value => value + 1)} />}
         {dmChat && <p className="st2-note st2-dm-note">{block.blocked ? copy2.blockedNote : copy2.directChat}</p>}
         {dmOpen.error && (v2Enabled ? <Toast message={dmOpen.error} closeLabel={t.close} onClose={dmOpen.clear} /> : <p role="alert">{dmOpen.error}</p>)}
@@ -503,7 +629,14 @@ export default function SchachTreffDesktop({ hideRooms = false }: { hideRooms?: 
         </form>
       </section>
       {v2Enabled && (thread && v2?.reactions
-        ? <ThreadPanel key={thread.id} clubId={clubId} root={thread} people={profiles} onClose={() => setThread(null)} onChanged={() => void refresh()}
+        ? <ThreadPanel key={thread.id} clubId={clubId} root={thread} people={profiles} onClose={() => {
+              if (mobileV2) {
+                returningThread.current = thread.id;
+                followFeed.current = false;
+                feedPositionAnchor.current = null;
+              }
+              setThread(null);
+            }} onChanged={() => void refresh()}
             mobile={mobileV2} revision={threadRevision} rootFen={v2.fens.get(thread.id)} scrollToEnd={threadScroll} onScrolled={threadScrolled}
             renderPosition={fen => <PositionMessage fen={fen} size={200} onReply={(fen, flipped) => setComposer({ fen, root: thread, flipped })} />} />
         : mobileV2 ? null : hideRooms ? <details className="st-mobile-members" key={clubId}>
@@ -592,7 +725,7 @@ function MessageItems({ messages, profiles, me, onPlayer, stamp, moderator, open
         const summary = v2?.summary.get(message.id) ?? [];
         const messageActions = moderationEnabled && <MessageActions message={message} own={own} moderator={moderator}
           challenge={challengeIds.has(message.id)} open={openModeration} t={t} compact={mobileV2} />;
-        return <article key={message.id} ref={message === latest && !message.deleted_at && v2?.fens.has(message.id) ? positionRef : undefined}
+        return <article key={message.id} data-st-message-id={message.id} ref={message === latest && !message.deleted_at && v2?.fens.has(message.id) ? positionRef : undefined}
           className={['st-message', own && 'st-message-own', !first && 'st-message-grouped'].filter(Boolean).join(' ')}
           title={exactTime} tabIndex={first ? undefined : 0} style={v2 ? nameStyle(message.author_id) : undefined}>
           {first && <span className="st-avatar" aria-hidden="true">{Array.from(author?.username ?? '?')[0]?.toLocaleUpperCase()}</span>}

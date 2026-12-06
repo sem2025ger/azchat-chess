@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
-import { ArrowUp, Lightbulb, Mail, MessageSquare, SendHorizontal, Timer, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Lightbulb, LocateFixed, Mail, MessageSquare, SendHorizontal, Timer, X } from 'lucide-react';
 import { supabase } from '../../../services/supabase';
 import { useAuth } from '../../../context/AuthContext';
 import { useChallengeControls } from '../Challenges';
 import { useSchachTreffCopy } from '../copy';
 import { useV2Copy } from './copy';
 import { useV2Copy2 } from './copy2';
-import { fitPositionTailBoard, positionScrollTop, positionWithTailScrollTop, latestThreadBoard, threadBoardVisible, centerThreadBoard } from './positionScroll';
+import { fitPositionTailBoard, positionScrollTop, positionWithTailScrollTop, threadBoardAtCenter, threadBoardJumpDirection, centerThreadBoard } from './positionScroll';
 import {
   REACTIONS, SEEK_CONTROLS, isMissingSchema, nameColor, readLastSeek, recentlyActive, writeLastSeek,
   type Reaction, type ReactionSummary, type SeekControl,
@@ -191,7 +191,9 @@ export function ThreadPanel({ clubId, root, people, onClose, onChanged, revision
   const justLoaded = useRef(false);
   const followThread = useRef(false);
   const followRoot = useRef(true);
-  const [showPositionJump, setShowPositionJump] = useState(false);
+  const automaticScrollOffset = useRef<number | null>(null);
+  const currentBoard = useRef<Element | null>(null);
+  const [positionJump, setPositionJump] = useState<'up' | 'down' | 'center' | null>(null);
   const latestReply = replies.at(-1);
   const hasTextTail = mobile && latestReply && (!latestReply.fen || latestReply.deleted_at);
   const positionBeforeText = hasTextTail ? replies.findLast(reply => reply.fen && !reply.deleted_at)?.id : undefined;
@@ -227,11 +229,15 @@ export function ThreadPanel({ clubId, root, people, onClose, onChanged, revision
     if (!scrollToEnd || !scroller) return;
     const reply = mobile ? scroller.querySelector('.st2-thread-list > li:last-child') : null;
     const position = reply?.querySelector('.st2-position');
-    if (mobile) followThread.current = true;
+    if (mobile) {
+      currentBoard.current = position?.querySelector('.st2-board') ?? currentBoard.current;
+      followThread.current = true;
+    }
     scroller.scrollTop = reply && position
       ? positionScrollTop(scroller, reply, position, true)
       : scroller.scrollHeight;
     onScrolled?.();
+    if (mobile) automaticScrollOffset.current = scroller.scrollTop;
   }, [replies, scrollToEnd, onScrolled, mobile]);
 
   // Keep the position in view through keyboard/viewport changes while
@@ -260,6 +266,8 @@ export function ThreadPanel({ clubId, root, people, onClose, onChanged, revision
     const onScroll = () => {
       // Resize-induced scroll clamping is not a user decision to stop following.
       if (geometry().some((value, index) => value !== last[index])) return;
+      if (scroller.scrollTop === automaticScrollOffset.current) return;
+      automaticScrollOffset.current = null;
       follow.current = Math.abs(scroller.scrollTop - target()) <= 4 ||
         scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop <= 4;
     };
@@ -268,7 +276,11 @@ export function ThreadPanel({ clubId, root, people, onClose, onChanged, revision
         fitPositionTailBoard(scroller, previousMessage, previousPosition, reply);
       }
       last = geometry();
-      if (follow.current) scroller.scrollTop = target();
+      if (follow.current) {
+        const previous = scroller.scrollTop;
+        scroller.scrollTop = target();
+        if (scroller.scrollTop !== previous) automaticScrollOffset.current = scroller.scrollTop;
+      }
     };
     const observer = new ResizeObserver(onResize);
     observer.observe(scroller);
@@ -287,31 +299,43 @@ export function ThreadPanel({ clubId, root, people, onClose, onChanged, revision
     };
   }, [mobile, replies, rootFen]);
 
-  // Only the thread scroller moves. Never alter the position, board size,
-  // draft, or automatic following policy for ordinary incoming replies.
+  // Keep the board the reader scrolled to when later replies are loaded.
   useEffect(() => {
     const scroller = content.current;
-    if (!mobile || !scroller) { setShowPositionJump(false); return; }
-    const board = latestThreadBoard(scroller);
-    if (!board) { setShowPositionJump(false); return; }
-    const update = () => setShowPositionJump(!threadBoardVisible(scroller, board));
+    if (!mobile || !scroller) { setPositionJump(null); return; }
+    const rootBoard = scroller.querySelector('.st2-thread-root .st2-board');
+    const update = () => {
+      if (!scroller.contains(currentBoard.current)) currentBoard.current = rootBoard ?? threadBoardAtCenter(scroller);
+      const board = currentBoard.current;
+      const actions = board?.closest('.st2-position')?.querySelector('.st2-card-actions');
+      setPositionJump(board && scroller.clientHeight ? threadBoardJumpDirection(scroller, board, actions) ?? 'center' : null);
+    };
+    const onScroll = () => {
+      if (scroller.scrollTop !== automaticScrollOffset.current) {
+        currentBoard.current = threadBoardAtCenter(scroller) ?? currentBoard.current;
+      }
+      update();
+    };
     const observer = new ResizeObserver(update);
     observer.observe(scroller);
-    observer.observe(board);
+    if (rootBoard) observer.observe(rootBoard);
     const list = scroller.querySelector('.st2-thread-list');
     if (list) observer.observe(list);
-    scroller.addEventListener('scroll', update, { passive: true });
+    scroller.addEventListener('scroll', onScroll, { passive: true });
     update();
-    return () => { observer.disconnect(); scroller.removeEventListener('scroll', update); };
+    return () => { observer.disconnect(); scroller.removeEventListener('scroll', onScroll); };
   }, [mobile, replies, rootFen]);
 
   function jumpToPosition() {
     const scroller = content.current;
-    const board = scroller && latestThreadBoard(scroller);
-    if (!scroller || !board) return;
+    const board = currentBoard.current;
+    if (!scroller || !board || !scroller.contains(board)) return;
+    const previous = scroller.scrollTop;
+    centerThreadBoard(scroller, board, board.closest('.st2-position')?.querySelector('.st2-card-actions'));
+    if (scroller.scrollTop === previous) return;
     followRoot.current = false;
     followThread.current = false;
-    centerThreadBoard(scroller, board);
+    automaticScrollOffset.current = scroller.scrollTop;
   }
   const name = (id: string) => people.find(person => person.id === id)?.username ?? names[id] ?? '…';
   async function send(event: FormEvent) {
@@ -322,19 +346,27 @@ export function ThreadPanel({ clubId, root, people, onClose, onChanged, revision
     const result = await supabase.from('chess_club_messages').insert({ club_id: clubId, author_id: user.id, body: text, parent_id: root.id });
     setBusy(false);
     if (result.error) { setError(t.error); return; }
-    if (mobile) followThread.current = true;
+    if (mobile) {
+      automaticScrollOffset.current = null;
+      followThread.current = true;
+    }
     setBody(''); await load(); onChanged();
   }
+  const title = <h2 className="st2-side-title">{copy.thread}</h2>;
+  const JumpIcon = positionJump === 'up' ? ArrowUp : positionJump === 'down' ? ArrowDown : LocateFixed;
+  const replyCount = <p className="st2-thread-count" aria-live={mobile ? 'polite' : undefined}>
+    {replies.length ? copy.replies(replies.length) : copy.noReplies}
+  </p>;
   return <aside ref={panel} className="st-surface st2-side st2-thread" aria-label={copy.thread}>
     <div className="st2-thread-head">
-      <h2 className="st2-side-title">{copy.thread}</h2>
+      {mobile ? <div className="st2-thread-heading">{title}{replyCount}</div> : title}
       <button type="button" className="st2-icon-button" aria-label={copy.closeThread} onClick={onClose}
         style={mobile ? { order: 2 } : undefined}><X size={18} aria-hidden="true" /></button>
-      {mobile && showPositionJump && <button type="button" className="st2-icon-button st2-position-jump"
+      {mobile && positionJump && <button type="button" className="st2-icon-button st2-position-jump"
         aria-label={copy.jumpToPosition} title={copy.jumpToPosition}
         style={{ marginInlineStart: 'auto', width: 'auto', display: 'flex', gap: 4, paddingInline: 6 }}
         onPointerDown={event => { if (document.activeElement?.matches('.st2-thread-form textarea')) event.preventDefault(); }}
-        onClick={jumpToPosition}><ArrowUp size={16} aria-hidden="true" />{copy.jumpToPosition}</button>}
+        onClick={jumpToPosition}><JumpIcon size={16} aria-hidden="true" />{copy.jumpToPosition}</button>}
     </div>
     <div ref={content} className="st2-thread-content">
       <blockquote className="st2-thread-root" style={nameStyle(root.author_id)}
@@ -342,7 +374,7 @@ export function ThreadPanel({ clubId, root, people, onClose, onChanged, revision
         <strong>{name(root.author_id)}</strong><p>{root.body ?? t.deleted}</p>
         {rootFen && renderPosition?.(rootFen)}
       </blockquote>
-      <p className="st2-thread-count">{replies.length ? copy.replies(replies.length) : copy.noReplies}</p>
+      {!mobile && replyCount}
       <ol className="st2-thread-list">{replies.map(reply => <li key={reply.id} style={nameStyle(reply.author_id)}
         data-st-position-before-text={reply.id === positionBeforeText ? '' : undefined}>
         <span className="st2-thread-author">{name(reply.author_id)}</span>
