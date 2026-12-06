@@ -35,6 +35,11 @@ if(longThreadFixture) {
     created_at:new Date(Date.UTC(2026,10,4,13,index)).toISOString(),
     ...(index===26 ? {fen:'rnbqkb1r/pppppppp/7n/8/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 1 2'} : {})
   })));
+  window.appendFixturePosition = () => feed.push({
+    id:'thread-reply-new', parent_id:'message-27', author_id:guest, body:'2. Nf3',
+    created_at:new Date(Date.UTC(2026,10,4,13,27)).toISOString(),
+    fen:'rnbqkb1r/pppppppp/7n/8/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 2 2'
+  });
 }
 const counts = { [uid]: 4, [room]: 2 };
 const reactions = [{message_id:'message-27',user_id:guest,reaction:'!'}];
@@ -188,10 +193,39 @@ export async function checkRoomLayout(moderation = false, polish = false){
      'opening a long thread keeps the board horizontally stable: '+JSON.stringify(openingFrames));
    await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:720,deviceScaleFactor:1,mobile:true});
    await settle();
-   await wait("document.querySelector('.st2-position-jump')");
+   const rootThreadBoard='.st2-thread-root .st2-board';
+   const viewedThreadBoard='.st2-thread-list > li:nth-child(27) .st2-board';
+   const threadBoardInView=selector=>`(()=>{
+     const view=document.querySelector('.st2-thread-content'), board=view.querySelector(${JSON.stringify(selector)});
+     if(!board)return false;
+     const frame=view.getBoundingClientRect(), pos=board.getBoundingClientRect();
+     return pos.top>=frame.top-1 && pos.bottom<=frame.bottom+1;
+   })()`;
+   const scrollThreadTo=selector=>evaluate(`(()=>{
+     const view=document.querySelector('.st2-thread-content'), item=view.querySelector(${JSON.stringify(selector)});
+     const frame=view.getBoundingClientRect(), pos=item.getBoundingClientRect();
+     view.scrollTop+=pos.top-frame.top-(view.clientHeight-pos.height)/2;
+   })()`);
+   const textInThread='.st2-thread-list > li:nth-child(14)';
+   assert.ok(await evaluate(threadBoardInView(rootThreadBoard)+' && !document.querySelector(".st2-position-jump")'),
+     'opening the thread keeps the root current while the newer board is below');
+   await scrollThreadTo(textInThread);
+   await wait("document.querySelector('.st2-position-jump .lucide-arrow-up')");
+   await click('.st2-position-jump');
+   await wait(threadBoardInView(rootThreadBoard));
+   await evaluate("(()=>{const view=document.querySelector('.st2-thread-content');view.scrollTop=view.scrollHeight})()");
+   await settle();
+   await wait(threadBoardInView(viewedThreadBoard)+' && !document.querySelector(".st2-position-jump")');
+   await evaluate('window.appendFixturePosition();window.pollFixtureThread()');
+   await wait("document.querySelector('.st2-thread-list > li:last-child > p')?.textContent==='2. Nf3'");
+   await settle();
+   await wait(threadBoardInView('.st2-thread-list > li:last-child .st2-board')+
+     ' && document.querySelector(".st2-position-jump .lucide-arrow-up")');
+   await scrollThreadTo(textInThread);
+   await wait("document.querySelector('.st2-position-jump .lucide-arrow-down')");
    const jumpFrames=await evaluate(`(async()=>{
      const scroller=document.querySelector('.st2-thread-content');
-     const item=scroller.querySelector('.st2-thread-list > li:last-child');
+     const item=scroller.querySelector('.st2-thread-list > li:nth-child(27)');
      const board=item.querySelector('.st2-board');
      const card=item.querySelector('.st2-position');
      const actions=card.querySelector('.st2-card-actions');
@@ -211,7 +245,8 @@ export async function checkRoomLayout(moderation = false, polish = false){
      }
      return {start,landed,frames};
    })()`);
-   assert.ok(jumpFrames.landed.scroll>jumpFrames.start,'the jump reaches the latest position below');
+   assert.ok(jumpFrames.landed.scroll>jumpFrames.start && await evaluate(threadBoardInView(viewedThreadBoard)),
+     'the jump goes back to the viewed board after a newer position arrives');
    assert.ok(jumpFrames.frames.at(-1).polls>jumpFrames.landed.polls,'the thread refreshed after the jump');
    assert.ok([jumpFrames.landed,...jumpFrames.frames].every(frame=>frame.actionGap>=7.75 && frame.actionsUnclipped),
      'both position actions fit with at least 8px above the reply composer: '+JSON.stringify(jumpFrames.landed));
@@ -219,7 +254,24 @@ export async function checkRoomLayout(moderation = false, polish = false){
       && Math.abs(frame.top-jumpFrames.landed.top)<0.25
       && Math.abs(frame.actionsTop-jumpFrames.landed.actionsTop)<0.25
       && Math.abs(frame.width-jumpFrames.landed.width)<0.25),
-     'the latest position and its actions stay at the landing point through a reply refresh: '+JSON.stringify(jumpFrames));
+     'the viewed position and its actions stay at the landing point through a reply refresh: '+JSON.stringify(jumpFrames));
+   await evaluate(`(()=>{
+     const draft=document.querySelector('.st2-thread-form textarea');
+     draft.focus();Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(draft,'Current board draft');
+     draft.dispatchEvent(new Event('input',{bubbles:true}));
+   })()`);
+   await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:420,screenWidth:390,screenHeight:844,deviceScaleFactor:1,mobile:true});
+   await wait("document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')");
+   await scrollThreadTo(viewedThreadBoard);
+   await settle();
+   const viewedWidth=await evaluate(`document.querySelector('${viewedThreadBoard}').getBoundingClientRect().width`);
+   await scrollThreadTo(textInThread);
+   await wait("document.querySelector('.st2-position-jump .lucide-arrow-down')");
+   await click('.st2-position-jump');
+   await wait(threadBoardInView(viewedThreadBoard));
+   assert.equal(await evaluate(`document.querySelector('${viewedThreadBoard}').getBoundingClientRect().width`),viewedWidth);
+   assert.ok(await evaluate("document.activeElement?.matches('.st2-thread-form textarea') && document.activeElement.value==='Current board draft'"),
+     'returning to the viewed board keeps the keyboard and draft');
    const viewportGeometry=()=>evaluate(`(()=>{const page=document.querySelector('.st-mobile-v2'),title=page.querySelector('.st-mobile-v2-title'),more=title.querySelector('button'),composer=page.querySelector('.st-composer'),nav=document.querySelector('[data-mobile-app-nav]'),ancestors=[];for(let e=page;e;e=e.parentElement)ancestors.push({node:e.tagName,id:e.id,overflow:e.scrollHeight-e.clientHeight,scrollTop:e.scrollTop});const r=e=>e.getBoundingClientRect();return {ancestors,scrollTop:document.scrollingElement.scrollTop,top:r(title).top,titleBottom:r(title).bottom,moreTop:r(more).top,moreBottom:r(more).bottom,keyboard:page.hasAttribute('data-st-keyboard'),navHidden:getComputedStyle(nav).display==='none',gap:(getComputedStyle(nav).display==='none'?(visualViewport?.height??innerHeight):r(nav).top)-r(composer).bottom,navBottom:r(nav).bottom,visible:visualViewport?.height??innerHeight,layout:innerHeight,feed:page.querySelector('.st-messages').clientHeight,atEnd:(()=>{const f=page.querySelector('.st-messages');return f.scrollHeight-f.clientHeight-f.scrollTop<=2})()}})()`);
    const viewportFits=async context=>{
      await waitForInter();
@@ -872,34 +924,6 @@ export async function checkRoomLayout(moderation = false, polish = false){
     await wait("document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')");
     await settle();
     assert.ok(await evaluate("document.querySelector('.st2-thread-content').scrollTop<=2"),'text-tail fitting does not reset manually scrolled history');
-   // Explicit return-to-position must target the newest board, not the root,
-   // preserve the draft and keep board geometry unchanged.
-   for (const height of [420,844]) {
-     await cdp('Emulation.setDeviceMetricsOverride',{width:390,height,screenWidth:390,screenHeight:844,deviceScaleFactor:1,mobile:true});
-     await wait(height===844?"!document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')":"document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')");
-     await settle();
-     await evaluate("document.querySelector('.st2-thread-content').scrollTop=0");
-     await wait("!!document.querySelector('.st2-position-jump')");
-     const beforeJump=await evaluate(`(()=>{
-       const view=document.querySelector('.st2-thread-content'), board=view.querySelector('${positionBeforeReplies} .st2-board');
-       const rect=board.getBoundingClientRect(), top=view.getBoundingClientRect().top+view.clientTop;
-       const bottom=Math.max(rect.bottom,...Array.from(board.querySelectorAll('.st2-file'), el=>el.getBoundingClientRect().bottom));
-       const offset=Math.max(0,(view.clientHeight-(bottom-rect.top))/2);
-       const actions=board.closest('.st2-position').querySelector('.st2-card-actions').getBoundingClientRect();
-       const target=Math.max(rect.top-top-offset, actions.bottom-rect.top<=view.clientHeight ? actions.bottom-top-view.clientHeight : -Infinity);
-       return {target:Math.max(0,Math.min(view.scrollHeight-view.clientHeight,view.scrollTop+target)),
-         width:rect.width,draft:document.querySelector('.st2-thread-form textarea').value};
-     })()`);
-     await evaluate("document.querySelector('.st2-position-jump').click()");
-     await settle();
-     const afterJump=await evaluate(`(()=>{
-       const view=document.querySelector('.st2-thread-content'), board=view.querySelector('${positionBeforeReplies} .st2-board');
-       return {top:view.scrollTop,width:board.getBoundingClientRect().width,draft:document.querySelector('.st2-thread-form textarea').value};
-     })()`);
-     assert.ok(Math.abs(afterJump.top-beforeJump.target)<=2,JSON.stringify({height,beforeJump,afterJump}));
-     assert.equal(afterJump.width,beforeJump.width,'position return does not resize the board');
-     assert.equal(afterJump.draft,beforeJump.draft,'position return preserves the draft');
-   }
    await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:720,deviceScaleFactor:1,mobile:true});
    await wait("!document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')");
    await click('.st2-thread-head button');
