@@ -13,6 +13,9 @@ import react from '@vitejs/plugin-react';
 const A = '11111111-1111-4111-8111-111111111111';
 const B = '22222222-2222-4222-8222-222222222222';
 const CLUB = '33333333-3333-4333-8333-333333333333';
+const COUNTER_ROOT = 'Seed position for visible reply counter';
+const COUNTER_ROOT_ID = 'root-counter';
+const COUNTER_FEN = 'rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2';
 const people = [{ id: A, username: 'Sync sender' }, { id: B, username: 'Sync receiver' }];
 const auth = `
 const user = { id: new URLSearchParams(location.search).get('account') };
@@ -116,6 +119,10 @@ async function startFixture() {
     seed('root-closed', 'Seed thread for closed counter'),
     seed('older-reply-open', 'Original first reply', 'root-open'),
     seed('older-reply-closed', 'Original second reply', 'root-closed'),
+    { ...seed(COUNTER_ROOT_ID,COUNTER_ROOT), fen:COUNTER_FEN, created_at: '2026-10-04T12:05:00Z' },
+    ...Array.from({length:4}, (_,i) => ({
+      ...seed('seed-counter-'+i,'Seed position reply '+(i+1),COUNTER_ROOT_ID), created_at: '2026-10-04T12:0'+(i+6)+':00Z',
+    })),
   ];
   const asset = {
     '/__sync_fixture.tsx': page,
@@ -243,23 +250,25 @@ async function startPhone(url, account) {
       await cdp('Network.emulateNetworkConditions',{offline,latency:0,downloadThroughput:-1,uploadThroughput:-1});
       await wait('navigator.onLine === '+!offline, 'Browser connectivity simulation did not take effect');
     };
-    return {evaluate,wait,close,setOffline};
+    const setViewport = (width,height,screenHeight=height) => cdp('Emulation.setDeviceMetricsOverride',
+      {width,height,screenWidth:width,screenHeight,deviceScaleFactor:1,mobile:width<1024});
+    return {evaluate,wait,close,setOffline,setViewport};
   } catch (error) {await close();throw error;}
 }
 
 const quoted = JSON.stringify;
 const bodyIn = (selector, text) => 'Array.from(document.querySelectorAll('+quoted(selector)+')).some(e=>e.textContent==='+quoted(text)+')';
-const root = text => 'Array.from(document.querySelectorAll(".st-message")).find(e=>e.querySelector(".st-mobile-message-line p")?.textContent==='+quoted(text)+')';
+const root = text => 'Array.from(document.querySelectorAll(".st-message")).find(e=>e.querySelector(".st-mobile-message-line p, .st-message-content > p")?.textContent==='+quoted(text)+')';
 const counter = (text,n) => '(/\\b'+n+'\\b/).test(('+root(text)+')?.querySelector(".st2-replies")?.textContent??"")';
 const open = (phone,text) => phone.evaluate('('+root(text)+').querySelector(".st2-replies").click()');
 const click = (phone, selector) => phone.evaluate('document.querySelector('+quoted(selector)+').click()');
 const shut = phone => click(phone,'.st2-thread-head button');
 const fill = (phone, selector, text) => phone.evaluate(
   '(()=>{const e=document.querySelector('+quoted(selector)+'); e.focus();'+
-  'Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value").set.call(e,'+quoted(text)+');'+
+  'Object.getOwnPropertyDescriptor(e instanceof HTMLTextAreaElement?HTMLTextAreaElement.prototype:HTMLInputElement.prototype,"value").set.call(e,'+quoted(text)+');'+
   'e.dispatchEvent(new Event("input",{bubbles:true}));})()');
-async function send(phone, form, text) {
-  await fill(phone, form+' textarea', text);
+async function send(phone, form, text, field='textarea') {
+  await fill(phone, form+' '+field, text);
   await phone.wait('!document.querySelector('+quoted(form+' button[type=submit], '+form+' .st-send')+').disabled','Composer did not become ready');
   await phone.evaluate('document.querySelector('+quoted(form)+').requestSubmit()');
 }
@@ -354,6 +363,88 @@ test('Schach-Treff mobile: two independent accounts sync the feed, open thread a
     t.diagnostic('Observed local update times in ms (feed/open/counter/reverse/position/position-reply/reconnect): '+measured.join('/'));
   } finally {
     await Promise.allSettled([sender?.close(), receiver?.close()]);
+    await server.close();
+  }
+});
+
+
+// Real viewport bounds and hit-testing distinguish a count in DOM text from a
+// count the person can see and tap (especially after sending from the phone).
+const isVisible = target => '(element=>{' +
+  'if(!element||!element.getClientRects().length)return false;' +
+  'const r=element.getBoundingClientRect(),v=visualViewport;' +
+  'if(r.width<1||r.height<1||r.top<v.offsetTop-1||r.bottom>v.offsetTop+v.height+1||r.left<v.offsetLeft-1||r.right>v.offsetLeft+v.width+1)return false;' +
+  'const style=getComputedStyle(element);if(style.visibility!=="visible"||Number(style.opacity)===0)return false;' +
+  'return element.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));})('+target+')';
+
+test('Schach-Treff: mobile position thread keeps the 4→5 reply count visible after sending', {timeout:60000}, async t => {
+  const {server,rows,url} = await startFixture();
+  let phone, desktop;
+  try {
+    const [startPhoneResult,startDesktopResult] = await Promise.allSettled([startPhone(url,A),startPhone(url,B)]);
+    if(startPhoneResult.status==='fulfilled') phone=startPhoneResult.value;
+    if(startDesktopResult.status==='fulfilled') desktop=startDesktopResult.value;
+    if(startPhoneResult.status==='rejected') throw startPhoneResult.reason;
+    if(startDesktopResult.status==='rejected') throw startDesktopResult.reason;
+    // Load the installed face from bytes so headless font caches/network cannot
+    // collapse this text-visibility measurement to an empty line box.
+    const font = await readFile(new URL('../node_modules/@fontsource/inter/files/inter-latin-400-normal.woff2',import.meta.url));
+    await phone.evaluate('(async()=>{const face=new FontFace("CounterInter","url(data:font/woff2;base64,'+font.toString('base64')+
+      ')");document.fonts.add(await face.load());const style=document.createElement("style");'+
+      'style.textContent="#root#root *{font-family:CounterInter,sans-serif!important}";'+
+      'document.head.append(style);await document.fonts.ready;return true})()');
+    await desktop.setViewport(1280,900);
+    await desktop.wait('document.querySelector(".st-chat .st-composer input")','Desktop fixture did not switch layouts');
+    await desktop.wait(counter(COUNTER_ROOT,4),'Desktop initial count did not show four replies');
+    const feedTrigger = '('+root(COUNTER_ROOT)+')?.querySelector(".st2-replies")';
+    await phone.wait(counter(COUNTER_ROOT,4),'Mobile initial count did not show four replies');
+    await phone.evaluate(feedTrigger+'.scrollIntoView({block:"center"})');
+    await phone.wait(isVisible(feedTrigger),'Mobile feed counter could not be tapped before opening');
+    await open(phone,COUNTER_ROOT);
+    assert.equal(await phone.evaluate('!!document.querySelector(".st2-thread-root .st2-board")'),true);
+    await phone.wait(bodyIn('.st2-thread-list li p','Seed position reply 4'),'Mobile position thread did not load');
+    await click(phone,'.st2-thread-root .st2-secondary');
+    await phone.wait('document.querySelector("dialog[open] .st2-board-play [aria-label=b8] img")','Original board did not open for reply');
+    await click(phone,'dialog[open] .st2-board-play [aria-label=b8]');
+    await click(phone,'dialog[open] .st2-board-play [aria-label=c6]');
+    await sendPosition(phone,'Fifth reply from phone');
+    await phone.wait(bodyIn('.st2-thread-list li p','Fifth reply from phone'),'Mobile reply was not posted');
+    await desktop.wait(counter(COUNTER_ROOT,5),'Desktop count did not update to five');
+    assert.equal(rows.at(-1).parent_id,COUNTER_ROOT_ID);
+    assert.equal(rows.at(-1).fen,'r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3');
+    await fill(phone,'.st2-thread-form textarea','Unsent keyboard check');
+    await phone.setViewport(390,420,844);
+    await phone.wait('document.querySelector(".st-mobile-v2").hasAttribute("data-st-keyboard")','Keyboard simulation did not activate');
+
+    const mobileCount='document.querySelector(".st2-thread-count")';
+    await phone.wait('('+mobileCount+')?.textContent==="5 replies"','Mobile thread count did not update to five');
+    const measurement = await phone.evaluate('(()=>{const e='+mobileCount+',r=e.getBoundingClientRect(),v=visualViewport;return {text:e.textContent,rect:{top:r.top,bottom:r.bottom},viewport:v.height,scroll:document.querySelector(".st2-thread-content").scrollTop}})()');
+    t.diagnostic('Mobile 390×420 count immediately after sending: '+JSON.stringify(measurement));
+    assert.ok(measurement.rect.bottom>measurement.rect.top,'Font load did not produce a measurable count');
+    const obscured=[];
+    for (const [width,height,screenHeight] of [[390,420,844],[360,420,844],[360,720,720]]) {
+      if (height===screenHeight) await phone.evaluate('document.activeElement?.blur()');
+      await phone.setViewport(width,height,screenHeight);
+      await phone.wait('visualViewport.height==='+height,'Expected mobile viewport');
+      await sleep(100);
+      if(!await phone.evaluate(isVisible(mobileCount))) obscured.push(width+'×'+height);
+    }
+    await shut(phone);
+    await phone.wait(counter(COUNTER_ROOT,5),'Mobile feed counter did not update after thread closure');
+    t.diagnostic('Mobile feed hit test on closing the thread, before scrolling: '+await phone.evaluate(isVisible(feedTrigger)));
+    await phone.evaluate(feedTrigger+'.scrollIntoView({block:"center"})');
+    await phone.wait(isVisible(feedTrigger),'Mobile feed counter is not visible or tappable after thread closure');
+    await open(phone,COUNTER_ROOT);
+    await phone.wait(bodyIn('.st2-thread-list li p','Fifth reply from phone'),'Tapping the count did not reopen the position thread');
+    assert.deepEqual(obscured,[],'Mobile count is outside its visible thread');
+    await open(desktop,COUNTER_ROOT);
+    await desktop.wait('document.querySelector(".st2-thread-form input")','Desktop thread composer did not open');
+    await send(desktop,'.st2-thread-form','Sixth reply from desktop','input');
+    await phone.wait('('+mobileCount+')?.textContent==="6 replies" && '+isVisible(mobileCount),
+      'Open mobile thread did not visibly catch up with the desktop reply',4500);
+    await phone.wait(bodyIn('.st2-thread-list li p','Sixth reply from desktop'),'Mobile thread did not render the desktop reply');
+  } finally {
+    await Promise.allSettled([phone?.close(), desktop?.close()]);
     await server.close();
   }
 });

@@ -325,9 +325,13 @@ export function ThreadPanel({ clubId, root, people, onClose, onChanged, revision
     if (mobile) followThread.current = true;
     setBody(''); await load(); onChanged();
   }
+  const title = <h2 className="st2-side-title">{copy.thread}</h2>;
+  const replyCount = <p className="st2-thread-count" aria-live={mobile ? 'polite' : undefined}>
+    {replies.length ? copy.replies(replies.length) : copy.noReplies}
+  </p>;
   return <aside ref={panel} className="st-surface st2-side st2-thread" aria-label={copy.thread}>
     <div className="st2-thread-head">
-      <h2 className="st2-side-title">{copy.thread}</h2>
+      {mobile ? <div className="st2-thread-heading">{title}{replyCount}</div> : title}
       <button type="button" className="st2-icon-button" aria-label={copy.closeThread} onClick={onClose}
         style={mobile ? { order: 2 } : undefined}><X size={18} aria-hidden="true" /></button>
       {mobile && showPositionJump && <button type="button" className="st2-icon-button st2-position-jump"
@@ -342,7 +346,7 @@ export function ThreadPanel({ clubId, root, people, onClose, onChanged, revision
         <strong>{name(root.author_id)}</strong><p>{root.body ?? t.deleted}</p>
         {rootFen && renderPosition?.(rootFen)}
       </blockquote>
-      <p className="st2-thread-count">{replies.length ? copy.replies(replies.length) : copy.noReplies}</p>
+      {!mobile && replyCount}
       <ol className="st2-thread-list">{replies.map(reply => <li key={reply.id} style={nameStyle(reply.author_id)}
         data-st-position-before-text={reply.id === positionBeforeText ? '' : undefined}>
         <span className="st2-thread-author">{name(reply.author_id)}</span>

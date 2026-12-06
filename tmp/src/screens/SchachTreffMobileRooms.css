@@ -203,6 +203,10 @@
   .st-mobile-v2 .st-columns:has(>.st2-thread){position:relative}
   .st-mobile-v2 .schach-treff.st-v2 .st-columns>.st2-thread{position:absolute;inset:0;z-index:6;height:auto;min-height:0;padding:6px 10px;gap:4px;border-radius:14px;overflow:hidden}
   .st-mobile-v2 .st2-thread-head,.st-mobile-v2 .st2-thread-form{flex:none}
+  /* Keep the reply count above the scrolling position and replies. */
+  .st-mobile-v2 .st2-thread-heading{min-width:0}
+  .st-mobile-v2 .st2-thread-heading .st2-side-title{line-height:1.15}
+  .st-mobile-v2 .st2-thread-heading .st2-thread-count{line-height:1.2}
   .st-mobile-v2 .st2-thread-content{display:flex;flex:1 1 0;flex-direction:column;gap:10px;min-height:0;overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere;container-type:size}
   .st-mobile-v2 .schach-treff .st2-thread-form{padding-top:4px}
   .st-mobile-v2 .st2-thread-form textarea{box-sizing:border-box;flex:1 1 0;width:0;min-width:0;height:44px;min-height:44px;padding:10px 8px;border:1px solid #ffffff22;border-radius:8px;background:#0E100F;color:var(--st2-cream,#F2EEE3);font-size:16px;line-height:1.35;resize:none;overflow-y:auto}
