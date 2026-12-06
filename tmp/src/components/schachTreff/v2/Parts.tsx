@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
-import { ArrowDown, ArrowUp, Lightbulb, Mail, MessageSquare, SendHorizontal, Timer, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Lightbulb, LocateFixed, Mail, MessageSquare, SendHorizontal, Timer, X } from 'lucide-react';
 import { supabase } from '../../../services/supabase';
 import { useAuth } from '../../../context/AuthContext';
 import { useChallengeControls } from '../Challenges';
@@ -193,7 +193,7 @@ export function ThreadPanel({ clubId, root, people, onClose, onChanged, revision
   const followRoot = useRef(true);
   const automaticScrollOffset = useRef<number | null>(null);
   const currentBoard = useRef<Element | null>(null);
-  const [positionJumpDirection, setPositionJumpDirection] = useState<'up' | 'down' | null>(null);
+  const [positionJump, setPositionJump] = useState<'up' | 'down' | 'center' | null>(null);
   const latestReply = replies.at(-1);
   const hasTextTail = mobile && latestReply && (!latestReply.fen || latestReply.deleted_at);
   const positionBeforeText = hasTextTail ? replies.findLast(reply => reply.fen && !reply.deleted_at)?.id : undefined;
@@ -302,13 +302,13 @@ export function ThreadPanel({ clubId, root, people, onClose, onChanged, revision
   // Keep the board the reader scrolled to when later replies are loaded.
   useEffect(() => {
     const scroller = content.current;
-    if (!mobile || !scroller) { setPositionJumpDirection(null); return; }
+    if (!mobile || !scroller) { setPositionJump(null); return; }
     const rootBoard = scroller.querySelector('.st2-thread-root .st2-board');
     const update = () => {
       if (!scroller.contains(currentBoard.current)) currentBoard.current = rootBoard ?? threadBoardAtCenter(scroller);
       const board = currentBoard.current;
       const actions = board?.closest('.st2-position')?.querySelector('.st2-card-actions');
-      setPositionJumpDirection(board && scroller.clientHeight ? threadBoardJumpDirection(scroller, board, actions) : null);
+      setPositionJump(board && scroller.clientHeight ? threadBoardJumpDirection(scroller, board, actions) ?? 'center' : null);
     };
     const onScroll = () => {
       if (scroller.scrollTop !== automaticScrollOffset.current) {
@@ -330,9 +330,11 @@ export function ThreadPanel({ clubId, root, people, onClose, onChanged, revision
     const scroller = content.current;
     const board = currentBoard.current;
     if (!scroller || !board || !scroller.contains(board)) return;
+    const previous = scroller.scrollTop;
+    centerThreadBoard(scroller, board, board.closest('.st2-position')?.querySelector('.st2-card-actions'));
+    if (scroller.scrollTop === previous) return;
     followRoot.current = false;
     followThread.current = false;
-    centerThreadBoard(scroller, board, board.closest('.st2-position')?.querySelector('.st2-card-actions'));
     automaticScrollOffset.current = scroller.scrollTop;
   }
   const name = (id: string) => people.find(person => person.id === id)?.username ?? names[id] ?? '…';
@@ -351,6 +353,7 @@ export function ThreadPanel({ clubId, root, people, onClose, onChanged, revision
     setBody(''); await load(); onChanged();
   }
   const title = <h2 className="st2-side-title">{copy.thread}</h2>;
+  const JumpIcon = positionJump === 'up' ? ArrowUp : positionJump === 'down' ? ArrowDown : LocateFixed;
   const replyCount = <p className="st2-thread-count" aria-live={mobile ? 'polite' : undefined}>
     {replies.length ? copy.replies(replies.length) : copy.noReplies}
   </p>;
@@ -359,11 +362,11 @@ export function ThreadPanel({ clubId, root, people, onClose, onChanged, revision
       {mobile ? <div className="st2-thread-heading">{title}{replyCount}</div> : title}
       <button type="button" className="st2-icon-button" aria-label={copy.closeThread} onClick={onClose}
         style={mobile ? { order: 2 } : undefined}><X size={18} aria-hidden="true" /></button>
-      {mobile && positionJumpDirection && <button type="button" className="st2-icon-button st2-position-jump"
+      {mobile && positionJump && <button type="button" className="st2-icon-button st2-position-jump"
         aria-label={copy.jumpToPosition} title={copy.jumpToPosition}
         style={{ marginInlineStart: 'auto', width: 'auto', display: 'flex', gap: 4, paddingInline: 6 }}
         onPointerDown={event => { if (document.activeElement?.matches('.st2-thread-form textarea')) event.preventDefault(); }}
-        onClick={jumpToPosition}>{positionJumpDirection === 'up' ? <ArrowUp size={16} aria-hidden="true" /> : <ArrowDown size={16} aria-hidden="true" />}{copy.jumpToPosition}</button>}
+        onClick={jumpToPosition}><JumpIcon size={16} aria-hidden="true" />{copy.jumpToPosition}</button>}
     </div>
     <div ref={content} className="st2-thread-content">
       <blockquote className="st2-thread-root" style={nameStyle(root.author_id)}

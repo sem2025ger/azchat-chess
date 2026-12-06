@@ -207,15 +207,22 @@ export async function checkRoomLayout(moderation = false, polish = false){
      view.scrollTop+=pos.top-frame.top-(view.clientHeight-pos.height)/2;
    })()`);
    const textInThread='.st2-thread-list > li:nth-child(14)';
-   assert.ok(await evaluate(threadBoardInView(rootThreadBoard)+' && !document.querySelector(".st2-position-jump")'),
-     'opening the thread keeps the root current while the newer board is below');
+   const centeredJump='Boolean(document.querySelector(".st2-position-jump .lucide-locate-fixed"))';
+   const jumpButtonBounds=()=>evaluate(`(()=>{
+     const r=document.querySelector('.st2-position-jump').getBoundingClientRect();
+     return [r.left,r.top,r.width,r.height];
+   })()`);
+   assert.ok(await evaluate(threadBoardInView(rootThreadBoard)+' && '+centeredJump),
+     'opening the thread keeps the current-position button visible over the root');
+   const rootedJumpBounds=await jumpButtonBounds();
    await scrollThreadTo(textInThread);
    await wait("document.querySelector('.st2-position-jump .lucide-arrow-up')");
+   assert.deepEqual(await jumpButtonBounds(),rootedJumpBounds,'the arrow and center icons occupy the same space');
    await click('.st2-position-jump');
-   await wait(threadBoardInView(rootThreadBoard));
+   await wait(threadBoardInView(rootThreadBoard)+' && '+centeredJump);
    await evaluate("(()=>{const view=document.querySelector('.st2-thread-content');view.scrollTop=view.scrollHeight})()");
    await settle();
-   await wait(threadBoardInView(viewedThreadBoard)+' && !document.querySelector(".st2-position-jump")');
+   await wait(threadBoardInView(viewedThreadBoard)+' && '+centeredJump);
    await evaluate('window.appendFixturePosition();window.pollFixtureThread()');
    await wait("document.querySelector('.st2-thread-list > li:last-child > p')?.textContent==='2. Nf3'");
    await settle();
@@ -255,6 +262,22 @@ export async function checkRoomLayout(moderation = false, polish = false){
       && Math.abs(frame.actionsTop-jumpFrames.landed.actionsTop)<0.25
       && Math.abs(frame.width-jumpFrames.landed.width)<0.25),
      'the viewed position and its actions stay at the landing point through a reply refresh: '+JSON.stringify(jumpFrames));
+   const viewedActions='.st2-thread-list > li:nth-child(27) .st2-card-actions';
+   const viewedActionBottom=()=>evaluate(`(()=>{
+     const view=document.querySelector('.st2-thread-content'), actions=view.querySelector('${viewedActions}');
+     return actions.getBoundingClientRect().bottom-view.getBoundingClientRect().bottom;
+   })()`);
+   await evaluate(`(()=>{
+     const view=document.querySelector('.st2-thread-content'), actions=view.querySelector('${viewedActions}');
+     view.scrollTop+=actions.getBoundingClientRect().bottom-view.getBoundingClientRect().bottom-14;
+   })()`);
+   await settle();
+   assert.ok(await evaluate(threadBoardInView(viewedThreadBoard)+' && '+centeredJump));
+   assert.ok(await viewedActionBottom()>10,'a fully visible board can still have clipped actions');
+   await click('.st2-position-jump');
+   await settle();
+   assert.ok(await viewedActionBottom()<=1,'using the button with a visible board brings its actions into view');
+   assert.ok(await evaluate(threadBoardInView(viewedThreadBoard)+' && '+centeredJump));
    await evaluate(`(()=>{
      const draft=document.querySelector('.st2-thread-form textarea');
      draft.focus();Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(draft,'Current board draft');
