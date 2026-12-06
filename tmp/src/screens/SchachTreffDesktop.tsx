@@ -41,8 +41,12 @@ function latestFeedScrollTop(feed: HTMLElement, mobile: boolean) {
   const position = message?.querySelector('.st2-position');
   if (!message || !position) return feed.scrollHeight - feed.clientHeight;
   const keyboard = Boolean(feed.closest('[data-st-keyboard]'));
-  const reactions = keyboard || message.querySelector('.st2-replies')
-    ? message.querySelector('.st2-reaction-row') : null;
+  const tail = message.querySelector('.st2-reaction-row');
+  // Outside keyboard mode, never trade the approved complete position heading
+  // for the reply counter. Returning from a thread has its own targeted scroll.
+  const reactions = tail && (keyboard || (message.querySelector('.st2-replies') &&
+    tail.getBoundingClientRect().bottom - message.getBoundingClientRect().top <= feed.clientHeight))
+    ? tail : null;
   return (reactions ? positionWithTailScrollTop(feed, message, position, reactions) : undefined)
     ?? positionScrollTop(feed, message, position, keyboard);
 }
