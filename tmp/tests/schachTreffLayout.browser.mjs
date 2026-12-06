@@ -295,6 +295,43 @@ export async function checkRoomLayout(moderation = false, polish = false){
    assert.equal(await evaluate(`document.querySelector('${viewedThreadBoard}').getBoundingClientRect().width`),viewedWidth);
    assert.ok(await evaluate("document.activeElement?.matches('.st2-thread-form textarea') && document.activeElement.value==='Current board draft'"),
      'returning to the viewed board keeps the keyboard and draft');
+   const tapThreadJump=async()=>{
+     const point=await evaluate(`(()=>{
+       const button=document.querySelector('.st2-position-jump'),r=button.getBoundingClientRect();
+       return {x:r.left+r.width/2,y:r.top+r.height/2};
+     })()`);
+     await cdp('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point]});
+     await cdp('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+   };
+   await scrollThreadTo(textInThread);
+   await wait("document.querySelector('.st2-position-jump .lucide-arrow-down')");
+   await tapThreadJump();
+   await wait(threadBoardInView(viewedThreadBoard));
+   assert.ok(await evaluate("document.activeElement?.matches('.st2-thread-form textarea') && document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')"),
+     'a real touch on the jump preserves an already open keyboard');
+   for (const activation of ['click','touch']) {
+     // Android Back can restore the full viewport while the textarea retains focus.
+     await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:720,screenWidth:390,screenHeight:844,deviceScaleFactor:1,mobile:true});
+     await wait("!document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')");
+     assert.ok(await evaluate("document.activeElement===document.querySelector('.st2-thread-form textarea')"),
+       'precondition: keyboard closed without blurring the draft editor');
+     await scrollThreadTo(viewedThreadBoard);
+     await settle();
+     await scrollThreadTo(textInThread);
+     await wait("document.querySelector('.st2-position-jump .lucide-arrow-down')");
+     if (activation==='touch') await tapThreadJump();
+     else await click('.st2-position-jump');
+     await wait(threadBoardInView(viewedThreadBoard));
+     await settle();
+     assert.ok(await evaluate("(()=>{const input=document.querySelector('.st2-thread-form textarea');return document.activeElement!==input && input.value==='Current board draft' && !document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')})()"),
+       'closed keyboard stays closed and the unsent draft survives: '+activation);
+     assert.ok(await viewedActionBottom()<=1,'position actions remain visible after keyboard dismissal: '+activation);
+     if (activation==='click') {
+       await evaluate("document.querySelector('.st2-thread-form textarea').focus()");
+       await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:420,screenWidth:390,screenHeight:844,deviceScaleFactor:1,mobile:true});
+       await wait("document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')");
+     }
+   }
    const viewportGeometry=()=>evaluate(`(()=>{const page=document.querySelector('.st-mobile-v2'),title=page.querySelector('.st-mobile-v2-title'),more=title.querySelector('button'),composer=page.querySelector('.st-composer'),nav=document.querySelector('[data-mobile-app-nav]'),ancestors=[];for(let e=page;e;e=e.parentElement)ancestors.push({node:e.tagName,id:e.id,overflow:e.scrollHeight-e.clientHeight,scrollTop:e.scrollTop});const r=e=>e.getBoundingClientRect();return {ancestors,scrollTop:document.scrollingElement.scrollTop,top:r(title).top,titleBottom:r(title).bottom,moreTop:r(more).top,moreBottom:r(more).bottom,keyboard:page.hasAttribute('data-st-keyboard'),navHidden:getComputedStyle(nav).display==='none',gap:(getComputedStyle(nav).display==='none'?(visualViewport?.height??innerHeight):r(nav).top)-r(composer).bottom,navBottom:r(nav).bottom,visible:visualViewport?.height??innerHeight,layout:innerHeight,feed:page.querySelector('.st-messages').clientHeight,atEnd:(()=>{const f=page.querySelector('.st-messages');return f.scrollHeight-f.clientHeight-f.scrollTop<=2})()}})()`);
    const viewportFits=async context=>{
      await waitForInter();

@@ -330,6 +330,10 @@ export function ThreadPanel({ clubId, root, people, onClose, onChanged, revision
     const scroller = content.current;
     const board = currentBoard.current;
     if (!scroller || !board || !scroller.contains(board)) return;
+    // Android can dismiss the soft keyboard without blurring the textarea.
+    // Do not keep that stale editing focus on a non-editing board action.
+    const editor = panel.current?.querySelector<HTMLTextAreaElement>('.st2-thread-form textarea');
+    if (editor && document.activeElement === editor && !scroller.closest('[data-st-keyboard]')) editor.blur();
     const previous = scroller.scrollTop;
     centerThreadBoard(scroller, board, board.closest('.st2-position')?.querySelector('.st2-card-actions'));
     if (scroller.scrollTop === previous) return;
@@ -365,7 +369,13 @@ export function ThreadPanel({ clubId, root, people, onClose, onChanged, revision
       {mobile && positionJump && <button type="button" className="st2-icon-button st2-position-jump"
         aria-label={copy.jumpToPosition} title={copy.jumpToPosition}
         style={{ marginInlineStart: 'auto', width: 'auto', display: 'flex', gap: 4, paddingInline: 6 }}
-        onPointerDown={event => { if (document.activeElement?.matches('.st2-thread-form textarea')) event.preventDefault(); }}
+        onPointerDown={event => {
+          const active = document.activeElement;
+          if (!(active instanceof HTMLTextAreaElement) || !panel.current?.contains(active) ||
+              !active.matches('.st2-thread-form textarea')) return;
+          if (event.currentTarget.closest('[data-st-keyboard]')) event.preventDefault();
+          else active.blur();
+        }}
         onClick={jumpToPosition}><JumpIcon size={16} aria-hidden="true" />{copy.jumpToPosition}</button>}
     </div>
     <div ref={content} className="st2-thread-content">
