@@ -195,8 +195,11 @@ export async function checkRoomLayout(moderation = false, polish = false){
      const board=item.querySelector('.st2-board');
      const card=item.querySelector('.st2-position');
      const actions=card.querySelector('.st2-card-actions');
+     const form=document.querySelector('.st2-thread-form');
      const read=()=>({top:card.getBoundingClientRect().top,width:board.getBoundingClientRect().width,
-       actionsTop:actions.getBoundingClientRect().top,scroll:scroller.scrollTop,polls:window.fixtureThreadPolls||0});
+       actionsTop:actions.getBoundingClientRect().top,scroll:scroller.scrollTop,polls:window.fixtureThreadPolls||0,
+       actionGap:form.getBoundingClientRect().top-actions.getBoundingClientRect().bottom,
+       actionsUnclipped:actions.getBoundingClientRect().bottom<=scroller.getBoundingClientRect().bottom+1});
      const start=scroller.scrollTop;
      const frames=[];
      document.querySelector('.st2-position-jump').click();
@@ -210,6 +213,8 @@ export async function checkRoomLayout(moderation = false, polish = false){
    })()`);
    assert.ok(jumpFrames.landed.scroll>jumpFrames.start,'the jump reaches the latest position below');
    assert.ok(jumpFrames.frames.at(-1).polls>jumpFrames.landed.polls,'the thread refreshed after the jump');
+   assert.ok([jumpFrames.landed,...jumpFrames.frames].every(frame=>frame.actionGap>=7.75 && frame.actionsUnclipped),
+     'both position actions fit with at least 8px above the reply composer: '+JSON.stringify(jumpFrames.landed));
    assert.ok(jumpFrames.frames.every(frame=>frame.scroll===jumpFrames.landed.scroll
       && Math.abs(frame.top-jumpFrames.landed.top)<0.25
       && Math.abs(frame.actionsTop-jumpFrames.landed.actionsTop)<0.25
@@ -880,7 +885,9 @@ export async function checkRoomLayout(moderation = false, polish = false){
        const rect=board.getBoundingClientRect(), top=view.getBoundingClientRect().top+view.clientTop;
        const bottom=Math.max(rect.bottom,...Array.from(board.querySelectorAll('.st2-file'), el=>el.getBoundingClientRect().bottom));
        const offset=Math.max(0,(view.clientHeight-(bottom-rect.top))/2);
-       return {target:Math.max(0,Math.min(view.scrollHeight-view.clientHeight,view.scrollTop+rect.top-top-offset)),
+       const actions=board.closest('.st2-position').querySelector('.st2-card-actions').getBoundingClientRect();
+       const target=Math.max(rect.top-top-offset, actions.bottom-rect.top<=view.clientHeight ? actions.bottom-top-view.clientHeight : -Infinity);
+       return {target:Math.max(0,Math.min(view.scrollHeight-view.clientHeight,view.scrollTop+target)),
          width:rect.width,draft:document.querySelector('.st2-thread-form textarea').value};
      })()`);
      await evaluate("document.querySelector('.st2-position-jump').click()");

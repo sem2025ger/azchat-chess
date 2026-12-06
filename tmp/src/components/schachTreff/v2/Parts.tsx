@@ -318,7 +318,7 @@ export function ThreadPanel({ clubId, root, people, onClose, onChanged, revision
     if (!scroller || !board) return;
     followRoot.current = false;
     followThread.current = false;
-    centerThreadBoard(scroller, board);
+    centerThreadBoard(scroller, board, board.closest('.st2-position')?.querySelector('.st2-card-actions'));
     positionJumpOffset.current = scroller.scrollTop;
   }
   const name = (id: string) => people.find(person => person.id === id)?.username ?? names[id] ?? '…';

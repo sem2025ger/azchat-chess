@@ -210,6 +210,7 @@
   /* Keep the board centered when the first reply load adds a scrollbar. */
   .st-mobile-v2 .st2-thread-content{display:flex;flex:1 1 0;flex-direction:column;gap:10px;min-height:0;overflow:auto;scrollbar-gutter:stable;overscroll-behavior:contain;overflow-wrap:anywhere;container-type:size}
   .st-mobile-v2 .schach-treff .st2-thread-form{padding-top:4px}
+  .st-mobile-v2:not([data-st-keyboard]) .schach-treff .st2-thread-form{margin-block-start:6px}
   .st-mobile-v2 .st2-thread-form textarea{box-sizing:border-box;flex:1 1 0;width:0;min-width:0;height:44px;min-height:44px;padding:10px 8px;border:1px solid #ffffff22;border-radius:8px;background:#0E100F;color:var(--st2-cream,#F2EEE3);font-size:16px;line-height:1.35;resize:none;overflow-y:auto}
   .st-mobile-v2 .st2-thread-form textarea:focus-visible{outline:2px solid currentColor;outline-offset:-2px}
   .st-mobile-v2 .st2-thread-form .st-send{min-height:44px}
