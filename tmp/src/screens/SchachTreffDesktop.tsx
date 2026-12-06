@@ -31,6 +31,26 @@ import { FeedbackButton, MembersPanel, MessageTools, ReactionBar, SeekButton, Th
 import { positionScrollTop, positionWithTailScrollTop, latestThreadBoard, threadBoardVisible, centerThreadBoard } from '../components/schachTreff/v2/positionScroll';
 
 const latestFeedMessage = '.st-message-group:last-of-type > .st-message:last-child';
+const feedBoardLimitProperty = '--st-feed-board-limit';
+
+function fitFeedPositionReplyCard(feed: HTMLElement, message: HTMLElement) {
+  const tail = message.querySelector('.st2-reaction-row:has(.st2-replies)');
+  const board = message.querySelector('.st2-position .st2-board');
+  if (!tail || !board || feed.closest('[data-st-keyboard]')) {
+    message.style.removeProperty(feedBoardLimitProperty);
+    return;
+  }
+  const heightWithoutBoard = tail.getBoundingClientRect().bottom - message.getBoundingClientRect().top
+    - board.getBoundingClientRect().height;
+  const available = Math.floor(feed.clientHeight - heightWithoutBoard - 8);
+  // Keep the board readable when a long comment or very short viewport
+  // needs scrolling even with a smaller board.
+  const limit = available >= 200 ? `${available}px` : '';
+  if (message.style.getPropertyValue(feedBoardLimitProperty) !== limit) {
+    if (limit) message.style.setProperty(feedBoardLimitProperty, limit);
+    else message.style.removeProperty(feedBoardLimitProperty);
+  }
+}
 
 function feedBoardLayout(feed: HTMLElement, board: Element) {
   return [feed.clientHeight, feed.scrollHeight, board.getBoundingClientRect().height].join(':');
@@ -181,16 +201,26 @@ export default function SchachTreffDesktop({ hideRooms = false }: { hideRooms?: 
       return;
     }
     const syncPosition = () => {
+      fitFeedPositionReplyCard(feed, message);
       feedPositionLayout.current = { message, feedHeight: feed.clientHeight, messageHeight: message.getBoundingClientRect().height };
       followLatest();
     };
-    const observer = new ResizeObserver(syncPosition);
+    let frame = 0;
+    const observer = new ResizeObserver(() => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        syncPosition();
+      });
+    });
     observer.observe(feed);
     observer.observe(message, { box: 'border-box' });
     syncPosition();
     return () => {
       feedPositionLayout.current = null;
       observer.disconnect();
+      cancelAnimationFrame(frame);
+      message.style.removeProperty(feedBoardLimitProperty);
     };
   }, [clubId, member, newestMessage, latestPositionMessage, loading, mobileV2]);
 
@@ -206,13 +236,21 @@ export default function SchachTreffDesktop({ hideRooms = false }: { hideRooms?: 
     const trigger = root.querySelector<HTMLButtonElement>('.st2-replies');
     if (!trigger) return; // Wait for an in-flight reply count refresh.
     returningThread.current = null;
+    if (root === latestPositionMessage && !feed.closest('[data-st-keyboard]')) {
+      fitFeedPositionReplyCard(feed, root);
+      const tail = trigger.closest('.st2-reaction-row');
+      if (tail && tail.getBoundingClientRect().bottom - root.getBoundingClientRect().top <= feed.clientHeight) {
+        feed.scrollTop = latestFeedScrollTop(feed, true);
+        return;
+      }
+    }
     const bounds = trigger.getBoundingClientRect();
     const top = feed.getBoundingClientRect().top + feed.clientTop;
     const bottom = top + feed.clientHeight;
     const inset = 4;
     if (bounds.bottom > bottom - inset) feed.scrollTop += bounds.bottom - bottom + inset;
     else if (bounds.top < top + inset) feed.scrollTop -= top + inset - bounds.top;
-  }, [thread, mobileV2, messages, v2Data]);
+  }, [thread, mobileV2, messages, v2Data, latestPositionMessage]);
 
   // A general-chat position can be followed by ordinary text messages.
   // Reuse the thread's board geometry, but only move the general feed.

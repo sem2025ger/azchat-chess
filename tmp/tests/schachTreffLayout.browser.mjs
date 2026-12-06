@@ -327,7 +327,7 @@ export async function checkRoomLayout(moderation = false, polish = false){
    await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:720,deviceScaleFactor:1,mobile:true});
    await cdp('Page.navigate',{url:base+'&positionFixture=1'});
    await wait("document.querySelector('.st-chat .st2-position .st2-board')");
-   const positionCardVisible=async(scrollerSelector, messageSelector, {expectedWidth, minWidth=0, shortViewport=false, requireActions=false, requireBody=false}={})=>{
+   const positionCardVisible=async(scrollerSelector, messageSelector, {expectedWidth, preferredReplyBoardWidth, minWidth=0, shortViewport=false, requireActions=false, requireBody=false}={})=>{
      await settle();
      const bounds=await evaluate(`(()=>{
        const scroller=document.querySelector(${JSON.stringify(scrollerSelector)});
@@ -342,9 +342,14 @@ export async function checkRoomLayout(moderation = false, polish = false){
        const [reply, analysis]=buttons.map(rect);
        const inViewport=box=>box.top>=viewport.top-1&&box.bottom<=viewport.bottom+1;
        const body=message.querySelector(':scope > p');
+       const counter=message.querySelector('.st2-replies');
+       const counterBox=counter?.getBoundingClientRect();
+       const footer=counter?.closest('.st2-reaction-row')?.getBoundingClientRect();
+       const boardBudget=footer ? scroller.clientHeight-(footer.bottom-rect(message).top-board.height) : null;
        return {boardWidth:board.width,boardVisible:inViewport(board)&&labels.every(label=>inViewport(rect(label))),
          bodyVisible:!!body&&inViewport(rect(body))&&rect(body).bottom<=board.top+1,
          textVisible:text.length>0&&text.every(node=>inViewport(rect(node))),captionVisible:inViewport(status),
+         counterVisible:!!counterBox&&inViewport(counterBox)&&counter.contains(document.elementFromPoint(counterBox.x+counterBox.width/2,counterBox.y+counterBox.height/2)),boardBudget,
          actionsVisible:inViewport(reply)&&inViewport(analysis)&&buttons.every(button=>{
            const box=rect(button);
            return box.height>=44&&button.scrollWidth<=button.clientWidth&&button.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2));
@@ -356,11 +361,14 @@ export async function checkRoomLayout(moderation = false, polish = false){
        (!requireActions||bounds.captionVisible&&bounds.actionsVisible)&&
        (!requireBody||bounds.bodyVisible)&&bounds.boardWidth>=minWidth-1&&
        (shortViewport||bounds.textVisible&&bounds.captionVisible&&bounds.actionsVisible)&&
-       (expectedWidth===undefined||Math.abs(bounds.boardWidth-expectedWidth)<=1),
+       (expectedWidth===undefined||Math.abs(bounds.boardWidth-expectedWidth)<=1)&&
+       (preferredReplyBoardWidth===undefined||bounds.counterVisible&&bounds.boardWidth<=preferredReplyBoardWidth+1&&
+         bounds.boardWidth>=Math.min(preferredReplyBoardWidth,bounds.boardBudget-10)),
        scrollerSelector+' position fits the visible area '+JSON.stringify(bounds));
    };
    const latestFeedMessage='.st-message-group:last-of-type > .st-message:last-child';
-   await positionCardVisible('.st-messages',latestFeedMessage,{expectedWidth:320});
+   const positionWithReplies = {preferredReplyBoardWidth:320,minWidth:200};
+   await positionCardVisible('.st-messages',latestFeedMessage,positionWithReplies);
    // A scroll event can arrive before ResizeObserver while the position card is growing.
    await evaluate(`(()=>{
      const feed=document.querySelector('.st-messages');
@@ -369,11 +377,11 @@ export async function checkRoomLayout(moderation = false, polish = false){
    })()`);
    await positionCardVisible('.st-messages',latestFeedMessage,{shortViewport:true,requireActions:true});
    await evaluate(`document.querySelector(${JSON.stringify(latestFeedMessage)}).style.removeProperty('padding-top')`);
-   await positionCardVisible('.st-messages',latestFeedMessage,{expectedWidth:320});
+   await positionCardVisible('.st-messages',latestFeedMessage,positionWithReplies);
    await capture('feed-position-390x720');
    for (const language of ['de','en','az','tr','ua','ru']) {
      await evaluate(`window.setFixtureLanguage(${JSON.stringify(language)})`);
-     await positionCardVisible('.st-messages',latestFeedMessage,{expectedWidth:320});
+     await positionCardVisible('.st-messages',latestFeedMessage,positionWithReplies);
    }
    // The general feed must retain its board coordinates and both actions
    // while the keyboard occupies the lower part of the screen.
@@ -423,7 +431,7 @@ export async function checkRoomLayout(moderation = false, polish = false){
    await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:720,deviceScaleFactor:1,mobile:true});
    await wait("!document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard')");
    await evaluate("document.activeElement.blur()");
-   await positionCardVisible('.st-messages',latestFeedMessage,{expectedWidth:320});
+   await positionCardVisible('.st-messages',latestFeedMessage,positionWithReplies);
    const boardCoordinates=selector=>evaluate(`(()=>{
      const board=document.querySelector(${JSON.stringify(selector)});
      const labels=className=>Array.from(board.querySelectorAll(className),label=>label.textContent).join('');

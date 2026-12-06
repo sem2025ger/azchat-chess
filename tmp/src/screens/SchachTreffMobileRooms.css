@@ -228,6 +228,14 @@
     padding:0 0 0 var(--st-position-coordinate-gutter)
   }
   .st-mobile-v2 .schach-treff .st2-position .st2-board{width:min(100%,var(--st-position-board-size))!important}
+  /* When the feed needs a shorter board, keep the position actions full width. */
+  .st-mobile-v2:not([data-st-keyboard]) .st-chat .st-message-group:last-of-type>.st-message:last-child .st2-position:has(+ .st2-reaction-row .st2-replies){
+    width:calc(var(--st-position-board-size) + var(--st-position-coordinate-gutter) + 6px)
+  }
+  .st-mobile-v2:not([data-st-keyboard]) .st-chat .st-message-group:last-of-type>.st-message:last-child .st2-position:has(+ .st2-reaction-row .st2-replies) .st2-board{
+    width:min(100%,var(--st-position-board-size),var(--st-feed-board-limit,100%))!important;
+    align-self:center
+  }
   @supports (height:1cqh){
     .st-mobile-v2 .schach-treff .st2-thread .st2-position .st2-board{
       /* Reserve room for the author, move, coordinates and actions. On short

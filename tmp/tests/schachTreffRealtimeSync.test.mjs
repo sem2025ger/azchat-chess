@@ -119,9 +119,10 @@ async function startFixture() {
     seed('root-closed', 'Seed thread for closed counter'),
     seed('older-reply-open', 'Original first reply', 'root-open'),
     seed('older-reply-closed', 'Original second reply', 'root-closed'),
-    { ...seed(COUNTER_ROOT_ID,COUNTER_ROOT), fen:COUNTER_FEN, created_at: '2026-10-04T12:05:00Z' },
+    { ...seed(COUNTER_ROOT_ID,COUNTER_ROOT), fen:COUNTER_FEN, created_at: '2026-10-04T12:06:00Z' },
     ...Array.from({length:4}, (_,i) => ({
-      ...seed('seed-counter-'+i,'Seed position reply '+(i+1),COUNTER_ROOT_ID), created_at: '2026-10-04T12:0'+(i+6)+':00Z',
+      ...seed('seed-counter-'+i,'Seed position reply '+(i+1),COUNTER_ROOT_ID),
+      created_at: `2026-10-04T12:${String(i+7).padStart(2,'0')}:00Z`,
     })),
   ];
   const asset = {
@@ -252,7 +253,8 @@ async function startPhone(url, account) {
     };
     const setViewport = (width,height,screenHeight=height) => cdp('Emulation.setDeviceMetricsOverride',
       {width,height,screenWidth:width,screenHeight,deviceScaleFactor:1,mobile:width<1024});
-    return {evaluate,wait,close,setOffline,setViewport};
+    const reload = () => cdp('Page.reload', {ignoreCache:true});
+    return {evaluate,wait,close,setOffline,setViewport,reload};
   } catch (error) {await close();throw error;}
 }
 
@@ -448,6 +450,23 @@ test('Schach-Treff: mobile position thread keeps the 4→5 reply count visible a
     await phone.wait('('+mobileCount+')?.textContent==="6 replies" && '+isVisible(mobileCount),
       'Open mobile thread did not visibly catch up with the desktop reply',4500);
     await phone.wait(bodyIn('.st2-thread-list li p','Sixth reply from desktop'),'Mobile thread did not render the desktop reply');
+
+    const feedCard = '('+root(COUNTER_ROOT)+')';
+    const cardVisible = ['.st-message-heading', '.st-mobile-message-line', '.st2-board',
+      '.st2-secondary', '.st2-bronze-outline', '.st2-replies']
+      .map(selector => isVisible(feedCard+'?.querySelector('+quoted(selector)+')')).join(' && ');
+    await phone.setViewport(390,640);
+    await shut(phone);
+    await phone.wait(cardVisible,'Returning to the latest position clipped its heading or reply link on a short phone');
+    await phone.reload();
+    await phone.wait('!document.querySelector(".st2-thread") && '+counter(COUNTER_ROOT,6)+' && '+cardVisible,
+      'Reloading the chat clipped its latest position heading or reply link on a short phone');
+    await send(desktop,'.st2-thread-form','Seventh reply from desktop','input');
+    await phone.wait('!document.querySelector(".st2-thread") && '+counter(COUNTER_ROOT,7)+' && '+cardVisible,
+      'An incoming reply clipped the closed position card or opened its thread',4500);
+    await phone.setViewport(390,844);
+    await phone.wait(feedCard+'?.querySelector(".st2-board")?.getBoundingClientRect().width === 320 && '+cardVisible,
+      'A taller viewport did not restore the full-sized position card');
   } finally {
     await Promise.allSettled([phone?.close(), desktop?.close()]);
     await server.close();
