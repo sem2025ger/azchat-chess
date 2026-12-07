@@ -6,9 +6,10 @@ const game=read('../src/screens/GameScreen.tsx');
 const panel=read('../src/components/AnalysisPanel.tsx');
 const css=read('../src/index.css');
 const words=read('../src/components/analysis/copy.ts');
-test('review fixes three desktop lines and preserves mobile two lines',()=>{
+test('review preserves three desktop lines and uses two mobile lines',()=>{
  assert.ok(panel.includes('Array.from({ length: 3 }'));
  assert.ok(game.includes("mode === 'review' && !isDesktop ? 2 : 3"));
+ assert.ok(!game.includes("lineCount="));
  assert.ok(game.includes('Array.from({ length: 2 }'));
  assert.ok(!panel.includes('onPvLinesChange'));
 });

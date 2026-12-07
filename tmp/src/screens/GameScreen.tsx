@@ -19,7 +19,9 @@ import { acquireAnalysisEngine, releaseAnalysisEngine } from '../utils/analysisE
 import { Chess, DEFAULT_POSITION, type Square } from 'chess.js';
 import { MultiverseComputerSession } from '../utils/multiverseComputer';
 import { type MultiverseBranch, replayMultiverseBranch } from '../utils/multiverse';
-import { multiverseCopy } from '../utils/multiverseCopy';
+import { computerPlayCopy, multiverseCopy } from '../utils/multiverseCopy';
+import { MultiverseEvaluator, type MultiverseScores } from '../utils/multiverseEvaluation';
+import { summarizePracticeAnalysis } from '../utils/practiceAccuracy';
 import { loadMultiverseBranches, saveMultiverseBranches } from '../utils/multiverseStorage';
 import { MULTIVERSE_SHARE_PARAM, decodeMultiverseShare } from '../utils/multiverseShare';
 import MultiversePanel from '../components/analysis/MultiversePanel';
@@ -104,6 +106,15 @@ function isLiveMoveGuardQaHost(hostname: string) {
     ));
 }
 
+type PracticeStrength = 1400 | 1700 | 2000 | 2400 | 'max';
+const PRACTICE_STRENGTH_KEY = 'chessaz.computerPlay.strength.v1';
+const PRACTICE_STRENGTHS = [1400, 1700, 2000, 2400, 'max'] as const;
+
+function samePracticeLine(first: MultiverseBranch, second: MultiverseBranch): boolean {
+  return first.rootFen === second.rootFen && first.moves.length === second.moves.length
+    && first.moves.every((move, i) => move === second.moves[i]);
+}
+
 interface GameScreenProps {
   mode: 'live' | 'review';
 }
@@ -120,6 +131,30 @@ export default function GameScreen({ mode }: GameScreenProps) {
   const [computerError, setComputerError] = useState(false);
   const [computerSide, setComputerSide] = useState<'w' | 'b'>('w');
   const [computerDepth, setComputerDepth] = useState(8);
+  const practiceV2 = import.meta.env.VITE_COMPUTER_PLAY_V2 === 'true';
+  const [practiceStrength, setPracticeStrength] = useState<PracticeStrength>(() => {
+    if (practiceV2) {
+      try {
+        const saved = localStorage.getItem(PRACTICE_STRENGTH_KEY);
+        return PRACTICE_STRENGTHS.find(preset => String(preset) === saved) ?? 1700;
+      } catch { /* Storage is optional. */ }
+    }
+    return 1700;
+  });
+  const [practiceActualElo, setPracticeActualElo] = useState<number>();
+  const [practiceThinking, setPracticeThinking] = useState(false);
+  const [takebackCount, setTakebackCount] = useState(0);
+  const [practiceSavedAttempt, setPracticeSavedAttempt] = useState<MultiverseBranch | null>(null);
+  const [practiceSaveFeedback, setPracticeSaveFeedback] = useState<{ text: string } | null>(null);
+  const [practiceReviewLine, setPracticeReviewLine] = useState<MultiverseBranch | null>(null);
+  const [practiceReview, setPracticeReview] = useState<{
+    branch: MultiverseBranch; scores: MultiverseScores | null;
+  } | null>(null);
+  const changePracticeStrength = (preset: PracticeStrength) => {
+    setPracticeStrength(preset);
+    setPracticeActualElo(undefined);
+    try { localStorage.setItem(PRACTICE_STRENGTH_KEY, String(preset)); } catch { /* Storage is optional. */ }
+  };
   const [computerRoot, setComputerRoot] = useState<string | null>(null);
   const computerSession = useRef<MultiverseComputerSession | null>(null);
   const [multiverseNotice, setMultiverseNotice] = useState<string | null>(null);
@@ -136,7 +171,22 @@ export default function GameScreen({ mode }: GameScreenProps) {
     return stored;
   });
   useEffect(() => { if (multiverseFlag && typeof localStorage !== 'undefined') saveMultiverseBranches(savedBranches, localStorage); }, [multiverseFlag, savedBranches]);
-  const endComputer = () => { computerSession.current?.stop(); computerSession.current = null; setComputerBranch(null); setComputerRoot(null); setComputerError(false); };
+  const endComputer = () => {
+    computerSession.current?.stop();
+    computerSession.current = null;
+    setComputerBranch(null);
+    setComputerRoot(null);
+    setComputerError(false);
+    if (practiceV2) {
+      setPracticeThinking(false);
+      setTakebackCount(0);
+      setPracticeSavedAttempt(null);
+      setPracticeSaveFeedback(null);
+      setPracticeReviewLine(null);
+      setPracticeReview(null);
+      setMultiverseNotice(null);
+    }
+  };
   useEffect(() => () => { computerSession.current?.stop(); computerSession.current = null; }, []);
   const [workspaceTab, setWorkspaceTab] = useState<'analysis' | 'map' | 'games' | 'position' | 'multiverse'>('analysis');
   const [mapSnapshot, setMapSnapshot] = useState<PositionMapSnapshot | null>(null);
@@ -222,6 +272,11 @@ export default function GameScreen({ mode }: GameScreenProps) {
       ? window.matchMedia('(min-width: 768px)').matches
       : false
   );
+  const [practiceSetupOpen, setPracticeSetupOpen] = useState(sharedBranch !== null);
+  const practiceLauncherRef = useRef<HTMLButtonElement>(null);
+  const practiceSetupRef = useRef<HTMLDivElement>(null);
+  const practiceFocusTarget = useRef<'launcher' | 'setup' | 'board' | null>(null);
+  const mobilePracticeAnalysis = practiceV2 && mode === 'review' && !isDesktop;
   const effectivePvLines = mode === 'review' && !isDesktop ? 2 : 3;
   // The MULTIVERSE panel lives in the sidebar tab from lg upwards and below the board on smaller screens; never both.
   const [isWideDesktop, setIsWideDesktop] = useState(() => typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches);
@@ -962,13 +1017,52 @@ export default function GameScreen({ mode }: GameScreenProps) {
   }, [game, viewMoveIndex, positionHistory]);
 
   const computerGame = useMemo(() => computerBranch ? replayMultiverseBranch(computerBranch) : null, [computerBranch]);
+  const showPracticeOnly = practiceV2 && computerBranch !== null;
+  const compactPractice = practiceV2 && multiverseEnabled && mode === 'review' && !isDesktop;
+  useLayoutEffect(() => {
+    const target = practiceFocusTarget.current;
+    if (!target || !compactPractice) return;
+    if (target === 'board') {
+      if (!showPracticeOnly || !analysisBoardRef.current) return;
+      practiceFocusTarget.current = null;
+      const board = analysisBoardRef.current;
+      // The setup is below the board. Its scroll offset must not carry into play.
+      board.focus({ preventScroll: true });
+      board.closest('[data-route-scroll]')?.scrollTo({ top: 0, behavior: 'instant' });
+      return;
+    }
+    if (showPracticeOnly) return;
+    const element = target === 'setup' ? practiceSetupRef.current : practiceLauncherRef.current;
+    if (!element) return;
+    practiceFocusTarget.current = null;
+    element.focus({ preventScroll: true });
+    element.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+  }, [compactPractice, practiceSetupOpen, showPracticeOnly]);
+  const togglePracticeSetup = () => {
+    practiceFocusTarget.current = practiceSetupOpen ? 'launcher' : 'setup';
+    setPracticeSetupOpen(!practiceSetupOpen);
+  };
+  const returnFromPractice = () => {
+    if (compactPractice) {
+      practiceFocusTarget.current = 'launcher';
+      setPracticeSetupOpen(false);
+    }
+    endComputer();
+    setWorkspaceTab('analysis');
+  };
   const beginComputer = (fen: string) => {
     if (!multiverseEnabled) return;
     endComputer();
     engineRef.current?.stop();
     try {
-      const session = new MultiverseComputerSession(fen, computerSide, computerDepth, setComputerBranch, () => setComputerError(true));
+      const session = new MultiverseComputerSession(fen, computerSide, computerDepth, setComputerBranch,
+        () => setComputerError(true), practiceV2 ? {
+          elo: practiceStrength,
+          onRating: actual => setPracticeActualElo(typeof actual === 'number' ? actual : undefined),
+          onThinking: setPracticeThinking,
+        } : undefined);
       computerSession.current = session;
+      if (compactPractice && !showPracticeOnly) practiceFocusTarget.current = 'board';
       setComputerRoot(fen);
       setComputerBranch(session.getBranch());
       setEditingPosition(false);
@@ -978,9 +1072,76 @@ export default function GameScreen({ mode }: GameScreenProps) {
   const saveComputerBranch = () => {
     if (!computerBranch || computerBranch.moves.length === 0) return;
     const entry = { ...computerBranch, id: `${Date.now()}`, label: `${mw.branch} ${savedBranches.length + 1}` };
-    setSavedBranches(old => [...old.slice(-19), entry]);
-    setMultiverseNotice(mw.saved);
+    if (!practiceV2) {
+      setSavedBranches(old => [...old.slice(-19), entry]);
+      setMultiverseNotice(mw.saved);
+      return;
+    }
+    const practiceCopy = computerPlayCopy[language];
+    // Replace rather than append the toast, even if its text is the same.
+    setMultiverseNotice(null);
+    if (savedBranches.some(branch => samePracticeLine(branch, computerBranch))) {
+      setPracticeSavedAttempt(computerBranch);
+      setPracticeSaveFeedback({ text: practiceCopy.alreadySaved });
+      return;
+    }
+    if (savedBranches.length >= 20) {
+      setPracticeSaveFeedback({ text: practiceCopy.storageFull });
+      return;
+    }
+    setPracticeSavedAttempt(computerBranch);
+    setSavedBranches(old => old.length >= 20 || old.some(branch => samePracticeLine(branch, entry)) ? old : [...old, entry]);
+    setPracticeSaveFeedback({ text: mw.saved });
   };
+  const takebackPractice = () => {
+    if (!practiceV2 || !computerSession.current?.takeback()) return;
+    setComputerError(false);
+    setTakebackCount(count => count + 1);
+    setPracticeSaveFeedback(null);
+    setMultiverseNotice(null);
+  };
+  const redoPractice = () => {
+    if (!practiceV2 || !computerSession.current?.redo()) return;
+    setPracticeSaveFeedback(null);
+    setMultiverseNotice(null);
+  };
+  const practiceFinishedLine = practiceV2 && computerBranch
+    ? practiceReviewLine ?? (computerGame?.isGameOver() ? computerBranch : null)
+    : null;
+  useEffect(() => {
+    if (!practiceFinishedLine) return;
+    const branch = practiceFinishedLine;
+    computerSession.current?.stop();
+    const scores: MultiverseScores = {};
+    let active = true;
+    const evaluator = new MultiverseEvaluator(12,
+      (fen, score) => { scores[fen] = score; },
+      () => { if (active) setPracticeReview({ branch, scores: null }); },
+      () => {
+        if (!active) return;
+        const finalGame = replayMultiverseBranch(branch);
+        if (finalGame.isThreefoldRepetition()) {
+          scores[branch.positions[branch.positions.length - 1]] = { evaluation: 0, depth: 0, terminal: 'draw' };
+        }
+        setPracticeReview({ branch, scores: branch.positions.every(fen => scores[fen]) ? scores : null });
+      },
+    );
+    evaluator.enqueue(branch.positions);
+    return () => { active = false; evaluator.destroy(); };
+  }, [practiceFinishedLine]);
+
+  const reviewScores = practiceReview && practiceReview.branch === practiceFinishedLine ? practiceReview.scores : null;
+  const practiceSummary = practiceFinishedLine && reviewScores
+    ? summarizePracticeAnalysis(practiceFinishedLine, reviewScores, computerSide)
+    : null;
+  const finishPractice = () => {
+    if (!practiceV2 || !computerBranch?.moves.length || computerSession.current?.isComputerThinking()) return;
+    computerSession.current?.stop();
+    setPracticeSaveFeedback(null);
+    setPracticeReviewLine(computerBranch);
+  };
+
+
   const openSavedBranch = (branch: MultiverseBranch) => {
     endComputer();
     if (mode !== 'review') {
@@ -1001,6 +1162,11 @@ export default function GameScreen({ mode }: GameScreenProps) {
     return () => clearTimeout(timer);
   }, [multiverseNotice]);
   useEffect(() => {
+    if (!practiceSaveFeedback) return;
+    const timer = setTimeout(() => setPracticeSaveFeedback(null), 2500);
+    return () => clearTimeout(timer);
+  }, [practiceSaveFeedback]);
+  useEffect(() => {
     if (sharedBranch === null) return;
     setMultiverseNotice(sharedBranch === 'invalid' ? mw.sharedInvalid : mw.shared);
     setWorkspaceTab('multiverse');
@@ -1010,6 +1176,12 @@ export default function GameScreen({ mode }: GameScreenProps) {
     // Runs once for the initial URL; copy language changes must not re-trigger it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sharedBranch]);
+  const practicePly = viewMoveIndex === -1 ? moveHistory.length : viewMoveIndex;
+  const practiceLastMove = moveHistory[practicePly - 1];
+  const [, practiceMoveSide, , , , practiceMoveNumber] = positionHistory[practicePly - 1]?.split(' ') ?? [];
+  const practicePositionLabel = compactPractice && practiceLastMove && practiceMoveNumber
+    ? `${practiceMoveNumber}${practiceMoveSide === 'b' ? '…' : '. '}${practiceLastMove}`
+    : practiceLastMove;
   const multiversePanel = multiverseEnabled ? <MultiversePanel
     mw={mw}
     playable={!computerBranch && !displayedGame.isGameOver()}
@@ -1022,12 +1194,34 @@ export default function GameScreen({ mode }: GameScreenProps) {
     onDepthChange={setComputerDepth}
     onPlayFromHere={() => beginComputer(displayedGame.fen())}
     onRetry={() => computerRoot && beginComputer(computerRoot)}
-    onReturn={endComputer}
+    onReturn={practiceV2 ? returnFromPractice : endComputer}
     onSave={saveComputerBranch}
+    v2={practiceV2 ? {
+      language,
+      lastMove: practicePositionLabel,
+      strength: practiceStrength,
+      actualElo: practiceActualElo,
+      onStrengthChange: changePracticeStrength,
+      thinking: practiceThinking,
+      canTakeback: computerSession.current?.canTakeback() ?? false,
+      takebackCount,
+      onTakeback: takebackPractice,
+      canRedo: computerSession.current?.canRedo() ?? false,
+      onRedo: redoPractice,
+      alreadySaved: computerBranch !== null && practiceSavedAttempt === computerBranch,
+      onAnalyze: finishPractice,
+      result: !practiceFinishedLine ? undefined : !practiceSummary
+        ? { state: practiceReview?.branch === practiceFinishedLine ? 'error' : 'loading' }
+        : {
+          state: 'ready',
+          playerAccuracy: practiceSummary.playerAccuracy,
+          computerAccuracy: practiceSummary.computerAccuracy,
+        },
+    } : undefined}
     savedBranches={savedBranches}
     onOpen={openSavedBranch}
     onDelete={id => setSavedBranches(old => old.filter(x => x.id !== id))}
-    notice={multiverseNotice}
+    notice={practiceV2 && practiceFinishedLine ? null : practiceSaveFeedback?.text ?? multiverseNotice}
   /> : null;
   const currentEngineResult = (mode === 'review' || isPostGameAnalysis) && engineResult?.analyzedFen !== displayedGame.fen() ? null : engineResult;
   const openPositionMap = () => {
@@ -1232,7 +1426,7 @@ export default function GameScreen({ mode }: GameScreenProps) {
     if (selection) setMobileTool(null);
   }, []);
   return (
-    <div data-live-game-layout={isMultiplayer ? "" : undefined} data-postgame-analysis={isPostGameAnalysis ? "" : undefined} ref={reviewWorkspaceRef} style={mode === 'review' && reviewGeometry ? {
+    <div data-computer-analysis-three={mobilePracticeAnalysis && !showPracticeOnly ? "" : undefined} data-live-game-layout={isMultiplayer ? "" : undefined} data-postgame-analysis={isPostGameAnalysis ? "" : undefined} ref={reviewWorkspaceRef} style={mode === 'review' && reviewGeometry ? {
       "--review-scale": reviewGeometry.scale,
       "--review-board-size": `${reviewGeometry.boardSize}px`,
       "--review-board-column": `${reviewGeometry.boardColumn}px`,
@@ -1244,18 +1438,19 @@ export default function GameScreen({ mode }: GameScreenProps) {
       "--review-left-inset": `${reviewGeometry.leftInset}px`,
     } as CSSProperties : undefined} data-review-players={mode === 'review' && hasReviewPlayers ? 'true' : undefined} className={cx("flex-1 min-h-0 flex flex-col lg:flex-row w-full max-w-[100rem] mx-auto px-0 md:px-2 lg:px-4 xl:px-6 pb-12 md:pb-6 lg:pb-1 pt-0 md:pt-2 lg:pt-0 gap-1 md:gap-4 lg:gap-3 overflow-y-auto lg:overflow-hidden bg-transparent relative lg:items-center min-h-full lg:h-[calc(100vh-85px)] max-md:h-full max-md:max-h-full max-md:min-h-0 max-md:pb-1 max-md:gap-0 max-md:overflow-hidden", isMultiplayer ? "lg:py-4" : "lg:-mt-4 xl:h-[calc(100vh-40px)] xl:translate-y-[32px]", mode === 'review' ? "desktop-analysis-screen" : "animate-fade-in transition-all")}>
 
-      {mode === 'review' && <>
+      {mode === 'review' && !showPracticeOnly && <>
         <MobileAnalysisHeader activeTab={activeTab} onTab={setActiveTab}
           actions={analysisWorkspaceHeader(true)} />
         <div className="hidden md:block lg:hidden">{analysisWorkspaceHeader()}</div>
       </>}
-      {mode === 'review' && <MobileAnalysisDetails activeTab={activeTab}
+      {mode === 'review' && !showPracticeOnly && <MobileAnalysisDetails activeTab={activeTab}
         result={currentEngineResult} lines={currentEngineResult ? analysisData?.lines : undefined}
         loading={isAnalysing || !currentEngineResult && !engineFailed} failed={engineFailed}
         moves={movePairs} currentIndex={viewMoveIndex === -1 ? positionHistory.length - 1 : viewMoveIndex}
         onMove={setViewMoveIndex} depth={analysisDepth} startSide={displayedGame.turn()} />}
 
-      {mode === 'review' && (
+
+      {mode === 'review' && !showPracticeOnly && (
         <nav aria-label={words.analysis} className="lg:hidden mx-2 mb-1 hidden md:grid grid-cols-3 gap-1.5 shrink-0" data-mobile-analysis-tools>
           {([
             { tab: 'map' as const, label: positionMapLabel[language], icon: Map },
@@ -1271,7 +1466,7 @@ export default function GameScreen({ mode }: GameScreenProps) {
         </nav>
       )}
             {/* Mobile analysis panel above the board */}
-      {mode !== 'review' && !isLiveMultiplayer && (
+      {mode !== 'review' && !isLiveMultiplayer && !showPracticeOnly && (
         <section data-postgame-mobile-analysis={isMultiplayer ? "" : undefined} className="md:hidden mx-1 mt-1 mb-1 overflow-hidden rounded-xl border border-white/[0.08] bg-[#111310]/95 ring-1 ring-cyan-400/10 shrink-0 shadow-[0_10px_24px_-18px_rgba(0,206,209,0.45)]">
           <div className="min-h-14 grid grid-cols-[max-content_minmax(0,1fr)_max-content] items-center gap-1 px-1.5 py-1.5 border-b border-white/[0.08] bg-gradient-to-r from-cyan-950/30 via-black/25 to-black/40">
             <div className="flex min-w-0 shrink-0 items-center gap-1">
@@ -1519,7 +1714,7 @@ export default function GameScreen({ mode }: GameScreenProps) {
               />
             </div>
 
-            <div ref={analysisBoardRef} className={cx(
+            <div ref={analysisBoardRef} tabIndex={compactPractice && showPracticeOnly ? -1 : undefined} className={cx(
               isMultiplayer && "live-game-board-frame",
               mode === 'review' && "desktop-analysis-board-frame",
               "max-w-none shrink min-w-0 aspect-square relative rounded-none md:rounded-[1.5rem] overflow-hidden shadow-2xl md:shadow-[0_45px_100px_-20px_rgba(0,0,0,1)] border-b-[2px] md:border-b-[8px] border-black/60 ring-0 md:ring-1 ring-white/5 mx-auto sm:max-w-[560px] lg:max-w-none lg:flex-1 lg:max-h-full",
@@ -1560,7 +1755,7 @@ export default function GameScreen({ mode }: GameScreenProps) {
                 preserveSelectionOnRefusal={liveMoveGuard}
                 orientation={computerBranch ? computerSide : mode === 'review' ? (isDesktop ? desktopOrientation : mobileOrientation) : playerColor}
                 readOnly={computerBranch
-                  ? (computerGame?.turn() !== computerSide || computerError)
+                  ? (computerGame?.turn() !== computerSide || computerError || (practiceV2 && (practiceThinking || !!practiceFinishedLine)))
                   : !isPostGameAnalysis && ((mode !== 'review' && !!gameOverMessage)
                     || (!(liveMoveGuard && viewMoveIndex !== -1)
                       && ((mode !== 'review' && viewMoveIndex !== -1) || (isMultiplayer && playerColor !== game.turn()))))}
@@ -1623,7 +1818,7 @@ export default function GameScreen({ mode }: GameScreenProps) {
       </div>
 
       {/* Mobile review navigation stays visible in both Analysis and Moves. */}
-      {!isMultiplayer && (
+      {!isMultiplayer && !showPracticeOnly && (
         <nav aria-label="Move navigation" data-mobile-move-navigation className={cx("md:hidden grid gap-2 mx-2 mt-1 mb-1 p-1 shrink-0 rounded-2xl border border-white/[0.06] bg-black/20", mode === 'review' ? "grid-cols-5" : "grid-cols-4")}>
           <button
             type="button"
@@ -1676,7 +1871,23 @@ export default function GameScreen({ mode }: GameScreenProps) {
           </button>}
         </nav>
       )}
-      {multiversePanel && !isWideDesktop && <div data-postgame-multiverse-mobile={mode !== 'review' ? "" : undefined} className={cx("lg:hidden mx-2 mb-2 shrink-0", mode !== 'review' && "order-4")}>{multiversePanel}</div>}
+      {compactPractice && !showPracticeOnly && (
+        <button type="button" ref={practiceLauncherRef} className="computer-v2-launcher md:hidden"
+          data-computer-v2-launcher aria-expanded={practiceSetupOpen} aria-controls="mobile-computer-practice"
+          aria-labelledby="mobile-practice-launcher-title"
+          onClick={togglePracticeSetup}>
+          <span className="computer-v2-launcher-tile" aria-hidden="true"><Cpu size={16} /></span>
+          <span id="mobile-practice-launcher-title">{computerPlayCopy[language].launcher}</span>
+          <ChevronRight className="computer-v2-launcher-chevron" size={16} aria-hidden="true" />
+        </button>
+      )}
+      {multiversePanel && !isWideDesktop && <div data-postgame-multiverse-mobile={mode !== 'review' ? "" : undefined}
+        id={compactPractice ? 'mobile-computer-practice' : undefined}
+        ref={compactPractice ? practiceSetupRef : undefined} tabIndex={compactPractice ? -1 : undefined}
+        hidden={compactPractice && !practiceSetupOpen && !showPracticeOnly}
+        className={cx("lg:hidden mx-2 mb-2 shrink-0", mode !== 'review' && "order-4")}>
+        {multiversePanel}
+      </div>}
 
       {/* Professional Sidebar Sidebar Tabs */}
       <div className={cx("w-full lg:w-[440px] xl:w-[470px] lg:-left-10 lg:-top-[15px] shrink-0 flex flex-col bg-transparent md:bg-[#121212]/80 md:backdrop-blur-[60px] rounded-none md:rounded-[1.5rem] lg:rounded-[2rem] border-0 md:border-[2px] border-transparent shadow-none md:shadow-[0_20px_50px_-10px_rgba(0,0,0,0.8)] min-h-0 md:min-h-[400px] lg:h-[calc(82vh+30px)] lg:min-h-[630px] lg:max-h-[810px] relative overflow-hidden border-b-0 md:border-b-[4px] border-b-black/40 panel-glow-cycle mx-2 md:mx-0 max-md:flex-1 max-md:shrink max-md:mx-0", !isMultiplayer && "lg:left-0 lg:!w-[35%] xl:!w-[35%] lg:!max-w-[440px] xl:bg-[linear-gradient(155deg,#121715_0%,#101311_55%,#0C100E_100%)] xl:min-h-0 xl:max-h-none xl:h-[var(--analysis-board-height)]", mode === 'review' ? "desktop-analysis-panel" : "animate-fade-in-right transition-all")} style={!isMultiplayer && analysisBoardHeight !== null ? { "--analysis-board-height": `${analysisBoardHeight}px` } as CSSProperties : undefined}>
@@ -1744,7 +1955,7 @@ export default function GameScreen({ mode }: GameScreenProps) {
             </Suspense>
           </>
         )}
-        <div className={cx("hidden md:flex flex-1 min-h-0 flex-col overflow-hidden bg-black/[0.05]", !isMultiplayer && "xl:bg-white/[0.015]", mode === 'review' && workspaceTab !== 'analysis' && "lg:hidden")}>
+        <div className={cx("hidden md:flex flex-1 min-h-0 flex-col overflow-hidden bg-black/[0.05]", !isMultiplayer && "xl:bg-white/[0.015]", mode === 'review' && workspaceTab !== 'analysis' && "lg:hidden", showPracticeOnly && "!hidden")}>
           {mode === 'review' && loadedGameTitle && <p role="status" className="hidden lg:block truncate px-4 pt-2 text-[11px] text-amber-100/60" title={loadedGameTitle}>{loadedGameTitle}</p>}
 
 

@@ -16,3 +16,68 @@ tr:{share:'PGN kopyala',compare:'Karşılaştır',plies:'yarım hamle',start:'Bu
 ua:{share:'Копіювати PGN',compare:'Порівняти',plies:'півходів',start:'Грати звідси',title:'Гра з комп’ютером',side:'Ваші фігури',level:'Рівень комп’ютера',play:'Почати',stop:'Повернутися до аналізу',retry:'Спробувати знову',save:'Зберегти варіант',variations:'Мої варіанти',empty:'Збережених варіантів немає',white:'Білі',black:'Чорні',thinking:'Комп’ютер думає…',ended:'Позицію завершено',error:'Комп’ютер недоступний. Спробуйте знову.',load:'Відкрити',delete:'Видалити',branch:'Варіант',notAvailable:'Оберіть ігрову позицію',
   yourMove:'Ваш хід',saved:'Варіант збережено',link:'Поділитися',linkCopied:'Посилання скопійовано',pgnCopied:'PGN скопійовано',copyFailed:'Не вдалося скопіювати',evaluation:'Оцінка',delta:'до початку',critical:'Критичний хід',evaluating:'Оцінюємо…',evalError:'Оцінка недоступна. Спробуйте знову.',shared:'Відкрито варіант за посиланням',sharedInvalid:'Посилання недійсне',sameRoot:'Однакова початкова позиція',compareHint:'Збережіть два або більше варіантів з однієї позиції, щоб порівняти їх.',noMistake:'Серйозних помилок немає',tab:'Тренування'}
 };
+
+const computerEn = {
+  title: 'Play the computer', launcher: 'Play the computer', redo: 'Restore the last undone move', moves: 'Practice moves', fromPosition: 'Continue the game after {move}', fromStart: 'Play from the current position',
+  asWhite: 'White', asBlack: 'Black', whiteTurn: 'white', blackTurn: 'black', strength: 'Computer strength',
+  beginner: 'Beginner', amateur: 'Amateur', club: 'Club', strong: 'Strong', max: 'Maximum',
+  rating: 'Approximate playing strength', noLimit: 'Full engine strength', start: 'Start game',
+  firstMove: 'Make your first move', takeback: 'Take back move', restart: 'Start over', takebackShort: 'Undo move', backShort: 'Back', redoShort: 'Forward', restartShort: 'Start over', saveShort: 'Save', finish: 'Finish and evaluate',
+  storageFull: 'Storage is full. Delete a saved variation before adding another.', alreadySaved: 'This variation is already saved',
+  accuracyUnavailable: 'Accuracy unavailable.',
+  accuracy: 'Your accuracy', computer: 'Computer', takebackCount: 'Moves taken back: {count}',
+} as const;
+type ComputerCopy = { [K in keyof typeof computerEn]: string } & { titleSuffix?: string };
+export const computerPlayCopy: Record<Language, ComputerCopy> = {
+  en: computerEn,
+  ru: {
+    title: 'Игра с компьютером', launcher: 'Играть с компьютером', redo: 'Вернуть отменённый ход', moves: 'Ходы тренировки', fromPosition: 'Продолжить партию из позиции после {move}', fromStart: 'Играть с текущей позиции',
+    asWhite: 'Белыми', asBlack: 'Чёрными', whiteTurn: 'белые', blackTurn: 'чёрные', strength: 'Сила компьютера',
+    beginner: 'Новичок', amateur: 'Любитель', club: 'Клубный', strong: 'Сильный', max: 'Максимум',
+    rating: 'Примерная сила игры', noLimit: 'Полная сила движка', start: 'Начать игру',
+    firstMove: 'Сделайте первый ход', takeback: 'Взять ход назад', restart: 'Начать заново', takebackShort: 'Ход назад', backShort: 'Назад', redoShort: 'Вперёд', restartShort: 'Заново', saveShort: 'Сохранить', finish: 'Завершить и оценить',
+    storageFull: 'Хранилище заполнено. Чтобы добавить вариант, удалите один из сохранённых.', alreadySaved: 'Этот вариант уже сохранён',
+    accuracyUnavailable: 'Не удалось рассчитать точность.',
+    accuracy: 'Ваша точность', computer: 'Компьютер', takebackCount: 'Ходов взято назад: {count}',
+  },
+  de: {
+    title: 'Gegen den Computer', titleSuffix: ' spielen', launcher: 'Gegen den Computer', redo: 'Zurückgenommenen Zug wiederherstellen', moves: 'Übungszüge', fromPosition: 'Partie nach {move} fortsetzen', fromStart: 'Ab der aktuellen Stellung spielen',
+    asWhite: 'Weiß', asBlack: 'Schwarz', whiteTurn: 'Weiß', blackTurn: 'Schwarz', strength: 'Computerstärke',
+    beginner: 'Anfänger', amateur: 'Amateur', club: 'Verein', strong: 'Stark', max: 'Maximum',
+    rating: 'Ungefähre Spielstärke', noLimit: 'Volle Engine-Stärke', start: 'Partie starten',
+    firstMove: 'Mach deinen ersten Zug', takeback: 'Zug zurücknehmen', restart: 'Neu starten', takebackShort: 'Zug zurück', backShort: 'Zurück', redoShort: 'Vor', restartShort: 'Neustart', saveShort: 'Speichern', finish: 'Beenden und bewerten',
+    storageFull: 'Speicher voll. Lösche eine gespeicherte Variante, um eine neue hinzuzufügen.', alreadySaved: 'Diese Variante ist bereits gespeichert',
+    accuracyUnavailable: 'Genauigkeit nicht verfügbar.',
+    accuracy: 'Deine Genauigkeit', computer: 'Computer', takebackCount: 'Zurückgenommene Züge: {count}',
+  },
+  az: {
+    title: 'Kompüterlə oyun', launcher: 'Kompüterlə oyna', redo: 'Geri alınmış gedişi bərpa et', moves: 'Məşq gedişləri', fromPosition: 'Partiyanı {move} gedişindən sonrakı mövqedən davam etdirin', fromStart: 'Cari mövqedən oynayın',
+    asWhite: 'Ağlarla', asBlack: 'Qaralarla', whiteTurn: 'ağlar', blackTurn: 'qaralar', strength: 'Kompüterin gücü',
+    beginner: 'Başlanğıc', amateur: 'Həvəskar', club: 'Klub', strong: 'Güclü', max: 'Maksimum',
+    rating: 'Təxmini oyun gücü', noLimit: 'Mühərrikin tam gücü', start: 'Oyuna başla',
+    firstMove: 'İlk gedişinizi edin', takeback: 'Gedişi geri al', restart: 'Yenidən başla', takebackShort: 'Geri al', backShort: 'Geri', redoShort: 'İrəli', restartShort: 'Yenidən', saveShort: 'Saxla', finish: 'Bitir və qiymətləndir',
+    storageFull: 'Yaddaş doludur. Yeni variant əlavə etmək üçün saxlanmış variantlardan birini silin.', alreadySaved: 'Bu variant artıq saxlanılıb',
+    accuracyUnavailable: 'Dəqiqliyi hesablamaq alınmadı.',
+    accuracy: 'Dəqiqliyiniz', computer: 'Kompüter', takebackCount: 'Geri alınan gedişlər: {count}',
+  },
+  tr: {
+    title: 'Bilgisayara karşı oyna', launcher: 'Bilgisayara karşı oyna', redo: 'Geri alınan hamleyi yeniden oyna', moves: 'Antrenman hamleleri', fromPosition: 'Partiye {move} hamlesi sonrasındaki konumdan devam et', fromStart: 'Mevcut konumdan oyna',
+    asWhite: 'Beyazla', asBlack: 'Siyahla', whiteTurn: 'beyaz', blackTurn: 'siyah', strength: 'Bilgisayar gücü',
+    beginner: 'Başlangıç', amateur: 'Amatör', club: 'Kulüp', strong: 'Güçlü', max: 'Maksimum',
+    rating: 'Yaklaşık oyun gücü', noLimit: 'Motorun tam gücü', start: 'Oyunu başlat',
+    firstMove: 'İlk hamleni yap', takeback: 'Hamleyi geri al', restart: 'Yeniden başla', takebackShort: 'Geri al', backShort: 'Geri', redoShort: 'İleri', restartShort: 'Yeniden', saveShort: 'Kaydet', finish: 'Bitir ve değerlendir',
+    storageFull: 'Depolama alanı dolu. Yeni bir varyant eklemek için kayıtlı varyantlardan birini sil.', alreadySaved: 'Bu varyant zaten kayıtlı',
+    accuracyUnavailable: 'Doğruluk hesaplanamadı.',
+    accuracy: 'Doğruluğun', computer: 'Bilgisayar', takebackCount: 'Geri alınan hamleler: {count}',
+  },
+  ua: {
+    title: 'Гра з комп’ютером', launcher: 'Грати з комп’ютером', redo: 'Повернути скасований хід', moves: 'Ходи тренування', fromPosition: 'Продовжити партію з позиції після {move}', fromStart: 'Грати з поточної позиції',
+    asWhite: 'Білими', asBlack: 'Чорними', whiteTurn: 'білі', blackTurn: 'чорні', strength: 'Сила комп’ютера',
+    beginner: 'Початківець', amateur: 'Любитель', club: 'Клубний', strong: 'Сильний', max: 'Максимум',
+    rating: 'Приблизна сила гри', noLimit: 'Повна сила рушія', start: 'Почати гру',
+    firstMove: 'Зробіть перший хід', takeback: 'Узяти хід назад', restart: 'Почати заново', takebackShort: 'Хід назад', backShort: 'Назад', redoShort: 'Уперед', restartShort: 'Заново', saveShort: 'Зберегти', finish: 'Завершити й оцінити',
+    storageFull: 'Сховище заповнене. Щоб додати варіант, видаліть один зі збережених.', alreadySaved: 'Цей варіант уже збережено',
+    accuracyUnavailable: 'Не вдалося розрахувати точність.',
+    accuracy: 'Ваша точність', computer: 'Комп’ютер', takebackCount: 'Ходів узято назад: {count}',
+  },
+};

@@ -20,6 +20,9 @@ export interface EngineResult {
   final?: boolean; // true only for the UCI bestmove response
 }
 
+export type PracticeLevel = number | 'max';
+export type PracticeRating = { elo: PracticeLevel; min: number; max: number };
+
 export type MoveQuality = 'best' | 'excellent' | 'good' | 'inaccurate' | 'mistake' | 'blunder' | 'book';
 
 
@@ -27,6 +30,11 @@ export class StockfishEngine {
   private _worker: Worker | null = null;
   private onResultCallback: ((result: EngineResult) => void) | null = null;
   private onErrorCallback: (() => void) | null = null;
+  private onReadyCallback: ((rating: PracticeRating | null) => void) | null = null;
+  private _practiceLevel: PracticeLevel | undefined;
+  private _practiceRange: { min: number; max: number } | null = null;
+  private _hasLimitStrength = false;
+  private _practiceRating: PracticeRating | null = null;
   private ready: boolean = false;
   private _initFailed: boolean = false;
   private _searching: boolean = false;
@@ -48,7 +56,8 @@ export class StockfishEngine {
   private _queuedAnalysis: { fen?: string; depth: number; multiPv: number } | null = null;
   private _stoppingForRestart = false;
 
-  constructor() {
+  constructor(options?: { practiceLevel: PracticeLevel }) {
+    this._practiceLevel = options?.practiceLevel;
     this.initWorker();
   }
 
@@ -97,13 +106,43 @@ export class StockfishEngine {
   }
 
   private onUCI(line: string): void {
-    // Handshake
-    if (line === 'uciok') { 
-      this.send('setoption name MultiPV value 3');
-      this.send('isready'); 
-      return; 
+    // The default analysis worker keeps its existing UCI initialization.
+    if (this._practiceLevel !== undefined && line.startsWith('option name ')) {
+      if (/^option name UCI_LimitStrength type check(?:\s|$)/i.test(line)) this._hasLimitStrength = true;
+      const limits = line.match(/^option name UCI_Elo type spin\b.*?\bmin\s+(\d+)\s+max\s+(\d+)(?:\s|$)/i);
+      if (limits) {
+        const min = Number(limits[1]);
+        const max = Number(limits[2]);
+        if (Number.isSafeInteger(min) && Number.isSafeInteger(max) && min <= max) {
+          this._practiceRange = { min, max };
+        }
+      }
+      return;
+    }
+    if (line === 'uciok') {
+      if (this._practiceLevel === undefined) {
+        this.send('setoption name MultiPV value 3');
+      } else {
+        const range = this._practiceRange;
+        if (!this._hasLimitStrength || !range ||
+          (this._practiceLevel !== 'max' && !Number.isFinite(this._practiceLevel))) {
+          this.markFailed();
+          return;
+        }
+        const elo = this._practiceLevel === 'max'
+          ? 'max'
+          : Math.min(range.max, Math.max(range.min, Math.round(this._practiceLevel)));
+        this._practiceRating = { elo, ...range };
+        this._multiPv = 1;
+        this.send('setoption name MultiPV value 1');
+        this.send(`setoption name UCI_LimitStrength value ${elo !== 'max'}`);
+        if (elo !== 'max') this.send(`setoption name UCI_Elo value ${elo}`);
+      }
+      this.send('isready');
+      return;
     }
     if (line === 'readyok') {
+      if (this._practiceLevel !== undefined && !this._practiceRating) return;
       this.ready = true;
       this._initFailed = false;
       if (this._initTimer) { clearTimeout(this._initTimer); this._initTimer = null; }
@@ -113,6 +152,7 @@ export class StockfishEngine {
         this._pending = null;
         this.analyze(fen, depth, multiPv);
       }
+      this.onReadyCallback?.(this._practiceRating);
       return;
     }
 
@@ -255,8 +295,14 @@ export class StockfishEngine {
     this.onErrorCallback = callback;
   }
 
+  /** Used by a dedicated practice session to start only after options are verified. */
+  public onReady(callback: (rating: PracticeRating | null) => void): void {
+    this.onReadyCallback = callback;
+    if (this.ready) callback(this._practiceRating);
+  }
+
   public analyze(fen: string, depth: number = 18, requestedLines: number = 3): void {
-    const multiPv = Number.isFinite(requestedLines) ? Math.max(1, Math.min(5, Math.round(requestedLines))) : 3;
+    const multiPv = this._practiceLevel !== undefined ? 1 : Number.isFinite(requestedLines) ? Math.max(1, Math.min(5, Math.round(requestedLines))) : 3;
     if (!this._worker) return;
     if (!this.ready) { this._pending = { fen, depth, multiPv }; return; }
 
@@ -292,7 +338,11 @@ export class StockfishEngine {
 
     const pos = (!fen || fen === 'startpos') ? 'position startpos' : `position fen ${fen}`;
     this.send(pos);
-    this.send(`go depth ${depth}`);
+    if (this._practiceRating) {
+      this.send(this._practiceRating.elo === 'max' ? 'go depth 16' : 'go movetime 800');
+    } else {
+      this.send(`go depth ${depth}`);
+    }
   }
 
   public stop(): void {
