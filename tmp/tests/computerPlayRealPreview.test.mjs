@@ -30,7 +30,7 @@ const analysisViewports = [
 
 async function checkAnalysisLayout(chrome, base) {
   for (const { width, height, boardWidth } of analysisViewports) {
-    for (const language of height === 915 ? ['ru'] : ['ru', 'de']) {
+    for (const language of ['ru', 'de']) {
       const viewport = { width, height };
       const context = await chrome.newContext({viewport, isMobile:true, hasTouch:true, deviceScaleFactor:1, serviceWorkers:'block', reducedMotion:'reduce'});
       try {
@@ -49,17 +49,18 @@ async function checkAnalysisLayout(chrome, base) {
         await page.evaluate(() => document.fonts.ready);
         await page.waitForFunction(() => {
           const scores = [...document.querySelectorAll('[data-mobile-engine-line] .mobile-analysis-score')];
-          return scores.length === 3 && scores.every(el => /[0-9]/.test(el.textContent));
+          return scores.length === 2 && scores.every(el => /[0-9]/.test(el.textContent));
         });
         const metrics = await launcher.evaluate(button => {
           const box = el => el.getBoundingClientRect();
           const title = button.querySelector('#mobile-practice-launcher-title');
+          const tile = button.querySelector('.computer-v2-launcher-tile');
           const nav = document.querySelector('[data-mobile-move-navigation]');
           const navButtons = [...nav.querySelectorAll('button')];
           const navStyle = getComputedStyle(nav);
           const board = document.querySelector('.desktop-analysis-board-frame');
           const details = document.querySelector('.mobile-analysis-details');
-          const lines = [...details.querySelectorAll('.mobile-analysis-line')];
+          const lines = [...details.querySelectorAll('[data-mobile-engine-line]')];
           const dock = box(document.querySelector('[data-mobile-app-nav]')).top;
           const row = lines[0];
           const lineText = getComputedStyle(row.querySelector('p'));
@@ -77,6 +78,7 @@ async function checkAnalysisLayout(chrome, base) {
             width: box(board).width, rowHeight: box(button).height, titleBottom: box(title).bottom,
             rowBottom: box(button).bottom, dock, margin: box(button).top - box(nav).bottom,
             navTopGap: box(nav).top - box(board).bottom,
+            navHeight: box(nav).height, navWidth: box(nav).width, navLeft: box(nav).left,
             navPadding: navStyle.padding, navGap: navStyle.gap,
             navHeights: navButtons.map(el => box(el).height),
             navIcons: navButtons.map(el => box(el.querySelector('svg')).width),
@@ -86,6 +88,7 @@ async function checkAnalysisLayout(chrome, base) {
             gap: box(board).top - box(details).bottom,
             launcherDirectlyAfterNav: nav.nextElementSibling === button,
             oneLine: oneLine(title), titleFont: titleStyle.fontSize, titleWeight: Number(titleStyle.fontWeight),
+            tileWidth: box(tile).width, tileHeight: box(tile).height, tileIconWidth: box(tile.querySelector('svg')).width,
             hasSubtitle: !!button.querySelector('#mobile-practice-launcher-subtitle') || button.hasAttribute('aria-describedby'),
             initialScroll: button.closest('[data-route-scroll]').scrollTop,
             lineFonts: lines.map(el => getComputedStyle(el.querySelector('p')).fontSize), lineStyle: lineText.fontStyle, mask: lineText.maskImage,
@@ -95,31 +98,36 @@ async function checkAnalysisLayout(chrome, base) {
         });
         assert.equal(metrics.initialScroll, 0);
         assert.equal(metrics.width, boardWidth);
-        assert.equal(metrics.lines, 3);
+        assert.equal(metrics.lines, 2);
         const short = height <= 740;
-        assert.deepEqual(metrics.lineHeights, Array(3).fill(short ? 32 : 34));
-        assert.deepEqual(metrics.lineFonts, Array(3).fill('16px'));
+        assert.deepEqual(metrics.lineHeights, Array(2).fill(short ? 38 : 40));
+        assert.deepEqual(metrics.lineFonts, Array(2).fill('17px'));
         assert.equal(metrics.lineStyle, 'normal');
         assert.equal(metrics.lineWrap, 'nowrap');
         assert.match(metrics.mask, /linear-gradient.+24px/);
-        assert.equal(metrics.badgeHeight, 24);
-        assert.ok(metrics.badgeWidth >= 52);
-        assert.equal(metrics.badgeFont, '13px');
+        assert.equal(metrics.badgeHeight, 26);
+        assert.ok(metrics.badgeWidth >= 56);
+        assert.equal(metrics.badgeFont, '14px');
         assert.equal(metrics.badgeShadow, 'none');
         assert.equal(metrics.badgeImage, 'none');
-        assert.ok(metrics.gap >= (short ? 6 : 8));
+        assert.equal(metrics.gap, 8);
         assert.ok(metrics.allLinesAboveBoard && metrics.boardDirectlyAfterDetails && metrics.launcherDirectlyAfterNav, JSON.stringify(metrics));
-        assert.equal(metrics.rowHeight, 44);
-        assert.equal(metrics.margin, 6);
-        assert.equal(metrics.navTopGap, 6);
+        assert.equal(metrics.rowHeight, 48);
+        assert.equal(metrics.margin, 8);
+        // Navigation geometry measured on 44e514a. Its absolute Y follows the board.
+        assert.equal(metrics.navTopGap, short ? 4 : 14);
+        assert.equal(metrics.navHeight, 52);
+        assert.equal(metrics.navWidth, width - 16);
+        assert.equal(metrics.navLeft, 8);
         assert.equal(metrics.navPadding, '3px');
         assert.equal(metrics.navGap, '6px');
-        assert.deepEqual(metrics.navHeights, Array(5).fill(short ? 36 : 40));
-        assert.deepEqual(metrics.navIcons, Array(5).fill(20));
+        assert.deepEqual(metrics.navHeights, Array(5).fill(44));
+        assert.deepEqual(metrics.navIcons, Array(5).fill(28));
         assert.equal(metrics.oneLine, true);
         assert.equal(metrics.hasSubtitle, false);
-        assert.equal(metrics.titleFont, '15px');
-        assert.ok(metrics.titleWeight >= 600);
+        assert.equal(metrics.titleFont, '16px');
+        assert.ok(metrics.titleWeight >= 700);
+        assert.deepEqual([metrics.tileWidth, metrics.tileHeight, metrics.tileIconWidth], [30, 30, 17]);
         if (width > 360) assert.ok(metrics.rowBottom <= metrics.dock, JSON.stringify(metrics));
         console.log(`Practice entry ${language} ${width}×${height}: ${JSON.stringify(metrics)}`);
         if (captures) {
@@ -137,7 +145,7 @@ async function checkAnalysisLayout(chrome, base) {
         assert.ok(touch.fullyVisible && touch.receivesTap,JSON.stringify(touch));
         if (width === 360) assert.ok(touch.scroll > 0 && touch.scroll < 100,JSON.stringify(touch));
         console.log(`Practice entry scroll ${language} ${width}×${height}: ${touch.scroll}px`);
-        if (width < 412 && captures) await launcher.screenshot({path:join(captures,`practice-row-${language}-${width}x${height}.png`),animations:'disabled'});
+        if (captures) await launcher.screenshot({path:join(captures,`practice-row-${language}-${width}x${height}.png`),animations:'disabled'});
         // At the intermediate fixture position all five controls must receive a tap.
         for (const button of await page.locator('[data-mobile-move-navigation] button').all()) {
           await button.tap({trial:true, timeout:5000});
@@ -161,7 +169,7 @@ async function checkAnalysisLayout(chrome, base) {
           };
         });
         assert.deepEqual(joined,{gap:0,rowRadius:'0px',cardRadius:'0px',sameBorder:true});
-        if (width === 390) await hardwareIndependentCapture(page,setup,viewport,`setup-from-row-${language}`);
+        if (width === 390 || width === 393) await hardwareIndependentCapture(page,setup,viewport,`setup-from-row-${language}`);
         await launcher.tap();
         assert.equal(await launcher.getAttribute('aria-expanded'),'false');
         assert.equal(await launcher.evaluate(el=>el === document.activeElement), true);

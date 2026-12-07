@@ -277,7 +277,7 @@ export default function GameScreen({ mode }: GameScreenProps) {
   const practiceSetupRef = useRef<HTMLDivElement>(null);
   const practiceFocusTarget = useRef<'launcher' | 'setup' | 'board' | null>(null);
   const mobilePracticeAnalysis = practiceV2 && mode === 'review' && !isDesktop;
-  const effectivePvLines = mode === 'review' && !isDesktop && !mobilePracticeAnalysis ? 2 : 3;
+  const effectivePvLines = mode === 'review' && !isDesktop ? 2 : 3;
   // The MULTIVERSE panel lives in the sidebar tab from lg upwards and below the board on smaller screens; never both.
   const [isWideDesktop, setIsWideDesktop] = useState(() => typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches);
   useEffect(() => {
@@ -1447,8 +1447,7 @@ export default function GameScreen({ mode }: GameScreenProps) {
         result={currentEngineResult} lines={currentEngineResult ? analysisData?.lines : undefined}
         loading={isAnalysing || !currentEngineResult && !engineFailed} failed={engineFailed}
         moves={movePairs} currentIndex={viewMoveIndex === -1 ? positionHistory.length - 1 : viewMoveIndex}
-        onMove={setViewMoveIndex} depth={analysisDepth} startSide={displayedGame.turn()}
-        lineCount={mobilePracticeAnalysis ? 3 : undefined} />}
+        onMove={setViewMoveIndex} depth={analysisDepth} startSide={displayedGame.turn()} />}
 
 
       {mode === 'review' && !showPracticeOnly && (

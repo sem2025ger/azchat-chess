@@ -111,13 +111,13 @@
 @media (max-width: 767.98px) {
   [data-computer-analysis-three] > .computer-v2-launcher {
     display: grid;
-    grid-template-columns: 28px minmax(0, 1fr) 16px;
+    grid-template-columns: 30px minmax(0, 1fr) 16px;
     align-items: center;
     gap: 10px;
     flex: none;
-    height: 44px;
-    min-height: 44px;
-    margin: 0 8px;
+    height: 48px;
+    min-height: 48px;
+    margin: 8px 8px 0;
     padding: 0 10px;
     border-radius: 14px;
     border: 1px solid rgba(255,255,255,.07);
@@ -130,18 +130,22 @@
   .computer-v2-launcher-tile {
     display: grid;
     place-items: center;
-    width: 28px;
-    height: 28px;
+    width: 30px;
+    height: 30px;
     border-radius: 8px;
-    border: 1px solid rgba(255,255,255,.14);
-    background: rgba(255,255,255,.10);
+    border: 1px solid rgba(255,255,255,.18);
+    background: rgba(255,255,255,.12);
+  }
+  [data-computer-analysis-three] > .computer-v2-launcher .computer-v2-launcher-tile > svg {
+    width: 17px;
+    height: 17px;
   }
   #mobile-practice-launcher-title {
     min-width: 0;
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
-    font: 650 15px/1.2 system-ui, -apple-system, "Segoe UI", sans-serif;
+    font: 700 16px/1.2 system-ui, -apple-system, "Segoe UI", sans-serif;
     letter-spacing: .01em;
   }
   .computer-v2-launcher-chevron { color: var(--computer-muted); transition: transform 150ms ease; }
@@ -181,25 +185,12 @@
   }
 }
 
-/* Recover space from the controls, not the board. The nav bottom margin is the launcher gap. */
+/* Two legible mobile lines; keep the board and its navigation at their original sizes. */
 @media (max-width: 767.98px) {
-  .desktop-analysis-screen[data-computer-analysis-three] > [data-mobile-move-navigation] {
-    --practice-nav-button-height: 40px;
-    margin-block: 6px;
-    padding: 3px;
-    gap: 6px;
-  }
-  .desktop-analysis-screen[data-computer-analysis-three] > [data-mobile-move-navigation] > button {
-    min-height: var(--practice-nav-button-height);
-  }
-  [data-computer-analysis-three] > [data-mobile-move-navigation] > button > svg {
-    width: 20px;
-    height: 20px;
-  }
   [data-computer-analysis-three] > .mobile-analysis-details:has(#mobile-engine-lines) {
-    --practice-pv-height: 34px;
+    --practice-pv-height: 40px;
     margin-block-end: 8px;
-    height: calc(3 * var(--practice-pv-height) + 2px);
+    height: calc(2 * var(--practice-pv-height) + 2px);
   }
   [data-computer-analysis-three] .mobile-analysis-line {
     height: var(--practice-pv-height);
@@ -211,44 +202,44 @@
   }
   [data-computer-analysis-three] .mobile-analysis-line p {
     color: #dce2e1;
-    font: 600 16px/1.2 system-ui, -apple-system, "Segoe UI", sans-serif;
+    font: 600 17px/1.2 system-ui, -apple-system, "Segoe UI", sans-serif;
     white-space: nowrap;
     padding-inline-end: 24px;
     mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
   }
   [data-computer-analysis-three] .mobile-analysis-score {
-    min-width: 52px;
+    min-width: 56px;
     width: auto;
     max-width: none;
-    flex: 0 0 52px;
-    min-height: 24px;
-    height: 24px;
+    flex: 0 0 56px;
+    min-height: 26px;
+    height: 26px;
     padding: 0 4px;
     border-radius: 6px;
     border: 1px solid rgba(255,255,255,.14);
     background: #262c2a;
     color: #edf0ef;
     box-shadow: none;
-    font: 700 13px/1 ui-monospace, monospace;
+    font: 700 14px/1 ui-monospace, monospace;
     font-variant-numeric: tabular-nums;
   }
   [data-computer-analysis-three] .mobile-analysis-figurine {
-    width: 18px;
-    height: 18px;
+    width: 19px;
+    height: 19px;
     vertical-align: -3px;
   }
 }
 
 @media (max-width: 767.98px) and (max-height: 740px) {
-  .desktop-analysis-screen[data-computer-analysis-three] > [data-mobile-move-navigation] {
-    --practice-nav-button-height: 36px;
-  }
   [data-computer-analysis-three] > .mobile-analysis-details:has(#mobile-engine-lines) {
-    --practice-pv-height: 32px;
-    margin-block-end: 6px;
+    --practice-pv-height: 38px;
   }
 }
 @media (max-width: 767px) and (max-height: 740px) and (orientation: portrait) {
+  [data-computer-analysis-three].desktop-analysis-screen > [data-mobile-move-navigation] {
+    margin-block-start: 4px;
+  }
+
   #mobile-computer-practice .computer-v2[data-computer-v2="during"] {
     grid-template-columns: minmax(0, 1fr) minmax(0, .9fr);
     gap: 5px;
