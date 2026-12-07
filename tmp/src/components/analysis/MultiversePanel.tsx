@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft } from 'lucide-react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { ArrowLeft, Redo2 } from 'lucide-react';
 import type { Chess } from 'chess.js';
 import { computerPlayCopy, type multiverseCopy } from '../../utils/multiverseCopy';
 import type { Language } from '../../translations';
@@ -22,6 +22,8 @@ export interface ComputerPlayV2Props {
   actualElo?: number;
   onStrengthChange: (value: Strength) => void;
   canTakeback: boolean;
+  canRedo: boolean;
+  onRedo: () => void;
   thinking?: boolean;
   takebackCount: number;
   onTakeback: () => void;
@@ -181,8 +183,16 @@ function ComputerPlayCard({ panel, v2, thinking }: { panel: MultiversePanelProps
   const { mw, computerBranch, computerGame, computerSide, computerError, playable } = panel;
   const words = computerPlayCopy[v2.language ?? 'en'];
   const sideToMove = computerSide === 'w' ? words.whiteTurn : words.blackTurn;
-  const moves = computerBranch?.moves ?? [];
+  const moves = computerBranch?.moves;
+  const ribbonRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const ribbon = ribbonRef.current;
+    // Scroll only the ribbon, not the board or outer analysis workspace.
+    if (ribbon) ribbon.scrollTop = ribbon.scrollHeight;
+  }, [moves]);
+  const moveCount = moves?.length ?? 0;
   const ended = !!computerGame?.isGameOver();
+  const playerTurn = !ended && !thinking && !computerError;
   const status = ended ? mw.ended : thinking ? mw.thinking : `${mw.yourMove} · ${sideToMove}`;
   const result = v2.result;
   const strengthCaption = v2.strength === 'max' ? words.noLimit
@@ -215,13 +225,13 @@ function ComputerPlayCard({ panel, v2, thinking }: { panel: MultiversePanelProps
     </header>
 
     {computerBranch ? <>
-      <div className="computer-v2-status" role="status" data-thinking={thinking || undefined}>
-        <span className="computer-v2-dot" data-active={!ended && !thinking && !computerError || undefined} aria-hidden="true" />
+      <div className="computer-v2-status" role="status" data-thinking={thinking || undefined} data-player-turn={playerTurn || undefined}>
+        <span className="computer-v2-dot" data-active={playerTurn || undefined} aria-hidden="true" />
         <span className="computer-v2-status-text">{computerError ? mw.error : status}</span>
         {v2.actualElo !== undefined && v2.actualElo !== v2.strength && <span className="computer-v2-rating">≈{v2.actualElo} Elo</span>}
       </div>
-      <div className="computer-v2-moves" data-testid="multiverse-moves">
-        {moves.length ? moves.map((san, index) => {
+      <div ref={ribbonRef} className="computer-v2-moves" role="region" aria-label={words.moves} tabIndex={0} data-testid="multiverse-moves">
+        {moves?.length ? moves.map((san, index) => {
           const [, active, , , , turn] = computerBranch.positions[index].split(' ');
           const side = active === 'b' ? 'b' : 'w';
           const prefix = side === 'w' ? `${turn}. ` : index === 0 ? `${turn}… ` : '';
@@ -230,10 +240,11 @@ function ComputerPlayCard({ panel, v2, thinking }: { panel: MultiversePanelProps
       </div>
       <div className="computer-v2-actions">
         <button type="button" aria-label={words.takeback} disabled={!v2.canTakeback || thinking} onClick={v2.onTakeback}>{words.takebackShort}</button>
-        {moves.length > 0 && <button type="button" aria-label={computerError ? mw.retry : words.restart} onClick={panel.onRetry}>{words.restartShort}</button>}
-        <button type="button" aria-label={mw.save} disabled={moves.length === 0 || v2.alreadySaved} onClick={panel.onSave}>{words.saveShort}</button>
+        <button type="button" className="computer-v2-redo" aria-label={words.redo} title={words.redo} disabled={!v2.canRedo || thinking} onClick={v2.onRedo}><Redo2 size={18} aria-hidden="true" /></button>
+        {moveCount > 0 && <button type="button" aria-label={computerError ? mw.retry : words.restart} onClick={panel.onRetry}>{words.restartShort}</button>}
+        <button type="button" className="computer-v2-save" aria-label={mw.save} disabled={moveCount === 0 || v2.alreadySaved} onClick={panel.onSave}>{words.saveShort}</button>
       </div>
-      {moves.length > 0 && <button type="button" className="computer-v2-finish" disabled={thinking} onClick={v2.onAnalyze}>{words.finish}</button>}
+      {moveCount > 0 && <button type="button" className="computer-v2-finish" disabled={thinking} onClick={v2.onAnalyze}>{words.finish}</button>}
     </> : <>
       <p className="computer-v2-note">{v2.lastMove ? words.fromPosition.replace('{move}', v2.lastMove) : words.fromStart}</p>
       <fieldset>

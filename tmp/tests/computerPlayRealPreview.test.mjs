@@ -57,6 +57,10 @@ test('real Stockfish 19 in mobile /game: actual play and localized evaluated res
         await page.routeWebSocket('**/*',ws=>ws.close());
         await page.goto(base+'game');
         const panel = page.getByTestId('multiverse-play');
+        const launcher = page.getByRole('button', {name:copy.launcher,exact:true});
+        await launcher.waitFor();
+        await hardwareIndependentCapture(page,launcher,size,'entry');
+        await launcher.tap();
         await panel.getByRole('button',{name:copy.start,exact:true}).waitFor();
         await hardwareIndependentCapture(page,panel,size,'before');
         await panel.getByRole('button',{name:copy.start,exact:true}).tap();

@@ -12,13 +12,13 @@ import { computerPlayCopy, multiverseCopy } from '../src/utils/multiverseCopy.ts
 const root = resolve(import.meta.dirname, '..');
 const chess = new Chess();
 const fixtureSearches = {};
-for (const [ply, move] of ['d2d4', 'e7e5', 'g1f3', 'b8c6', 'f1b5', 'a7a6', 'b5c6'].entries()) {
+for (const [ply, move] of ['d2d4', 'e7e5', 'g1f3', 'b8c6', 'f1b5', 'a7a6', 'b5a4', 'g8f6', 'e1g1', 'f8e7', 'f1e1', 'b7b5', 'a4b3', 'd7d6', 'c2c3', 'e8g8', 'h2h3', 'c6b8', 'd2d4', 'b8d7', 'c3c4', 'c8b7', 'b1c3'].entries()) {
   fixtureSearches[chess.fen()] = {
     reply: move,
     // Neutral fixture scores test the UI, not engine accuracy or move quality.
     cp: 0,
   };
-  if (ply === 6) break;
+  if (ply === 22) break;
   const uci = ply === 0 ? 'e2e4' : move;
   chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4) });
 }
@@ -63,6 +63,35 @@ async function startFixture(browser, base, size, language, { evaluationFails = f
   await page.goto(base + 'game', { waitUntil: 'domcontentloaded' });
   page.setDefaultTimeout(9_000);
   return page;
+}
+
+async function openMobilePractice(page, language) {
+  const panel = page.getByTestId('multiverse-play');
+  const launcher = page.getByRole('button', { name: computerPlayCopy[language].launcher, exact: true });
+  const board = page.locator('.desktop-analysis-board-frame');
+  await launcher.waitFor();
+  await board.waitFor();
+  const bounds = await launcher.evaluate(button => {
+    const rect = button.getBoundingClientRect();
+    const dock = document.querySelector('[data-mobile-app-nav]')?.getBoundingClientRect();
+    const analysis = document.querySelector('.mobile-analysis-details')?.getBoundingClientRect();
+    const frame = document.querySelector('.desktop-analysis-board-frame')?.getBoundingClientRect();
+    return { top: rect.top, bottom: rect.bottom, height: rect.height,
+      dock: Math.min(dock?.top ?? innerHeight, innerHeight),
+      analysisBottom: analysis?.bottom, frameTop: frame?.top };
+  });
+  assert.ok(bounds.top >= 0 && bounds.bottom <= bounds.dock + 1, JSON.stringify(bounds));
+  assert.ok(bounds.height >= 44 && bounds.top >= bounds.analysisBottom - 1 && bounds.bottom <= bounds.frameTop + 1, JSON.stringify(bounds));
+  assert.equal(await launcher.getAttribute('aria-expanded'), 'false');
+  assert.equal(await panel.isVisible(), false, 'no clipped duplicate launcher/config card');
+  const oldWidth = (await board.boundingBox()).width;
+  await launcher.tap();
+  await panel.waitFor();
+  assert.equal(await launcher.getAttribute('aria-expanded'), 'true');
+  assert.equal(await panel.getAttribute('data-computer-v2'), 'before', 'opening the options does not start a new game');
+  assert.equal(await page.locator('#mobile-computer-practice').evaluate(el => el === document.activeElement), true);
+  assert.ok(Math.abs((await board.boundingBox()).width - oldWidth) < 1, 'opening does not shrink the board');
+  return panel;
 }
 
 async function assertGeometry(panel, hasTitle = true) {
@@ -121,8 +150,9 @@ test('Play vs computer V2 mobile layout and behavior; legacy form unchanged with
           const page = await startFixture(browser, base, size, 'ru');
           try {
             const panel = page.getByTestId('multiverse-play');
-            await panel.waitFor();
             if (!enabled) {
+              await panel.waitFor();
+              assert.equal(await page.locator('[data-computer-v2-launcher]').count(), 0);
               assert.equal(await panel.getAttribute('data-computer-v2'), null);
               assert.equal(await panel.locator('select').count(), 2);
               await panel.getByRole('button', { name: multiverseCopy.ru.start, exact: true }).tap();
@@ -133,6 +163,7 @@ test('Play vs computer V2 mobile layout and behavior; legacy form unchanged with
             }
 
             const copy = computerPlayCopy.ru;
+            await openMobilePractice(page, 'ru');
             assert.equal(await panel.getAttribute('data-computer-v2'), 'before');
             assert.equal(await panel.locator('select').count(), 0);
             assert.equal(await panel.getByRole('button', { name: /1700/ }).getAttribute('aria-pressed'), 'true');
@@ -149,6 +180,18 @@ test('Play vs computer V2 mobile layout and behavior; legacy form unchanged with
             await panel.getByText('≈1500 Elo', { exact: true }).waitFor();
             await play(page, 'e2', 'e4');
             await page.waitForFunction(() => document.querySelectorAll('.computer-v2-san').length === 2);
+            await panel.getByRole('button', { name: copy.takeback, exact: true }).tap();
+            await strip.getByText(copy.firstMove, { exact: true }).waitFor();
+            await panel.getByRole('status').getByText(/Ваш ход/).waitFor();
+            const redo = panel.getByRole('button', {name: copy.redo, exact: true});
+            const searches = () => page.evaluate(() => window.__computerWorkers.flat().filter(x => x === 'go movetime 800').length);
+            const searched = await searches();
+            await redo.tap();
+            await page.waitForFunction(() => document.querySelectorAll('.computer-v2-san').length === 2);
+            assert.deepEqual(await strip.locator('.computer-v2-san').evaluateAll(nodes =>
+              nodes.map(node => node.getAttribute('aria-label'))), ['1. e4', 'e5']);
+            assert.equal(await searches(), searched, 'redo restores exact response without searching');
+            assert.ok(await redo.isDisabled());
             await panel.getByRole('button', { name: copy.takeback, exact: true }).tap();
             await strip.getByText(copy.firstMove, { exact: true }).waitFor();
             await panel.getByRole('status').getByText(/Ваш ход/).waitFor();
@@ -172,7 +215,7 @@ test('Play vs computer V2 mobile layout and behavior; legacy form unchanged with
             assert.equal(await moves.locator('img[data-san-piece="b"]').count(), 1);
             assert.equal(await panel.locator('.computer-v2-split dd').count(), 0, 'no pre-finish accuracy');
             const actions = panel.locator('.computer-v2-actions button');
-            assert.deepEqual(await actions.allTextContents(), ['Ход назад', 'Заново', 'Сохранить']);
+            assert.deepEqual(await actions.allTextContents(), ['Ход назад', '', 'Заново', 'Сохранить']);
             const save = panel.getByRole('button', { name: multiverseCopy.ru.save, exact: true });
             await save.tap();
             assert.ok(await save.isDisabled());
@@ -184,7 +227,7 @@ test('Play vs computer V2 mobile layout and behavior; legacy form unchanged with
             await panel.getByRole('button', { name: copy.finish, exact: true }).tap();
             await panel.getByText(multiverseCopy.ru.evaluating, { exact: true }).waitFor();
             assert.equal(await panel.locator('dd').count(), 0, 'loading shows no number');
-            await panel.getByText(copy.takebackCount.replace('{count}', size.width === 360 ? '2' : '1'), { exact: true }).waitFor();
+            await panel.getByText(copy.takebackCount.replace('{count}', size.width === 360 ? '3' : '2'), { exact: true }).waitFor();
             await assertGeometry(panel, false);
             assert.deepEqual(await panel.locator('dt').allTextContents(), [copy.accuracy, copy.computer]);
             for (const percent of await panel.locator('dd').allTextContents()) assert.match(percent, /^\d{1,3},\d%$/);
@@ -194,6 +237,7 @@ test('Play vs computer V2 mobile layout and behavior; legacy form unchanged with
             await page.getByRole('navigation', { name: multiverseCopy.ru.stop, exact: true })
               .getByRole('button', { name: multiverseCopy.ru.stop, exact: true }).tap();
 
+            await openMobilePractice(page, 'ru');
             await panel.getByRole('button', { name: copy.start, exact: true }).tap();
             await panel.getByRole('status').getByText(/Ваш ход/).waitFor();
             for (const [from, to, plies] of [['e2','e4',2], ['g1','f3',4], ['f1','b5',6]]) {
@@ -206,6 +250,25 @@ test('Play vs computer V2 mobile layout and behavior; legacy form unchanged with
             assert.equal(await panel.getByText(multiverseCopy.ru.saved, { exact: true }).count(), 0);
             assert.equal(await page.getByTestId('multiverse-variations').locator('li').count(), variationCount);
             await panel.getByText(copy.alreadySaved, { exact: true }).waitFor({ state: 'hidden', timeout: 4200 });
+            if (size.width === 360) {
+              const line = [['b5','a4',8], ['e1','g1',10], ['f1','e1',12], ['a4','b3',14],
+                ['c2','c3',16], ['h2','h3',18], ['d2','d4',20], ['c3','c4',22]];
+              const actionsTop = () => panel.evaluate(el =>
+                el.querySelector('.computer-v2-actions').getBoundingClientRect().top - el.getBoundingClientRect().top);
+              const initialControlY = await actionsTop();
+              for (const [from,to,plies] of line) {
+                await play(page,from,to);
+                await page.waitForFunction(n => document.querySelectorAll('.computer-v2-san').length === n, plies);
+              }
+              const ribbon = await strip.evaluate(el => ({
+                scrollHeight:el.scrollHeight, height:el.clientHeight,
+                gap:el.scrollHeight - el.clientHeight - el.scrollTop,
+              }));
+              assert.ok(ribbon.scrollHeight > ribbon.height && ribbon.gap <= 1, JSON.stringify(ribbon));
+              assert.ok(Math.abs(await actionsTop() - initialControlY) < 1, 'controls do not move as rows overflow');
+              await strip.evaluate(el => { el.scrollTop = 0; });
+              assert.equal(await strip.evaluate(el=>el.scrollTop), 0, 'older turns remain browsable');
+            }
             const workers = await page.evaluate(() => window.__computerWorkers);
             assert.ok(workers.some(commands => commands.includes('go movetime 800')));
             assert.ok(workers.filter(commands => commands.some(cmd => cmd.includes('UCI_Elo'))).every(commands => commands.includes('setoption name UCI_Elo value 1500')));
@@ -215,12 +278,18 @@ test('Play vs computer V2 mobile layout and behavior; legacy form unchanged with
           }
         }
         if (enabled) {
+          const narrow = await startFixture(browser, base, { width: 320, height: 600 }, 'ru');
+          try {
+            await narrow.addStyleTag({ content: 'html { font-size: 125% !important; }' });
+            await openMobilePractice(narrow, 'ru');
+          } finally { await narrow.close(); }
           for (const [language, evaluationFails] of [['en',false], ['de',false], ['az',false], ['tr',false], ['ua',false], ['ua',true]]) {
             const page = await startFixture(browser, base, { width: 360, height: 800 }, language, { evaluationFails });
             try {
               const panel = page.getByTestId('multiverse-play');
               const copy = computerPlayCopy[language];
               const mw = multiverseCopy[language];
+              await openMobilePractice(page, language);
               await panel.getByRole('button', { name: copy.start, exact: true }).waitFor();
               await assertGeometry(panel);
               await panel.getByRole('button', { name: copy.start, exact: true }).tap();
@@ -228,7 +297,7 @@ test('Play vs computer V2 mobile layout and behavior; legacy form unchanged with
               await play(page, 'e2', 'e4');
               await page.waitForFunction(() => document.querySelectorAll('.computer-v2-san').length === 2);
               await assertGeometry(panel);
-              assert.deepEqual(await panel.locator('.computer-v2-actions button').allTextContents(), [copy.takebackShort, copy.restartShort, copy.saveShort]);
+              assert.deepEqual(await panel.locator('.computer-v2-actions button').allTextContents(), [copy.takebackShort, '', copy.restartShort, copy.saveShort]);
               await panel.getByRole('button', { name: copy.finish, exact: true }).tap();
               if (evaluationFails) {
                 await panel.getByRole('alert').getByText(copy.accuracyUnavailable).waitFor();

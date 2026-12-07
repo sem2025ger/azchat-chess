@@ -174,6 +174,93 @@ test('black takeback preserves an opening computer move; a human checkmate or fa
   assert.deepEqual(brokenReply.session.getBranch().moves, []);
 });
 
+test('redo restores the original human and engine plies in order without searching, for repeated undo and redo', t => {
+  const { workers, start } = harness(t);
+  const { session, branches } = start(2000);
+  assert.equal(session.canRedo(), false);
+  assert.equal(session.redo(), false);
+  workers.at(-1).ready();
+  assert.ok(session.move('e2e4'));
+  workers.at(-1).emit('bestmove e7e5');
+  const firstTurn = session.getBranch();
+  assert.ok(session.move('g1f3'));
+  workers.at(-1).emit('bestmove b8c6');
+  const secondTurn = session.getBranch();
+
+  assert.ok(session.takeback());
+  assert.equal(session.canRedo(), false, 'worker initialization still locks controls');
+  workers.at(-1).ready();
+  assert.ok(session.takeback());
+  workers.at(-1).ready();
+  assert.deepEqual(session.getBranch().moves, []);
+  const readyWorker = workers.at(-1);
+  const beforeRedo = [...readyWorker.commands];
+  assert.ok(session.canRedo());
+  assert.ok(session.redo());
+  assert.deepEqual(session.getBranch(), firstTurn);
+  assert.ok(session.redo());
+  assert.deepEqual(session.getBranch(), secondTurn);
+  assert.deepEqual(branches.at(-1), secondTurn);
+  assert.equal(session.canRedo(), false);
+  assert.equal(session.redo(), false);
+  assert.deepEqual(readyWorker.commands, beforeRedo, 'redo does not search for a different engine reply');
+  assert.equal(workers.at(-1), readyWorker);
+  assert.equal(session.isComputerThinking(), false);
+});
+
+test('only a legal manual move from the rewound position discards redo, even when it recreates the same FEN', t => {
+  const { workers, start } = harness(t);
+  const { session } = start(1700);
+  const old = workers.at(-1);
+  old.ready();
+  assert.ok(session.move('e2e4'));
+  old.emit('bestmove e7e5');
+  assert.ok(session.takeback());
+  const current = workers.at(-1);
+  current.ready();
+  assert.equal(session.move('e2e5'), false);
+  assert.equal(session.canRedo(), true);
+  assert.ok(session.move('e2e4'));
+  old.emit('bestmove e7e5');
+  assert.deepEqual(session.getBranch().moves, ['e4']);
+  current.emit('bestmove c7c5');
+  assert.equal(session.canRedo(), false);
+  assert.equal(session.redo(), false);
+  assert.deepEqual(session.getBranch().moves, ['e4', 'c5']);
+  assert.ok(session.takeback());
+  workers.at(-1).ready();
+  assert.ok(session.canRedo());
+  session.stop();
+  assert.equal(session.canRedo(), false);
+  assert.equal(session.redo(), false);
+  assert.equal(start(1700).session.canRedo(), false);
+});
+
+test('redo of a terminal or failed one-ply turn restores that ply without a CPU search', t => {
+  const { workers, start } = harness(t);
+  const mate = start(1400, { fen: '7k/5Q2/6K1/8/8/8/8/8 w - - 0 1' });
+  workers.at(-1).ready();
+  assert.ok(mate.session.move('f7g7'));
+  assert.ok(mate.session.takeback());
+  workers.at(-1).ready();
+  assert.ok(mate.session.redo());
+  assert.deepEqual(mate.session.getBranch().moves, ['Qg7#']);
+  assert.ok(new Chess(mate.session.getBranch().positions.at(-1)).isCheckmate());
+  assert.equal(workers.at(-1).commands.some(command => command.startsWith('go ')), false);
+
+  const failed = start(2400);
+  workers.at(-1).ready();
+  assert.ok(failed.session.move('e2e4'));
+  workers.at(-1).emit('bestmove (none)');
+  assert.ok(failed.session.takeback());
+  workers.at(-1).ready();
+  assert.ok(failed.session.redo());
+  assert.deepEqual(failed.session.getBranch().moves, ['e4']);
+  assert.equal(failed.failures(), 2, 'an unanswered failure is not replaced with a new search');
+  assert.equal(failed.session.isComputerThinking(), false);
+  assert.equal(workers.at(-1).commands.some(command => command.startsWith('go ')), false);
+});
+
 test('the bundled real Stockfish 19 negotiates all five settings and returns legal moves locally', { timeout: 45_000 }, async t => {
   const dir = await mkdtemp(join(tmpdir(), 'chessaz-practice-engine-'));
   const cli = join(dir, 'stockfish.cjs');

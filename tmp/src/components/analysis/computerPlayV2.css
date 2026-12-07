@@ -1,4 +1,4 @@
-.computer-v2, .computer-v2-result-nav {
+.computer-v2, .computer-v2-result-nav, .computer-v2-launcher {
   --computer-border: rgba(190, 198, 208, .28);
   --computer-text: #f0f3f6;
   --computer-muted: #bbc3ce;
@@ -57,8 +57,9 @@
 .computer-v2-strength { grid-template-columns: repeat(5, minmax(44px, 1fr)); }
 .computer-v2-strength button { flex-flow: column; font-size: clamp(.53rem, 2.45vw, .7rem); padding-inline: .12rem; }
 .computer-v2-caption { margin-top: .28rem; }
-.computer-v2-actions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.computer-v2-actions { grid-template-columns: minmax(44px, 1fr) 44px minmax(44px, 1fr) minmax(44px, 1fr); }
 .computer-v2-actions button { padding-inline: .14rem; font-size: clamp(.64rem, 3.2vw, .78rem); white-space: nowrap; flex-wrap: nowrap; }
+.computer-v2-actions .computer-v2-save { grid-column: 4; }
 .computer-v2 .computer-v2-finish { width: auto; justify-self: start; padding-inline: .65rem; background: transparent; }
 .computer-v2-status { position: relative; display: flex; align-items: center; gap: .45rem; height: 44px; padding: .4rem .5rem; border: 1px solid var(--computer-border); border-radius: .5rem; background: #21252a; font-weight: 600; overflow: hidden; }
 .computer-v2-status[data-thinking="true"]::after { content: ''; position: absolute; bottom: 0; inset-inline-start: 0; width: 34%; height: 1px; background: #cbd4df; animation: computer-v2-thinking 1.8s ease-in-out infinite alternate; }
@@ -66,7 +67,26 @@
 @media (prefers-reduced-motion: reduce) { .computer-v2-status[data-thinking="true"]::after { animation: none; } }
 .computer-v2-dot { width: .43rem; height: .43rem; flex: 0 0 auto; border-radius: 50%; background: #8d97a2; }
 .computer-v2-dot[data-active="true"] { background: #a4d5b9; box-shadow: 0 0 8px #a4d5b990; }
-.computer-v2-moves { display: flex; flex-wrap: wrap; align-items: center; min-height: 1.6rem; gap: .22rem .34rem; }
+/* Keep the action row anchored as SAN wraps; past moves remain reachable by touch or keyboard. */
+.computer-v2-moves {
+  --computer-v2-move-row: 1.45rem;
+  --computer-v2-move-gap: .22rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  align-items: flex-start;
+  block-size: calc(2 * var(--computer-v2-move-row) + var(--computer-v2-move-gap));
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  gap: var(--computer-v2-move-gap) .34rem;
+  scrollbar-width: thin;
+  scrollbar-gutter: stable;
+  scrollbar-color: #727c88 transparent;
+}
+.computer-v2-moves:focus-visible { outline: 2px solid #eef2f5; outline-offset: 2px; }
+.computer-v2-moves .computer-v2-san { block-size: var(--computer-v2-move-row); }
+.computer-v2-status[data-player-turn="true"] { font-weight: 700; border-color: rgba(190, 198, 208, .44); }
 .computer-v2-san { display: inline-flex; align-items: center; white-space: nowrap; padding: .14rem .26rem; border-radius: .3rem; background: #30353c; font-variant-numeric: tabular-nums; }
 .computer-v2-san img { width: .83em; height: .83em; display: inline-block; vertical-align: -.1em; }
 .computer-v2-split > div { background: #22262b; border: 1px solid var(--computer-border); border-radius: .45rem; padding: .45rem; }
@@ -85,3 +105,27 @@
   filter: drop-shadow(.37px 0 #f0f3f6) drop-shadow(-.37px 0 #f0f3f6) drop-shadow(0 .37px #f0f3f6) drop-shadow(0 -.37px #f0f3f6);
 }
 .computer-v2-result-nav { display: flex; justify-content: flex-end; color: #f0f3f6; }
+
+/* Same inset as the accuracy card controls, without adding anything to the result region. */
+.computer-v2-result-nav { padding-inline: calc(clamp(.55rem, 3vw, .9rem) + 1px); }
+.computer-v2-launcher {
+  min-block-size: 44px;
+  min-inline-size: 44px;
+  max-inline-size: calc(100% - 1rem);
+  margin-inline: auto;
+  padding: .3rem .85rem;
+  border-radius: .55rem;
+  border: 1px solid var(--computer-border);
+  background: linear-gradient(#343a41, #272c33);
+  color: var(--computer-text);
+  font-size: .79rem;
+  font-weight: 650;
+  line-height: 1.15;
+  text-align: center;
+}
+.computer-v2-launcher:hover { background: #383e46; }
+.computer-v2-launcher:focus-visible { outline: 2px solid #eef2f5; outline-offset: 2px; }
+@media (max-width: 767.98px) {
+  .computer-v2-launcher { display: inline-flex; align-self: center; flex-shrink: 0; align-items: center; justify-content: center; gap: .45rem; }
+  .computer-v2-launcher svg { flex-shrink: 0; }
+}

@@ -22,6 +22,7 @@ export class MultiverseComputerSession {
   private practice?: RatedPracticeOptions;
   private rating: PracticeRating | null = null;
   private failed = false;
+  private redoTurns: { moves: string[]; positions: string[]; failed: boolean }[] = [];
 
   constructor(fen: string, human: 'w' | 'b', depth: number, onChange: (branch: MultiverseBranch) => void, onFailure: () => void, practice?: RatedPracticeOptions) {
     if (!Number.isInteger(depth) || depth < 1 || depth > 20) throw new Error('Invalid computer level');
@@ -93,6 +94,7 @@ export class MultiverseComputerSession {
     if (game.isGameOver() || game.turn() !== this.human) return false;
     try {
       this.branch = appendMultiverseMove(this.branch, uci);
+      this.redoTurns = [];
       this.onChange(this.branch);
       this.nextComputerMove();
       return true;
@@ -113,6 +115,11 @@ export class MultiverseComputerSession {
   takeback(): boolean {
     if (!this.canTakeback()) return false;
     const ply = this.latestHumanPly();
+    this.redoTurns.push({
+      moves: this.branch.moves.slice(ply),
+      positions: this.branch.positions.slice(ply + 1),
+      failed: this.failed,
+    });
     this.branch = { ...this.branch, moves: this.branch.moves.slice(0, ply), positions: this.branch.positions.slice(0, ply + 1) };
     // A user can replay the same move (identical FEN) immediately. A fresh worker plus
     // the identity check above prevents a late result from an earlier search winning.
@@ -126,6 +133,27 @@ export class MultiverseComputerSession {
     return true;
   }
 
+  canRedo(): boolean {
+    return Boolean(this.practice) && !this.closed && !this.isComputerThinking() && this.redoTurns.length > 0;
+  }
+
+  redo(): boolean {
+    if (!this.canRedo()) return false;
+    const turn = this.redoTurns.pop();
+    if (!turn) return false;
+    const wasFailed = this.failed;
+    this.failed ||= turn.failed;
+    this.branch = {
+      ...this.branch,
+      moves: [...this.branch.moves, ...turn.moves],
+      positions: [...this.branch.positions, ...turn.positions],
+    };
+    // Restore the exact cached reply (or unanswered terminal/error ply), not another search.
+    this.onChange(this.branch);
+    if (!wasFailed && this.failed) this.onFailure();
+    return true;
+  }
+
   getBranch(): MultiverseBranch { return this.branch; }
   getRating(): PracticeRating | null { return this.rating; }
   isComputerThinking(): boolean { return this.starting || this.pending; }
@@ -134,6 +162,7 @@ export class MultiverseComputerSession {
     this.closed = true;
     this.starting = false;
     this.pending = false;
+    this.redoTurns = [];
     this.engine?.destroy();
     this.engine = null;
   }
