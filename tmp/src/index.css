@@ -699,7 +699,8 @@
     justify-content: center;
     position: relative;
     width: max-content;
-    min-height: 1.35714286em;
+    /* Keep the original brand footprint so the board and ornament do not move. */
+    min-height: calc(1.35714286em + 2.7px);
     margin-inline: auto;
     gap: 0;
     font-family: 'Bodoni Moda', Georgia, serif;
@@ -763,6 +764,7 @@
     position: relative;
     flex: none;
     font: inherit;
+    font-size: .95em;
     letter-spacing: inherit;
   }
   .home-screen-root .mobile-home-brand-name {
@@ -773,7 +775,7 @@
     letter-spacing: -.02em;
   }
   .home-screen-root .mobile-home-brand-dot {
-    font-size: .75em;
+    font-size: .69em;
     margin-right: -.045em;
   }
   @supports ((background-clip: text) or (-webkit-background-clip: text)) {
@@ -785,8 +787,9 @@
     }
   }
   .home-screen-root .mobile-home-king {
-    width: calc(.67857143em + 1.35px);
-    height: calc(1.35714286em + 2.7px);
+    font-size: .95em;
+    width: calc(.67857143em + 1.2825px);
+    height: calc(1.35714286em + 2.565px);
     margin-left: -.03em;
     transform: translateY(-.11em);
   }

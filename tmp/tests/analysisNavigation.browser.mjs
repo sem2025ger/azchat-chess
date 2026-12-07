@@ -266,7 +266,7 @@ try {
       const domain=brand.querySelector('.mobile-home-brand-domain'), range=document.createRange();
       range.setStart(domain.lastChild,domain.lastChild.length-1);range.setEnd(domain.lastChild,domain.lastChild.length);
       const kingGap=king.left-range.getBoundingClientRect().right;
-      const wordFont=parseFloat(getComputedStyle(brand).fontSize);
+      const wordFont=parseFloat(getComputedStyle(brand.querySelector('.mobile-home-wordmark')).fontSize);
       const nrw = header.querySelector('a[href="/region/nrw"]');
       return {brand:brand.getAttribute('aria-label'), king:king.width, kingHeight:king.height, kingGap, wordFont, titleLeft:r(brand).left, titleRight:innerWidth-r(brand).right,
         kingTop:king.top-r(header).top, kingBottom:r(header).bottom-king.bottom,
@@ -282,13 +282,13 @@ try {
         minLabelGap:Math.min(...labels.slice(1).map((label,i)=>label.left-labels[i].right))};
     })()`);
     assert.equal(geometry.brand,'Chessaz.de');
-    const font=Math.min(56,Math.max(44,width*.145));
-    assert.ok(Math.abs(geometry.wordFont-font)<.1 && Math.abs(geometry.king-(font*38/56+1.5))<1 && Math.abs(geometry.kingHeight-(font*76/56+3))<1,JSON.stringify(geometry));
+    const font=Math.min(50.4,Math.max(39.6,width*.1305))*.95;
+    assert.ok(Math.abs(geometry.wordFont-font)<.1 && Math.abs(geometry.king-(font*38/56+1.2825))<1 && Math.abs(geometry.kingHeight-(font*76/56+2.565))<1,JSON.stringify(geometry));
     assert.ok(geometry.homeNRWHidden && geometry.kingGap>=-2.5 && geometry.kingGap<=1 && geometry.titleLeft>=12 && geometry.titleRight>=12,JSON.stringify(geometry));
-    // Approved mobile lift 27.11.2026: on heights >=701px the brand moves up 8px and the board 16px.
+    // The approved Home lift preserves the board-to-controls distance.
     const lifted=height>=701;
     assert.ok(Math.abs(geometry.controlGap-(lifted?30:14))<=2,JSON.stringify(geometry));
-    assert.ok(geometry.headerHeight<=80 && Math.abs(geometry.boardGap-(lifted?8:16))<=2,JSON.stringify(geometry));
+    assert.ok(geometry.headerHeight<=80 && Math.abs(geometry.boardGap-(lifted?7:15))<=2,JSON.stringify(geometry));
     assert.ok(geometry.boardWidth>=width-4 && Math.abs(geometry.boardWidth-geometry.boardHeight)<1.5,JSON.stringify(geometry));
     assert.ok(geometry.playGap>=8 && geometry.noNRW,JSON.stringify(geometry));
     assert.ok(geometry.navCount===5 && geometry.minTarget>=44 && geometry.minIcon>=16 && geometry.minLabelGap>=4,JSON.stringify(geometry));

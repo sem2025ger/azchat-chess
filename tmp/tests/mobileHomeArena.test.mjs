@@ -17,7 +17,7 @@ test('mobile Home uses the desktop brand and compact layout without changing des
   assert.ok(css.includes("font-size: clamp(39.6px, 13.05vw, 50.4px);"));
   assert.match(css, /\.mobile-home-brand-domain\s*\{\s*color: #E2BFA0;/);
   assert.ok(css.includes('linear-gradient(110deg, #F6E2CF, #E2BFA0 45%, #B98C6C)'));
-  assert.match(css, /\.home-screen-root \.mobile-home-king\s*\{\s*width: calc\(\.67857143em \+ 1\.35px\);\s*height: calc\(1\.35714286em \+ 2\.7px\);\s*margin-left: -\.03em;\s*transform: translateY\(-\.11em\);/);
+  assert.match(css, /\.home-screen-root \.mobile-home-king\s*\{\s*font-size: \.95em;\s*width: calc\(\.67857143em \+ 1\.2825px\);\s*height: calc\(1\.35714286em \+ 2\.565px\);\s*margin-left: -\.03em;\s*transform: translateY\(-\.11em\);/);
   assert.match(css, /\.home-screen-root \[data-mobile-home-stack\] \.mobile-home-arena\s*\{\s*border: 0 !important;\s*outline: none;\s*background: none;/);
   assert.ok(css.includes('width: min(100%, max(0px, calc(100cqh - 180px)));\n    max-width: 100% !important;'));
   assert.ok(home.includes('max-width: calc(100vw - 4px) !important;'));
@@ -30,7 +30,7 @@ test('mobile Home uses the desktop brand and compact layout without changing des
   assert.ok(css.includes('[data-mobile-app-nav] .site-nav-link:not([aria-current="page"]):not([href="/chat"]):not(:hover) { color: #AAAAAA; }'));
   assert.doesNotMatch(navLabel, /overflow-wrap:anywhere|text-overflow:ellipsis/);
   assert.match(css, /font-size: calc\(clamp\(9\.5px, 2\.65vw, \.85rem\) \+ 1px\);\s*font-weight: 700;\s*color: #C6CDD5/);
-  assert.match(css, /\.mobile-home-brand-dot\s*\{\s*font-size: \.75em;\s*margin-right: -\.045em;/);
+  assert.match(css, /\.mobile-home-brand-dot\s*\{\s*font-size: \.69em;\s*margin-right: -\.045em;/);
   assert.doesNotMatch(home, /mobile-home-wordmark-sheen/);
   assert.match(home, /sidebar-king-sheen pointer-events-none absolute inset-0/);
   assert.match(home, /Chess<span className="text-chess-active"> Arena<\/span>/);
