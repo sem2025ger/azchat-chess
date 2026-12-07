@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { existsSync } from 'node:fs';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Chess } from 'chess.js';
@@ -239,7 +239,7 @@ test('Play vs computer V2 mobile layout and behavior; legacy form unchanged with
             assert.equal(await moves.locator('img[data-san-piece="b"]').count(), 1);
             assert.equal(await panel.locator('.computer-v2-split dd').count(), 0, 'no pre-finish accuracy');
             const actions = panel.locator('.computer-v2-actions button');
-            assert.deepEqual(await actions.allTextContents(), ['Ход назад', '', 'Заново', 'Сохранить']);
+            assert.deepEqual(await actions.allInnerTexts(), ['Назад', 'Вперёд', 'Заново', 'Сохранить']);
             const save = panel.getByRole('button', { name: multiverseCopy.ru.save, exact: true });
             await save.tap();
             assert.ok(await save.isDisabled());
@@ -331,7 +331,28 @@ test('Play vs computer V2 mobile layout and behavior; legacy form unchanged with
               await play(page, 'e2', 'e4');
               await page.waitForFunction(() => document.querySelectorAll('.computer-v2-san').length === 2);
               await assertGeometry(panel);
-              assert.deepEqual(await panel.locator('.computer-v2-actions button').allTextContents(), [copy.takebackShort, '', copy.restartShort, copy.saveShort]);
+              if (language === 'de') {
+                const cdp = await page.context().newCDPSession(page);
+                await cdp.send('DOM.enable');
+                await cdp.send('CSS.enable');
+                const {root} = await cdp.send('DOM.getDocument');
+                const {nodeId} = await cdp.send('DOM.querySelector', {nodeId:root.nodeId,selector:'#mobile-computer-practice .computer-v2-title'});
+                const platformFonts = () => cdp.send('CSS.getPlatformFontsForNode', {nodeId});
+                await page.evaluate(() => document.fonts.ready);
+                console.log('Practice heading DE 360×640 native fonts:', JSON.stringify(await platformFonts()));
+                await page.addStyleTag({content:'#root #mobile-computer-practice .computer-v2-title {font-family: system-ui, sans-serif !important;}'});
+                await assertGeometry(panel);
+                const fallback = await platformFonts();
+                assert.ok(fallback.fonts.length && fallback.fonts.every(font => !font.isCustomFont), JSON.stringify(fallback));
+                console.log('Practice heading DE 360×640 forced fallback fonts:', JSON.stringify(fallback));
+                if (process.env.SECTIONS_CAPTURE) {
+                  const output = join(process.env.SECTIONS_CAPTURE,'computer-play-real');
+                  await mkdir(output,{recursive:true});
+                  await panel.screenshot({path:join(output,'practice-heading-actions-de-360x640.png'),animations:'disabled'});
+                }
+                await cdp.detach();
+              }
+              assert.deepEqual(await panel.locator('.computer-v2-actions button').allInnerTexts(), [copy.backShort, copy.redoShort, copy.restartShort, copy.saveShort]);
               const finish = panel.getByRole('button', { name: copy.finish, exact: true });
               await assertAboveMobileDock(finish, { withoutScroll: true });
               await assertAboveMobileDock(panel.locator('.computer-v2-actions'), { withoutScroll: true });

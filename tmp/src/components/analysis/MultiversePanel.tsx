@@ -182,6 +182,7 @@ function FigurineSan({ san, side, prefix }: { san: string; side: 'w' | 'b'; pref
 function ComputerPlayCard({ panel, v2, thinking }: { panel: MultiversePanelProps; v2: ComputerPlayV2Props; thinking: boolean }) {
   const { mw, computerBranch, computerGame, computerSide, computerError, playable } = panel;
   const words = computerPlayCopy[v2.language ?? 'en'];
+  const titleSuffix = words.titleSuffix ?? '';
   const sideToMove = computerSide === 'w' ? words.whiteTurn : words.blackTurn;
   const moves = computerBranch?.moves;
   const ribbonRef = useRef<HTMLDivElement>(null);
@@ -218,9 +219,9 @@ function ComputerPlayCard({ panel, v2, thinking }: { panel: MultiversePanelProps
   </>;
 
   return <section className="computer-v2" data-testid="multiverse-play"
-    data-computer-v2={computerBranch ? 'during' : 'before'} aria-label={words.title}>
+    data-computer-v2={computerBranch ? 'during' : 'before'} aria-label={words.title + titleSuffix}>
     <header className="computer-v2-header">
-      <h2 className="computer-v2-title">{words.title}</h2>
+      <h2 className="computer-v2-title">{words.title}{titleSuffix && <span className="computer-v2-legacy-title">{titleSuffix}</span>}</h2>
       {computerBranch && <button type="button" className="computer-v2-icon" onClick={panel.onReturn} aria-label={mw.stop} title={mw.stop}><ArrowLeft size={18} aria-hidden="true" /></button>}
     </header>
 
@@ -239,8 +240,15 @@ function ComputerPlayCard({ panel, v2, thinking }: { panel: MultiversePanelProps
         }) : <p className="computer-v2-note">{words.firstMove}</p>}
       </div>
       <div className="computer-v2-actions">
-        <button type="button" aria-label={words.takeback} disabled={!v2.canTakeback || thinking} onClick={v2.onTakeback}>{words.takebackShort}</button>
-        <button type="button" className="computer-v2-redo" aria-label={words.redo} title={words.redo} disabled={!v2.canRedo || thinking} onClick={v2.onRedo}><ArrowRight size={18} aria-hidden="true" /></button>
+        <button type="button" aria-label={words.takeback} disabled={!v2.canTakeback || thinking} onClick={v2.onTakeback}>
+          <span className="computer-v2-legacy-action">{words.takebackShort}</span>
+          <ArrowLeft className="computer-v2-mobile-action" size={14} aria-hidden="true" />
+          <span className="computer-v2-mobile-action">{words.backShort}</span>
+        </button>
+        <button type="button" className="computer-v2-redo" aria-label={words.redo} title={words.redo} disabled={!v2.canRedo || thinking} onClick={v2.onRedo}>
+          <span className="computer-v2-mobile-action">{words.redoShort}</span>
+          <ArrowRight size={18} aria-hidden="true" />
+        </button>
         {moveCount > 0 && <button type="button" aria-label={computerError ? mw.retry : words.restart} onClick={panel.onRetry}>{words.restartShort}</button>}
         <button type="button" className="computer-v2-save" aria-label={mw.save} disabled={moveCount === 0 || v2.alreadySaved} onClick={panel.onSave}>{words.saveShort}</button>
       </div>

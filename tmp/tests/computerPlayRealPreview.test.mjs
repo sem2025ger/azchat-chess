@@ -70,7 +70,10 @@ async function checkAnalysisLayout(chrome, base) {
           const oneLine = el => {
             const range = document.createRange();
             range.selectNodeContents(el);
-            return range.getClientRects().length === 1 && el.scrollWidth <= el.clientWidth + 1;
+            const fragments = [...range.getClientRects()];
+            const lineHeight = parseFloat(getComputedStyle(el).lineHeight);
+            return fragments.length > 0 && box(el).height <= lineHeight + 1 &&
+              fragments.every(rect => Math.abs(rect.top - fragments[0].top) < 1);
           };
           let next = details.nextElementSibling;
           while (next && getComputedStyle(next).display === 'none') next = next.nextElementSibling;
@@ -87,7 +90,10 @@ async function checkAnalysisLayout(chrome, base) {
             boardDirectlyAfterDetails: next?.classList.contains('desktop-analysis-board-column'),
             gap: box(board).top - box(details).bottom,
             launcherDirectlyAfterNav: nav.nextElementSibling === button,
-            oneLine: oneLine(title), titleFont: titleStyle.fontSize, titleWeight: Number(titleStyle.fontWeight),
+            // A single visual line can legitimately overflow on a wider platform font:
+            // launcher truncation is explicitly allowed, but wrapping or clipping without ellipsis is not.
+            oneLine: oneLine(title), launcherEllipsis: [titleStyle.whiteSpace, titleStyle.overflowX, titleStyle.textOverflow],
+            launcherTextWidth: title.scrollWidth, launcherInnerWidth: title.clientWidth, titleFont: titleStyle.fontSize, titleWeight: Number(titleStyle.fontWeight),
             tileWidth: box(tile).width, tileHeight: box(tile).height, tileIconWidth: box(tile.querySelector('svg')).width,
             hasSubtitle: !!button.querySelector('#mobile-practice-launcher-subtitle') || button.hasAttribute('aria-describedby'),
             initialScroll: button.closest('[data-route-scroll]').scrollTop,
@@ -123,7 +129,8 @@ async function checkAnalysisLayout(chrome, base) {
         assert.equal(metrics.navGap, '6px');
         assert.deepEqual(metrics.navHeights, Array(5).fill(44));
         assert.deepEqual(metrics.navIcons, Array(5).fill(28));
-        assert.equal(metrics.oneLine, true);
+        assert.equal(metrics.oneLine, true, JSON.stringify(metrics));
+        assert.deepEqual(metrics.launcherEllipsis, ['nowrap', 'hidden', 'ellipsis']);
         assert.equal(metrics.hasSubtitle, false);
         assert.equal(metrics.titleFont, '16px');
         assert.ok(metrics.titleWeight >= 700);
@@ -134,6 +141,18 @@ async function checkAnalysisLayout(chrome, base) {
           await mkdir(captures,{recursive:true});
           await page.screenshot({path:join(captures,`analysis-top-${language}-${width}x${height}.png`),animations:'disabled'});
         }
+        const scrollable = await page.locator('[data-mobile-engine-line] p').first().evaluate(line => {
+          // A deterministic long PV, independent of how quickly Stockfish finds a particular line.
+          const pv = document.createTextNode(' 2. Nf3 Nc6 3. Bb5 a6 '.repeat(20));
+          line.append(pv);
+          line.scrollLeft = 100;
+          const style = getComputedStyle(line);
+          const result = [style.scrollbarWidth, getComputedStyle(line, '::-webkit-scrollbar').display, line.scrollLeft];
+          pv.remove();
+          return result;
+        });
+        assert.deepEqual(scrollable.slice(0, 2), ['none', 'none']);
+        assert.ok(scrollable[2] > 0, 'long engine variation still scrolls');
         await launcher.scrollIntoViewIfNeeded();
         const touch = await launcher.evaluate(button=>{
           const rect=button.getBoundingClientRect();
@@ -177,6 +196,42 @@ async function checkAnalysisLayout(chrome, base) {
         await page.locator('[data-mobile-move-navigation]').getByRole('button',{name:'Next move',exact:true}).tap();
         await launcher.tap();
         assert.ok(await card.getByText(computerPlayCopy[language].fromPosition.replace('{move}','2. d4'),{exact:true}).isVisible());
+        await card.getByRole('button', {name: computerPlayCopy[language].start, exact: true}).tap();
+        await card.getByRole('status').waitFor();
+        await page.waitForFunction(() => document.querySelector('[data-route-scroll]').scrollTop === 0);
+        const practice = await card.evaluate(panel => {
+          const board = document.querySelector('.desktop-analysis-board-frame').getBoundingClientRect();
+          const route = document.querySelector('[data-route-scroll]');
+          const viewport = route.getBoundingClientRect();
+          const dock = document.querySelector('[data-mobile-app-nav]').getBoundingClientRect();
+          const title = panel.querySelector('h2');
+          const range = document.createRange();
+          range.selectNodeContents(title);
+          const actions = [...panel.querySelectorAll('.computer-v2-actions button')];
+          return {
+            width: board.width, boardTop: board.top, boardBottom: board.bottom, dockTop: dock.top,
+            topGap: board.top - viewport.top, cardGap: panel.getBoundingClientRect().top - board.bottom,
+            scroll: route.scrollTop, heading: title.innerText, titleLines: range.getClientRects().length,
+            pair: actions.slice(0,2).map(button => ({
+              text:button.innerText.trim(), height:button.getBoundingClientRect().height,
+              font:getComputedStyle(button).fontSize,
+              icons:[...button.querySelectorAll('svg')].filter(el=>el.getBoundingClientRect().width>0).length,
+            })),
+          };
+        });
+        assert.equal(practice.width, boardWidth);
+        assert.equal(practice.scroll, 0);
+        assert.ok(practice.topGap >= 8 && practice.cardGap >= 8 && practice.boardBottom <= practice.dockTop, JSON.stringify(practice));
+        assert.equal(practice.heading, computerPlayCopy[language].title);
+        assert.equal(practice.titleLines, 1);
+        assert.deepEqual(practice.pair.map(x=>x.text), [computerPlayCopy[language].backShort, computerPlayCopy[language].redoShort]);
+        assert.equal(practice.pair[0].height, practice.pair[1].height);
+        assert.equal(practice.pair[0].font, practice.pair[1].font);
+        assert.deepEqual(practice.pair.map(x=>x.icons), [1,1]);
+        console.log(`Practice board ${language} ${width}×${height}: ${JSON.stringify(practice)}`);
+        if (width === 393 && captures) {
+          await page.screenshot({path:join(captures,`practice-start-${language}-393x740.png`),animations:'disabled'});
+        }
       } finally { await context.close(); }
     }
   }

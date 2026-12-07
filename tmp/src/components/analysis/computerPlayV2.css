@@ -108,6 +108,8 @@
 
 /* Same inset as the accuracy card controls, without adding anything to the result region. */
 .computer-v2-result-nav { padding-inline: calc(clamp(.55rem, 3vw, .9rem) + 1px); }
+.computer-v2 .computer-v2-mobile-action { display: none; }
+
 @media (max-width: 767.98px) {
   [data-computer-analysis-three] > .computer-v2-launcher {
     display: grid;
@@ -172,6 +174,27 @@
   [data-computer-analysis-three] #mobile-computer-practice .computer-v2[data-computer-v2="before"] > .computer-v2-header {
     display: none;
   }
+  .desktop-analysis-screen:has(> #mobile-computer-practice .computer-v2[data-computer-v2="during"]) > .desktop-analysis-board-column,
+  #mobile-computer-practice:has(.computer-v2[data-computer-v2="during"]) {
+    margin-block-start: 8px;
+  }
+  #mobile-computer-practice .computer-v2-header .computer-v2-title {
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #mobile-computer-practice .computer-v2-legacy-title,
+  #mobile-computer-practice .computer-v2-legacy-action { display: none; }
+  #mobile-computer-practice .computer-v2-mobile-action { display: inline-block; }
+  #mobile-computer-practice .computer-v2-actions {
+    grid-template-columns: repeat(4, minmax(44px, 1fr));
+  }
+  #mobile-computer-practice .computer-v2-actions svg {
+    flex: none;
+    width: 14px;
+    height: 14px;
+  }
   #mobile-computer-practice .computer-v2-moves[data-empty] {
     block-size: var(--computer-v2-move-row);
   }
@@ -205,8 +228,10 @@
     font: 600 17px/1.2 system-ui, -apple-system, "Segoe UI", sans-serif;
     white-space: nowrap;
     padding-inline-end: 24px;
+    scrollbar-width: none;
     mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
   }
+  [data-computer-analysis-three] .mobile-analysis-line p::-webkit-scrollbar { display: none; }
   [data-computer-analysis-three] .mobile-analysis-score {
     min-width: 56px;
     width: auto;
@@ -242,8 +267,8 @@
 
   #mobile-computer-practice .computer-v2[data-computer-v2="during"] {
     grid-template-columns: minmax(0, 1fr) minmax(0, .9fr);
-    gap: 5px;
-    padding-block: 6px;
+    gap: 3px 5px;
+    padding-block: 3px;
   }
   #mobile-computer-practice .computer-v2[data-computer-v2="during"] > :not(.computer-v2-status, .computer-v2-finish) {
     grid-column: 1 / -1;
