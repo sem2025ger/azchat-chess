@@ -1,7 +1,7 @@
 import { lazy, Suspense, useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback, type CSSProperties } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { useSocket } from '../context/SocketContext';
-import ChessBoard from '../components/ChessBoard';
+import ChessBoard, { type ChessBoardMoveRefusal } from '../components/ChessBoard';
 import GameResultDialog from '../components/GameResultDialog';
 import './LiveGameLayout.css';
 import { Flag, Handshake, ChevronLeft, ChevronRight, FastForward, Rewind, History, Cpu, RotateCcw, Clock, Map, FolderOpen, Pencil, X, ArrowUpDown } from 'lucide-react';
@@ -61,6 +61,47 @@ function countryCodeToFlag(code: string): string | null {
 
 function cx(...inputs: (string | undefined | null | false)[]) {
   return twMerge(clsx(inputs));
+}
+
+type LiveMoveBlockReason = ChessBoardMoveRefusal;
+
+const liveMoveGuardCopy = {
+  ru: {
+    offline: 'Нет связи — ход не отправлен',
+    syncing: 'Синхронизация… попробуйте ещё раз',
+    viewing_history: 'Вы смотрите прошлый ход — вернулись к текущей позиции',
+    not_your_turn: 'Сейчас не ваш ход',
+    illegal: 'Недопустимый ход',
+  },
+  de: {
+    offline: 'Keine Verbindung. Zug nicht gesendet.',
+    syncing: 'Synchronisierung läuft… bitte erneut versuchen.',
+    viewing_history: 'Vergangener Zug. Zur aktuellen Stellung zurückgekehrt.',
+    not_your_turn: 'Sie sind nicht am Zug.',
+    illegal: 'Ungültiger Zug.',
+  },
+  en: {
+    offline: 'Offline. Move not sent.',
+    syncing: 'Syncing… please try again.',
+    viewing_history: 'You were viewing a past move. Back to the current position.',
+    not_your_turn: 'It is not your turn.',
+    illegal: 'Illegal move.',
+  },
+  az: {
+    offline: 'Bağlantı yoxdur. Gediş göndərilmədi.',
+    syncing: 'Sinxronlaşdırılır… yenidən cəhd edin.',
+    viewing_history: 'Əvvəlki gedişə baxırdınız. Cari mövqeyə qayıtdınız.',
+    not_your_turn: 'Sizin gedişiniz deyil.',
+    illegal: 'Qaydaya zidd gediş.',
+  },
+} satisfies Record<string, Record<LiveMoveBlockReason, string>>;
+
+function isLiveMoveGuardQaHost(hostname: string) {
+  return hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '[::1]'
+    || (import.meta.env.VITE_VERCEL_ENV === 'preview' && (
+      hostname === 'chessaz-preview-workspace.vercel.app'
+      || /^chessaz-preview-workspace-[a-z0-9-]+-semov20207-3068s-projects\.vercel\.app$/.test(hostname)
+    ));
 }
 
 interface GameScreenProps {
@@ -343,6 +384,48 @@ export default function GameScreen({ mode }: GameScreenProps) {
   const analysisActive = !isLiveMultiplayer && !computerBranch && (isDesktop || activeTab === 'analysis');
   const canSendGameAction =
     isMultiplayer && isConnected && syncedRoom === roomId && Boolean(socket) && Boolean(roomId) && !gameOverMessage;
+
+  const liveMoveGuard = import.meta.env.VITE_LIVE_MOVE_GUARD === 'true'
+    && !isDesktop && isLiveMultiplayer && !isPostGameAnalysis && !computerBranch;
+  const [liveMoveNotice, setLiveMoveNotice] = useState<LiveMoveBlockReason | null>(null);
+  const liveMoveNoticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const liveMoveRefusalCounts = useRef<Partial<Record<LiveMoveBlockReason, number>>>({});
+
+  useEffect(() => {
+    setLiveMoveNotice(null);
+    liveMoveRefusalCounts.current = {};
+    return () => {
+      if (liveMoveNoticeTimer.current !== null) clearTimeout(liveMoveNoticeTimer.current);
+      liveMoveNoticeTimer.current = null;
+    };
+  }, [liveMoveGuard, roomId]);
+
+  const reportLiveMoveRefusal = useCallback((reason: LiveMoveBlockReason) => {
+    if (!liveMoveGuard) return;
+    if (reason === 'viewing_history') setViewMoveIndex(-1);
+    setLiveMoveNotice(reason);
+    if (liveMoveNoticeTimer.current !== null) clearTimeout(liveMoveNoticeTimer.current);
+    liveMoveNoticeTimer.current = setTimeout(() => {
+      liveMoveNoticeTimer.current = null;
+      setLiveMoveNotice(null);
+    }, 2000);
+    if (isLiveMoveGuardQaHost(window.location.hostname)) {
+      liveMoveRefusalCounts.current[reason] = (liveMoveRefusalCounts.current[reason] ?? 0) + 1;
+      console.info('[move-guard]', reason, { isConnected, roomSynced: syncedRoom === roomId, viewMoveIndex });
+    }
+  }, [liveMoveGuard, isConnected, syncedRoom, roomId, viewMoveIndex]);
+
+  const checkLiveMove = useCallback((): true | LiveMoveBlockReason => {
+    if (!liveMoveGuard) return true;
+    const reason: LiveMoveBlockReason | null =
+      !isConnected || !socket?.connected ? 'offline' :
+      !canSendGameAction ? 'syncing' :
+      viewMoveIndex !== -1 ? 'viewing_history' :
+      playerColor !== game.turn() ? 'not_your_turn' : null;
+    if (!reason) return true;
+    reportLiveMoveRefusal(reason);
+    return reason;
+  }, [liveMoveGuard, isConnected, socket, canSendGameAction, viewMoveIndex, playerColor, game, reportLiveMoveRefusal]);
 
   const mapGameOverReason = useCallback((data?: { reason?: string; endedBy?: 'w' | 'b' | null }, color = playerColor) => {
     const reason = data?.reason;
@@ -748,6 +831,8 @@ export default function GameScreen({ mode }: GameScreenProps) {
         const uci = `${source}${target}${promotion === 'q' ? '' : promotion}`;
         return computerSession.current?.move(uci) ?? false;
       }
+      const moveGuardResult = checkLiveMove();
+      if (moveGuardResult !== true) return moveGuardResult;
       if (isMultiplayer && !isPostGameAnalysis && !canSendGameAction) return false;
       // Replay of a live game is read-only. Analysis may branch at any past ply.
       if (mode !== 'review' && !isPostGameAnalysis && viewMoveIndex !== -1) {
@@ -807,11 +892,13 @@ export default function GameScreen({ mode }: GameScreenProps) {
           return true;
         }
       } catch {
-        return false;
+        // chess.js may throw for an invalid or stale attempt. Keep the existing rules.
       }
-      return false;
+      if (!liveMoveGuard) return false;
+      reportLiveMoveRefusal('illegal');
+      return 'illegal';
     },
-    [computerBranch, viewMoveIndex, moveHistory, positionHistory, game, socket, roomId, sound, mode, isMultiplayer, isPostGameAnalysis, playerColor, canSendGameAction, setViewMoveIndex]
+    [computerBranch, viewMoveIndex, moveHistory, positionHistory, game, socket, roomId, sound, mode, isMultiplayer, isPostGameAnalysis, playerColor, canSendGameAction, setViewMoveIndex, liveMoveGuard, checkLiveMove, reportLiveMoveRefusal]
   );
 
 
@@ -1468,13 +1555,25 @@ export default function GameScreen({ mode }: GameScreenProps) {
                 confirmMovesMobile={mode === 'live' && !isPostGameAnalysis && confirmMobileMoves}
                 game={computerGame || displayedGame}
                 onMove={handleGameMove}
+                beforeMove={liveMoveGuard ? () => checkLiveMove() === true : undefined}
+                onReadOnlyTap={liveMoveGuard ? checkLiveMove : undefined}
+                preserveSelectionOnRefusal={liveMoveGuard}
                 orientation={computerBranch ? computerSide : mode === 'review' ? (isDesktop ? desktopOrientation : mobileOrientation) : playerColor}
                 readOnly={computerBranch
                   ? (computerGame?.turn() !== computerSide || computerError)
-                  : !isPostGameAnalysis && ((mode !== 'review' && viewMoveIndex !== -1) || (mode !== 'review' && !!gameOverMessage) || (isMultiplayer && playerColor !== game.turn()))}
+                  : !isPostGameAnalysis && ((mode !== 'review' && !!gameOverMessage)
+                    || (!(liveMoveGuard && viewMoveIndex !== -1)
+                      && ((mode !== 'review' && viewMoveIndex !== -1) || (isMultiplayer && playerColor !== game.turn()))))}
               />}
             </div>
           </div>
+
+          {liveMoveGuard && liveMoveNotice && (
+            <div role="status" data-live-move-guard={liveMoveNotice}
+              className="pointer-events-none shrink-0 px-3 py-1 text-center text-xs text-amber-100">
+              {liveMoveGuardCopy[language === 'tr' || language === 'ua' ? 'en' : language][liveMoveNotice]}
+            </div>
+          )}
 
           <div className={cx(
             "flex justify-between items-center px-3 py-1 bg-black/40 rounded-xl border border-white/5 shadow-2xl backdrop-blur-xl ring-1 ring-white/5 shrink-0 z-10",
