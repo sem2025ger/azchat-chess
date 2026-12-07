@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Trash2 } from 'lucide-react';
 import type { Chess } from 'chess.js';
 import { computerPlayCopy, type multiverseCopy } from '../../utils/multiverseCopy';
 import type { Language } from '../../translations';
@@ -97,6 +97,11 @@ export default function MultiversePanel(props: MultiversePanelProps) {
 
   const groups = new Map<string, MultiverseBranch[]>();
   for (const branch of savedBranches) groups.set(branch.rootFen, [...(groups.get(branch.rootFen) ?? []), branch]);
+  const variationNames = props.v2 ? new Map(savedBranches.map((branch, index) => [branch.id, `${mw.branch} ${index + 1}`])) : null;
+  const variationLabel = (id: string, label: string) => variationNames ? <>
+    <span className="computer-v2-legacy-action">{label}</span>
+    <span className="computer-v2-mobile-action">{variationNames.get(id)}</span>
+  </> : label;
   const comparable = Array.from(groups.entries()).filter(([, list]) => list.length > 1);
   const thinking = !!computerBranch && !computerError && computerGame?.turn() !== computerSide && !computerGame?.isGameOver();
 
@@ -133,17 +138,23 @@ export default function MultiversePanel(props: MultiversePanelProps) {
         </div>
         {savedBranches.length === 0 && <p className="text-xs text-neutral-400">{mw.empty}</p>}
         <ul className="space-y-1 text-xs">
-          {savedBranches.map(branch => <li key={branch.id} className="flex flex-wrap items-center justify-between gap-2 rounded border border-white/5 px-2 py-1">
-            <span className="min-w-0 truncate" title={branch.moves.join(' ')}>{branch.label} · {branch.moves.length} {mw.plies}</span>
-            <span className="flex flex-wrap gap-1">
+          {savedBranches.map(branch => <li key={branch.id} className="computer-v2-variation flex flex-wrap items-center justify-between gap-2 rounded border border-white/5 px-2 py-1">
+            <span className="min-w-0 truncate" title={branch.moves.join(' ')}>{variationLabel(branch.id, branch.label)} · {branch.moves.length} {mw.plies}</span>
+            <span className="computer-v2-variation-actions flex flex-wrap gap-1">
               <button type="button" className={button} onClick={() => props.onOpen(branch)}>{mw.load}</button>
               <button type="button" className={button} onClick={() => share(branch)}>{mw.link}</button>
               <button type="button" className={button} onClick={() => { try { copyText(multiverseBranchPgn(branch), mw.pgnCopied); } catch { flash(mw.copyFailed); } }}>{mw.share}</button>
-              <button type="button" className={button} onClick={() => props.onDelete(branch.id)}>{mw.delete}</button>
+              <button type="button" className={`${button} computer-v2-variation-delete`} onClick={() => props.onDelete(branch.id)}
+                aria-label={props.v2 ? mw.delete : undefined} title={props.v2 ? mw.delete : undefined}>
+                {props.v2 ? <>
+                  <span className="computer-v2-legacy-action">{mw.delete}</span>
+                  <Trash2 className="computer-v2-mobile-action" size={18} aria-hidden="true" />
+                </> : mw.delete}
+              </button>
             </span>
           </li>)}
         </ul>
-        {savedBranches.length > 0 && comparable.length === 0 && <p className="text-xs text-neutral-400">{mw.compareHint}</p>}
+        {savedBranches.length > 0 && comparable.length === 0 && <p className={savedBranches.length === 1 ? "text-xs text-neutral-400" : "computer-v2-legacy-action text-xs text-neutral-400"}>{mw.compareHint}</p>}
         {comparable.map(([rootFen, list]) => {
           const rows = summarizeMultiverseBranches(list, scores);
           const busy = comparing === rootFen;
@@ -155,7 +166,7 @@ export default function MultiversePanel(props: MultiversePanelProps) {
             </div>
             {started && <table className="w-full text-left"><thead className="text-neutral-400"><tr><th className="pr-2 font-normal">{mw.branch}</th><th className="pr-2 font-normal">{mw.evaluation}</th><th className="pr-2 font-normal">{mw.delta}</th><th className="font-normal">{mw.critical}</th></tr></thead>
               <tbody>{rows.map(row => <tr key={row.id} data-testid="multiverse-compare-row">
-                <td className="pr-2">{row.label}</td>
+                <td className="pr-2">{variationLabel(row.id, row.label)}</td>
                 <td className="pr-2 font-mono">{formatMultiverseScore(row.score)}</td>
                 <td className="pr-2 font-mono">{row.deltaFromRoot === undefined ? '…' : formatMultiverseDelta(row.deltaFromRoot)}</td>
                 <td>{row.pendingPositions > 0 ? '…' : row.critical ? `${row.critical.moveNumber}${row.critical.mover === 'w' ? '.' : '…'} ${row.critical.san} (−${row.critical.loss.toFixed(2)})` : mw.noMistake}</td>
@@ -237,7 +248,7 @@ function ComputerPlayCard({ panel, v2, thinking }: { panel: MultiversePanelProps
           const side = active === 'b' ? 'b' : 'w';
           const prefix = side === 'w' ? `${turn}. ` : index === 0 ? `${turn}… ` : '';
           return <FigurineSan key={index} san={san} side={side} prefix={prefix} />;
-        }) : <p className="computer-v2-note">{words.firstMove}</p>}
+        }) : <p className={playerTurn ? "computer-v2-note" : "computer-v2-note computer-v2-legacy-action"}>{words.firstMove}</p>}
       </div>
       <div className="computer-v2-actions">
         <button type="button" aria-label={words.takeback} disabled={!v2.canTakeback || thinking} onClick={v2.onTakeback}>
@@ -252,7 +263,9 @@ function ComputerPlayCard({ panel, v2, thinking }: { panel: MultiversePanelProps
         {moveCount > 0 && <button type="button" aria-label={computerError ? mw.retry : words.restart} onClick={panel.onRetry}>{words.restartShort}</button>}
         <button type="button" className="computer-v2-save" aria-label={mw.save} disabled={moveCount === 0 || v2.alreadySaved} onClick={panel.onSave}>{words.saveShort}</button>
       </div>
-      {moveCount > 0 && <button type="button" className="computer-v2-finish" disabled={thinking} onClick={v2.onAnalyze}>{words.finish}</button>}
+      {moveCount > 0 && <button type="button" className="computer-v2-finish" disabled={thinking} onClick={v2.onAnalyze} aria-label={words.finish} title={words.finish}>
+        <span className="computer-v2-legacy-action">{words.finish}</span><span className="computer-v2-mobile-action">{words.finishShort}</span>
+      </button>}
     </> : <>
       <p className="computer-v2-note">{v2.lastMove ? words.fromPosition.replace('{move}', v2.lastMove) : words.fromStart}</p>
       <fieldset>

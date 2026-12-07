@@ -187,6 +187,36 @@
   #mobile-computer-practice .computer-v2-legacy-title,
   #mobile-computer-practice .computer-v2-legacy-action { display: none; }
   #mobile-computer-practice .computer-v2-mobile-action { display: inline-block; }
+  #mobile-computer-practice .computer-v2-variations .computer-v2-variation {
+    flex-direction: column;
+    align-items: stretch;
+    padding-inline: 4px;
+  }
+  #mobile-computer-practice .computer-v2-variation-actions {
+    flex-wrap: nowrap;
+    gap: 3px;
+  }
+  #mobile-computer-practice .computer-v2-variation-actions button {
+    flex: 1 0 auto;
+    margin: 0;
+    padding-inline: 3px;
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: normal;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    white-space: nowrap;
+    flex-wrap: nowrap;
+  }
+  #mobile-computer-practice .computer-v2-variation-actions .computer-v2-variation-delete {
+    flex: 0 0 44px;
+    width: 44px;
+    height: 44px;
+  }
+  #mobile-computer-practice .computer-v2 .computer-v2-finish {
+    white-space: nowrap;
+    flex-wrap: nowrap;
+  }
   #mobile-computer-practice .computer-v2-actions {
     grid-template-columns: repeat(4, minmax(44px, 1fr));
   }
@@ -211,7 +241,7 @@
 /* Two legible mobile lines; keep the board and its navigation at their original sizes. */
 @media (max-width: 767.98px) {
   [data-computer-analysis-three] > .mobile-analysis-details:has(#mobile-engine-lines) {
-    --practice-pv-height: 40px;
+    --practice-pv-height: 44px;
     margin-block-end: 8px;
     height: calc(2 * var(--practice-pv-height) + 2px);
   }
@@ -225,7 +255,7 @@
   }
   [data-computer-analysis-three] .mobile-analysis-line p {
     color: #dce2e1;
-    font: 600 17px/1.2 system-ui, -apple-system, "Segoe UI", sans-serif;
+    font: 600 19px/1.2 system-ui, -apple-system, "Segoe UI", sans-serif;
     white-space: nowrap;
     padding-inline-end: 24px;
     scrollbar-width: none;
@@ -233,31 +263,31 @@
   }
   [data-computer-analysis-three] .mobile-analysis-line p::-webkit-scrollbar { display: none; }
   [data-computer-analysis-three] .mobile-analysis-score {
-    min-width: 56px;
+    min-width: 64px;
     width: auto;
     max-width: none;
-    flex: 0 0 56px;
-    min-height: 26px;
-    height: 26px;
+    flex: 0 0 64px;
+    min-height: 30px;
+    height: 30px;
     padding: 0 4px;
-    border-radius: 6px;
+    border-radius: 7px;
     border: 1px solid rgba(255,255,255,.14);
     background: #262c2a;
     color: #edf0ef;
     box-shadow: none;
-    font: 700 14px/1 ui-monospace, monospace;
+    font: 700 16px/1 ui-monospace, monospace;
     font-variant-numeric: tabular-nums;
   }
   [data-computer-analysis-three] .mobile-analysis-figurine {
-    width: 19px;
-    height: 19px;
+    width: 21px;
+    height: 21px;
     vertical-align: -3px;
   }
 }
 
 @media (max-width: 767.98px) and (max-height: 740px) {
   [data-computer-analysis-three] > .mobile-analysis-details:has(#mobile-engine-lines) {
-    --practice-pv-height: 38px;
+    --practice-pv-height: 42px;
   }
 }
 @media (max-width: 767px) and (max-height: 740px) and (orientation: portrait) {
