@@ -43,7 +43,7 @@ function FigurineMove({ move, side }: { move: string; side: AnalysisSide }) {
     return piece ? <span key={index}>{part.startsWith('=') ? '=' : ''}<img
       className="mobile-analysis-figurine" src={`/pieces/classic/${side}${piece}.svg`}
       width={33} height={33} alt="" aria-hidden="true" draggable={false} />
-      {side === 'w' && <span className="computer-v2-light-figurine mobile-analysis-figurine"
+      {side === 'w' && <span className="computer-v2-light-figurine"
         style={{ maskImage: `url(/pieces/classic/b${piece}.svg)`, WebkitMaskImage: `url(/pieces/classic/b${piece}.svg)` }}
         aria-hidden="true" />}</span> : part;
   })}</span>;

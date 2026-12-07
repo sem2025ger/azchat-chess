@@ -146,8 +146,8 @@ export default function MultiversePanel(props: MultiversePanelProps) {
               return { san, side, prefix } as const;
             }) : null;
             return <li key={branch.id} className="computer-v2-variation flex flex-wrap items-center justify-between gap-2 rounded border border-white/5 px-2 py-1">
-              <span className="min-w-0 truncate">
-                <span className={props.v2 ? "computer-v2-legacy-action" : undefined} title={branch.moves.join(' ')}>{branch.label} · {branch.moves.length} {mw.plies}</span>
+              <span className="min-w-0 truncate" title={branch.moves.join(' ')}>
+                <span className={props.v2 ? "computer-v2-legacy-action" : undefined}>{branch.label} · {branch.moves.length} {mw.plies}</span>
                 {notation && <span className="computer-v2-mobile-action computer-v2-variation-preview"
                   title={notation.map(({ prefix, san }) => prefix + san).join(' ')}>
                   {variationNames?.get(branch.id)}{notation.length > 0 && <> · {notation.slice(0, 6).map((move, index) =>
