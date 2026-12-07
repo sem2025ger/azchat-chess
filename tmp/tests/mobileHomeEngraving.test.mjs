@@ -12,7 +12,7 @@ test('mobile Home engraved ornament, reduced motion and unchanged board/desktop'
  await mkdir(captureRoot,{recursive:true});
  let added=false;
  try{
-  execFileSync('git',['worktree','add','--detach',baseline,'d173bd8da6c81d5457b71baf39cd96acaef9a9d5'],{stdio:'pipe'});added=true;
+  execFileSync('git',['worktree','add','--detach',baseline,'d9ebc1989a296ee41b96169f25c1a944c0343a8b'],{stdio:'pipe'});added=true;
   await symlink(resolve('node_modules'),join(baseline,'tmp','node_modules'),'dir');
   assert.ok((await readFile(join(baseline,'tmp','public','brand','sidebar-king.svg'))).equals(await readFile(resolve('public/brand/sidebar-king.svg'))),'King artwork bytes changed');
   // Desktop screenshots are checked pixel-by-pixel by checkSectionLayouts, outside the two approved wordmark bounds.
@@ -20,19 +20,26 @@ test('mobile Home engraved ornament, reduced motion and unchanged board/desktop'
   const after=await checkSectionLayouts({captureRoot,homePolishOnly:true});
   for(const metric of after){
    const previous=before.find(m=>m.width===metric.width&&m.height===metric.height);
-   assert.ok(previous);assert.ok(metric.boardWidth+0.01>=previous.boardWidth,'Board shrank '+JSON.stringify({previous,metric}));
-   // Approved mobile lift 27.11.2026: on heights >=701px the brand block moves up 8px and the board 16px.
-   const lift=metric.height>=701?{boardTop:-16,wordTop:-8,kingTop:-8,ornamentTop:-8}:{};
-   assert.equal(metric.font,previous.font,'font changed');
-   for(const key of ['kingWidth','kingHeight'])assert.ok(Math.abs(metric[key]-previous[key])<=0.01,key+' changed '+JSON.stringify({previous,metric}));
-   // Approved one-line play label 27.11.2026: the play row can only lose one label line (<=21.5px at 1.01rem/leading-tight),
-   // so the vertically centred stack may move down as a whole by 0..11px; relative positions below stay exact.
-   const centring=metric.wordTop-(previous.wordTop+(lift.wordTop??0));
-   assert.ok(centring>=-0.01&&centring<=11,'centring shift '+JSON.stringify({previous,metric}));
-   for(const key of ['boardTop','wordTop','kingTop'])assert.ok(Math.abs(metric[key]-(previous[key]+(lift[key]??0)+centring))<=0.01,key+' changed '+JSON.stringify({previous,metric}));
-   if(metric.width===390&&metric.height===844){const shift=metric.ornamentTop-(lift.ornamentTop??0)-centring-previous.ornamentTop;assert.ok(shift>=8&&shift<=12,JSON.stringify({previous,metric}));}
+   assert.ok(previous);
+   const detail=JSON.stringify({previous,metric});
+   for(const key of ['boardWidth','boardHeight','dockTop'])
+    assert.equal(metric[key],previous[key],key+' changed '+detail);
+   for(const [newSize,oldSize] of [[parseFloat(metric.font),parseFloat(previous.font)],
+    [metric.kingWidth,previous.kingWidth],[metric.kingHeight,previous.kingHeight]])
+    assert.ok(Math.abs(newSize/oldSize-.90)<.005,'Brand scale '+detail);
+   const boardShift=metric.boardTop-previous.boardTop;
+   const navShift=metric.navTop-previous.navTop;
+   assert.ok(Math.abs(boardShift-navShift)<.05,'Board and controls separated '+detail);
+   assert.ok(metric.brandBottom<=metric.boardTop,'Brand overlaps board '+detail);
+   if(metric.height>580){
+    assert.ok(boardShift<0&&boardShift>=-20,'Board lift '+detail);
+    assert.ok(metric.wordTop<previous.wordTop,'Wordmark lift '+detail);
+    assert.ok(metric.ornamentTop>=0&&metric.distance>=14,'Ornament spacing '+detail);
+   }
+   if(previous.navBottom<=previous.dockTop+.05)
+    assert.ok(metric.navBottom<=metric.dockTop+.05,'Controls collide with dock '+detail);
   }
-  for(const size of ['768x1024']){
+  for(const size of ['768x1024','1440x900']){
    const a=await readFile(join(captureRoot,'before-home-'+size+'.png')),b=await readFile(join(captureRoot,'after-home-'+size+'.png'));
    assert.ok(a.equals(b),'Home '+size+' differs from baseline');
   }
