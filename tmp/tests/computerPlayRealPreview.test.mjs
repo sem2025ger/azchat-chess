@@ -82,11 +82,30 @@ test('real Stockfish 19 in mobile /game: actual play and localized evaluated res
         await checkShortPhone(page, size, 'entry', [launcher, page.locator('[data-mobile-move-navigation]')]);
         await hardwareIndependentCapture(page,launcher,size,'entry');
         await launcher.tap();
-        await panel.getByRole('button',{name:copy.start,exact:true}).waitFor();
+        const start = panel.getByRole('button',{name:copy.start,exact:true});
+        await start.waitFor();
         await hardwareIndependentCapture(page,panel,size,'before');
-        await panel.getByRole('button',{name:copy.start,exact:true}).tap();
+
+        // Start from the scrolled setup, like a phone user. Do not repair scroll
+        // or touch the board through Playwright before observing the transition.
+        await page.setViewportSize({width:size.width,height:640});
+        await start.scrollIntoViewIfNeeded();
+        const route = page.locator('[data-route-scroll]');
+        assert.ok(await route.evaluate(el=>el.scrollTop) > 0, 'setup requires scrolling on a short phone');
+        await start.tap();
         await panel.getByRole('status').getByText(/Ваш ход/).waitFor();
         const board=page.locator('.desktop-analysis-main-board');
+        const placement = await board.evaluate(el=>{
+          const box=el.getBoundingClientRect();
+          const scroller=el.closest('[data-route-scroll]');
+          const dock=document.querySelector('[data-mobile-app-nav]').getBoundingClientRect();
+          return {top:box.top, bottom:box.bottom, viewportTop:scroller.getBoundingClientRect().top, dockTop:dock.top, scroll:scroller.scrollTop};
+        });
+        assert.ok(placement.top>=placement.viewportTop-1 && placement.bottom<=placement.dockTop,
+          `board must be fully visible immediately after start: ${JSON.stringify(placement)}`);
+        assert.equal(placement.scroll,0);
+        if(captures) await page.screenshot({path:join(captures,`first-move-${size.width}x640.png`),animations:'disabled'});
+        await page.setViewportSize(size);
         async function play(from,to,plies) {
           for(const square of [from,to]) await board.locator(`[data-square="${square}"]:not([data-piece-square])`).first().tap();
           await page.waitForFunction(n=>document.querySelectorAll('.computer-v2-san').length===n,plies);

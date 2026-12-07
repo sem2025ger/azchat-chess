@@ -275,7 +275,7 @@ export default function GameScreen({ mode }: GameScreenProps) {
   const [practiceSetupOpen, setPracticeSetupOpen] = useState(sharedBranch !== null);
   const practiceLauncherRef = useRef<HTMLButtonElement>(null);
   const practiceSetupRef = useRef<HTMLDivElement>(null);
-  const practiceFocusTarget = useRef<'launcher' | 'setup' | null>(null);
+  const practiceFocusTarget = useRef<'launcher' | 'setup' | 'board' | null>(null);
   const effectivePvLines = mode === 'review' && !isDesktop ? 2 : 3;
   // The MULTIVERSE panel lives in the sidebar tab from lg upwards and below the board on smaller screens; never both.
   const [isWideDesktop, setIsWideDesktop] = useState(() => typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches);
@@ -1020,7 +1020,17 @@ export default function GameScreen({ mode }: GameScreenProps) {
   const compactPractice = practiceV2 && multiverseEnabled && mode === 'review' && !isDesktop;
   useLayoutEffect(() => {
     const target = practiceFocusTarget.current;
-    if (!target || !compactPractice || showPracticeOnly) return;
+    if (!target || !compactPractice) return;
+    if (target === 'board') {
+      if (!showPracticeOnly || !analysisBoardRef.current) return;
+      practiceFocusTarget.current = null;
+      const board = analysisBoardRef.current;
+      // The setup is below the board. Its scroll offset must not carry into play.
+      board.focus({ preventScroll: true });
+      board.closest('[data-route-scroll]')?.scrollTo({ top: 0, behavior: 'instant' });
+      return;
+    }
+    if (showPracticeOnly) return;
     const element = target === 'setup' ? practiceSetupRef.current : practiceLauncherRef.current;
     if (!element) return;
     practiceFocusTarget.current = null;
@@ -1051,6 +1061,7 @@ export default function GameScreen({ mode }: GameScreenProps) {
           onThinking: setPracticeThinking,
         } : undefined);
       computerSession.current = session;
+      if (compactPractice && !showPracticeOnly) practiceFocusTarget.current = 'board';
       setComputerRoot(fen);
       setComputerBranch(session.getBranch());
       setEditingPosition(false);
@@ -1705,7 +1716,7 @@ export default function GameScreen({ mode }: GameScreenProps) {
               />
             </div>
 
-            <div ref={analysisBoardRef} className={cx(
+            <div ref={analysisBoardRef} tabIndex={compactPractice && showPracticeOnly ? -1 : undefined} className={cx(
               isMultiplayer && "live-game-board-frame",
               mode === 'review' && "desktop-analysis-board-frame",
               "max-w-none shrink min-w-0 aspect-square relative rounded-none md:rounded-[1.5rem] overflow-hidden shadow-2xl md:shadow-[0_45px_100px_-20px_rgba(0,0,0,1)] border-b-[2px] md:border-b-[8px] border-black/60 ring-0 md:ring-1 ring-white/5 mx-auto sm:max-w-[560px] lg:max-w-none lg:flex-1 lg:max-h-full",

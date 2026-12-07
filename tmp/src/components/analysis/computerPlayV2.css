@@ -128,6 +128,9 @@
 @media (max-width: 767.98px) {
   .computer-v2-launcher { display: inline-flex; align-self: center; flex-shrink: 0; align-items: center; justify-content: center; gap: .45rem; }
   .computer-v2-launcher svg { flex-shrink: 0; }
+  #mobile-computer-practice .computer-v2-moves[data-empty] {
+    block-size: var(--computer-v2-move-row);
+  }
 
   /* Keep the same board geometry; reserve space inside the route, above the fixed dock. */
   [data-analysis-route] [data-route-scroll]:has(.desktop-analysis-screen #mobile-computer-practice) {
