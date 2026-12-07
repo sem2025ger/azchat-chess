@@ -166,6 +166,7 @@ test('MULTIVERSE training moves go only to the local Stockfish session, never to
   const initial = analysisFromMoves([]), emitted = [], trained = [];
   const fail = () => { throw Error('The finished game must stay unchanged'); };
   const handle = screenHandler('handleGameMove', {useCallback: callback => callback, Chess, playAnalysisMoveAtView,
+      liveMoveGuard:false, checkLiveMove:() => true, reportLiveMoveRefusal:() => { throw Error('Guard is off'); },
     ...initial, computerBranch:{moves:[]}, computerSession:{current:{move:uci => { trained.push(uci); return true; }}},
     isMultiplayer:true, isPostGameAnalysis:true, canSendGameAction:false, playerColor:'b', mode:'live', roomId:'r', sound:'Muted / Off',
     socket:{emit:(...args) => emitted.push(args)}, locallyPlayedFenRef:{current:null}, playChessSound:fail, setMapSnapshot:fail,
@@ -182,6 +183,7 @@ test('production move handler preserves online validation and uses only local br
     const initial = analysisFromMoves([]), emitted = [], states = {};
     const noop = () => {};
     const handle = screenHandler('handleGameMove', {useCallback: callback => callback, Chess, playAnalysisMoveAtView,
+      liveMoveGuard:false, checkLiveMove:() => true, reportLiveMoveRefusal:() => { throw Error('Guard is off'); },
       ...initial, computerBranch:null, computerSession:{current:null}, isMultiplayer:true, isPostGameAnalysis:local, canSendGameAction:connected, playerColor:color,
       mode:'live', roomId:'r', sound:'Muted / Off', socket:{emit:(...args) => emitted.push(args)},
       locallyPlayedFenRef:{current:null}, playChessSound:noop, setMapSnapshot:noop, setViewMoveIndex:noop,
@@ -193,5 +195,39 @@ test('production move handler preserves online validation and uses only local br
     if (expected) assert.equal(states.game.get('e4').type,'p');
     if (local) assert.deepEqual(Array.from(states.moves),['e4']);
     if (emitted.length) assert.equal(emitted[0][0],'make_move');
+  }
+});
+
+test('live move guard returns distinct refusal reasons and never emits a refused move', () => {
+  const initial = analysisFromMoves([]);
+  for (const [reason, overrides] of [
+    ['offline', { socketConnected: false }],
+    ['syncing', { canSendGameAction: false }],
+    ['viewing_history', { viewMoveIndex: 0 }],
+    ['not_your_turn', { playerColor: 'b' }],
+    ['illegal', { rejectLegalMove: true }],
+  ]) {
+    const { socketConnected = true, canSendGameAction = true, viewMoveIndex = -1,
+      playerColor = 'w', rejectLegalMove } = overrides;
+    const reports = [], emitted = [];
+    const socket = { connected:socketConnected, emit:(...args) => emitted.push(args) };
+    const reportLiveMoveRefusal = value => reports.push(value);
+    const globals = { ...initial, roomId:'r', useCallback:callback => callback, game:initial.game,
+      liveMoveGuard:true, socket, isConnected:true, canSendGameAction, viewMoveIndex,
+      playerColor, reportLiveMoveRefusal };
+    const checkLiveMove = screenHandler('checkLiveMove', globals);
+    class RejectingChess extends Chess {
+      move() { throw Error('Synthetic final-validator refusal after the board offered a legal target'); }
+    }
+    const fail = () => { throw Error('A refused move must not update the live position'); };
+    const handle = screenHandler('handleGameMove', { ...globals,
+      Chess:rejectLegalMove ? RejectingChess : Chess, checkLiveMove, computerBranch:null,
+      computerSession:{current:null}, isMultiplayer:true, isPostGameAnalysis:false, mode:'live',
+      sound:'Muted / Off', locallyPlayedFenRef:{current:null}, playAnalysisMoveAtView,
+      playChessSound:fail, setMapSnapshot:fail, setGame:fail, setMoveHistory:fail,
+      setPositionHistory:fail, setViewMoveIndex:fail, setGameOverMessage:fail });
+    assert.equal(handle('e2','e4'), reason);
+    assert.deepEqual(reports, [reason]);
+    assert.deepEqual(emitted, []);
   }
 });

@@ -48,6 +48,16 @@ function cx(...inputs: (string | undefined | null | false)[]) {
   return twMerge(clsx(inputs));
 }
 
+export type ChessBoardMoveRefusal = 'offline' | 'syncing' | 'viewing_history' | 'not_your_turn' | 'illegal';
+
+type GuardedOrigin = { square: Square; color: Color; type: PieceSymbol };
+
+function legalTargets(game: Chess, origin: GuardedOrigin): Square[] {
+  const piece = game.get(origin.square);
+  if (!piece || piece.color !== origin.color || piece.type !== origin.type || piece.color !== game.turn()) return [];
+  return game.moves({ square: origin.square, verbose: true }).map(move => move.to);
+}
+
 function ChessBoard({
   className,
   showCoordinates = true,
@@ -60,6 +70,9 @@ function ChessBoard({
   overrideBoardTheme,
   overridePieceTheme,
   readOnly = false,
+  preserveSelectionOnRefusal = false,
+  onReadOnlyTap,
+  beforeMove,
   confirmMovesMobile = false,
   homeBlackInk = false,
   homeChessComPalette = false,
@@ -70,11 +83,15 @@ function ChessBoard({
   externalCoordinates?: boolean;
   highlightedSquares?: Square[];
   game?: Chess;
-  onMove?: (source: string, target: string, promotion?: string) => boolean;
+  onMove?: (source: string, target: string, promotion?: string) => boolean | ChessBoardMoveRefusal;
   orientation?: 'w' | 'b';
   overrideBoardTheme?: BoardTheme;
   overridePieceTheme?: PieceTheme;
   readOnly?: boolean;
+  preserveSelectionOnRefusal?: boolean;
+  onReadOnlyTap?: () => void;
+  /** Reject before an optional promotion/confirmation dialog; onMove still validates at commit. */
+  beforeMove?: () => boolean;
   confirmMovesMobile?: boolean;
   homeBlackInk?: boolean;
   homeChessComPalette?: boolean;
@@ -84,8 +101,9 @@ function ChessBoard({
 
   const activeGame = game || localGame;
 
-  const [selectedSquare, setSelectedSquare] = useState<string | null>(null);
-  const [legalMoves, setLegalMoves] = useState<string[]>([]);
+  const [legacySelectedSquare, setSelectedSquare] = useState<string | null>(null);
+  const [legacyLegalMoves, setLegalMoves] = useState<string[]>([]);
+  const [guardedOrigin, setGuardedOrigin] = useState<GuardedOrigin | null>(null);
   const pointerDrag = useRef<PointerDrag | null>(null);
   const dragFrame = useRef<number | null>(null);
 
@@ -93,6 +111,31 @@ function ChessBoard({
   const [pendingConfirmation, setPendingConfirmation] = useState<{ source: string; target: string; promotion: string } | null>(null);
 
   const activeFen = activeGame.fen();
+  // Derive guarded hints from the position being rendered, not the last tapped
+  // position. This also prevents a frame with stale dots when entering history.
+  const guardedMoves = useMemo(() => preserveSelectionOnRefusal && guardedOrigin
+    ? legalTargets(new Chess(activeFen), guardedOrigin)
+    : [], [activeFen, guardedOrigin, preserveSelectionOnRefusal]);
+  const selectedSquare = preserveSelectionOnRefusal
+    ? guardedMoves.length ? guardedOrigin?.square ?? null : null
+    : legacySelectedSquare;
+  const legalMoves = preserveSelectionOnRefusal ? guardedMoves : legacyLegalMoves;
+
+  function clearSelection() {
+    if (preserveSelectionOnRefusal) setGuardedOrigin(null);
+    else { setSelectedSquare(null); setLegalMoves([]); }
+  }
+
+  function selectOrigin(square: string) {
+    if (preserveSelectionOnRefusal) {
+      const piece = activeGame.get(square as Square);
+      setGuardedOrigin(piece?.color === activeGame.turn() ? { square: square as Square, ...piece } : null);
+    } else {
+      setSelectedSquare(square);
+      const moves = activeGame.moves({ square: square as Square, verbose: true }) as Move[];
+      setLegalMoves(moves.map(move => move.to));
+    }
+  }
 
   const cancelDrag = useCallback(() => {
     if (dragFrame.current !== null) cancelAnimationFrame(dragFrame.current);
@@ -109,13 +152,18 @@ function ChessBoard({
   }, []);
 
   useEffect(() => {
-    setSelectedSquare(null);
-    setLegalMoves([]);
+    if (preserveSelectionOnRefusal) {
+      setGuardedOrigin(origin => origin && legalTargets(new Chess(activeFen), origin).length ? origin : null);
+    } else {
+      setSelectedSquare(null);
+      setLegalMoves([]);
+      setGuardedOrigin(null);
+    }
     setPendingPromotion(null);
     setPendingConfirmation(null);
     cancelDrag();
     return cancelDrag;
-  }, [activeFen, orientation, readOnly, cancelDrag]);
+  }, [activeFen, orientation, readOnly, preserveSelectionOnRefusal, cancelDrag]);
 
   // The new position is rendered in the same commit, without an effect/state round trip.
   const visualPieces = useMemo(() => getBoardPieces(activeGame).map(p => ({
@@ -146,7 +194,16 @@ function ChessBoard({
       piece?.type === 'p' &&
       ((piece.color === 'w' && target[1] === '8') || (piece.color === 'b' && target[1] === '1'));
 
-    if (isPawnPromotion && !chosenPromotion) {
+    const needsPromotion = isPawnPromotion && !chosenPromotion;
+    if (beforeMove && (needsPromotion || (confirmMovesMobile && !confirmed && window.matchMedia('(max-width: 767px)').matches))
+      && !beforeMove()) {
+      setPendingPromotion(null);
+      setPendingConfirmation(null);
+      if (preserveSelectionOnRefusal) selectOrigin(source);
+      return false;
+    }
+
+    if (needsPromotion) {
       setPendingPromotion({ source, target, color: piece.color });
       return false;
     }
@@ -168,11 +225,15 @@ function ChessBoard({
     }
     setPendingConfirmation(null);
     if (onMove) {
-      if (onMove(source, target, promotion)) {
-        setSelectedSquare(null);
-        setLegalMoves([]);
+      const moved = onMove(source, target, promotion);
+      if (moved === true) {
+        clearSelection();
         setPendingPromotion(null);
         return true;
+      }
+      if (preserveSelectionOnRefusal) {
+        selectOrigin(source);
+        setPendingPromotion(null);
       }
     } else {
       try {
@@ -180,8 +241,7 @@ function ChessBoard({
         const move = nextGame.move(moveObj);
         if (move) {
           setLocalGame(nextGame);
-          setSelectedSquare(null);
-          setLegalMoves([]);
+          clearSelection();
           setPendingPromotion(null);
           return true;
         }
@@ -195,6 +255,7 @@ function ChessBoard({
   const onSquareClick = (square: string) => {
     if (pendingConfirmation) setPendingConfirmation(null);
     if (readOnly) {
+      onReadOnlyTap?.();
       return;
     }
 
@@ -202,32 +263,26 @@ function ChessBoard({
 
     if (selectedSquare) {
       if (selectedSquare === square) {
-        setSelectedSquare(null);
-        setLegalMoves([]);
+        clearSelection();
         return;
       }
 
       const selectedPiece = activeGame.get(selectedSquare as Square);
       if (!selectedPiece || selectedPiece.color !== activeGame.turn()) {
-        setSelectedSquare(null);
-        setLegalMoves([]);
+        clearSelection();
       } else {
-        const isLegal = legalMoves.includes(square);
+        const isLegal = (legalMoves as readonly string[]).includes(square);
 
         if (isLegal) {
-          setSelectedSquare(null);
-          setLegalMoves([]);
+          if (!preserveSelectionOnRefusal) clearSelection();
           handleMove(selectedSquare, square);
           return;
         } else {
           if (clickedPiece && clickedPiece.color === activeGame.turn()) {
-            setSelectedSquare(square);
-            const newMoves = activeGame.moves({ square: square as Square, verbose: true }) as Move[];
-            setLegalMoves(newMoves.map((m) => m.to));
+            selectOrigin(square);
             return;
           } else {
-            setSelectedSquare(null);
-            setLegalMoves([]);
+            clearSelection();
             return;
           }
         }
@@ -235,12 +290,9 @@ function ChessBoard({
     }
 
     if (clickedPiece && clickedPiece.color === activeGame.turn()) {
-      setSelectedSquare(square);
-      const moves = activeGame.moves({ square: square as Square, verbose: true }) as Move[];
-      setLegalMoves(moves.map((m) => m.to));
+      selectOrigin(square);
     } else {
-      setSelectedSquare(null);
-      setLegalMoves([]);
+      clearSelection();
     }
   };
 
