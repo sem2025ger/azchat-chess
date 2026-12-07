@@ -35,14 +35,20 @@ function restore(row, previous = {}) {
   });
 }
 
-function clocks(room, now = Date.now()) {
-  let w = room.whiteTimeMs, b = room.blackTimeMs;
-  if (room.status === 'active') {
+function clockMilliseconds(room, now = Date.now()) {
+  let whiteTimeMs = room.whiteTimeMs;
+  let blackTimeMs = room.blackTimeMs;
+  if (room.status === 'active' && Number.isFinite(room.lastMoveTimestamp)) {
     const elapsed = Math.max(0, now - room.lastMoveTimestamp);
-    if (room.game.turn() === 'w') w -= elapsed;
-    else b -= elapsed;
+    if (room.game.turn() === 'w') whiteTimeMs -= elapsed;
+    else blackTimeMs -= elapsed;
   }
-  return { whiteTime: Math.ceil(Math.max(0, w) / 1000), blackTime: Math.ceil(Math.max(0, b) / 1000) };
+  return { whiteTimeMs: Math.max(0, whiteTimeMs), blackTimeMs: Math.max(0, blackTimeMs) };
+}
+
+function clocks(room, now = Date.now()) {
+  const ms = clockMilliseconds(room, now);
+  return { whiteTime: Math.ceil(ms.whiteTimeMs / 1000), blackTime: Math.ceil(ms.blackTimeMs / 1000), ...ms };
 }
 
 function createDurableGames({ store, enabled = false, rooms, socketToRoom, io,
@@ -80,20 +86,20 @@ function createDurableGames({ store, enabled = false, rooms, socketToRoom, io,
     return [...rooms.values()].some(room => room.durable && !room.durableRow.result_saved);
   }
 
-  function notifySocketEnded(socket, roomId, outcome) {
+  function notifySocketEnded(socket, roomId, outcome, ms) {
     let notified = terminalNotices.get(socket);
     if (!notified) { notified = new Set(); terminalNotices.set(socket, notified); }
     if (notified.has(roomId)) return;
     notified.add(roomId);
-    socket.emit('game_over', { roomId, ...outcome });
+    socket.emit('game_over', { roomId, ...outcome, ...ms });
   }
 
-  function notifyRoomEnded(room, outcome = room.outcome) {
+  function notifyRoomEnded(room, outcome = room.outcome, ms = clockMilliseconds(room, now())) {
     // Deduplicate per live connection, including a resync after an expiry
     // already notified that connection. A new connection still gets its result.
     for (const id of room.socketIds ?? []) {
       const socket = io.sockets?.sockets?.get(id);
-      if (socket) notifySocketEnded(socket, room.roomId, outcome);
+      if (socket) notifySocketEnded(socket, room.roomId, outcome, ms);
     }
   }
 
@@ -212,7 +218,8 @@ function createDurableGames({ store, enabled = false, rooms, socketToRoom, io,
           await serial(row.room_id, async () => {
             const previous = rooms.get(row.room_id);
             if (row.result_saved) {
-              if (previous) notifyRoomEnded(previous, row.state.outcome);
+              // A compacted row has no exact clocks; do not emit stale active-room times.
+              if (previous) notifyRoomEnded(previous, row.state.outcome, null);
               if (previous?.status === 'ended') {
                 previous.durableRow = row; previous.persisted = true; previous.blocked = false;
               } else if (previous) {
@@ -433,7 +440,7 @@ function createDurableGames({ store, enabled = false, rooms, socketToRoom, io,
         room.players[color] = socket.id; room.socketIds.add(socket.id);
         socketToRoom.set(socket.id, roomId); socket.join(roomId);
         socket.emit('reconnect_success', { ...update(room), color, playerIds: { ...room.userIds } });
-        if (room.status === 'ended') notifySocketEnded(socket, roomId, room.outcome);
+        if (room.status === 'ended') notifySocketEnded(socket, roomId, room.outcome, clockMilliseconds(room, now()));
         else {
           io.to(roomId).emit('player_reconnected', { roomId, color });
           const opponent = opposite(color);
@@ -459,4 +466,4 @@ function createDurableGames({ store, enabled = false, rooms, socketToRoom, io,
     }) };
 }
 
-module.exports = { createDurableGames, snapshot, restore, clocks };
+module.exports = { createDurableGames, snapshot, restore, clocks, clockMilliseconds };
