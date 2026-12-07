@@ -19,6 +19,97 @@ async function hardwareIndependentCapture(page, panel, size, phase) {
   await page.screenshot({path:join(captures,`${phase}-${size.width}x${size.height}.png`),animations:'disabled'});
 }
 
+// Frame widths recorded against prior accepted commit ac40a6d in Chromium.
+const analysisViewports = [
+  { width: 360, height: 640, boardWidth: 334 },
+  { width: 390, height: 844, boardWidth: 390 },
+  { width: 412, height: 915, boardWidth: 412 },
+];
+
+async function checkAnalysisLayout(chrome, base) {
+  for (const { width, height, boardWidth } of analysisViewports) {
+    for (const language of width === 412 ? ['ru'] : ['ru', 'de']) {
+      const viewport = { width, height };
+      const context = await chrome.newContext({viewport, isMobile:true, hasTouch:true, deviceScaleFactor:1, serviceWorkers:'block', reducedMotion:'reduce'});
+      try {
+        const page = await context.newPage();
+        await page.addInitScript(lang => localStorage.setItem('app-language', lang), language);
+        await page.route('**/*', route => route.request().url().startsWith(base) ? route.continue() : route.abort());
+        await page.routeWebSocket('**/*', ws => ws.close());
+        await page.goto(base + 'game');
+        const launcher = page.getByRole('button', {name:computerPlayCopy[language].launcher, exact:true});
+        await launcher.waitFor();
+        await page.evaluate(() => document.fonts.ready);
+        await page.waitForFunction(() => {
+          const scores = [...document.querySelectorAll('[data-mobile-engine-line] .mobile-analysis-score')];
+          return scores.length === 3 && scores.every(el => /[0-9]/.test(el.textContent));
+        });
+        const metrics = await launcher.evaluate(button => {
+          const box = el => el.getBoundingClientRect();
+          const title = button.querySelector('#mobile-practice-launcher-title');
+          const subtitle = button.querySelector('#mobile-practice-launcher-subtitle');
+          const nav = document.querySelector('[data-mobile-move-navigation]');
+          const board = document.querySelector('.desktop-analysis-board-frame');
+          const details = document.querySelector('.mobile-analysis-details');
+          const lines = [...details.querySelectorAll('.mobile-analysis-line')];
+          const dock = box(document.querySelector('[data-mobile-app-nav]')).top;
+          const oneLine = el => {
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            return range.getClientRects().length === 1 && el.scrollWidth <= el.clientWidth + 1;
+          };
+          let next = details.nextElementSibling;
+          while (next && getComputedStyle(next).display === 'none') next = next.nextElementSibling;
+          return {
+            width: box(board).width, rowHeight: box(button).height, titleBottom: box(title).bottom,
+            rowBottom: box(button).bottom, dock, margin: box(button).top - box(nav).bottom,
+            lines: lines.length, lineHeights: lines.map(el=>box(el).height),
+            allLinesAboveBoard: lines.every(el => box(el).bottom <= box(board).top + 1 && box(el).bottom <= box(details).bottom),
+            boardDirectlyAfterDetails: next?.classList.contains('desktop-analysis-board-column') && Math.abs(box(details).bottom - box(board).top) <= 1,
+            launcherDirectlyAfterNav: nav.nextElementSibling === button,
+            oneLine: [oneLine(title), oneLine(subtitle)], initialScroll: button.closest('[data-route-scroll]').scrollTop,
+          };
+        });
+        assert.equal(metrics.initialScroll, 0);
+        assert.equal(metrics.width, boardWidth);
+        assert.equal(metrics.lines, 3);
+        assert.equal(new Set(metrics.lineHeights).size, 1);
+        assert.ok(metrics.allLinesAboveBoard && metrics.boardDirectlyAfterDetails && metrics.launcherDirectlyAfterNav, JSON.stringify(metrics));
+        assert.equal(metrics.rowHeight, 48);
+        assert.equal(metrics.margin, 8);
+        assert.deepEqual(metrics.oneLine, [true, true]);
+        if (width > 360) assert.ok(metrics.titleBottom <= metrics.dock, JSON.stringify(metrics));
+        console.log(`Practice entry ${language} ${width}×${height}: ${JSON.stringify(metrics)}`);
+        if (language === 'ru' && captures) {
+          await mkdir(captures,{recursive:true});
+          await page.screenshot({path:join(captures,`analysis-top-${width}x${height}.png`),animations:'disabled'});
+        }
+        await launcher.scrollIntoViewIfNeeded();
+        const touch = await launcher.evaluate(button=>{
+          const rect=button.getBoundingClientRect();
+          const route=button.closest('[data-route-scroll]');
+          const dock=document.querySelector('[data-mobile-app-nav]').getBoundingClientRect().top;
+          return {scroll:route.scrollTop, fullyVisible:rect.top>=0 && rect.bottom<=dock,
+            receivesTap:button.contains(document.elementFromPoint(rect.left+rect.width/2,rect.bottom-2))};
+        });
+        assert.ok(touch.fullyVisible && touch.receivesTap,JSON.stringify(touch));
+        if (width === 360) assert.ok(touch.scroll > 0 && touch.scroll < 100,JSON.stringify(touch));
+        console.log(`Practice entry scroll ${language} ${width}×${height}: ${touch.scroll}px`);
+        if (width < 412 && captures) await launcher.screenshot({path:join(captures,`practice-row-${language}-${width}x${height}.png`),animations:'disabled'});
+        await launcher.tap();
+        await page.getByRole('button',{name:computerPlayCopy[language].start,exact:true}).waitFor();
+        const setup = page.locator('#mobile-computer-practice');
+        assert.equal(await setup.evaluate(el => el === document.activeElement), true);
+        if (language === 'ru') await hardwareIndependentCapture(page,setup,viewport,'setup-from-row');
+        await setup.getByRole('button',{name:multiverseCopy[language].stop,exact:true}).tap();
+        assert.equal(await launcher.getAttribute('aria-expanded'),'false');
+        assert.equal(await launcher.evaluate(el=>el === document.activeElement), true);
+        assert.equal(await setup.isVisible(), false);
+      } finally { await context.close(); }
+    }
+  }
+}
+
 async function checkShortPhone(page, size, phase, controls) {
   if (size.width !== 390) return;
   await page.setViewportSize({ width: 390, height: 640 });
@@ -39,7 +130,7 @@ async function checkShortPhone(page, size, phase, controls) {
   } finally { await page.setViewportSize(size); }
 }
 
-test('real Stockfish 19 in mobile /game: actual play and localized evaluated results at both phone sizes', {timeout: 110_000}, async () => {
+test('real Stockfish 19 in mobile /game: actual play and localized evaluated results at both phone sizes', {timeout: 140_000}, async () => {
   const outDir = await mkdtemp(join(tmpdir(),'computer-play-real-preview-'));
   const executablePath = process.env.CHROME_BIN || ['/usr/bin/google-chrome','/usr/bin/chromium'].find(existsSync);
   const chrome = await chromium.launch({executablePath,args:['--no-sandbox','--disable-gpu']});
@@ -55,6 +146,7 @@ test('real Stockfish 19 in mobile /game: actual play and localized evaluated res
     },build:{outDir}});
     server = await preview({root,build:{outDir},preview:{host:'127.0.0.1',port:0}});
     const base=server.resolvedUrls.local[0];
+    await checkAnalysisLayout(chrome,base);
     const copy=computerPlayCopy.ru;
     for (const size of [{width:360,height:800},{width:390,height:844}]) {
       const context=await chrome.newContext({viewport:size,deviceScaleFactor:1,isMobile:true,hasTouch:true,serviceWorkers:'block',reducedMotion:'reduce'});
@@ -79,7 +171,7 @@ test('real Stockfish 19 in mobile /game: actual play and localized evaluated res
         const panel = page.getByTestId('multiverse-play');
         const launcher = page.getByRole('button', {name:copy.launcher,exact:true});
         await launcher.waitFor();
-        await checkShortPhone(page, size, 'entry', [launcher, page.locator('[data-mobile-move-navigation]')]);
+        await checkShortPhone(page, size, 'entry', [page.locator('[data-mobile-move-navigation]')]);
         await hardwareIndependentCapture(page,launcher,size,'entry');
         await launcher.tap();
         const start = panel.getByRole('button',{name:copy.start,exact:true});

@@ -47,10 +47,10 @@ function FigurineMove({ move, side }: { move: string; side: AnalysisSide }) {
 }
 
 export function MobileAnalysisDetails({ activeTab, result, lines, loading, failed, moves,
-  currentIndex, onMove, depth, startSide = 'w' }: {
+  currentIndex, onMove, depth, startSide = 'w', lineCount = 2 }: {
   activeTab: Tab; result: EngineResult | null; lines?: Line[]; loading: boolean; failed: boolean;
   moves: MovePair[]; currentIndex: number; onMove: (index: number) => void;
-  depth: number; startSide?: AnalysisSide;
+  depth: number; startSide?: AnalysisSide; lineCount?: 2 | 3;
 }) {
   const { language, t } = useLanguage();
   const copy = mobileAnalysisCopy[language];
@@ -60,7 +60,7 @@ export function MobileAnalysisDetails({ activeTab, result, lines, loading, faile
     try { await navigator.clipboard.writeText(formatPlayedMoves(moves)); setCopyStatus('copied'); }
     catch { setCopyStatus('error'); }
   };
-  const visibleLines = result ? lines?.slice(0, 2) || [] : [];
+  const visibleLines = result ? lines?.slice(0, lineCount) || [] : [];
   return <section id="mobile-analysis-details" className="mobile-analysis-details md:hidden"
     aria-label={t(`game.tabs.${activeTab}`)}>
     {activeTab === 'analysis' ? <>
@@ -68,7 +68,7 @@ export function MobileAnalysisDetails({ activeTab, result, lines, loading, faile
         <span>{copy.lines}</span><span>{result?.depth || 0}/{depth}</span>
       </div>
       <div id="mobile-engine-lines" aria-label={copy.lines} aria-busy={loading && !failed}>
-        {[0, 1].map(index => {
+        {Array.from({ length: lineCount }, (_, index) => {
           const line = visibleLines[index];
           return <div key={index} className="mobile-analysis-line" data-mobile-engine-line>
             <span className="mobile-analysis-score">{scoreText(line)}</span>

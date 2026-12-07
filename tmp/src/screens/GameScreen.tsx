@@ -276,7 +276,8 @@ export default function GameScreen({ mode }: GameScreenProps) {
   const practiceLauncherRef = useRef<HTMLButtonElement>(null);
   const practiceSetupRef = useRef<HTMLDivElement>(null);
   const practiceFocusTarget = useRef<'launcher' | 'setup' | 'board' | null>(null);
-  const effectivePvLines = mode === 'review' && !isDesktop ? 2 : 3;
+  const mobilePracticeAnalysis = practiceV2 && mode === 'review' && !isDesktop;
+  const effectivePvLines = mode === 'review' && !isDesktop && !mobilePracticeAnalysis ? 2 : 3;
   // The MULTIVERSE panel lives in the sidebar tab from lg upwards and below the board on smaller screens; never both.
   const [isWideDesktop, setIsWideDesktop] = useState(() => typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches);
   useEffect(() => {
@@ -1419,7 +1420,7 @@ export default function GameScreen({ mode }: GameScreenProps) {
     if (selection) setMobileTool(null);
   }, []);
   return (
-    <div data-live-game-layout={isMultiplayer ? "" : undefined} data-postgame-analysis={isPostGameAnalysis ? "" : undefined} ref={reviewWorkspaceRef} style={mode === 'review' && reviewGeometry ? {
+    <div data-computer-analysis-three={mobilePracticeAnalysis && !showPracticeOnly ? "" : undefined} data-live-game-layout={isMultiplayer ? "" : undefined} data-postgame-analysis={isPostGameAnalysis ? "" : undefined} ref={reviewWorkspaceRef} style={mode === 'review' && reviewGeometry ? {
       "--review-scale": reviewGeometry.scale,
       "--review-board-size": `${reviewGeometry.boardSize}px`,
       "--review-board-column": `${reviewGeometry.boardColumn}px`,
@@ -1440,17 +1441,9 @@ export default function GameScreen({ mode }: GameScreenProps) {
         result={currentEngineResult} lines={currentEngineResult ? analysisData?.lines : undefined}
         loading={isAnalysing || !currentEngineResult && !engineFailed} failed={engineFailed}
         moves={movePairs} currentIndex={viewMoveIndex === -1 ? positionHistory.length - 1 : viewMoveIndex}
-        onMove={setViewMoveIndex} depth={analysisDepth} startSide={displayedGame.turn()} />}
+        onMove={setViewMoveIndex} depth={analysisDepth} startSide={displayedGame.turn()}
+        lineCount={mobilePracticeAnalysis ? 3 : undefined} />}
 
-      {compactPractice && !showPracticeOnly && (
-        <button type="button" ref={practiceLauncherRef} className="computer-v2-launcher md:hidden"
-          data-computer-v2-launcher aria-expanded={practiceSetupOpen} aria-controls="mobile-computer-practice"
-          onClick={togglePracticeSetup}>
-          <Cpu size={18} aria-hidden="true" />
-          <span>{computerPlayCopy[language].launcher}</span>
-          <ChevronRight size={16} aria-hidden="true" />
-        </button>
-      )}
 
       {mode === 'review' && !showPracticeOnly && (
         <nav aria-label={words.analysis} className="lg:hidden mx-2 mb-1 hidden md:grid grid-cols-3 gap-1.5 shrink-0" data-mobile-analysis-tools>
@@ -1873,11 +1866,32 @@ export default function GameScreen({ mode }: GameScreenProps) {
           </button>}
         </nav>
       )}
+      {compactPractice && !showPracticeOnly && (
+        <button type="button" ref={practiceLauncherRef} className="computer-v2-launcher md:hidden"
+          data-computer-v2-launcher aria-expanded={practiceSetupOpen} aria-controls="mobile-computer-practice"
+          aria-labelledby="mobile-practice-launcher-title" aria-describedby="mobile-practice-launcher-subtitle"
+          onClick={togglePracticeSetup}>
+          <span className="computer-v2-launcher-tile" aria-hidden="true"><Cpu size={16} /></span>
+          <span className="computer-v2-launcher-copy">
+            <span id="mobile-practice-launcher-title">{computerPlayCopy[language].launcher}</span>
+            <span id="mobile-practice-launcher-subtitle">{computerPlayCopy[language].launcherSubtitle}</span>
+          </span>
+          <ChevronRight className="computer-v2-launcher-chevron" size={18} aria-hidden="true" />
+        </button>
+      )}
       {multiversePanel && !isWideDesktop && <div data-postgame-multiverse-mobile={mode !== 'review' ? "" : undefined}
         id={compactPractice ? 'mobile-computer-practice' : undefined}
         ref={compactPractice ? practiceSetupRef : undefined} tabIndex={compactPractice ? -1 : undefined}
         hidden={compactPractice && !practiceSetupOpen && !showPracticeOnly}
-        className={cx("lg:hidden mx-2 mb-2 shrink-0", mode !== 'review' && "order-4")}>{multiversePanel}</div>}
+        className={cx("lg:hidden mx-2 mb-2 shrink-0", mode !== 'review' && "order-4")}>
+        {compactPractice && practiceSetupOpen && !showPracticeOnly && (
+          <button type="button" className="computer-v2-setup-close md:hidden"
+            aria-label={mw.stop} title={mw.stop} onClick={togglePracticeSetup}>
+            <ChevronLeft size={20} aria-hidden="true" />
+          </button>
+        )}
+        {multiversePanel}
+      </div>}
 
       {/* Professional Sidebar Sidebar Tabs */}
       <div className={cx("w-full lg:w-[440px] xl:w-[470px] lg:-left-10 lg:-top-[15px] shrink-0 flex flex-col bg-transparent md:bg-[#121212]/80 md:backdrop-blur-[60px] rounded-none md:rounded-[1.5rem] lg:rounded-[2rem] border-0 md:border-[2px] border-transparent shadow-none md:shadow-[0_20px_50px_-10px_rgba(0,0,0,0.8)] min-h-0 md:min-h-[400px] lg:h-[calc(82vh+30px)] lg:min-h-[630px] lg:max-h-[810px] relative overflow-hidden border-b-0 md:border-b-[4px] border-b-black/40 panel-glow-cycle mx-2 md:mx-0 max-md:flex-1 max-md:shrink max-md:mx-0", !isMultiplayer && "lg:left-0 lg:!w-[35%] xl:!w-[35%] lg:!max-w-[440px] xl:bg-[linear-gradient(155deg,#121715_0%,#101311_55%,#0C100E_100%)] xl:min-h-0 xl:max-h-none xl:h-[var(--analysis-board-height)]", mode === 'review' ? "desktop-analysis-panel" : "animate-fade-in-right transition-all")} style={!isMultiplayer && analysisBoardHeight !== null ? { "--analysis-board-height": `${analysisBoardHeight}px` } as CSSProperties : undefined}>

@@ -71,17 +71,17 @@ async function openMobilePractice(page, language) {
   const board = page.locator('.desktop-analysis-board-frame');
   await launcher.waitFor();
   await board.waitFor();
+  await launcher.scrollIntoViewIfNeeded();
   const bounds = await launcher.evaluate(button => {
     const rect = button.getBoundingClientRect();
-    const dock = document.querySelector('[data-mobile-app-nav]')?.getBoundingClientRect();
-    const analysis = document.querySelector('.mobile-analysis-details')?.getBoundingClientRect();
-    const frame = document.querySelector('.desktop-analysis-board-frame')?.getBoundingClientRect();
-    return { top: rect.top, bottom: rect.bottom, height: rect.height,
-      dock: Math.min(dock?.top ?? innerHeight, innerHeight),
-      analysisBottom: analysis?.bottom, frameTop: frame?.top };
+    const dock = document.querySelector('[data-mobile-app-nav]').getBoundingClientRect();
+    const nav = document.querySelector('[data-mobile-move-navigation]').getBoundingClientRect();
+    return { top: rect.top, bottom: rect.bottom, height: rect.height, dock: dock.top,
+      navGap: rect.top - nav.bottom, left: rect.left - nav.left, right: rect.right - nav.right };
   });
   assert.ok(bounds.top >= 0 && bounds.bottom <= bounds.dock + 1, JSON.stringify(bounds));
-  assert.ok(bounds.height >= 44 && bounds.top >= bounds.analysisBottom - 1 && bounds.frameTop - bounds.bottom >= 7.9, JSON.stringify(bounds));
+  assert.ok(bounds.height >= 44 && Math.abs(bounds.navGap - 8) < .1 &&
+    Math.abs(bounds.left) < .1 && Math.abs(bounds.right) < .1, JSON.stringify(bounds));
   assert.equal(await launcher.getAttribute('aria-expanded'), 'false');
   assert.equal(await panel.isVisible(), false, 'no clipped duplicate launcher/config card');
   const moveNavigation = page.locator('[data-mobile-move-navigation]');
@@ -170,6 +170,7 @@ test('Play vs computer V2 mobile layout and behavior; legacy form unchanged with
             if (!enabled) {
               await panel.waitFor();
               assert.equal(await page.locator('[data-computer-v2-launcher]').count(), 0);
+              assert.equal(await page.locator('[data-mobile-engine-line]').count(), 2);
               assert.equal(await panel.getAttribute('data-computer-v2'), null);
               assert.equal(await panel.locator('select').count(), 2);
               await panel.getByRole('button', { name: multiverseCopy.ru.start, exact: true }).tap();

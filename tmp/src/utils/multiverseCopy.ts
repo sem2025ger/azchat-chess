@@ -18,7 +18,7 @@ ua:{share:'Копіювати PGN',compare:'Порівняти',plies:'півх�
 };
 
 const computerEn = {
-  title: 'Play the computer', launcher: 'Play the computer', redo: 'Restore the last undone move', moves: 'Practice moves', fromPosition: 'Continue the game after {move}', fromStart: 'Play from the current position',
+  title: 'Play the computer', launcher: 'Play the computer', launcherSubtitle: 'From this position · 5 levels', redo: 'Restore the last undone move', moves: 'Practice moves', fromPosition: 'Continue the game after {move}', fromStart: 'Play from the current position',
   asWhite: 'White', asBlack: 'Black', whiteTurn: 'white', blackTurn: 'black', strength: 'Computer strength',
   beginner: 'Beginner', amateur: 'Amateur', club: 'Club', strong: 'Strong', max: 'Maximum',
   rating: 'Approximate playing strength', noLimit: 'Full engine strength', start: 'Start game',
@@ -31,7 +31,7 @@ type ComputerCopy = { [K in keyof typeof computerEn]: string };
 export const computerPlayCopy: Record<Language, ComputerCopy> = {
   en: computerEn,
   ru: {
-    title: 'Игра с компьютером', launcher: 'Играть с компьютером', redo: 'Вернуть отменённый ход', moves: 'Ходы тренировки', fromPosition: 'Продолжить партию из позиции после {move}', fromStart: 'Играть с текущей позиции',
+    title: 'Игра с компьютером', launcher: 'Играть с компьютером', launcherSubtitle: 'с этой позиции · 5 уровней', redo: 'Вернуть отменённый ход', moves: 'Ходы тренировки', fromPosition: 'Продолжить партию из позиции после {move}', fromStart: 'Играть с текущей позиции',
     asWhite: 'Белыми', asBlack: 'Чёрными', whiteTurn: 'белые', blackTurn: 'чёрные', strength: 'Сила компьютера',
     beginner: 'Новичок', amateur: 'Любитель', club: 'Клубный', strong: 'Сильный', max: 'Максимум',
     rating: 'Примерная сила игры', noLimit: 'Полная сила движка', start: 'Начать игру',
@@ -41,7 +41,7 @@ export const computerPlayCopy: Record<Language, ComputerCopy> = {
     accuracy: 'Ваша точность', computer: 'Компьютер', takebackCount: 'Ходов взято назад: {count}',
   },
   de: {
-    title: 'Gegen den Computer spielen', launcher: 'Gegen den Computer spielen', redo: 'Zurückgenommenen Zug wiederherstellen', moves: 'Übungszüge', fromPosition: 'Partie nach {move} fortsetzen', fromStart: 'Ab der aktuellen Stellung spielen',
+    title: 'Gegen den Computer spielen', launcher: 'Gegen den Computer spielen', launcherSubtitle: 'Ab dieser Stellung · 5 Stufen', redo: 'Zurückgenommenen Zug wiederherstellen', moves: 'Übungszüge', fromPosition: 'Partie nach {move} fortsetzen', fromStart: 'Ab der aktuellen Stellung spielen',
     asWhite: 'Weiß', asBlack: 'Schwarz', whiteTurn: 'Weiß', blackTurn: 'Schwarz', strength: 'Computerstärke',
     beginner: 'Anfänger', amateur: 'Amateur', club: 'Verein', strong: 'Stark', max: 'Maximum',
     rating: 'Ungefähre Spielstärke', noLimit: 'Volle Engine-Stärke', start: 'Partie starten',
@@ -51,7 +51,7 @@ export const computerPlayCopy: Record<Language, ComputerCopy> = {
     accuracy: 'Deine Genauigkeit', computer: 'Computer', takebackCount: 'Zurückgenommene Züge: {count}',
   },
   az: {
-    title: 'Kompüterlə oyun', launcher: 'Kompüterlə oyna', redo: 'Geri alınmış gedişi bərpa et', moves: 'Məşq gedişləri', fromPosition: 'Partiyanı {move} gedişindən sonrakı mövqedən davam etdirin', fromStart: 'Cari mövqedən oynayın',
+    title: 'Kompüterlə oyun', launcher: 'Kompüterlə oyna', launcherSubtitle: 'Bu mövqedən · 5 səviyyə', redo: 'Geri alınmış gedişi bərpa et', moves: 'Məşq gedişləri', fromPosition: 'Partiyanı {move} gedişindən sonrakı mövqedən davam etdirin', fromStart: 'Cari mövqedən oynayın',
     asWhite: 'Ağlarla', asBlack: 'Qaralarla', whiteTurn: 'ağlar', blackTurn: 'qaralar', strength: 'Kompüterin gücü',
     beginner: 'Başlanğıc', amateur: 'Həvəskar', club: 'Klub', strong: 'Güclü', max: 'Maksimum',
     rating: 'Təxmini oyun gücü', noLimit: 'Mühərrikin tam gücü', start: 'Oyuna başla',
@@ -61,7 +61,7 @@ export const computerPlayCopy: Record<Language, ComputerCopy> = {
     accuracy: 'Dəqiqliyiniz', computer: 'Kompüter', takebackCount: 'Geri alınan gedişlər: {count}',
   },
   tr: {
-    title: 'Bilgisayara karşı oyna', launcher: 'Bilgisayara karşı oyna', redo: 'Geri alınan hamleyi yeniden oyna', moves: 'Antrenman hamleleri', fromPosition: 'Partiye {move} hamlesi sonrasındaki konumdan devam et', fromStart: 'Mevcut konumdan oyna',
+    title: 'Bilgisayara karşı oyna', launcher: 'Bilgisayara karşı oyna', launcherSubtitle: 'Bu konumdan · 5 seviye', redo: 'Geri alınan hamleyi yeniden oyna', moves: 'Antrenman hamleleri', fromPosition: 'Partiye {move} hamlesi sonrasındaki konumdan devam et', fromStart: 'Mevcut konumdan oyna',
     asWhite: 'Beyazla', asBlack: 'Siyahla', whiteTurn: 'beyaz', blackTurn: 'siyah', strength: 'Bilgisayar gücü',
     beginner: 'Başlangıç', amateur: 'Amatör', club: 'Kulüp', strong: 'Güçlü', max: 'Maksimum',
     rating: 'Yaklaşık oyun gücü', noLimit: 'Motorun tam gücü', start: 'Oyunu başlat',
@@ -71,7 +71,7 @@ export const computerPlayCopy: Record<Language, ComputerCopy> = {
     accuracy: 'Doğruluğun', computer: 'Bilgisayar', takebackCount: 'Geri alınan hamleler: {count}',
   },
   ua: {
-    title: 'Гра з комп’ютером', launcher: 'Грати з комп’ютером', redo: 'Повернути скасований хід', moves: 'Ходи тренування', fromPosition: 'Продовжити партію з позиції після {move}', fromStart: 'Грати з поточної позиції',
+    title: 'Гра з комп’ютером', launcher: 'Грати з комп’ютером', launcherSubtitle: 'З цієї позиції · 5 рівнів', redo: 'Повернути скасований хід', moves: 'Ходи тренування', fromPosition: 'Продовжити партію з позиції після {move}', fromStart: 'Грати з поточної позиції',
     asWhite: 'Білими', asBlack: 'Чорними', whiteTurn: 'білі', blackTurn: 'чорні', strength: 'Сила комп’ютера',
     beginner: 'Початківець', amateur: 'Любитель', club: 'Клубний', strong: 'Сильний', max: 'Максимум',
     rating: 'Приблизна сила гри', noLimit: 'Повна сила рушія', start: 'Почати гру',

@@ -1,4 +1,4 @@
-.computer-v2, .computer-v2-result-nav, .computer-v2-launcher {
+.computer-v2, .computer-v2-result-nav, .computer-v2-launcher, #mobile-computer-practice {
   --computer-border: rgba(190, 198, 208, .28);
   --computer-text: #f0f3f6;
   --computer-muted: #bbc3ce;
@@ -108,26 +108,66 @@
 
 /* Same inset as the accuracy card controls, without adding anything to the result region. */
 .computer-v2-result-nav { padding-inline: calc(clamp(.55rem, 3vw, .9rem) + 1px); }
-.computer-v2-launcher {
-  min-block-size: 44px;
-  min-inline-size: 44px;
-  max-inline-size: calc(100% - 1rem);
-  margin-inline: auto;
-  padding: .3rem .85rem;
-  border-radius: .55rem;
-  border: 1px solid var(--computer-border);
-  background: linear-gradient(#343a41, #272c33);
-  color: var(--computer-text);
-  font-size: .79rem;
-  font-weight: 650;
-  line-height: 1.15;
-  text-align: center;
-}
-.computer-v2-launcher:hover { background: #383e46; }
-.computer-v2-launcher:focus-visible { outline: 2px solid #eef2f5; outline-offset: 2px; }
 @media (max-width: 767.98px) {
-  .computer-v2-launcher { display: inline-flex; align-self: center; flex-shrink: 0; align-items: center; justify-content: center; gap: .45rem; }
-  .computer-v2-launcher svg { flex-shrink: 0; }
+  .desktop-analysis-screen > .computer-v2-launcher {
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr) 18px;
+    align-items: center;
+    gap: 10px;
+    flex: none;
+    height: 48px;
+    min-height: 44px;
+    margin: 8px 8px 0;
+    padding: 0 10px;
+    border-radius: 14px;
+    border: 1px solid rgba(255,255,255,.07);
+    background: #0e1312;
+    color: var(--computer-text);
+    text-align: start;
+    transition: background-color 120ms ease, transform 120ms ease;
+  }
+  .computer-v2-launcher-tile {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    background: #212725;
+  }
+  .computer-v2-launcher-copy { display: grid; min-width: 0; gap: 1px; }
+  .computer-v2-launcher-copy > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .computer-v2-launcher-copy > :first-child { font-size: 14px; line-height: 17px; font-weight: 600; }
+  .computer-v2-launcher-copy > :last-child { font-size: 12px; line-height: 15px; color: var(--computer-muted); }
+  .computer-v2-launcher-chevron { color: var(--computer-muted); }
+  .desktop-analysis-screen > .computer-v2-launcher:active {
+    background: #1b211f;
+    transform: scale(.99);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .desktop-analysis-screen > .computer-v2-launcher { transition: none; }
+    .desktop-analysis-screen > .computer-v2-launcher:active { transform: none; }
+  }
+  .computer-v2-launcher:focus-visible, .computer-v2-setup-close:focus-visible {
+    outline: 2px solid #eef2f5;
+    outline-offset: 2px;
+  }
+  #mobile-computer-practice { position: relative; }
+  #mobile-computer-practice > .computer-v2-setup-close {
+    position: absolute;
+    top: calc(clamp(.55rem, 3vw, .9rem) + 1px);
+    inset-inline-end: calc(clamp(.55rem, 3vw, .9rem) + 1px);
+    width: 44px;
+    height: 44px;
+    display: grid;
+    place-items: center;
+    border: 1px solid var(--computer-border);
+    border-radius: .5rem;
+    color: var(--computer-text);
+    background: #262a30;
+  }
+  #mobile-computer-practice:has(> .computer-v2-setup-close) .computer-v2-header {
+    padding-inline-end: 52px;
+  }
   #mobile-computer-practice .computer-v2-moves[data-empty] {
     block-size: var(--computer-v2-move-row);
   }
@@ -139,25 +179,31 @@
   .desktop-analysis-screen:has(> #mobile-computer-practice) {
     padding-block-end: 12px !important;
   }
-  .desktop-analysis-screen > .computer-v2-launcher { margin-block-end: 8px; }
-  .desktop-analysis-screen:has(> #mobile-computer-practice) > [data-mobile-move-navigation] {
-    margin-block-end: 8px;
+  .desktop-analysis-screen > .computer-v2-launcher + #mobile-computer-practice:not([hidden]) { margin-block-start: 8px; }
+}
+
+/* Keep all three results in the same compact rows without resizing the board. */
+@media (max-width: 767.98px) {
+  [data-computer-analysis-three] > .mobile-analysis-details:has(#mobile-engine-lines) {
+    --practice-pv-height: 36px;
+    height: calc(3 * var(--practice-pv-height) + 2px);
+  }
+  [data-computer-analysis-three] .mobile-analysis-line {
+    height: var(--practice-pv-height);
+    padding-block: 0;
   }
 }
 
-/* Short phone viewports: use less vertical space around the board, not a smaller board. */
 @media (max-width: 767px) and (max-height: 740px) and (orientation: portrait) {
-  .desktop-analysis-screen:has(> .computer-v2-launcher) > .mobile-analysis-details { height: 56px; }
-  .desktop-analysis-screen:has(> .computer-v2-launcher) .mobile-analysis-line {
-    height: 27px;
-    padding-block: 0;
+  [data-computer-analysis-three] > .mobile-analysis-details:has(#mobile-engine-lines) {
+    --practice-pv-height: 27px;
   }
-  .desktop-analysis-screen:has(> .computer-v2-launcher) .mobile-analysis-score {
+  [data-computer-analysis-three] .mobile-analysis-score {
     min-height: 22px;
     height: 22px;
     padding-block: 0;
   }
-  .desktop-analysis-screen:has(> .computer-v2-launcher) .mobile-analysis-figurine {
+  [data-computer-analysis-three] .mobile-analysis-figurine {
     width: 20px;
     height: 20px;
     vertical-align: -4px;
