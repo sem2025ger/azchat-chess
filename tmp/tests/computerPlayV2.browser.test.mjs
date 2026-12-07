@@ -81,9 +81,13 @@ async function openMobilePractice(page, language) {
       analysisBottom: analysis?.bottom, frameTop: frame?.top };
   });
   assert.ok(bounds.top >= 0 && bounds.bottom <= bounds.dock + 1, JSON.stringify(bounds));
-  assert.ok(bounds.height >= 44 && bounds.top >= bounds.analysisBottom - 1 && bounds.bottom <= bounds.frameTop + 1, JSON.stringify(bounds));
+  assert.ok(bounds.height >= 44 && bounds.top >= bounds.analysisBottom - 1 && bounds.frameTop - bounds.bottom >= 7.9, JSON.stringify(bounds));
   assert.equal(await launcher.getAttribute('aria-expanded'), 'false');
   assert.equal(await panel.isVisible(), false, 'no clipped duplicate launcher/config card');
+  const moveNavigation = page.locator('[data-mobile-move-navigation]');
+  const initialScroll = await page.locator('[data-route-scroll]').evaluate(el => el.scrollTop);
+  await assertAboveMobileDock(moveNavigation);
+  await page.locator('[data-route-scroll]').evaluate((el, top) => { el.scrollTop = top; }, initialScroll);
   const oldWidth = (await board.boundingBox()).width;
   await launcher.tap();
   await panel.waitFor();
@@ -92,6 +96,17 @@ async function openMobilePractice(page, language) {
   assert.equal(await page.locator('#mobile-computer-practice').evaluate(el => el === document.activeElement), true);
   assert.ok(Math.abs((await board.boundingBox()).width - oldWidth) < 1, 'opening does not shrink the board');
   return panel;
+}
+
+async function assertAboveMobileDock(control) {
+  const box = await control.evaluate(element => {
+    element.scrollIntoView({ block: 'end', behavior: 'instant' });
+    const target = element.getBoundingClientRect();
+    const dock = document.querySelector('[data-mobile-app-nav]').getBoundingClientRect();
+    const hit = document.elementFromPoint(target.left + target.width / 2, target.bottom - 2);
+    return { top: target.top, dockGap: dock.top - target.bottom, receivesPointer: element.contains(hit) };
+  });
+  assert.ok(box.top >= 0 && box.dockGap >= 11.9 && box.receivesPointer, JSON.stringify(box));
 }
 
 async function assertGeometry(panel, hasTitle = true) {
@@ -224,7 +239,14 @@ test('Play vs computer V2 mobile layout and behavior; legacy form unchanged with
             const variationCount = size.width === 360 ? 2 : 1;
             assert.equal(await page.getByTestId('multiverse-variations').locator('li').count(), variationCount);
             assert.equal(await page.evaluate(() => localStorage.getItem('chessaz.computerPlay.strength.v1')), '1400');
-            await panel.getByRole('button', { name: copy.finish, exact: true }).tap();
+            const finish = panel.getByRole('button', { name: copy.finish, exact: true });
+            await assertAboveMobileDock(finish);
+            if (size.width === 390) {
+              await page.setViewportSize({ width: 390, height: 640 });
+              await assertAboveMobileDock(finish);
+              await page.setViewportSize(size);
+            }
+            await finish.tap();
             await panel.getByText(multiverseCopy.ru.evaluating, { exact: true }).waitFor();
             assert.equal(await panel.locator('dd').count(), 0, 'loading shows no number');
             await panel.getByText(copy.takebackCount.replace('{count}', size.width === 360 ? '3' : '2'), { exact: true }).waitFor();
