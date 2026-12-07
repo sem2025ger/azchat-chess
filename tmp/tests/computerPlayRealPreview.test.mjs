@@ -19,16 +19,18 @@ async function hardwareIndependentCapture(page, panel, size, phase) {
   await page.screenshot({path:join(captures,`${phase}-${size.width}x${size.height}.png`),animations:'disabled'});
 }
 
-// Frame widths recorded against prior accepted commit 44e514a in Chromium.
+// Frame widths recorded against baseline commit 59ab939 in Chromium.
 const analysisViewports = [
   { width: 360, height: 640, boardWidth: 334 },
   { width: 390, height: 844, boardWidth: 390 },
+  { width: 393, height: 740, boardWidth: 393 },
+  { width: 412, height: 780, boardWidth: 412 },
   { width: 412, height: 915, boardWidth: 412 },
 ];
 
 async function checkAnalysisLayout(chrome, base) {
   for (const { width, height, boardWidth } of analysisViewports) {
-    for (const language of width === 412 ? ['ru'] : ['ru', 'de']) {
+    for (const language of height === 915 ? ['ru'] : ['ru', 'de']) {
       const viewport = { width, height };
       const context = await chrome.newContext({viewport, isMobile:true, hasTouch:true, deviceScaleFactor:1, serviceWorkers:'block', reducedMotion:'reduce'});
       try {
@@ -53,6 +55,8 @@ async function checkAnalysisLayout(chrome, base) {
           const box = el => el.getBoundingClientRect();
           const title = button.querySelector('#mobile-practice-launcher-title');
           const nav = document.querySelector('[data-mobile-move-navigation]');
+          const navButtons = [...nav.querySelectorAll('button')];
+          const navStyle = getComputedStyle(nav);
           const board = document.querySelector('.desktop-analysis-board-frame');
           const details = document.querySelector('.mobile-analysis-details');
           const lines = [...details.querySelectorAll('.mobile-analysis-line')];
@@ -72,6 +76,10 @@ async function checkAnalysisLayout(chrome, base) {
           return {
             width: box(board).width, rowHeight: box(button).height, titleBottom: box(title).bottom,
             rowBottom: box(button).bottom, dock, margin: box(button).top - box(nav).bottom,
+            navTopGap: box(nav).top - box(board).bottom,
+            navPadding: navStyle.padding, navGap: navStyle.gap,
+            navHeights: navButtons.map(el => box(el).height),
+            navIcons: navButtons.map(el => box(el.querySelector('svg')).width),
             lines: lines.length, lineHeights: lines.map(el=>box(el).height),
             allLinesAboveBoard: lines.every(el => box(el).bottom <= box(board).top + 1 && box(el).bottom <= box(details).bottom),
             boardDirectlyAfterDetails: next?.classList.contains('desktop-analysis-board-column'),
@@ -80,7 +88,7 @@ async function checkAnalysisLayout(chrome, base) {
             oneLine: oneLine(title), titleFont: titleStyle.fontSize, titleWeight: Number(titleStyle.fontWeight),
             hasSubtitle: !!button.querySelector('#mobile-practice-launcher-subtitle') || button.hasAttribute('aria-describedby'),
             initialScroll: button.closest('[data-route-scroll]').scrollTop,
-            lineFont: lineText.fontSize, lineStyle: lineText.fontStyle, mask: lineText.maskImage,
+            lineFonts: lines.map(el => getComputedStyle(el.querySelector('p')).fontSize), lineStyle: lineText.fontStyle, mask: lineText.maskImage,
             lineWrap: lineText.whiteSpace, badgeHeight: box(score).height, badgeWidth: box(score).width,
             badgeFont: badge.fontSize, badgeShadow: badge.boxShadow, badgeImage: badge.backgroundImage,
           };
@@ -89,12 +97,12 @@ async function checkAnalysisLayout(chrome, base) {
         assert.equal(metrics.width, boardWidth);
         assert.equal(metrics.lines, 3);
         const short = height <= 740;
-        assert.deepEqual(metrics.lineHeights, Array(3).fill(short ? 30 : 34));
-        assert.equal(metrics.lineFont, short ? '14px' : '15px');
+        assert.deepEqual(metrics.lineHeights, Array(3).fill(short ? 32 : 34));
+        assert.deepEqual(metrics.lineFonts, Array(3).fill('16px'));
         assert.equal(metrics.lineStyle, 'normal');
         assert.equal(metrics.lineWrap, 'nowrap');
         assert.match(metrics.mask, /linear-gradient.+24px/);
-        assert.equal(metrics.badgeHeight, short ? 22 : 24);
+        assert.equal(metrics.badgeHeight, 24);
         assert.ok(metrics.badgeWidth >= 52);
         assert.equal(metrics.badgeFont, '13px');
         assert.equal(metrics.badgeShadow, 'none');
@@ -102,7 +110,12 @@ async function checkAnalysisLayout(chrome, base) {
         assert.ok(metrics.gap >= (short ? 6 : 8));
         assert.ok(metrics.allLinesAboveBoard && metrics.boardDirectlyAfterDetails && metrics.launcherDirectlyAfterNav, JSON.stringify(metrics));
         assert.equal(metrics.rowHeight, 44);
-        assert.equal(metrics.margin, 8);
+        assert.equal(metrics.margin, 6);
+        assert.equal(metrics.navTopGap, 6);
+        assert.equal(metrics.navPadding, '3px');
+        assert.equal(metrics.navGap, '6px');
+        assert.deepEqual(metrics.navHeights, Array(5).fill(short ? 36 : 40));
+        assert.deepEqual(metrics.navIcons, Array(5).fill(20));
         assert.equal(metrics.oneLine, true);
         assert.equal(metrics.hasSubtitle, false);
         assert.equal(metrics.titleFont, '15px');
@@ -125,6 +138,10 @@ async function checkAnalysisLayout(chrome, base) {
         if (width === 360) assert.ok(touch.scroll > 0 && touch.scroll < 100,JSON.stringify(touch));
         console.log(`Practice entry scroll ${language} ${width}×${height}: ${touch.scroll}px`);
         if (width < 412 && captures) await launcher.screenshot({path:join(captures,`practice-row-${language}-${width}x${height}.png`),animations:'disabled'});
+        // At the intermediate fixture position all five controls must receive a tap.
+        for (const button of await page.locator('[data-mobile-move-navigation] button').all()) {
+          await button.tap({trial:true, timeout:5000});
+        }
         await launcher.tap();
         await page.getByRole('button',{name:computerPlayCopy[language].start,exact:true}).waitFor();
         const setup = page.locator('#mobile-computer-practice');

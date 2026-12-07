@@ -80,7 +80,7 @@ async function openMobilePractice(page, language) {
       navGap: rect.top - nav.bottom, left: rect.left - nav.left, right: rect.right - nav.right };
   });
   assert.ok(bounds.top >= 0 && bounds.bottom <= bounds.dock + 1, JSON.stringify(bounds));
-  assert.ok(bounds.height >= 44 && Math.abs(bounds.navGap - 8) < .1 &&
+  assert.ok(bounds.height >= 44 && Math.abs(bounds.navGap - 6) < .1 &&
     Math.abs(bounds.left) < .1 && Math.abs(bounds.right) < .1, JSON.stringify(bounds));
   assert.equal(await launcher.getAttribute('aria-expanded'), 'false');
   assert.equal(await panel.isVisible(), false, 'no clipped duplicate launcher/config card');
