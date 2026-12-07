@@ -42,7 +42,10 @@ function FigurineMove({ move, side }: { move: string; side: AnalysisSide }) {
     const piece = /^[KQRBN]$/.test(part) ? part : /^=[QRBN]$/.test(part) ? part[1] : null;
     return piece ? <span key={index}>{part.startsWith('=') ? '=' : ''}<img
       className="mobile-analysis-figurine" src={`/pieces/classic/${side}${piece}.svg`}
-      width={33} height={33} alt="" aria-hidden="true" draggable={false} /></span> : part;
+      width={33} height={33} alt="" aria-hidden="true" draggable={false} />
+      {side === 'w' && <span className="computer-v2-light-figurine mobile-analysis-figurine"
+        style={{ maskImage: `url(/pieces/classic/b${piece}.svg)`, WebkitMaskImage: `url(/pieces/classic/b${piece}.svg)` }}
+        aria-hidden="true" />}</span> : part;
   })}</span>;
 }
 

@@ -17,6 +17,21 @@ ua:{share:'Копіювати PGN',compare:'Порівняти',plies:'півх�
   yourMove:'Ваш хід',saved:'Варіант збережено',link:'Поділитися',linkCopied:'Посилання скопійовано',pgnCopied:'PGN скопійовано',copyFailed:'Не вдалося скопіювати',evaluation:'Оцінка',delta:'до початку',critical:'Критичний хід',evaluating:'Оцінюємо…',evalError:'Оцінка недоступна. Спробуйте знову.',shared:'Відкрито варіант за посиланням',sharedInvalid:'Посилання недійсне',sameRoot:'Однакова початкова позиція',compareHint:'Збережіть два або більше варіантів з однієї позиції, щоб порівняти їх.',noMistake:'Серйозних помилок немає',tab:'Тренування'}
 };
 
+const samePosition: Record<Language, Partial<Record<Intl.LDMLPluralRule, string>> & { other: string }> = {
+  en: { one: '{count} variation from the same position', other: '{count} variations from the same position' },
+  de: { one: '{count} Variante aus derselben Stellung', other: '{count} Varianten aus derselben Stellung' },
+  ru: { one: '{count} вариант из одной позиции', few: '{count} варианта из одной позиции', other: '{count} вариантов из одной позиции' },
+  az: { other: 'Eyni mövqedən {count} variant' },
+  tr: { other: 'Aynı konumdan {count} varyant' },
+  ua: { one: '{count} варіант з однієї позиції', few: '{count} варіанти з однієї позиції', other: '{count} варіантів з однієї позиції' },
+};
+
+export function samePositionVariationCount(language: Language, count: number) {
+  const category = new Intl.PluralRules(language === 'ua' ? 'uk' : language).select(count);
+  const copy = samePosition[language];
+  return (copy[category] ?? copy.other).replace('{count}', String(count));
+}
+
 const computerEn = {
   title: 'Play the computer', launcher: 'Play the computer', redo: 'Restore the last undone move', moves: 'Practice moves', fromPosition: 'Continue the game after {move}', fromStart: 'Play from the current position',
   asWhite: 'White', asBlack: 'Black', whiteTurn: 'white', blackTurn: 'black', strength: 'Computer strength',
