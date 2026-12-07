@@ -1,0 +1,385 @@
+name: Production DB release
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        options: [backup-and-rehearse, apply]
+        default: backup-and-rehearse
+      confirm:
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: prod-db
+  cancel-in-progress: false
+
+env:
+  BUNDLE: supabase/releases/prod_catchup_266d5c8.sql
+  BUNDLE_SHA256: 6803ba1e190732973af06f2d749cf31dcb5fe77665819e69a0cc437c5d9b0512
+  PROJECT_REF: kmwfvvliundhuovoakoa
+  PG_IMAGE: postgres:17
+
+jobs:
+  backup_and_rehearse:
+    environment: production-db
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    outputs:
+      counts: ${{ steps.backup_counts.outputs.counts }}
+    steps:
+      - name: Main ref guard
+        run: test "$GITHUB_REF" = refs/heads/main || { echo "::error::Only main is allowed"; exit 1; }
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Verify bundle and prepare private workspace
+        run: |
+          set -euo pipefail
+          printf '%s  %s\n' "$BUNDLE_SHA256" "$BUNDLE" | sha256sum -c -
+          work=$(mktemp -d "$RUNNER_TEMP/prod-db.XXXXXXXX")
+          chmod 700 "$work"
+          node supabase/releases/buildProdCatchup.cjs --transaction-body > "$work/catchup-body.sql"
+          printf 'WORK=%s\n' "$work" >> "$GITHUB_ENV"
+      - name: Guard production connection and record counts
+        id: backup_counts
+        env:
+          PROD_DB_URL: ${{ secrets.PROD_DB_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          umask 077
+          psql_safe() {
+            local err="$WORK/psql.err"
+            if ! bash "$GITHUB_WORKSPACE/scripts/prod-db/psql.sh" "$@" 2>"$err"; then
+              # Only a fixed path, line number, and SQLSTATE; no error message or data.
+              grep -Eo '^psql:/(w/[a-zA-Z0-9_./-]+|b/(roles|schema|data)\.sql):[0-9]+: (ERROR|FATAL):[[:space:]]+[A-Z0-9]{5}$' "$err" >&2 || true
+              echo "::error::Database command failed; raw stderr withheld."
+              return 1
+            fi
+          }
+          counts() {
+            psql_safe -At -F $'\t' -v VERBOSITY=sqlstate -f /w/scripts/prod-db/counts.sql | LC_ALL=C sort > "$1"
+            python3 - "$1" <<'PY'
+          import re, sys
+          rows = open(sys.argv[1]).read().splitlines()
+          names = [r.split("\t")[0] for r in rows]
+          if (not rows or len(names) != len(set(names)) or
+              not all(re.fullmatch(r"[A-Za-z0-9_]+\.[A-Za-z0-9_]+\t[0-9]+", r) for r in rows) or
+              not {"auth.users","auth.identities","supabase_migrations.schema_migrations","public.profiles"}.issubset(names)):
+              raise SystemExit("Invalid or incomplete counts output")
+          PY
+          }
+          test -n "$PROD_DB_URL" && test -n "$BACKUP_PASSPHRASE" || { echo "::error::Missing production-db secrets"; exit 1; }
+          export PGURL="$PROD_DB_URL"
+          bash "$GITHUB_WORKSPACE/scripts/prod-db/psql.sh" --guard
+          counts "$WORK/counts_before.tsv"
+          printf 'counts=%s\n' "$(base64 -w0 "$WORK/counts_before.tsv")" >> "$GITHUB_OUTPUT"
+          {
+            echo '### Production counts before backup'
+            echo '| Table | Rows |'
+            echo '| --- | ---: |'
+            awk -F '\t' '{print "| " $1 " | " $2 " |"}' "$WORK/counts_before.tsv"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Install pinned Supabase CLI
+        uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb
+        with:
+          version: 2.72.7
+      - name: Initialize isolated Supabase project
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir "$WORK/stack"
+          cd "$WORK/stack"
+          supabase init >"$WORK/init.log" 2>&1 || { echo "::error::Local init failed"; exit 1; }
+          python3 - <<'PY'
+          from pathlib import Path
+          import re, tomllib
+          p = Path("supabase/config.toml")
+          s = p.read_text()
+          s, n = re.subn(r"(?m)^major_version\s*=\s*\d+\s*$", "major_version = 17\n", s)
+          assert n == 1
+          for section in ("db.migrations", "db.seed"):
+              pattern = r"(?m)(^\[" + re.escape(section) + r"\]\s*\n)([^[]*)"
+              def disable(m):
+                  body, n = re.subn(r"(?m)^enabled\s*=\s*(?:true|false)\s*$", "enabled = false\n", m[2])
+                  assert n == 1
+                  return m[1] + body
+              s, n = re.subn(pattern, disable, s)
+              assert n == 1
+          p.write_text(s)
+          d = tomllib.loads(s)["db"]
+          assert d["major_version"] == 17 and not d["migrations"]["enabled"] and not d["seed"]["enabled"] and d["port"] == 54322
+          PY
+      - name: Dump roles schema data and migration history
+        env:
+          PROD_DB_URL: ${{ secrets.PROD_DB_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          umask 077
+          test -n "$PROD_DB_URL" && test -n "$BACKUP_PASSPHRASE" || { echo "::error::Missing production-db secrets"; exit 1; }
+          export PGURL="$PROD_DB_URL"
+          bash "$GITHUB_WORKSPACE/scripts/prod-db/psql.sh" --guard
+          cd "$WORK/stack"
+          help=$(supabase db dump --help)
+          if grep -q -- '--db-url' <<<"$help"; then flag=--db-url
+          elif grep -q -- '--remote' <<<"$help"; then flag=--remote
+          else echo "::error::No supported remote dump flag"; exit 1; fi
+          printf 'Supabase CLI connection flag: %s\n' "$flag" >> "$GITHUB_STEP_SUMMARY"
+          dump() {
+            bash "$GITHUB_WORKSPACE/scripts/prod-db/psql.sh" --dump "$flag" "$@" >"$WORK/dump.out" 2>"$WORK/dump.err"
+          }
+          dump -f "$WORK/roles.sql" --role-only || { echo "::error::Roles dump failed"; exit 1; }
+          dump -f "$WORK/schema.sql" || { echo "::error::Schema dump failed"; exit 1; }
+          # Supabase CLI excludes migration history by default. Preserve it using
+          # the official separate history dump method, then include it in the archive.
+          dump -f "$WORK/history_schema.sql" --schema supabase_migrations || { echo "::error::History schema dump failed"; exit 1; }
+          dump -f "$WORK/history_data.sql" --schema supabase_migrations --data-only --use-copy || { echo "::error::History data dump failed"; exit 1; }
+          excluded=(storage.buckets_vectors storage.vector_indexes)
+          while true; do
+            args=()
+            for table in "${excluded[@]}"; do args+=(-x "$table"); done
+            if dump -f "$WORK/data.sql" --data-only --use-copy "${args[@]}"; then break; fi
+            remaining=()
+            removed=0
+            for table in "${excluded[@]}"; do
+              if grep -Ei 'does not exist|no matching table' "$WORK/dump.err" | grep -Fq "$table"; then
+                echo "::notice::Absent optional storage table; retrying without its exclusion: $table"
+                removed=1
+              else remaining+=("$table"); fi
+            done
+            if (( removed == 0 )); then echo "::error::Data dump failed"; exit 1; fi
+            excluded=("${remaining[@]}")
+          done
+          for f in roles.sql schema.sql data.sql history_schema.sql history_data.sql; do test -s "$WORK/$f"; done
+          # The CLI omits auth schema DDL, including our signup trigger on auth.users.
+          # Capture the actual production definition, and never print it or raw stderr.
+          signup_trigger() {
+            bash "$GITHUB_WORKSPACE/scripts/prod-db/psql.sh" -At -f /w/scripts/prod-db/signup_trigger.sql
+          }
+          signup_trigger >"$WORK/signup_trigger.sql" 2>"$WORK/psql.err" || { echo "::error::Signup trigger capture failed"; exit 1; }
+          test -s "$WORK/signup_trigger.sql"
+          cat "$WORK/signup_trigger.sql" >> "$WORK/schema.sql"
+          cat "$WORK/history_schema.sql" >> "$WORK/schema.sql"
+          cat "$WORK/history_data.sql" >> "$WORK/data.sql"
+          rm -f "$WORK/history_schema.sql" "$WORK/history_data.sql"
+          grep -Eq '^COPY ("auth"|auth)\.("users"|users) \(' "$WORK/data.sql"
+          grep -Eq '^COPY ("public"|public)\.("profiles"|profiles) \(' "$WORK/data.sql"
+      - name: Start local stack restore and rehearse
+        run: |
+          set -euo pipefail
+          umask 077
+          psql_safe() {
+            local err="$WORK/psql.err"
+            if ! bash "$GITHUB_WORKSPACE/scripts/prod-db/psql.sh" "$@" 2>"$err"; then
+              # Only a fixed path, line number, and SQLSTATE; no error message or data.
+              grep -Eo '^psql:/(w/[a-zA-Z0-9_./-]+|b/(roles|schema|data)\.sql):[0-9]+: (ERROR|FATAL):[[:space:]]+[A-Z0-9]{5}$' "$err" >&2 || true
+              echo "::error::Database command failed; raw stderr withheld."
+              return 1
+            fi
+          }
+          counts() {
+            psql_safe -At -F $'\t' -v VERBOSITY=sqlstate -f /w/scripts/prod-db/counts.sql | LC_ALL=C sort > "$1"
+            python3 - "$1" <<'PY'
+          import re, sys
+          rows = open(sys.argv[1]).read().splitlines()
+          names = [r.split("\t")[0] for r in rows]
+          if (not rows or len(names) != len(set(names)) or
+              not all(re.fullmatch(r"[A-Za-z0-9_]+\.[A-Za-z0-9_]+\t[0-9]+", r) for r in rows) or
+              not {"auth.users","auth.identities","supabase_migrations.schema_migrations","public.profiles"}.issubset(names)):
+              raise SystemExit("Invalid or incomplete counts output")
+          PY
+          }
+          compare_counts() {
+            python3 - "$1" "$2" "$3" <<'PY'
+          import sys
+          def read(path):
+              return {k:int(v) for k,v in (row.rstrip("\n").split("\t") for row in open(path))}
+          before, after, mode = read(sys.argv[1]), read(sys.argv[2]), sys.argv[3]
+          history = "supabase_migrations.schema_migrations"
+          errors = []
+          for table, n in before.items():
+              current = after.get(table, -1)
+              expected = n + (28 if mode in ("rehearse","applied") and table == history else 0)
+              exact = mode == "rehearse" or (mode == "applied" and table == history)
+              if (exact and current != expected) or (not exact and current < expected):
+                  errors.append(table)
+          if errors:
+              print("Count verification failed for: " + ", ".join(errors))
+              sys.exit(1)
+          PY
+          }
+          cd "$WORK/stack"
+          # Service migrations initialize auth and storage even though the runtime
+          # containers are excluded. No application migrations or seeds are run.
+          supabase start -x gotrue,realtime,storage-api,imgproxy,studio,kong,postgrest,postgres-meta,edge-runtime,logflare,vector,supavisor >"$WORK/start.log" 2>&1 || { echo "::error::Local Supabase start failed"; exit 1; }
+          export PGURL=postgresql://postgres:postgres@127.0.0.1:54322/postgres
+          test "$(psql_safe -At -v VERBOSITY=sqlstate -c 'SHOW server_version_num')" -ge 170000
+          test "$(psql_safe -At -v VERBOSITY=sqlstate -c 'SHOW server_version_num')" -lt 180000
+          psql_safe -v VERBOSITY=sqlstate --single-transaction -f /b/roles.sql -f /b/schema.sql -c 'SET session_replication_role = replica' -f /b/data.sql >"$WORK/restore.out"
+          psql_safe -At -v VERBOSITY=sqlstate -f /w/scripts/prod-db/signup_trigger.sql >"$WORK/signup_trigger_restored.sql"
+          cmp -s "$WORK/signup_trigger.sql" "$WORK/signup_trigger_restored.sql" || { echo "::error::Signup trigger restore mismatch"; exit 1; }
+          counts "$WORK/counts_restored.tsv"
+          cmp -s "$WORK/counts_before.tsv" "$WORK/counts_restored.tsv" || { echo "::error::Restore count mismatch"; exit 1; }
+          verify_history() {
+            psql_safe -At -v VERBOSITY=sqlstate -f /w/scripts/prod-db/verify_catchup.sql "$@"
+          }
+          verify_history -v capture_baseline=true > "$WORK/history_before.json"
+          rehearse_catchup() {
+            psql_safe -v VERBOSITY=sqlstate -v bundle_body=/b/catchup-body.sql \
+              "$@" -f /w/scripts/prod-db/catchup_transaction.sql
+          }
+          psql_safe --rehearsal-dump | sha256sum > "$WORK/before_dry_run.sha256"
+          rehearse_catchup > "$WORK/rollback.out"
+          psql_safe --rehearsal-dump | sha256sum > "$WORK/after_dry_run.sha256"
+          cmp -s "$WORK/before_dry_run.sha256" "$WORK/after_dry_run.sha256" || { echo "::error::Rollback changed the logical database dump"; exit 1; }
+          rehearse_catchup -v commit_catchup=on > "$WORK/rehearse.out"
+          verify_history -v capture_baseline=false -v baseline_json="$(<"$WORK/history_before.json")" > "$WORK/history_rehearsed.json"
+          counts "$WORK/counts_rehearsed.tsv"
+          compare_counts "$WORK/counts_before.tsv" "$WORK/counts_rehearsed.tsv" rehearse
+          psql_safe --rehearsal-dump | sha256sum > "$WORK/rehearsed.sha256"
+          if bash "$GITHUB_WORKSPACE/scripts/prod-db/psql.sh" -v VERBOSITY=terse -f "/w/$BUNDLE" >"$WORK/repeat.out" 2>"$WORK/repeat.err"; then
+            echo "::error::Bundle unexpectedly succeeded twice"; exit 1
+          fi
+          grep -Eq '^psql:.*: ERROR:[[:space:]]+PREFLIGHT:.*public\.durable_games' "$WORK/repeat.err" || { echo "::error::Repeat failed outside expected PREFLIGHT"; exit 1; }
+          counts "$WORK/counts_repeat.tsv"
+          cmp -s "$WORK/counts_rehearsed.tsv" "$WORK/counts_repeat.tsv" || { echo "::error::Repeat changed counts"; exit 1; }
+          verify_history -v capture_baseline=false -v baseline_json="$(<"$WORK/history_before.json")" > "$WORK/history_repeat.json"
+          cmp -s "$WORK/history_rehearsed.json" "$WORK/history_repeat.json" || { echo "::error::Repeat changed migration history"; exit 1; }
+          psql_safe --rehearsal-dump | sha256sum > "$WORK/repeat.sha256"
+          cmp -s "$WORK/rehearsed.sha256" "$WORK/repeat.sha256" || { echo "::error::Repeat changed the logical database dump"; exit 1; }
+          printf 'Restore PASS\n\nFreeze and rollback rehearsal PASS (logical database dump unchanged)\n\nRehearsal PASS\n\nMigration history PASS (6 original + 28 expected, 34 total)\n\nPREFLIGHT re-run PASS (history and logical database dump unchanged)\n' >> "$GITHUB_STEP_SUMMARY"
+      - name: Encrypt backup
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          umask 077
+          test -n "$BACKUP_PASSPHRASE"
+          cd "$WORK"
+          sha256sum roles.sql schema.sql data.sql counts_before.tsv > SHA256SUMS
+          tar -cf backup.tar roles.sql schema.sql data.sql counts_before.tsv SHA256SUMS
+          printf '%s\n' "$BACKUP_PASSPHRASE" | gpg --batch --pinentry-mode loopback --symmetric --cipher-algo AES256 --passphrase-fd 0 --output backup.tar.gpg backup.tar 2>"$WORK/gpg.err"
+          test -s backup.tar.gpg
+          rm -f backup.tar roles.sql schema.sql data.sql SHA256SUMS signup_trigger.sql signup_trigger_restored.sql
+          {
+            echo 'Encrypted artifact SHA-256:'
+            sha256sum backup.tar.gpg
+            echo 'Decrypt locally using gpg --decrypt backup.tar.gpg > backup.tar; obtain the passphrase from your password manager.'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload encrypted backup
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: prod-db-backup-${{ github.run_id }}
+          path: ${{ env.WORK }}/backup.tar.gpg
+          if-no-files-found: error
+          retention-days: 90
+      - name: Clean private workspace and local stack
+        if: always()
+        run: |
+          if [[ -n "${WORK:-}" && "$WORK" == "$RUNNER_TEMP"/prod-db.* ]]; then
+            if [[ -f "$WORK/stack/supabase/config.toml" ]]; then
+              (cd "$WORK/stack" && supabase stop --no-backup) >/dev/null 2>&1 || true
+            fi
+            rm -rf -- "$WORK"
+          fi
+
+  apply:
+    needs: backup_and_rehearse
+    if: inputs.mode == 'apply' && inputs.confirm == 'APPLY 266d5c8'
+    environment: production-db
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Main ref guard
+        run: test "$GITHUB_REF" = refs/heads/main || { echo "::error::Only main is allowed"; exit 1; }
+      - name: Exact apply confirmation
+        env:
+          APPLY_MODE: ${{ inputs.mode }}
+          APPLY_CONFIRM: ${{ inputs.confirm }}
+        run: |
+          test "$APPLY_MODE" = apply && test "$APPLY_CONFIRM" = 'APPLY 266d5c8' || { echo "::error::Exact apply confirmation required"; exit 1; }
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Verify bundle and prepare private workspace
+        run: |
+          set -euo pipefail
+          printf '%s  %s\n' "$BUNDLE_SHA256" "$BUNDLE" | sha256sum -c -
+          work=$(mktemp -d "$RUNNER_TEMP/prod-db.XXXXXXXX")
+          chmod 700 "$work"
+          node supabase/releases/buildProdCatchup.cjs --transaction-body > "$work/catchup-body.sql"
+          printf 'WORK=%s\n' "$work" >> "$GITHUB_ENV"
+      - name: Guard compare apply and verify
+        env:
+          PROD_DB_URL: ${{ secrets.PROD_DB_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+          BACKUP_COUNTS: ${{ needs.backup_and_rehearse.outputs.counts }}
+        run: |
+          set -euo pipefail
+          umask 077
+          psql_safe() {
+            local err="$WORK/psql.err"
+            if ! bash "$GITHUB_WORKSPACE/scripts/prod-db/psql.sh" "$@" 2>"$err"; then
+              # Only a fixed path, line number, and SQLSTATE; no error message or data.
+              grep -Eo '^psql:/(w/[a-zA-Z0-9_./-]+|b/(roles|schema|data)\.sql):[0-9]+: (ERROR|FATAL):[[:space:]]+[A-Z0-9]{5}$' "$err" >&2 || true
+              echo "::error::Database command failed; raw stderr withheld."
+              return 1
+            fi
+          }
+          counts() {
+            psql_safe -At -F $'\t' -v VERBOSITY=sqlstate -f /w/scripts/prod-db/counts.sql | LC_ALL=C sort > "$1"
+            python3 - "$1" <<'PY'
+          import re, sys
+          rows = open(sys.argv[1]).read().splitlines()
+          names = [r.split("\t")[0] for r in rows]
+          if (not rows or len(names) != len(set(names)) or
+              not all(re.fullmatch(r"[A-Za-z0-9_]+\.[A-Za-z0-9_]+\t[0-9]+", r) for r in rows) or
+              not {"auth.users","auth.identities","supabase_migrations.schema_migrations","public.profiles"}.issubset(names)):
+              raise SystemExit("Invalid or incomplete counts output")
+          PY
+          }
+          compare_counts() {
+            python3 - "$1" "$2" "$3" <<'PY'
+          import sys
+          def read(path):
+              return {k:int(v) for k,v in (row.rstrip("\n").split("\t") for row in open(path))}
+          before, after, mode = read(sys.argv[1]), read(sys.argv[2]), sys.argv[3]
+          history = "supabase_migrations.schema_migrations"
+          errors = []
+          for table, n in before.items():
+              current = after.get(table, -1)
+              expected = n + (28 if mode in ("rehearse","applied") and table == history else 0)
+              exact = mode == "rehearse" or (mode == "applied" and table == history)
+              if (exact and current != expected) or (not exact and current < expected):
+                  errors.append(table)
+          if errors:
+              print("Count verification failed for: " + ", ".join(errors))
+              sys.exit(1)
+          PY
+          }
+          test -n "$PROD_DB_URL" && test -n "$BACKUP_PASSPHRASE" || { echo "::error::Missing production-db secrets"; exit 1; }
+          export PGURL="$PROD_DB_URL"
+          bash "$GITHUB_WORKSPACE/scripts/prod-db/psql.sh" --guard
+          test -n "$BACKUP_COUNTS"
+          printf '%s' "$BACKUP_COUNTS" | base64 -d > "$WORK/counts_before.tsv"
+          counts "$WORK/counts_pre_apply.tsv"
+          compare_counts "$WORK/counts_before.tsv" "$WORK/counts_pre_apply.tsv" minimum
+          psql_safe -At -v VERBOSITY=sqlstate -v capture_baseline=true -f /w/scripts/prod-db/verify_catchup.sql > "$WORK/history_before.json"
+          psql_safe -v VERBOSITY=sqlstate -v bundle_body=/b/catchup-body.sql -v commit_catchup=on \
+            -f /w/scripts/prod-db/catchup_transaction.sql > "$WORK/apply.out"
+          psql_safe -At -v VERBOSITY=sqlstate -v capture_baseline=false -v baseline_json="$(<"$WORK/history_before.json")" -f /w/scripts/prod-db/verify_catchup.sql > "$WORK/history_applied.json"
+          counts "$WORK/counts_applied.tsv"
+          compare_counts "$WORK/counts_pre_apply.tsv" "$WORK/counts_applied.tsv" applied
+          printf 'APPLIED\n\nMigration history PASS (6 original + 28 expected, 34 total)\n\nVerification PASS\n' >> "$GITHUB_STEP_SUMMARY"
+      - name: Clean private workspace
+        if: always()
+        run: |
+          if [[ -n "${WORK:-}" && "$WORK" == "$RUNNER_TEMP"/prod-db.* ]]; then rm -rf -- "$WORK"; fi
