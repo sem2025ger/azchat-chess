@@ -41,7 +41,7 @@ export const computerPlayCopy: Record<Language, ComputerCopy> = {
     accuracy: 'Ваша точность', computer: 'Компьютер', takebackCount: 'Ходов взято назад: {count}',
   },
   de: {
-    title: 'Gegen den Computer', titleSuffix: ' spielen', launcher: 'Gegen den Computer spielen', redo: 'Zurückgenommenen Zug wiederherstellen', moves: 'Übungszüge', fromPosition: 'Partie nach {move} fortsetzen', fromStart: 'Ab der aktuellen Stellung spielen',
+    title: 'Gegen den Computer', titleSuffix: ' spielen', launcher: 'Gegen den Computer', redo: 'Zurückgenommenen Zug wiederherstellen', moves: 'Übungszüge', fromPosition: 'Partie nach {move} fortsetzen', fromStart: 'Ab der aktuellen Stellung spielen',
     asWhite: 'Weiß', asBlack: 'Schwarz', whiteTurn: 'Weiß', blackTurn: 'Schwarz', strength: 'Computerstärke',
     beginner: 'Anfänger', amateur: 'Amateur', club: 'Verein', strong: 'Stark', max: 'Maximum',
     rating: 'Ungefähre Spielstärke', noLimit: 'Volle Engine-Stärke', start: 'Partie starten',

@@ -28,6 +28,60 @@ const analysisViewports = [
   { width: 412, height: 915, boardWidth: 412 },
 ];
 
+async function checkLauncherLabels(chrome, base) {
+  for (const [language, copy] of Object.entries(computerPlayCopy)) {
+    const context = await chrome.newContext({viewport:{width:360,height:640}, isMobile:true,
+      hasTouch:true, deviceScaleFactor:1, serviceWorkers:'block', reducedMotion:'reduce'});
+    try {
+      const page = await context.newPage();
+      await page.addInitScript(lang => localStorage.setItem('app-language',lang),language);
+      await page.route('**/*',route=>route.request().url().startsWith(base) ? route.continue() : route.abort());
+      await page.routeWebSocket('**/*',ws=>ws.close());
+      await page.goto(base+'game');
+      const launcher = page.getByRole('button',{name:copy.launcher,exact:true});
+      const title = launcher.locator('#mobile-practice-launcher-title');
+      await title.waitFor();
+      await page.evaluate(()=>document.fonts.ready);
+      const measure = () => title.evaluate(el => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const box = range.getBoundingClientRect();
+        const style = getComputedStyle(el);
+        const fragments = [...range.getClientRects()];
+        return {
+          lineBoxes:new Set(fragments.map(rect=>Math.round(rect.top))).size,
+          height:el.getBoundingClientRect().height, lineHeight:parseFloat(style.lineHeight),
+          guard:[style.whiteSpace,style.overflowX,style.textOverflow],
+          textWidth:box.width, scrollWidth:el.scrollWidth, clientWidth:el.clientWidth,
+        };
+      });
+      for (const {width,height} of analysisViewports) {
+        await page.setViewportSize({width,height});
+        const m = await measure();
+        assert.equal(m.lineBoxes,1,JSON.stringify({language,width,height,...m}));
+        assert.ok(m.height <= m.lineHeight + 1,JSON.stringify({language,width,height,...m}));
+        assert.deepEqual(m.guard,['nowrap','hidden','ellipsis']);
+      }
+      if (['ru','de','en'].includes(language)) {
+        await page.setViewportSize({width:360,height:640});
+        await page.addStyleTag({content:'#mobile-practice-launcher-title {font-family: system-ui, sans-serif !important;}'});
+        const m = await measure();
+        const cdp = await context.newCDPSession(page);
+        await cdp.send('DOM.enable');
+        await cdp.send('CSS.enable');
+        const {root} = await cdp.send('DOM.getDocument');
+        const {nodeId} = await cdp.send('DOM.querySelector',{nodeId:root.nodeId,selector:'#mobile-practice-launcher-title'});
+        const {fonts} = await cdp.send('CSS.getPlatformFontsForNode',{nodeId});
+        await cdp.detach();
+        console.log(`Practice launcher fallback ${language} 360×640: ${JSON.stringify({...m,fonts})}`);
+        assert.ok(fonts.length > 0 && fonts.every(font=>!font.isCustomFont),JSON.stringify(fonts));
+        assert.equal(m.lineBoxes,1,JSON.stringify(m));
+        assert.ok(m.scrollWidth <= m.clientWidth + 1,`launcher title clipped: ${JSON.stringify({language,...m})}`);
+      }
+    } finally { await context.close(); }
+  }
+}
+
 async function checkAnalysisLayout(chrome, base) {
   for (const { width, height, boardWidth } of analysisViewports) {
     for (const language of ['ru', 'de']) {
@@ -273,6 +327,7 @@ test('real Stockfish 19 in mobile /game: actual play and localized evaluated res
     },build:{outDir}});
     server = await preview({root,build:{outDir},preview:{host:'127.0.0.1',port:0}});
     const base=server.resolvedUrls.local[0];
+    await checkLauncherLabels(chrome,base);
     await checkAnalysisLayout(chrome,base);
     const copy=computerPlayCopy.ru;
     for (const size of [{width:360,height:800},{width:390,height:844}]) {
