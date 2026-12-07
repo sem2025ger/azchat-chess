@@ -17,12 +17,27 @@ ua:{share:'Копіювати PGN',compare:'Порівняти',plies:'півх�
   yourMove:'Ваш хід',saved:'Варіант збережено',link:'Поділитися',linkCopied:'Посилання скопійовано',pgnCopied:'PGN скопійовано',copyFailed:'Не вдалося скопіювати',evaluation:'Оцінка',delta:'до початку',critical:'Критичний хід',evaluating:'Оцінюємо…',evalError:'Оцінка недоступна. Спробуйте знову.',shared:'Відкрито варіант за посиланням',sharedInvalid:'Посилання недійсне',sameRoot:'Однакова початкова позиція',compareHint:'Збережіть два або більше варіантів з однієї позиції, щоб порівняти їх.',noMistake:'Серйозних помилок немає',tab:'Тренування'}
 };
 
+const samePosition: Record<Language, Partial<Record<Intl.LDMLPluralRule, string>> & { other: string }> = {
+  en: { one: '{count} variation from the same position', other: '{count} variations from the same position' },
+  de: { one: '{count} Variante aus derselben Stellung', other: '{count} Varianten aus derselben Stellung' },
+  ru: { one: '{count} вариант из одной позиции', few: '{count} варианта из одной позиции', other: '{count} вариантов из одной позиции' },
+  az: { other: 'Eyni mövqedən {count} variant' },
+  tr: { other: 'Aynı konumdan {count} varyant' },
+  ua: { one: '{count} варіант з однієї позиції', few: '{count} варіанти з однієї позиції', other: '{count} варіантів з однієї позиції' },
+};
+
+export function samePositionVariationCount(language: Language, count: number) {
+  const category = new Intl.PluralRules(language === 'ua' ? 'uk' : language).select(count);
+  const copy = samePosition[language];
+  return (copy[category] ?? copy.other).replace('{count}', String(count));
+}
+
 const computerEn = {
   title: 'Play the computer', launcher: 'Play the computer', redo: 'Restore the last undone move', moves: 'Practice moves', fromPosition: 'Continue the game after {move}', fromStart: 'Play from the current position',
   asWhite: 'White', asBlack: 'Black', whiteTurn: 'white', blackTurn: 'black', strength: 'Computer strength',
   beginner: 'Beginner', amateur: 'Amateur', club: 'Club', strong: 'Strong', max: 'Maximum',
   rating: 'Approximate playing strength', noLimit: 'Full engine strength', start: 'Start game',
-  firstMove: 'Make your first move', takeback: 'Take back move', restart: 'Start over', takebackShort: 'Undo move', backShort: 'Back', redoShort: 'Forward', restartShort: 'Start over', saveShort: 'Save', finish: 'Finish and evaluate',
+  firstMove: 'Make your first move', takeback: 'Take back move', restart: 'Start over', takebackShort: 'Undo move', backShort: 'Back', redoShort: 'Forward', restartShort: 'Start over', saveShort: 'Save', finish: 'Finish and evaluate', finishShort: 'Finish',
   storageFull: 'Storage is full. Delete a saved variation before adding another.', alreadySaved: 'This variation is already saved',
   accuracyUnavailable: 'Accuracy unavailable.',
   accuracy: 'Your accuracy', computer: 'Computer', takebackCount: 'Moves taken back: {count}',
@@ -35,7 +50,7 @@ export const computerPlayCopy: Record<Language, ComputerCopy> = {
     asWhite: 'Белыми', asBlack: 'Чёрными', whiteTurn: 'белые', blackTurn: 'чёрные', strength: 'Сила компьютера',
     beginner: 'Новичок', amateur: 'Любитель', club: 'Клубный', strong: 'Сильный', max: 'Максимум',
     rating: 'Примерная сила игры', noLimit: 'Полная сила движка', start: 'Начать игру',
-    firstMove: 'Сделайте первый ход', takeback: 'Взять ход назад', restart: 'Начать заново', takebackShort: 'Ход назад', backShort: 'Назад', redoShort: 'Вперёд', restartShort: 'Заново', saveShort: 'Сохранить', finish: 'Завершить и оценить',
+    firstMove: 'Сделайте первый ход', takeback: 'Взять ход назад', restart: 'Начать заново', takebackShort: 'Ход назад', backShort: 'Назад', redoShort: 'Вперёд', restartShort: 'Заново', saveShort: 'Сохранить', finish: 'Завершить и оценить', finishShort: 'Завершить',
     storageFull: 'Хранилище заполнено. Чтобы добавить вариант, удалите один из сохранённых.', alreadySaved: 'Этот вариант уже сохранён',
     accuracyUnavailable: 'Не удалось рассчитать точность.',
     accuracy: 'Ваша точность', computer: 'Компьютер', takebackCount: 'Ходов взято назад: {count}',
@@ -45,7 +60,7 @@ export const computerPlayCopy: Record<Language, ComputerCopy> = {
     asWhite: 'Weiß', asBlack: 'Schwarz', whiteTurn: 'Weiß', blackTurn: 'Schwarz', strength: 'Computerstärke',
     beginner: 'Anfänger', amateur: 'Amateur', club: 'Verein', strong: 'Stark', max: 'Maximum',
     rating: 'Ungefähre Spielstärke', noLimit: 'Volle Engine-Stärke', start: 'Partie starten',
-    firstMove: 'Mach deinen ersten Zug', takeback: 'Zug zurücknehmen', restart: 'Neu starten', takebackShort: 'Zug zurück', backShort: 'Zurück', redoShort: 'Vor', restartShort: 'Neustart', saveShort: 'Speichern', finish: 'Beenden und bewerten',
+    firstMove: 'Mach deinen ersten Zug', takeback: 'Zug zurücknehmen', restart: 'Neu starten', takebackShort: 'Zug zurück', backShort: 'Zurück', redoShort: 'Vor', restartShort: 'Neustart', saveShort: 'Speichern', finish: 'Beenden und bewerten', finishShort: 'Beenden',
     storageFull: 'Speicher voll. Lösche eine gespeicherte Variante, um eine neue hinzuzufügen.', alreadySaved: 'Diese Variante ist bereits gespeichert',
     accuracyUnavailable: 'Genauigkeit nicht verfügbar.',
     accuracy: 'Deine Genauigkeit', computer: 'Computer', takebackCount: 'Zurückgenommene Züge: {count}',
@@ -55,7 +70,7 @@ export const computerPlayCopy: Record<Language, ComputerCopy> = {
     asWhite: 'Ağlarla', asBlack: 'Qaralarla', whiteTurn: 'ağlar', blackTurn: 'qaralar', strength: 'Kompüterin gücü',
     beginner: 'Başlanğıc', amateur: 'Həvəskar', club: 'Klub', strong: 'Güclü', max: 'Maksimum',
     rating: 'Təxmini oyun gücü', noLimit: 'Mühərrikin tam gücü', start: 'Oyuna başla',
-    firstMove: 'İlk gedişinizi edin', takeback: 'Gedişi geri al', restart: 'Yenidən başla', takebackShort: 'Geri al', backShort: 'Geri', redoShort: 'İrəli', restartShort: 'Yenidən', saveShort: 'Saxla', finish: 'Bitir və qiymətləndir',
+    firstMove: 'İlk gedişinizi edin', takeback: 'Gedişi geri al', restart: 'Yenidən başla', takebackShort: 'Geri al', backShort: 'Geri', redoShort: 'İrəli', restartShort: 'Yenidən', saveShort: 'Saxla', finish: 'Bitir və qiymətləndir', finishShort: 'Bitir',
     storageFull: 'Yaddaş doludur. Yeni variant əlavə etmək üçün saxlanmış variantlardan birini silin.', alreadySaved: 'Bu variant artıq saxlanılıb',
     accuracyUnavailable: 'Dəqiqliyi hesablamaq alınmadı.',
     accuracy: 'Dəqiqliyiniz', computer: 'Kompüter', takebackCount: 'Geri alınan gedişlər: {count}',
@@ -65,7 +80,7 @@ export const computerPlayCopy: Record<Language, ComputerCopy> = {
     asWhite: 'Beyazla', asBlack: 'Siyahla', whiteTurn: 'beyaz', blackTurn: 'siyah', strength: 'Bilgisayar gücü',
     beginner: 'Başlangıç', amateur: 'Amatör', club: 'Kulüp', strong: 'Güçlü', max: 'Maksimum',
     rating: 'Yaklaşık oyun gücü', noLimit: 'Motorun tam gücü', start: 'Oyunu başlat',
-    firstMove: 'İlk hamleni yap', takeback: 'Hamleyi geri al', restart: 'Yeniden başla', takebackShort: 'Geri al', backShort: 'Geri', redoShort: 'İleri', restartShort: 'Yeniden', saveShort: 'Kaydet', finish: 'Bitir ve değerlendir',
+    firstMove: 'İlk hamleni yap', takeback: 'Hamleyi geri al', restart: 'Yeniden başla', takebackShort: 'Geri al', backShort: 'Geri', redoShort: 'İleri', restartShort: 'Yeniden', saveShort: 'Kaydet', finish: 'Bitir ve değerlendir', finishShort: 'Bitir',
     storageFull: 'Depolama alanı dolu. Yeni bir varyant eklemek için kayıtlı varyantlardan birini sil.', alreadySaved: 'Bu varyant zaten kayıtlı',
     accuracyUnavailable: 'Doğruluk hesaplanamadı.',
     accuracy: 'Doğruluğun', computer: 'Bilgisayar', takebackCount: 'Geri alınan hamleler: {count}',
@@ -75,7 +90,7 @@ export const computerPlayCopy: Record<Language, ComputerCopy> = {
     asWhite: 'Білими', asBlack: 'Чорними', whiteTurn: 'білі', blackTurn: 'чорні', strength: 'Сила комп’ютера',
     beginner: 'Початківець', amateur: 'Любитель', club: 'Клубний', strong: 'Сильний', max: 'Максимум',
     rating: 'Приблизна сила гри', noLimit: 'Повна сила рушія', start: 'Почати гру',
-    firstMove: 'Зробіть перший хід', takeback: 'Узяти хід назад', restart: 'Почати заново', takebackShort: 'Хід назад', backShort: 'Назад', redoShort: 'Уперед', restartShort: 'Заново', saveShort: 'Зберегти', finish: 'Завершити й оцінити',
+    firstMove: 'Зробіть перший хід', takeback: 'Узяти хід назад', restart: 'Почати заново', takebackShort: 'Хід назад', backShort: 'Назад', redoShort: 'Уперед', restartShort: 'Заново', saveShort: 'Зберегти', finish: 'Завершити й оцінити', finishShort: 'Завершити',
     storageFull: 'Сховище заповнене. Щоб додати варіант, видаліть один зі збережених.', alreadySaved: 'Цей варіант уже збережено',
     accuracyUnavailable: 'Не вдалося розрахувати точність.',
     accuracy: 'Ваша точність', computer: 'Комп’ютер', takebackCount: 'Ходів узято назад: {count}',

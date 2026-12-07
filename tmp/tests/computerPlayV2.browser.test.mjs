@@ -32,7 +32,7 @@ async function startFixture(browser, base, size, language, { evaluationFails = f
   await page.route('**/*', route => route.request().url().startsWith(base) ? route.continue() : route.abort());
   await page.routeWebSocket('**/*', route => route.close());
   await page.addInitScript(({ language, fixtureSearches, evaluationFails }) => {
-    localStorage.setItem('app-language', language);
+    if (!localStorage.getItem('app-language')) localStorage.setItem('app-language', language);
     localStorage.setItem('chess_confirmMobileMoves', 'false');
     localStorage.setItem('chess_sound', 'Muted / Off');
     window.__computerWorkers = [];
@@ -51,8 +51,11 @@ async function startFixture(browser, base, size, language, { evaluationFails = f
         else if (command === 'stop') this.emit('bestmove (none)');
         else if (command.startsWith('go ')) {
           const { reply, cp } = fixtureSearches[this.fen] ?? { reply: 'a2a3', cp: 0 };
+          if (window.__holdPracticeReply && command.startsWith('go movetime')) return;
           setTimeout(() => {
-            this.emit(`info depth 12 multipv 1 score cp ${cp} pv ${reply}`);
+            const startPv = 'e2e4 e7e5 g1f3 b8c6 f1b5 a7a6 b5a4 g8f6 e1g1 f8e7';
+            const pv = !command.startsWith('go movetime') && this.fen?.includes(' w KQkq - 0 1') ? startPv : reply;
+            this.emit(`info depth 12 multipv 1 score cp ${cp} pv ${pv}`);
             this.emit(`bestmove ${evaluationFails && !command.startsWith('go movetime') ? '(none)' : reply}`);
           }, command.startsWith('go movetime') ? 140 : 170);
         }
@@ -144,6 +147,221 @@ async function play(page, from, to) {
     const target = page.locator(`.desktop-analysis-main-board [data-square="${sq}"]:not([data-piece-square])`);
     await target.tap();
   }
+}
+
+async function checkFinishLabel(finish, copy) {
+  assert.equal(await finish.innerText(), copy.finishShort);
+  assert.equal(await finish.getAttribute('title'), copy.finish);
+  assert.ok(await finish.evaluate(button => {
+    const label = button.querySelector('.computer-v2-mobile-action');
+    const range = document.createRange();
+    range.selectNodeContents(label);
+    const style = getComputedStyle(button);
+    const available = button.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    return range.getClientRects().length === 1 && range.getBoundingClientRect().width <= available + 1;
+  }), 'the short label is one line and fits its button');
+}
+
+async function checkFigurinePair(white, black, { size, baseline, filter, piece, blackPiece = piece }) {
+  await white.waitFor();
+  await black.waitFor();
+  const metrics = element => {
+    const {width,height} = element.getBoundingClientRect();
+    const style = getComputedStyle(element);
+    return {
+      width, height, align: style.verticalAlign, mask: style.maskImage, filter: style.filter,
+      color: style.backgroundColor, src: element.getAttribute('src'),
+      ariaHidden: element.getAttribute('aria-hidden'), htmlTag: element.tagName,
+    };
+  };
+  const w = await white.evaluate(metrics);
+  const b = await black.evaluate(metrics);
+  assert.deepEqual([w.width,w.height,w.align], [b.width,b.height,b.align]);
+  if (size) assert.deepEqual([b.width,b.height], [size,size]);
+  if (baseline) assert.equal(b.align, baseline);
+  else assert.ok(parseFloat(b.align) < 0);
+  // Normalize optional zero-length blur in drop-shadow across Chromium versions.
+  const baselineFilter = await black.evaluate((element, css) => {
+    const probe = element.parentElement.appendChild(document.createElement('span'));
+    probe.style.filter = css;
+    const value = getComputedStyle(probe).filter;
+    probe.remove();
+    return value;
+  }, filter);
+  assert.equal(b.filter, baselineFilter);
+  assert.equal(b.src, `/pieces/classic/b${blackPiece}.svg`);
+  assert.equal(b.mask, 'none');
+  assert.equal(b.htmlTag, 'IMG');
+  assert.equal(w.htmlTag, 'SPAN');
+  assert.equal(w.filter, 'none');
+  assert.equal(w.color, 'rgb(242, 243, 237)');
+  assert.ok(w.mask.includes(`/pieces/classic/b${piece}.svg`), JSON.stringify(w));
+  assert.equal(w.ariaHidden, 'true');
+  assert.equal(b.ariaHidden, 'true');
+}
+
+async function checkMobileVariations(browser, base) {
+  const page = await startFixture(browser, base, { width: 360, height: 640 }, 'en');
+  const storageKey = 'chessaz.multiverse.branches.v1';
+  const stored = () => page.evaluate(key => JSON.parse(localStorage.getItem(key)), storageKey);
+  const label = (language, n) => `${multiverseCopy[language].branch} ${n}`;
+  const panel = page.getByTestId('multiverse-play');
+  const variations = page.getByTestId('multiverse-variations');
+  async function language(code) {
+    await page.evaluate(code => localStorage.setItem('app-language', code), code);
+    await page.reload();
+    await page.addStyleTag({ content: '#mobile-computer-practice button { font-family: system-ui, sans-serif !important; }' });
+  }
+  async function start(code) {
+    const pv = page.locator('[data-mobile-engine-line] p').first();
+    await checkFigurinePair(pv.locator('.computer-v2-light-figurine').first(),
+      pv.locator('img[src$="/bN.svg"]').first(), { size: 21, baseline: '-3px', piece: 'N',
+        filter: 'drop-shadow(rgb(211, 221, 204) 0px 0px 1px) drop-shadow(rgb(211, 221, 204) 0px 0px 1px)' });
+    assert.match(await pv.getAttribute('aria-label'), /2\. Nf3 Nc6 3\. Bb5/);
+    await openMobilePractice(page, code);
+    await panel.getByRole('button', { name: computerPlayCopy[code].start, exact: true }).tap();
+  }
+  async function save(code) {
+    await panel.getByRole('button', { name: multiverseCopy[code].save, exact: true }).tap();
+    await panel.getByText(multiverseCopy[code].saved, {exact:true}).waitFor();
+  }
+  try {
+    await start('en');
+    const line = [
+      ['e2','e4'], ['g1','f3'], ['f1','b5'], ['b5','a4'], ['e1','g1'],
+      ['f1','e1'], ['a4','b3'], ['c2','c3'], ['h2','h3'], ['d2','d4'],
+    ];
+    async function playLine(length) {
+      for (const [index,[from,to]] of line.slice(0,length).entries()) {
+        await play(page, from, to);
+        await page.waitForFunction(n => document.querySelectorAll('.computer-v2-san').length === n, (index + 1) * 2);
+      }
+    }
+    await playLine(10);
+    await save('en');
+    const old = (await stored())[0];
+    assert.equal(old.label, 'Variation 1');
+    await language('ru');
+    await start('ru');
+    const firstPreview = variations.locator('.computer-v2-variation-preview').first();
+    assert.match(await firstPreview.innerText(), /^Вариант 1 · 1\. e4/);
+    assert.deepEqual(await firstPreview.locator('.computer-v2-preview-san').evaluateAll(nodes =>
+      nodes.map(node => node.getAttribute('aria-label'))), ['1. e4', 'e5', '2. Nf3', 'Nc6', '3. Bb5', 'a6']);
+    assert.match(await firstPreview.getAttribute('title'), /^1\. e4 e5 2\. Nf3 Nc6 3\. Bb5 a6 .*10\. d4 Nbd7$/);
+    assert.doesNotMatch(await variations.innerText(), /полуход/);
+    assert.ok(await variations.getByText(multiverseCopy.ru.compareHint, { exact: true }).isVisible());
+    assert.deepEqual(await stored(), [old]);
+    assert.ok(await panel.getByText(computerPlayCopy.ru.firstMove, { exact: true }).isVisible());
+    await play(page, 'd2', 'd4');
+    await page.waitForFunction(() => document.querySelectorAll('.computer-v2-san').length === 2);
+    assert.equal(await panel.getByText(computerPlayCopy.ru.firstMove, { exact: true }).isVisible(), false);
+    await save('ru');
+    const mixed = await stored();
+    assert.deepEqual(mixed.map(x => x.label), ['Variation 1', 'Вариант 2']);
+    for (const code of ['ru', 'de']) {
+      if (code === 'de') {
+        await language(code);
+        await start(code);
+        await play(page, 'd2', 'd4');
+        await page.waitForFunction(() => document.querySelectorAll('.computer-v2-san').length === 2);
+      } else {
+        await page.addStyleTag({ content: '#mobile-computer-practice button { font-family: system-ui, sans-serif !important; }' });
+      }
+      const copy = multiverseCopy[code];
+      const compareText = code === 'ru' ? '2 варианта из одной позиции' : '2 Varianten aus derselben Stellung';
+      assert.ok(await variations.getByText(compareText, {exact:true}).isVisible());
+      assert.doesNotMatch(await variations.innerText(), /полуход|Halbzüge/);
+      assert.deepEqual((await variations.locator('li > span:first-child').allInnerTexts()).map(s => s.split(' ·')[0]), [label(code,1),label(code,2)]);
+      assert.equal(await variations.getByText(copy.compareHint, { exact: true }).isVisible(), false);
+      for (const row of await variations.locator('li').all()) {
+        const remove = row.getByRole('button', { name: copy.delete, exact: true });
+        assert.equal(await remove.getAttribute('title'), copy.delete);
+        assert.equal(await remove.innerText(), '');
+        assert.ok(await remove.locator('svg').isVisible());
+        const buttons = await row.getByRole('button').evaluateAll(nodes => nodes.map(node => {
+          const box = node.getBoundingClientRect();
+          const style = getComputedStyle(node);
+          return {top:box.top,height:box.height,width:box.width,right:box.right,
+            usableRight:node.closest('li').getBoundingClientRect().right,
+            font:style.fontSize,padding:style.paddingInline,text:node.innerText};
+        }));
+        assert.equal(buttons.length,4);
+        assert.ok(buttons.every(x=>x.top===buttons[0].top && x.right<=x.usableRight),JSON.stringify({code,buttons}));
+        assert.deepEqual([buttons[3].width,buttons[3].height],[44,44]);
+        console.log('Mobile variation actions',code,JSON.stringify(buttons));
+      }
+      if (process.env.SECTIONS_CAPTURE) {
+        const output = join(process.env.SECTIONS_CAPTURE, 'computer-play-real');
+        await mkdir(output, {recursive:true});
+        for (const height of (code === 'ru' ? [720,740] : [740])) {
+          await page.setViewportSize({width:393,height});
+          await variations.scrollIntoViewIfNeeded();
+          await page.screenshot({path:join(output,`practice-variations-${code}-393x${height}.png`),animations:'disabled'});
+        }
+        await page.setViewportSize({width:360,height:640});
+      }
+    }
+    for (const code of ['ru', 'de']) {
+      await language(code);
+      await start(code);
+      await playLine(10);
+      const ribbon = panel.getByTestId('multiverse-moves');
+      const bishop = await ribbon.locator('[aria-label="Be7"]').getAttribute('aria-label');
+      assert.equal(bishop, 'Be7');
+      await checkFigurinePair(ribbon.locator('[aria-label="3. Bb5"] .computer-v2-light-figurine'),
+        ribbon.locator('[aria-label="Be7"] img[data-san-piece="b"]'), { piece:'B',
+          filter:'drop-shadow(rgb(240, 243, 246) 0.37px 0px) drop-shadow(rgb(240, 243, 246) -0.37px 0px) drop-shadow(rgb(240, 243, 246) 0px 0.37px) drop-shadow(rgb(240, 243, 246) 0px -0.37px)' });
+      const scrolling = await ribbon.evaluate(el => {
+        const px = el.scrollHeight - el.clientHeight;
+        el.scrollTop = 0;
+        const start = el.scrollTop;
+        el.scrollTop = px;
+        return [getComputedStyle(el).scrollbarWidth, getComputedStyle(el, '::-webkit-scrollbar').display, start, el.scrollTop];
+      });
+      assert.deepEqual(scrolling.slice(0,3), ['none','none',0]);
+      assert.ok(scrolling[3] > 0, JSON.stringify(scrolling));
+      if (process.env.SECTIONS_CAPTURE && code === 'ru') {
+        const output = join(process.env.SECTIONS_CAPTURE, 'computer-play-real');
+        for (const height of [720,740]) {
+          await page.setViewportSize({width:393,height});
+          await panel.scrollIntoViewIfNeeded();
+          // Keep the first exchange of knights and both bishops in the visible ribbon.
+          await ribbon.evaluate(el => {
+            const line = el.querySelector('[aria-label="2. Nf3"]').getBoundingClientRect();
+            el.scrollTop += line.top - el.getBoundingClientRect().top;
+          });
+          await page.screenshot({path:join(output,`practice-moves-ru-393x${height}.png`),animations:'disabled'});
+        }
+        await page.setViewportSize({width:360,height:640});
+      }
+    }
+    assert.deepEqual(await stored(), mixed);
+    // Add three distinct, legal variations from the same root for the Russian plural form.
+    const extra = ['c4','Nf3','g3'].map((san,index) => {
+      const game = new Chess(old.rootFen);
+      game.move(san);
+      return {id:`extra-${index}`, label:`Old label ${index}`, rootFen:old.rootFen, positions:[old.rootFen,game.fen()], moves:[san]};
+    });
+    await page.evaluate(({key, entries}) => localStorage.setItem(key, JSON.stringify(entries)), {key:storageKey, entries:[...mixed,...extra]});
+    await language('ru');
+    await openMobilePractice(page, 'ru');
+    assert.ok(await variations.getByText('5 вариантов из одной позиции',{exact:true}).isVisible());
+    // Different roots do not offer Compare, but must not bring back the one-variation hint.
+    const differentRoots = [{...old, rootFen:old.positions[1], positions:old.positions.slice(1), moves:old.moves.slice(1)}, mixed[1]];
+    await page.evaluate(({key, entries}) => localStorage.setItem(key, JSON.stringify(entries)), {key:storageKey, entries:differentRoots});
+    await language('ru');
+    await openMobilePractice(page, 'ru');
+    assert.equal(await variations.locator('li').count(), 2);
+    assert.equal(await variations.getByTestId('multiverse-compare').count(), 0);
+    assert.match(await variations.locator('.computer-v2-variation-preview').first().getAttribute('title'), /^1…e5 2\. Nf3/);
+    assert.equal(await variations.getByText(multiverseCopy.ru.compareHint, { exact:true }).isVisible(), false);
+    await panel.getByRole('button',{name:computerPlayCopy.ru.asBlack,exact:true}).tap();
+    await page.evaluate(() => { window.__holdPracticeReply = true; });
+    await panel.getByRole('button',{name:computerPlayCopy.ru.start,exact:true}).tap();
+    await panel.getByRole('status').getByText(multiverseCopy.ru.thinking,{exact:true}).waitFor();
+    assert.equal(await panel.locator('.computer-v2-san').count(),0);
+    assert.equal(await panel.getByText(computerPlayCopy.ru.firstMove, { exact:true }).isVisible(),false);
+  } finally { await page.close(); }
 }
 
 test('Play vs computer V2 mobile layout and behavior; legacy form unchanged without its flag', { timeout: 240_000 }, async () => {
@@ -249,9 +467,12 @@ test('Play vs computer V2 mobile layout and behavior; legacy form unchanged with
             assert.equal(await page.getByTestId('multiverse-variations').locator('li').count(), variationCount);
             assert.equal(await page.evaluate(() => localStorage.getItem('chessaz.computerPlay.strength.v1')), '1400');
             const finish = panel.getByRole('button', { name: copy.finish, exact: true });
+            await checkFinishLabel(finish, copy);
             await assertAboveMobileDock(finish);
             if (size.width === 390) {
               await page.setViewportSize({ width: 390, height: 640 });
+              await page.addStyleTag({content:'#mobile-computer-practice .computer-v2-finish {font-family: system-ui, sans-serif !important;}'});
+              await checkFinishLabel(finish, copy);
               await assertAboveMobileDock(finish, { withoutScroll: true });
               await assertAboveMobileDock(panel.locator('.computer-v2-actions'), { withoutScroll: true });
               await page.setViewportSize(size);
@@ -310,6 +531,7 @@ test('Play vs computer V2 mobile layout and behavior; legacy form unchanged with
           }
         }
         if (enabled) {
+          await checkMobileVariations(browser, base);
           const narrow = await startFixture(browser, base, { width: 320, height: 600 }, 'ru');
           try {
             await narrow.addStyleTag({ content: 'html { font-size: 125% !important; }' });
@@ -354,6 +576,8 @@ test('Play vs computer V2 mobile layout and behavior; legacy form unchanged with
               }
               assert.deepEqual(await panel.locator('.computer-v2-actions button').allInnerTexts(), [copy.backShort, copy.redoShort, copy.restartShort, copy.saveShort]);
               const finish = panel.getByRole('button', { name: copy.finish, exact: true });
+              await page.addStyleTag({content:'#mobile-computer-practice .computer-v2-finish {font-family: system-ui, sans-serif !important;}'});
+              await checkFinishLabel(finish, copy);
               await assertAboveMobileDock(finish, { withoutScroll: true });
               await assertAboveMobileDock(panel.locator('.computer-v2-actions'), { withoutScroll: true });
               await finish.tap();
