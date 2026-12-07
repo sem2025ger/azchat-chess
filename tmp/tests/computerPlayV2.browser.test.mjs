@@ -132,7 +132,7 @@ async function assertGeometry(panel, hasTitle = true) {
   });
   assert.ok(geometry.page <= geometry.viewport + 1, JSON.stringify(geometry));
   assert.ok(geometry.scroll <= geometry.panel + 1, JSON.stringify(geometry));
-  assert.equal(geometry.title, hasTitle ? 1 : 0, 'title stays on one line; result adds no heading');
+  assert.equal(geometry.title, hasTitle ? 1 : 0, 'practice heading has the expected visible line count');
   assert.ok(geometry.sameRow, 'practice controls remain on one row');
   for (const [width, height] of geometry.buttons) {
     assert.ok(width >= 43.9 && height >= 43.9, `button: ${width}×${height}`);
@@ -191,7 +191,7 @@ test('Play vs computer V2 mobile layout and behavior; legacy form unchanged with
             assert.equal(await panel.getAttribute('data-computer-v2'), 'before');
             assert.equal(await panel.locator('select').count(), 0);
             assert.equal(await panel.getByRole('button', { name: /1700/ }).getAttribute('aria-pressed'), 'true');
-            await assertGeometry(panel);
+            await assertGeometry(panel, false);
 
             await panel.getByRole('button', { name: /1400/ }).tap();
             await panel.getByRole('button', { name: copy.start, exact: true }).tap();
@@ -325,7 +325,7 @@ test('Play vs computer V2 mobile layout and behavior; legacy form unchanged with
               await assertAboveMobileDock(page.locator('[data-mobile-move-navigation]'), { withoutScroll: true });
               await openMobilePractice(page, language);
               await panel.getByRole('button', { name: copy.start, exact: true }).waitFor();
-              await assertGeometry(panel);
+              await assertGeometry(panel, false);
               await panel.getByRole('button', { name: copy.start, exact: true }).tap();
               await panel.getByRole('status').getByText(new RegExp(mw.yourMove)).waitFor();
               await play(page, 'e2', 'e4');

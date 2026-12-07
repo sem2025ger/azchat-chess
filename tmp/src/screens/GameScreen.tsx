@@ -1176,6 +1176,12 @@ export default function GameScreen({ mode }: GameScreenProps) {
     // Runs once for the initial URL; copy language changes must not re-trigger it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sharedBranch]);
+  const practicePly = viewMoveIndex === -1 ? moveHistory.length : viewMoveIndex;
+  const practiceLastMove = moveHistory[practicePly - 1];
+  const [, practiceMoveSide, , , , practiceMoveNumber] = positionHistory[practicePly - 1]?.split(' ') ?? [];
+  const practicePositionLabel = compactPractice && practiceLastMove && practiceMoveNumber
+    ? `${practiceMoveNumber}${practiceMoveSide === 'b' ? '…' : '. '}${practiceLastMove}`
+    : practiceLastMove;
   const multiversePanel = multiverseEnabled ? <MultiversePanel
     mw={mw}
     playable={!computerBranch && !displayedGame.isGameOver()}
@@ -1192,7 +1198,7 @@ export default function GameScreen({ mode }: GameScreenProps) {
     onSave={saveComputerBranch}
     v2={practiceV2 ? {
       language,
-      lastMove: moveHistory[(viewMoveIndex === -1 ? moveHistory.length : viewMoveIndex) - 1],
+      lastMove: practicePositionLabel,
       strength: practiceStrength,
       actualElo: practiceActualElo,
       onStrengthChange: changePracticeStrength,
@@ -1869,14 +1875,11 @@ export default function GameScreen({ mode }: GameScreenProps) {
       {compactPractice && !showPracticeOnly && (
         <button type="button" ref={practiceLauncherRef} className="computer-v2-launcher md:hidden"
           data-computer-v2-launcher aria-expanded={practiceSetupOpen} aria-controls="mobile-computer-practice"
-          aria-labelledby="mobile-practice-launcher-title" aria-describedby="mobile-practice-launcher-subtitle"
+          aria-labelledby="mobile-practice-launcher-title"
           onClick={togglePracticeSetup}>
           <span className="computer-v2-launcher-tile" aria-hidden="true"><Cpu size={16} /></span>
-          <span className="computer-v2-launcher-copy">
-            <span id="mobile-practice-launcher-title">{computerPlayCopy[language].launcher}</span>
-            <span id="mobile-practice-launcher-subtitle">{computerPlayCopy[language].launcherSubtitle}</span>
-          </span>
-          <ChevronRight className="computer-v2-launcher-chevron" size={18} aria-hidden="true" />
+          <span id="mobile-practice-launcher-title">{computerPlayCopy[language].launcher}</span>
+          <ChevronRight className="computer-v2-launcher-chevron" size={16} aria-hidden="true" />
         </button>
       )}
       {multiversePanel && !isWideDesktop && <div data-postgame-multiverse-mobile={mode !== 'review' ? "" : undefined}
@@ -1884,12 +1887,6 @@ export default function GameScreen({ mode }: GameScreenProps) {
         ref={compactPractice ? practiceSetupRef : undefined} tabIndex={compactPractice ? -1 : undefined}
         hidden={compactPractice && !practiceSetupOpen && !showPracticeOnly}
         className={cx("lg:hidden mx-2 mb-2 shrink-0", mode !== 'review' && "order-4")}>
-        {compactPractice && practiceSetupOpen && !showPracticeOnly && (
-          <button type="button" className="computer-v2-setup-close md:hidden"
-            aria-label={mw.stop} title={mw.stop} onClick={togglePracticeSetup}>
-            <ChevronLeft size={20} aria-hidden="true" />
-          </button>
-        )}
         {multiversePanel}
       </div>}
 
