@@ -98,14 +98,16 @@ async function openMobilePractice(page, language) {
   return panel;
 }
 
-async function assertAboveMobileDock(control) {
-  const box = await control.evaluate(element => {
-    element.scrollIntoView({ block: 'end', behavior: 'instant' });
+async function assertAboveMobileDock(control, { withoutScroll = false } = {}) {
+  const box = await control.evaluate((element, withoutScroll) => {
+    const route = document.querySelector('[data-route-scroll]');
+    if (withoutScroll) route.scrollTop = 0;
+    else element.scrollIntoView({ block: 'end', behavior: 'instant' });
     const target = element.getBoundingClientRect();
     const dock = document.querySelector('[data-mobile-app-nav]').getBoundingClientRect();
     const hit = document.elementFromPoint(target.left + target.width / 2, target.bottom - 2);
     return { top: target.top, dockGap: dock.top - target.bottom, receivesPointer: element.contains(hit) };
-  });
+  }, withoutScroll);
   assert.ok(box.top >= 0 && box.dockGap >= 11.9 && box.receivesPointer, JSON.stringify(box));
 }
 
@@ -178,6 +180,12 @@ test('Play vs computer V2 mobile layout and behavior; legacy form unchanged with
             }
 
             const copy = computerPlayCopy.ru;
+            if (size.width === 390) {
+              await page.setViewportSize({ width: 390, height: 640 });
+              await page.locator('[data-mobile-move-navigation]').waitFor();
+              await assertAboveMobileDock(page.locator('[data-mobile-move-navigation]'), { withoutScroll: true });
+              await page.setViewportSize(size);
+            }
             await openMobilePractice(page, 'ru');
             assert.equal(await panel.getAttribute('data-computer-v2'), 'before');
             assert.equal(await panel.locator('select').count(), 0);
@@ -243,7 +251,8 @@ test('Play vs computer V2 mobile layout and behavior; legacy form unchanged with
             await assertAboveMobileDock(finish);
             if (size.width === 390) {
               await page.setViewportSize({ width: 390, height: 640 });
-              await assertAboveMobileDock(finish);
+              await assertAboveMobileDock(finish, { withoutScroll: true });
+              await assertAboveMobileDock(panel.locator('.computer-v2-actions'), { withoutScroll: true });
               await page.setViewportSize(size);
             }
             await finish.tap();
@@ -306,11 +315,13 @@ test('Play vs computer V2 mobile layout and behavior; legacy form unchanged with
             await openMobilePractice(narrow, 'ru');
           } finally { await narrow.close(); }
           for (const [language, evaluationFails] of [['en',false], ['de',false], ['az',false], ['tr',false], ['ua',false], ['ua',true]]) {
-            const page = await startFixture(browser, base, { width: 360, height: 800 }, language, { evaluationFails });
+            const page = await startFixture(browser, base, { width: 360, height: 640 }, language, { evaluationFails });
             try {
               const panel = page.getByTestId('multiverse-play');
               const copy = computerPlayCopy[language];
               const mw = multiverseCopy[language];
+              await page.locator('[data-mobile-move-navigation]').waitFor();
+              await assertAboveMobileDock(page.locator('[data-mobile-move-navigation]'), { withoutScroll: true });
               await openMobilePractice(page, language);
               await panel.getByRole('button', { name: copy.start, exact: true }).waitFor();
               await assertGeometry(panel);
@@ -320,7 +331,10 @@ test('Play vs computer V2 mobile layout and behavior; legacy form unchanged with
               await page.waitForFunction(() => document.querySelectorAll('.computer-v2-san').length === 2);
               await assertGeometry(panel);
               assert.deepEqual(await panel.locator('.computer-v2-actions button').allTextContents(), [copy.takebackShort, '', copy.restartShort, copy.saveShort]);
-              await panel.getByRole('button', { name: copy.finish, exact: true }).tap();
+              const finish = panel.getByRole('button', { name: copy.finish, exact: true });
+              await assertAboveMobileDock(finish, { withoutScroll: true });
+              await assertAboveMobileDock(panel.locator('.computer-v2-actions'), { withoutScroll: true });
+              await finish.tap();
               if (evaluationFails) {
                 await panel.getByRole('alert').getByText(copy.accuracyUnavailable).waitFor();
                 assert.equal(await panel.locator('dd').count(), 0);

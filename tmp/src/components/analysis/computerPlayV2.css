@@ -141,3 +141,54 @@
     margin-block-end: 8px;
   }
 }
+
+/* Short phone viewports: use less vertical space around the board, not a smaller board. */
+@media (max-width: 767px) and (max-height: 740px) and (orientation: portrait) {
+  .desktop-analysis-screen:has(> .computer-v2-launcher) > .mobile-analysis-details { height: 56px; }
+  .desktop-analysis-screen:has(> .computer-v2-launcher) .mobile-analysis-line {
+    height: 27px;
+    padding-block: 0;
+  }
+  .desktop-analysis-screen:has(> .computer-v2-launcher) .mobile-analysis-score {
+    min-height: 22px;
+    height: 22px;
+    padding-block: 0;
+  }
+  .desktop-analysis-screen:has(> .computer-v2-launcher) .mobile-analysis-figurine {
+    width: 20px;
+    height: 20px;
+    vertical-align: -4px;
+  }
+  .desktop-analysis-screen:has(> .computer-v2-launcher) > [data-mobile-move-navigation] {
+    margin-block-start: 4px;
+  }
+
+  #mobile-computer-practice .computer-v2[data-computer-v2="during"] {
+    grid-template-columns: minmax(0, 1fr) minmax(0, .9fr);
+    gap: 5px;
+    padding-block: 6px;
+  }
+  #mobile-computer-practice .computer-v2[data-computer-v2="during"] > :not(.computer-v2-status, .computer-v2-finish) {
+    grid-column: 1 / -1;
+  }
+  #mobile-computer-practice .computer-v2[data-computer-v2="during"] > .computer-v2-status {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  #mobile-computer-practice .computer-v2[data-computer-v2="during"]:has(> .computer-v2-finish) > .computer-v2-status {
+    grid-column: 1;
+    flex-wrap: wrap;
+    gap: 2px 6px;
+    min-height: 44px;
+    height: auto;
+  }
+  #mobile-computer-practice .computer-v2[data-computer-v2="during"] .computer-v2-rating {
+    margin-inline-start: 12px;
+  }
+  #mobile-computer-practice .computer-v2[data-computer-v2="during"] > .computer-v2-finish {
+    grid-column: 2;
+    grid-row: 2;
+    justify-self: stretch;
+    padding-inline: .25rem;
+  }
+}

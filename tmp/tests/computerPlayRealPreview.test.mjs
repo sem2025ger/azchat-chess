@@ -19,6 +19,26 @@ async function hardwareIndependentCapture(page, panel, size, phase) {
   await page.screenshot({path:join(captures,`${phase}-${size.width}x${size.height}.png`),animations:'disabled'});
 }
 
+async function checkShortPhone(page, size, phase, controls) {
+  if (size.width !== 390) return;
+  await page.setViewportSize({ width: 390, height: 640 });
+  try {
+    await page.locator('[data-route-scroll]').evaluate(route => { route.scrollTop = 0; });
+    for (const control of controls) {
+      const bottomClearance = await control.evaluate(element => {
+        const bounds = element.getBoundingClientRect();
+        const dock = document.querySelector('[data-mobile-app-nav]').getBoundingClientRect();
+        return dock.top - bounds.bottom;
+      });
+      assert.ok(bottomClearance >= 11.9, `${phase}: clearance ${bottomClearance}px without scrolling`);
+    }
+    if (captures) {
+      await mkdir(captures, { recursive: true });
+      await page.screenshot({path:join(captures,`${phase}-390x640.png`),animations:'disabled'});
+    }
+  } finally { await page.setViewportSize(size); }
+}
+
 test('real Stockfish 19 in mobile /game: actual play and localized evaluated results at both phone sizes', {timeout: 110_000}, async () => {
   const outDir = await mkdtemp(join(tmpdir(),'computer-play-real-preview-'));
   const executablePath = process.env.CHROME_BIN || ['/usr/bin/google-chrome','/usr/bin/chromium'].find(existsSync);
@@ -59,6 +79,7 @@ test('real Stockfish 19 in mobile /game: actual play and localized evaluated res
         const panel = page.getByTestId('multiverse-play');
         const launcher = page.getByRole('button', {name:copy.launcher,exact:true});
         await launcher.waitFor();
+        await checkShortPhone(page, size, 'entry', [launcher, page.locator('[data-mobile-move-navigation]')]);
         await hardwareIndependentCapture(page,launcher,size,'entry');
         await launcher.tap();
         await panel.getByRole('button',{name:copy.start,exact:true}).waitFor();
@@ -83,6 +104,7 @@ test('real Stockfish 19 in mobile /game: actual play and localized evaluated res
         const moveStrip = panel.getByTestId('multiverse-moves');
         assert.match((await moveStrip.innerText()).replace(/\s+/g,' '),/1\. .*f3 .*2\. .*e4/);
         assert.equal(await panel.getByText('Ваша точность',{exact:true}).count(),0,'no accuracy during play');
+        await checkShortPhone(page, size, 'during', [panel.locator('.computer-v2-actions'), panel.locator('.computer-v2-finish')]);
         await hardwareIndependentCapture(page,panel,size,'during');
         const workerCountBeforeFinish=workers.length;
         await panel.getByRole('button',{name:/Завершить и оценить/}).tap();
