@@ -9,6 +9,7 @@ export interface MultiverseScore {
   mate?: number; // moves to mate, + White mates, - Black mates, 0 = side to move is mated
   depth: number;
   terminal?: 'checkmate' | 'draw';
+  bestMove?: string; // UCI, present only when explicitly requested
 }
 
 export type MultiverseScores = Record<string, MultiverseScore>;
@@ -66,7 +67,7 @@ export interface MultiverseCriticalMove {
 }
 
 /** Largest evaluation loss by the mover inside one branch; null until both sides of the move are scored. */
-export function findMultiverseCriticalMove(branch: MultiverseBranch, scores: MultiverseScores): MultiverseCriticalMove | null {
+export function findMultiverseCriticalMove(branch: { readonly moves: readonly string[]; readonly positions: readonly string[] }, scores: MultiverseScores): MultiverseCriticalMove | null {
   let worst: MultiverseCriticalMove | null = null;
   for (let i = 0; i < branch.moves.length; i++) {
     const before = scores[branch.positions[i]];
@@ -134,13 +135,15 @@ export class MultiverseEvaluator {
   private readonly onScore: (fen: string, score: MultiverseScore) => void;
   private readonly onFailure: () => void;
   private readonly onIdle: () => void;
+  private readonly includeBestMove: boolean;
 
-  constructor(depth: number, onScore: (fen: string, score: MultiverseScore) => void, onFailure: () => void, onIdle: () => void = () => {}) {
+  constructor(depth: number, onScore: (fen: string, score: MultiverseScore) => void, onFailure: () => void, onIdle: () => void = () => {}, options: { includeBestMove?: boolean } = {}) {
     if (!Number.isInteger(depth) || depth < 1 || depth > 30) throw new Error('Invalid evaluation depth');
     this.depth = depth;
     this.onScore = onScore;
     this.onFailure = onFailure;
     this.onIdle = onIdle;
+    this.includeBestMove = options.includeBestMove === true;
   }
 
   private ensureEngine(): StockfishEngine {
@@ -154,7 +157,9 @@ export class MultiverseEvaluator {
         // Engine refused the position: do not invent a score, let the UI show it as pending.
         this.known.delete(fen);
       } else {
-        this.onScore(fen, { evaluation: result.evaluation, mate: result.mate, depth: result.depth });
+        const score: MultiverseScore = { evaluation: result.evaluation, mate: result.mate, depth: result.depth };
+        if (this.includeBestMove) score.bestMove = result.bestMove;
+        this.onScore(fen, score);
       }
       this.next();
     });

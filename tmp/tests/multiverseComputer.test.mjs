@@ -1,0 +1,232 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { copyFile, mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createInterface } from 'node:readline';
+import { Chess } from 'chess.js';
+import { MultiverseComputerSession } from '../src/utils/multiverseComputer.ts';
+import { StockfishEngine } from '../src/utils/StockfishEngine.ts';
+
+const standardFen = new Chess().fen();
+const asset = '/stockfish-19-lite-single.js';
+const min = 1320;
+const max = 3190;
+
+function harness(t) {
+  const previous = globalThis.Worker;
+  const workers = [];
+  const sessions = [];
+  class WorkerStub {
+    commands = [];
+    closed = false;
+    constructor(url) { this.url = url; workers.push(this); }
+    postMessage(command) { this.commands.push(command); }
+    emit(data) { this.onmessage?.({ data }); }
+    terminate() { this.closed = true; }
+    ready({ elo = true, limiter = true, range = { min, max } } = {}) {
+      if (elo) this.emit(`option name UCI_Elo type spin default ${range.min} min ${range.min} max ${range.max}`);
+      if (limiter) this.emit('option name UCI_LimitStrength type check default false');
+      this.emit('uciok');
+      this.emit('readyok');
+    }
+  }
+  globalThis.Worker = WorkerStub;
+  t.after(() => {
+    sessions.forEach(session => session.stop());
+    if (previous === undefined) delete globalThis.Worker;
+    else globalThis.Worker = previous;
+  });
+  function start(elo, { human = 'w', fen = standardFen, depth = 11 } = {}) {
+    const ratings = [], states = [], branches = [];
+    let failures = 0;
+    const session = new MultiverseComputerSession(fen, human, depth, branch => branches.push(branch),
+      () => failures++, elo === undefined ? undefined : {
+        elo, onRating: (elo, range) => ratings.push({ elo, ...range }), onThinking: value => states.push(value),
+      });
+    sessions.push(session);
+    return { session, ratings, states, branches, failures: () => failures };
+  }
+  return { workers, start };
+}
+
+test('legacy practice and ordinary analysis never negotiate rated mode; the separate practice worker does', t => {
+  const { workers, start } = harness(t);
+  const analysis = new StockfishEngine();
+  t.after(() => analysis.destroy());
+  workers[0].ready();
+  analysis.analyze(standardFen, 18, 3);
+
+  const legacy = start(undefined);
+  workers[1].ready();
+  assert.equal(legacy.session.move('e2e4'), true);
+  assert.deepEqual(workers[0].commands, [
+    'uci', 'setoption name MultiPV value 3', 'isready', `position fen ${standardFen}`, 'go depth 18',
+  ]);
+  assert.equal(workers[1].commands.at(-1), 'go depth 11');
+  assert.equal(workers[1].commands.some(command => command.includes('UCI_Elo') || command.includes('LimitStrength')), false);
+  assert.equal(legacy.session.canTakeback(), false);
+
+  const rated = start(1700);
+  assert.deepEqual(workers[2].commands, ['uci']);
+  assert.equal(workers.every(worker => worker.url === asset), true);
+  assert.equal(rated.session.isComputerThinking(), true);
+  assert.equal(rated.session.move('e2e4'), false);
+  workers[2].ready();
+  assert.equal(rated.session.move('e2e4'), true);
+  assert.deepEqual(rated.states, [true, false, true]);
+  assert.deepEqual(workers[2].commands.slice(1, 5), [
+    'setoption name MultiPV value 1', 'setoption name UCI_LimitStrength value true', 'setoption name UCI_Elo value 1700', 'isready',
+  ]);
+  assert.equal(workers[2].commands.at(-1), 'go movetime 800');
+});
+
+test('each rated preset uses the reported Elo range, with both-end clamping, and Maximum turns UCI limiting off', t => {
+  const { workers, start } = harness(t);
+  for (const [level, effective] of [[1400, 1450], [1700, 1700], [2000, 2000], [2400, 2300], ['max', 'max']]) {
+    const { session, ratings } = start(level);
+    const worker = workers.at(-1);
+    const range = { min: 1450, max: 2300 };
+    worker.ready({ range });
+    assert.deepEqual(ratings, [{ ...range, elo: effective }]);
+    assert.deepEqual(session.getRating(), { ...range, elo: effective });
+    assert.equal(session.move('e2e4'), true);
+    assert.ok(worker.commands.includes(`setoption name UCI_LimitStrength value ${level !== 'max'}`));
+    assert.equal(worker.commands.find(command => command.includes('UCI_Elo')),
+      level === 'max' ? undefined : `setoption name UCI_Elo value ${effective}`);
+    assert.equal(worker.commands.at(-1), level === 'max' ? 'go depth 16' : 'go movetime 800');
+  }
+});
+
+test('a practice worker missing either required UCI option refuses instead of finding a fake rated move', t => {
+  const { workers, start } = harness(t);
+  for (const [preset, capabilities] of [[1400, { elo: false }], [1700, { limiter: false }], ['max', { limiter: false }]]) {
+    const { session, ratings, states, failures } = start(preset, { human: 'b' });
+    const worker = workers.at(-1);
+    worker.ready(capabilities);
+    assert.equal(failures(), 1);
+    assert.deepEqual(ratings, []);
+    assert.deepEqual(states, [true, false]);
+    assert.equal(session.getRating(), null);
+    assert.deepEqual(worker.commands, ['uci']);
+    assert.equal(session.move('e7e5'), false);
+  }
+});
+
+test('takeback is locked during startup and search; a stale reply cannot land even after replay of the same FEN', t => {
+  const { workers, start } = harness(t);
+  const { session, states, branches } = start(2000);
+  const previous = workers[0];
+  assert.equal(session.canTakeback(), false);
+  assert.equal(session.takeback(), false);
+  previous.ready();
+  assert.equal(session.move('e2e4'), true);
+  assert.equal(session.canTakeback(), false);
+  assert.equal(session.takeback(), false);
+  previous.emit('bestmove e7e5');
+  assert.deepEqual(session.getBranch().moves, ['e4', 'e5']);
+  assert.equal(session.canTakeback(), true);
+  assert.equal(session.takeback(), true);
+  assert.equal(previous.closed, true);
+  assert.equal(workers.length, 2);
+  assert.deepEqual(session.getBranch().moves, []);
+  assert.equal(session.getBranch().positions.at(-1), standardFen);
+  assert.equal(session.canTakeback(), false);
+  const current = workers.at(-1);
+  current.ready();
+  assert.equal(session.move('e2e4'), true);
+  previous.emit('bestmove e7e5');
+  assert.deepEqual(session.getBranch().moves, ['e4'], 'the new search for identical FEN ignores the old worker');
+  current.emit('bestmove c7c5');
+  assert.deepEqual(session.getBranch().moves, ['e4', 'c5']);
+  assert.deepEqual(branches.at(-1).moves, ['e4', 'c5']);
+  assert.deepEqual(states, [true, false, true, false, true, false, true, false]);
+});
+
+test('black takeback preserves an opening computer move; a human checkmate or failed reply rewinds only the human move', t => {
+  const { workers, start } = harness(t);
+  const black = start(2400, { human: 'b' });
+  workers.at(-1).ready();
+  workers.at(-1).emit('bestmove e2e4');
+  assert.equal(black.session.canTakeback(), false);
+  assert.ok(black.session.move('e7e5'));
+  workers.at(-1).emit('bestmove g1f3');
+  assert.ok(black.session.takeback());
+  assert.deepEqual(black.session.getBranch().moves, ['e4']);
+  assert.equal(new Chess(black.session.getBranch().positions.at(-1)).turn(), 'b');
+
+  const mate = start(1400, { fen: '7k/5Q2/6K1/8/8/8/8/8 w - - 0 1' });
+  workers.at(-1).ready();
+  assert.equal(mate.session.move('f7g7'), true);
+  assert.deepEqual(mate.session.getBranch().moves, ['Qg7#']);
+  assert.equal(mate.session.isComputerThinking(), false);
+  assert.ok(mate.session.takeback());
+  assert.deepEqual(mate.session.getBranch().moves, []);
+
+  const brokenReply = start(1700);
+  workers.at(-1).ready();
+  assert.equal(brokenReply.session.move('e2e4'), true);
+  workers.at(-1).emit('bestmove (none)');
+  assert.equal(brokenReply.failures(), 1);
+  assert.deepEqual(brokenReply.session.getBranch().moves, ['e4']);
+  assert.ok(brokenReply.session.takeback());
+  assert.deepEqual(brokenReply.session.getBranch().moves, []);
+});
+
+test('the bundled real Stockfish 19 negotiates all five settings and returns legal moves locally', { timeout: 45_000 }, async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'chessaz-practice-engine-'));
+  const cli = join(dir, 'stockfish.cjs');
+  await Promise.all([
+    copyFile(new URL('../public/stockfish-19-lite-single.js', import.meta.url), cli),
+    copyFile(new URL('../public/stockfish-19-lite-single.wasm', import.meta.url), join(dir, 'stockfish.wasm')),
+  ]);
+
+  const previous = globalThis.Worker;
+  const workers = [];
+  class LocalUciWorker {
+    commands = [];
+    diagnostics = '';
+    closed = false;
+    constructor(url) {
+      assert.equal(url, asset);
+      this.child = spawn(process.execPath, [cli], { stdio: ['pipe', 'pipe', 'pipe'] });
+      this.exit = new Promise(resolve => this.child.once('close', resolve));
+      this.child.stderr.on('data', chunk => { this.diagnostics = (this.diagnostics + chunk.toString()).slice(-1024); });
+      this.child.stdin.on('error', error => { if (!this.closed) this.onerror?.(error); });
+      this.child.on('error', error => { if (!this.closed) this.onerror?.(error); });
+      this.child.on('exit', code => { if (!this.closed) this.onerror?.(new Error(`Local UCI exited: ${code}`)); });
+      createInterface({ input: this.child.stdout }).on('line', data => this.onmessage?.({ data }));
+      workers.push(this);
+    }
+    postMessage(command) { this.commands.push(command); this.child.stdin.write(command + '\n'); }
+    terminate() { this.closed = true; this.child.kill(); }
+  }
+  globalThis.Worker = LocalUciWorker;
+  const active = [];
+  t.after(async () => {
+    active.forEach(session => session.stop());
+    if (previous === undefined) delete globalThis.Worker;
+    else globalThis.Worker = previous;
+    await Promise.all(workers.map(worker => worker.exit));
+    await rm(dir, { recursive: true, force: true });
+  });
+  for (const elo of [1400, 1700, 2000, 2400, 'max']) {
+    const received = await new Promise((resolve, reject) => {
+      const session = new MultiverseComputerSession(standardFen, 'b', 11, resolve, () => {
+        reject(new Error(`Real engine rejected ${elo}: ${workers.at(-1)?.diagnostics || 'no diagnostic'}`));
+      }, { elo });
+      active.push(session);
+    });
+    const session = active.at(-1);
+    const worker = workers.at(-1);
+    assert.deepEqual(session.getRating(), { elo, min, max });
+    assert.equal(received.moves.length, 1);
+    assert.equal(new Chess(received.positions.at(-1)).turn(), 'b');
+    assert.ok(worker.commands.includes(`setoption name UCI_LimitStrength value ${elo !== 'max'}`));
+    assert.equal(worker.commands.find(command => command.includes('UCI_Elo')),
+      elo === 'max' ? undefined : `setoption name UCI_Elo value ${elo}`);
+    assert.equal(worker.commands.at(-1), elo === 'max' ? 'go depth 16' : 'go movetime 800');
+    session.stop();
+  }
+});

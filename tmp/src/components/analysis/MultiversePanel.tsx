@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
+import { ArrowLeft } from 'lucide-react';
 import type { Chess } from 'chess.js';
-import type { multiverseCopy } from '../../utils/multiverseCopy';
+import { computerPlayCopy, type multiverseCopy } from '../../utils/multiverseCopy';
+import type { Language } from '../../translations';
+import './computerPlayV2.css';
 import { type MultiverseBranch, multiverseBranchPgn } from '../../utils/multiverse';
 import { MultiverseEvaluator, type MultiverseScores, formatMultiverseDelta, formatMultiverseScore, multiversePositionsToScore, summarizeMultiverseBranches } from '../../utils/multiverseEvaluation';
 import { multiverseShareUrl } from '../../utils/multiverseShare';
@@ -9,7 +12,33 @@ type Copy = (typeof multiverseCopy)['en'];
 const COMPARE_DEPTH = 12;
 const DEPTHS = [4, 8, 12, 16, 20];
 
+type Strength = 1400 | 1700 | 2000 | 2400 | 'max';
+const PRESETS = [[1400, 'beginner'], [1700, 'amateur'], [2000, 'club'], [2400, 'strong'], ['max', 'max']] as const;
+
+export interface ComputerPlayV2Props {
+  language?: Language;
+  lastMove?: string;
+  strength: Strength;
+  actualElo?: number;
+  onStrengthChange: (value: Strength) => void;
+  canTakeback: boolean;
+  thinking?: boolean;
+  takebackCount: number;
+  onTakeback: () => void;
+  alreadySaved: boolean;
+  onAnalyze: () => void;
+  onReplay: () => void;
+  truth?: { state: 'loading' | 'error' } | {
+    state: 'ready';
+    critical: { ply: number; moveNumber: number; san: string; mover: 'w' | 'b'; before: string; after: string; bestMove?: string } | null;
+    graph: readonly (number | null)[];
+    playerAccuracy: number | null;
+    computerAccuracy: number | null;
+  };
+}
+
 export interface MultiversePanelProps {
+  v2?: ComputerPlayV2Props;
   mw: Copy;
   playable: boolean;
   computerBranch: MultiverseBranch | null;
@@ -74,7 +103,7 @@ export default function MultiversePanel(props: MultiversePanelProps) {
 
   return (
     <div className="w-full space-y-2 text-neutral-100">
-      <section aria-label={mw.title} data-testid="multiverse-play" className="rounded-xl border border-amber-200/20 bg-[#17191e] p-3 space-y-2">
+      {props.v2 ? <ComputerPlayCard panel={props} v2={props.v2} thinking={props.v2.thinking ?? thinking} /> : <section aria-label={mw.title} data-testid="multiverse-play" className="rounded-xl border border-amber-200/20 bg-[#17191e] p-3 space-y-2">
         <div className="flex items-center justify-between gap-2">
           <strong className="text-sm">{mw.title}</strong>
           {computerBranch
@@ -96,9 +125,9 @@ export default function MultiversePanel(props: MultiversePanelProps) {
         </div>}
         {computerError && <p role="alert" className="text-xs text-red-300">{mw.error}</p>}
         {props.notice && <p role="status" className="text-xs text-amber-100">{props.notice}</p>}
-      </section>
+      </section>}
 
-      <section aria-label={mw.variations} data-testid="multiverse-variations" className="rounded-xl border border-white/10 bg-[#17191e] p-3 space-y-2">
+      <section aria-label={mw.variations} data-testid="multiverse-variations" className={props.v2 ? "computer-v2 computer-v2-variations" : "rounded-xl border border-white/10 bg-[#17191e] p-3 space-y-2"}>
         <div className="flex items-center justify-between gap-2">
           <strong className="text-sm">{mw.variations} ({savedBranches.length})</strong>
           {copyNotice && <span role="status" className="text-xs text-amber-100">{copyNotice}</span>}
@@ -138,4 +167,122 @@ export default function MultiversePanel(props: MultiversePanelProps) {
       </section>
     </div>
   );
+}
+
+function FigurineSan({ san, side }: { san: string; side: 'w' | 'b' }) {
+  return <span aria-label={san} className="computer-v2-san">{san.split(/(^[KQRBN]|=[QRBN])/).map((token, index) => {
+    const piece = token.match(/^(=)?([KQRBN])$/);
+    return piece ? <span key={index}>{piece[1]}<img src={`/pieces/classic/${side}${piece[2]}.svg`} alt="" aria-hidden="true" draggable={false} /></span> : token;
+  })}</span>;
+}
+
+function EvaluationGraph({ graph, critical, label, drop }: { graph: readonly (number | null)[]; critical?: number; label: string; drop: string }) {
+  const x = (n: number) => 6 + n * 228 / Math.max(1, graph.length - 1);
+  // Cap the graph scale at ±6 pawns so mate values do not hide smaller swings; textual scores remain exact.
+  const y = (score: number) => 37 - Math.max(-6, Math.min(6, score)) * 4.7;
+  const path = graph.map((score, i) => score === null ? '' : `${i > 0 && graph[i - 1] !== null ? 'L' : 'M'}${x(i)},${y(score)}`).join(' ');
+  const dropScore = critical === undefined ? null : graph[critical];
+  const before = critical === undefined ? null : graph[critical - 1];
+  return <svg className="computer-v2-graph" viewBox="0 0 240 74" role="img" aria-label={label}>
+    <path d="M6,37 H234" className="computer-v2-baseline" />
+    <path d={path} className="computer-v2-trend" />
+    {critical !== undefined && dropScore != null && <>
+      {before != null && <path d={`M${x(critical - 1)},${y(before)} L${x(critical)},${y(dropScore)}`} className="computer-v2-drop" />}
+      <circle cx={x(critical)} cy={y(dropScore)} r="3.5" className="computer-v2-drop"><title>{drop}</title></circle>
+    </>}
+  </svg>;
+}
+
+function ComputerPlayCard({ panel, v2, thinking }: { panel: MultiversePanelProps; v2: ComputerPlayV2Props; thinking: boolean }) {
+  const { mw, computerBranch, computerGame, computerSide, computerError, playable } = panel;
+  const words = computerPlayCopy[v2.language ?? 'en'];
+  const sideToMove = computerSide === 'w' ? words.whiteTurn : words.blackTurn;
+  const moves = computerBranch?.moves ?? [];
+  const ended = !!computerGame?.isGameOver();
+  const status = ended ? mw.ended : thinking ? mw.thinking : `${mw.yourMove} · ${sideToMove}`;
+  const truth = v2.truth;
+  const ready = truth?.state === 'ready' ? truth : undefined;
+  const critical = ready?.critical;
+  const strengthCaption = v2.strength === 'max' ? words.noLimit
+    : `${words.rating} · ≈${v2.actualElo ?? v2.strength} Elo`;
+  const accuracy = (value: number | null) => value === null ? '—' :
+    `${new Intl.NumberFormat(v2.language === 'ua' ? 'uk' : v2.language ?? 'en', { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(value)}%`;
+
+  const save = <button type="button" disabled={moves.length === 0 || v2.alreadySaved} onClick={panel.onSave}>{mw.save}</button>;
+  const duplicate = v2.alreadySaved && panel.notice !== words.alreadySaved
+    ? <p className="computer-v2-note">{words.alreadySaved}</p> : null;
+
+  return <section className="computer-v2" data-testid="multiverse-play"
+    data-computer-v2={truth ? 'truth' : computerBranch ? 'during' : 'before'} aria-label={truth ? words.truth : words.title}>
+    <header className="computer-v2-header">
+      <h2 className="computer-v2-title">{truth ? words.truth : words.title}</h2>
+      {(computerBranch || truth) && <button type="button" className="computer-v2-icon" onClick={panel.onReturn} aria-label={mw.stop} title={mw.stop}><ArrowLeft size={18} aria-hidden="true" /></button>}
+    </header>
+
+    {truth ? <>
+      {truth.state === 'loading' && <p className="computer-v2-status" role="status" data-thinking="true">{mw.evaluating}</p>}
+      {truth.state === 'error' && <div>
+        <p className="computer-v2-note" role="alert">{mw.evalError}</p>
+        <button type="button" onClick={v2.onAnalyze}>{mw.retry}</button>
+      </div>}
+      {ready && <>
+        {critical ? <div className="computer-v2-mistake">
+          <strong className="computer-v2-critical">{critical.moveNumber}{critical.mover === 'w' ? '.' : '…'} {critical.san}?</strong>
+          <div className="computer-v2-note">{words.evaluation}: <b>{critical.before} → {critical.after}</b></div>
+          {critical.bestMove && <div className="computer-v2-note">{words.best}: <b>{critical.bestMove}</b></div>}
+        </div> : <p className="computer-v2-note" role="status">{mw.noMistake}</p>}
+        <EvaluationGraph graph={ready.graph} critical={critical?.ply} label={words.graph} drop={words.drop} />
+        <dl className="computer-v2-split">
+          <div><dt>{words.accuracy}</dt><dd>{accuracy(ready.playerAccuracy)}</dd></div>
+          <div><dt>{words.computer}</dt><dd>{accuracy(ready.computerAccuracy)}</dd></div>
+        </dl>
+        <p className="computer-v2-note">{words.takebackCount.replace('{count}', String(v2.takebackCount))}</p>
+        {critical && <button type="button" className="computer-v2-primary" onClick={v2.onReplay}>{words.replay}</button>}
+        {save}
+        {duplicate}
+      </>}
+    </> : computerBranch ? <>
+      <div className="computer-v2-status" role="status" data-thinking={thinking || undefined}>
+        <span className="computer-v2-dot" data-active={!ended && !thinking && !computerError || undefined} aria-hidden="true" />
+        <span className="computer-v2-status-text">{computerError ? mw.error : status}</span>
+        {v2.actualElo !== undefined && v2.actualElo !== v2.strength && <span className="computer-v2-rating">≈{v2.actualElo} Elo</span>}
+      </div>
+      <div className="computer-v2-moves" data-testid="multiverse-moves">
+        {moves.length ? moves.map((san, index) =>
+          <FigurineSan key={index} san={san} side={computerBranch.positions[index]?.split(' ')[1] === 'b' ? 'b' : 'w'} />)
+          : <p className="computer-v2-note">{words.firstMove}</p>}
+      </div>
+      <div className="computer-v2-actions">
+        <button type="button" disabled={!v2.canTakeback || thinking} onClick={v2.onTakeback}>{words.takeback}</button>
+        {moves.length > 0 && <button type="button" onClick={panel.onRetry}>{computerError ? mw.retry : words.restart}</button>}
+        {save}
+      </div>
+      {duplicate}
+      {moves.length >= 6 && <button type="button" className="computer-v2-primary" onClick={v2.onAnalyze}>{words.analyze}</button>}
+    </> : <>
+      <p className="computer-v2-note">{v2.lastMove ? words.fromPosition.replace('{move}', v2.lastMove) : words.fromStart}</p>
+      <fieldset>
+        <legend>{mw.side}</legend>
+        <div className="computer-v2-split">
+          {(['w', 'b'] as const).map(side => <button key={side} type="button" aria-pressed={side === computerSide} onClick={() => panel.onSideChange(side)}>
+            <img className="computer-v2-king" width="21" height="21" src={`/pieces/classic/${side}K.svg`} alt="" aria-hidden="true" />
+            {side === 'w' ? words.asWhite : words.asBlack}
+          </button>)}
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>{words.strength}</legend>
+        <div className="computer-v2-strength">
+          {PRESETS.map(([value, name]) =>
+            <button type="button" key={value} aria-pressed={v2.strength === value} onClick={() => v2.onStrengthChange(value)}>
+              {value !== 'max' && <b>{value}</b>}<span>{words[name]}</span>
+            </button>)}
+        </div>
+        <p className="computer-v2-note computer-v2-caption">{strengthCaption}</p>
+      </fieldset>
+      {computerError && <p role="alert" className="computer-v2-note">{mw.error}</p>}
+      <button type="button" className="computer-v2-primary" disabled={!playable} title={playable ? undefined : mw.notAvailable} onClick={panel.onPlayFromHere}>{words.start}</button>
+    </>}
+    {panel.notice && <p role="status" className="computer-v2-note">{panel.notice}</p>}
+  </section>;
 }

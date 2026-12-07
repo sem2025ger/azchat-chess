@@ -16,3 +16,68 @@ tr:{share:'PGN kopyala',compare:'Karşılaştır',plies:'yarım hamle',start:'Bu
 ua:{share:'Копіювати PGN',compare:'Порівняти',plies:'півходів',start:'Грати звідси',title:'Гра з комп’ютером',side:'Ваші фігури',level:'Рівень комп’ютера',play:'Почати',stop:'Повернутися до аналізу',retry:'Спробувати знову',save:'Зберегти варіант',variations:'Мої варіанти',empty:'Збережених варіантів немає',white:'Білі',black:'Чорні',thinking:'Комп’ютер думає…',ended:'Позицію завершено',error:'Комп’ютер недоступний. Спробуйте знову.',load:'Відкрити',delete:'Видалити',branch:'Варіант',notAvailable:'Оберіть ігрову позицію',
   yourMove:'Ваш хід',saved:'Варіант збережено',link:'Поділитися',linkCopied:'Посилання скопійовано',pgnCopied:'PGN скопійовано',copyFailed:'Не вдалося скопіювати',evaluation:'Оцінка',delta:'до початку',critical:'Критичний хід',evaluating:'Оцінюємо…',evalError:'Оцінка недоступна. Спробуйте знову.',shared:'Відкрито варіант за посиланням',sharedInvalid:'Посилання недійсне',sameRoot:'Однакова початкова позиція',compareHint:'Збережіть два або більше варіантів з однієї позиції, щоб порівняти їх.',noMistake:'Серйозних помилок немає',tab:'Тренування'}
 };
+
+const computerEn = {
+  title: 'Play the computer', fromPosition: 'Continue the game after {move}', fromStart: 'Play from the current position',
+  asWhite: 'White', asBlack: 'Black', whiteTurn: 'white', blackTurn: 'black', strength: 'Computer strength',
+  beginner: 'Beginner', amateur: 'Amateur', club: 'Club', strong: 'Strong', max: 'Maximum',
+  rating: 'Approximate playing strength', noLimit: 'Full engine strength', start: 'Start game',
+  firstMove: 'Make your first move', takeback: 'Take back move', restart: 'Start over', analyze: 'Review game',
+  storageFull: 'Storage is full. Delete a saved variation before adding another.', alreadySaved: 'This variation is already saved', truth: 'Moment of truth', replay: 'Replay this moment',
+  evaluation: 'Evaluation from your side', best: 'Best move', graph: 'Evaluation over the game',
+  drop: 'Critical move', accuracy: 'Your accuracy', computer: 'Computer', takebackCount: 'Moves taken back: {count}',
+} as const;
+type ComputerCopy = { [K in keyof typeof computerEn]: string };
+export const computerPlayCopy: Record<Language, ComputerCopy> = {
+  en: computerEn,
+  ru: {
+    title: 'Игра с компьютером', fromPosition: 'Продолжить партию из позиции после {move}', fromStart: 'Играть с текущей позиции',
+    asWhite: 'Белыми', asBlack: 'Чёрными', whiteTurn: 'белые', blackTurn: 'чёрные', strength: 'Сила компьютера',
+    beginner: 'Новичок', amateur: 'Любитель', club: 'Клубный', strong: 'Сильный', max: 'Максимум',
+    rating: 'Примерная сила игры', noLimit: 'Полная сила движка', start: 'Начать игру',
+    firstMove: 'Сделайте первый ход', takeback: 'Взять ход назад', restart: 'Начать заново', analyze: 'Разобрать',
+    storageFull: 'Хранилище заполнено. Чтобы добавить вариант, удалите один из сохранённых.', alreadySaved: 'Этот вариант уже сохранён', truth: 'Момент истины', replay: 'Сыграть этот момент заново',
+    evaluation: 'Оценка с вашей стороны', best: 'Лучший ход', graph: 'Оценка по ходу партии',
+    drop: 'Критический ход', accuracy: 'Ваша точность', computer: 'Компьютер', takebackCount: 'Ходов взято назад: {count}',
+  },
+  de: {
+    title: 'Gegen den Computer spielen', fromPosition: 'Partie nach {move} fortsetzen', fromStart: 'Ab der aktuellen Stellung spielen',
+    asWhite: 'Weiß', asBlack: 'Schwarz', whiteTurn: 'Weiß', blackTurn: 'Schwarz', strength: 'Computerstärke',
+    beginner: 'Anfänger', amateur: 'Amateur', club: 'Verein', strong: 'Stark', max: 'Maximum',
+    rating: 'Ungefähre Spielstärke', noLimit: 'Volle Engine-Stärke', start: 'Partie starten',
+    firstMove: 'Mach deinen ersten Zug', takeback: 'Zug zurücknehmen', restart: 'Neu starten', analyze: 'Partie analysieren',
+    storageFull: 'Speicher voll. Lösche eine gespeicherte Variante, um eine neue hinzuzufügen.', alreadySaved: 'Diese Variante ist bereits gespeichert', truth: 'Moment der Wahrheit', replay: 'Diese Stellung erneut spielen',
+    evaluation: 'Bewertung aus deiner Sicht', best: 'Bester Zug', graph: 'Bewertung im Partieverlauf',
+    drop: 'Kritischer Zug', accuracy: 'Deine Genauigkeit', computer: 'Computer', takebackCount: 'Zurückgenommene Züge: {count}',
+  },
+  az: {
+    title: 'Kompüterlə oyun', fromPosition: 'Partiyanı {move} gedişindən sonrakı mövqedən davam etdirin', fromStart: 'Cari mövqedən oynayın',
+    asWhite: 'Ağlarla', asBlack: 'Qaralarla', whiteTurn: 'ağlar', blackTurn: 'qaralar', strength: 'Kompüterin gücü',
+    beginner: 'Başlanğıc', amateur: 'Həvəskar', club: 'Klub', strong: 'Güclü', max: 'Maksimum',
+    rating: 'Təxmini oyun gücü', noLimit: 'Mühərrikin tam gücü', start: 'Oyuna başla',
+    firstMove: 'İlk gedişinizi edin', takeback: 'Gedişi geri al', restart: 'Yenidən başla', analyze: 'Oyunu təhlil et',
+    storageFull: 'Yaddaş doludur. Yeni variant əlavə etmək üçün saxlanmış variantlardan birini silin.', alreadySaved: 'Bu variant artıq saxlanılıb', truth: 'Həqiqət anı', replay: 'Bu mövqeni yenidən oyna',
+    evaluation: 'Sizin tərəfinizdən qiymət', best: 'Ən yaxşı gediş', graph: 'Partiya üzrə qiymət',
+    drop: 'Kritik gediş', accuracy: 'Dəqiqliyiniz', computer: 'Kompüter', takebackCount: 'Geri alınan gedişlər: {count}',
+  },
+  tr: {
+    title: 'Bilgisayara karşı oyna', fromPosition: 'Partiye {move} hamlesi sonrasındaki konumdan devam et', fromStart: 'Mevcut konumdan oyna',
+    asWhite: 'Beyazla', asBlack: 'Siyahla', whiteTurn: 'beyaz', blackTurn: 'siyah', strength: 'Bilgisayar gücü',
+    beginner: 'Başlangıç', amateur: 'Amatör', club: 'Kulüp', strong: 'Güçlü', max: 'Maksimum',
+    rating: 'Yaklaşık oyun gücü', noLimit: 'Motorun tam gücü', start: 'Oyunu başlat',
+    firstMove: 'İlk hamleni yap', takeback: 'Hamleyi geri al', restart: 'Yeniden başla', analyze: 'Oyunu incele',
+    storageFull: 'Depolama alanı dolu. Yeni bir varyant eklemek için kayıtlı varyantlardan birini sil.', alreadySaved: 'Bu varyant zaten kayıtlı', truth: 'Gerçek anı', replay: 'Bu konumu yeniden oyna',
+    evaluation: 'Senin açından değerlendirme', best: 'En iyi hamle', graph: 'Oyun boyunca değerlendirme',
+    drop: 'Kritik hamle', accuracy: 'Doğruluğun', computer: 'Bilgisayar', takebackCount: 'Geri alınan hamleler: {count}',
+  },
+  ua: {
+    title: 'Гра з комп’ютером', fromPosition: 'Продовжити партію з позиції після {move}', fromStart: 'Грати з поточної позиції',
+    asWhite: 'Білими', asBlack: 'Чорними', whiteTurn: 'білі', blackTurn: 'чорні', strength: 'Сила комп’ютера',
+    beginner: 'Початківець', amateur: 'Любитель', club: 'Клубний', strong: 'Сильний', max: 'Максимум',
+    rating: 'Приблизна сила гри', noLimit: 'Повна сила рушія', start: 'Почати гру',
+    firstMove: 'Зробіть перший хід', takeback: 'Узяти хід назад', restart: 'Почати заново', analyze: 'Розібрати партію',
+    storageFull: 'Сховище заповнене. Щоб додати варіант, видаліть один зі збережених.', alreadySaved: 'Цей варіант уже збережено', truth: 'Момент істини', replay: 'Зіграти цю позицію ще раз',
+    evaluation: 'Оцінка з вашого боку', best: 'Найкращий хід', graph: 'Оцінка протягом партії',
+    drop: 'Критичний хід', accuracy: 'Ваша точність', computer: 'Комп’ютер', takebackCount: 'Ходів узято назад: {count}',
+  },
+};

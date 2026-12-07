@@ -19,7 +19,9 @@ import { acquireAnalysisEngine, releaseAnalysisEngine } from '../utils/analysisE
 import { Chess, DEFAULT_POSITION, type Square } from 'chess.js';
 import { MultiverseComputerSession } from '../utils/multiverseComputer';
 import { type MultiverseBranch, replayMultiverseBranch } from '../utils/multiverse';
-import { multiverseCopy } from '../utils/multiverseCopy';
+import { computerPlayCopy, multiverseCopy } from '../utils/multiverseCopy';
+import { MultiverseEvaluator, formatMultiverseScore, multiverseScoreValue, type MultiverseScores } from '../utils/multiverseEvaluation';
+import { summarizePracticeAnalysis } from '../utils/practiceAccuracy';
 import { loadMultiverseBranches, saveMultiverseBranches } from '../utils/multiverseStorage';
 import { MULTIVERSE_SHARE_PARAM, decodeMultiverseShare } from '../utils/multiverseShare';
 import MultiversePanel from '../components/analysis/MultiversePanel';
@@ -104,6 +106,15 @@ function isLiveMoveGuardQaHost(hostname: string) {
     ));
 }
 
+type PracticeStrength = 1400 | 1700 | 2000 | 2400 | 'max';
+const PRACTICE_STRENGTH_KEY = 'chessaz.computerPlay.strength.v1';
+const PRACTICE_STRENGTHS = [1400, 1700, 2000, 2400, 'max'] as const;
+
+function samePracticeLine(first: MultiverseBranch, second: MultiverseBranch): boolean {
+  return first.rootFen === second.rootFen && first.moves.length === second.moves.length
+    && first.moves.every((move, i) => move === second.moves[i]);
+}
+
 interface GameScreenProps {
   mode: 'live' | 'review';
 }
@@ -120,6 +131,28 @@ export default function GameScreen({ mode }: GameScreenProps) {
   const [computerError, setComputerError] = useState(false);
   const [computerSide, setComputerSide] = useState<'w' | 'b'>('w');
   const [computerDepth, setComputerDepth] = useState(8);
+  const practiceV2 = import.meta.env.VITE_COMPUTER_PLAY_V2 === 'true';
+  const [practiceStrength, setPracticeStrength] = useState<PracticeStrength>(() => {
+    if (practiceV2) {
+      try {
+        const saved = localStorage.getItem(PRACTICE_STRENGTH_KEY);
+        return PRACTICE_STRENGTHS.find(preset => String(preset) === saved) ?? 1700;
+      } catch { /* Storage is optional. */ }
+    }
+    return 1700;
+  });
+  const [practiceActualElo, setPracticeActualElo] = useState<number>();
+  const [practiceThinking, setPracticeThinking] = useState(false);
+  const [takebackCount, setTakebackCount] = useState(0);
+  const [practiceReviewLine, setPracticeReviewLine] = useState<MultiverseBranch | null>(null);
+  const [practiceReview, setPracticeReview] = useState<{
+    branch: MultiverseBranch; scores: MultiverseScores | null;
+  } | null>(null);
+  const changePracticeStrength = (preset: PracticeStrength) => {
+    setPracticeStrength(preset);
+    setPracticeActualElo(undefined);
+    try { localStorage.setItem(PRACTICE_STRENGTH_KEY, String(preset)); } catch { /* Storage is optional. */ }
+  };
   const [computerRoot, setComputerRoot] = useState<string | null>(null);
   const computerSession = useRef<MultiverseComputerSession | null>(null);
   const [multiverseNotice, setMultiverseNotice] = useState<string | null>(null);
@@ -136,7 +169,20 @@ export default function GameScreen({ mode }: GameScreenProps) {
     return stored;
   });
   useEffect(() => { if (multiverseFlag && typeof localStorage !== 'undefined') saveMultiverseBranches(savedBranches, localStorage); }, [multiverseFlag, savedBranches]);
-  const endComputer = () => { computerSession.current?.stop(); computerSession.current = null; setComputerBranch(null); setComputerRoot(null); setComputerError(false); };
+  const endComputer = () => {
+    computerSession.current?.stop();
+    computerSession.current = null;
+    setComputerBranch(null);
+    setComputerRoot(null);
+    setComputerError(false);
+    if (practiceV2) {
+      setPracticeThinking(false);
+      setTakebackCount(0);
+      setPracticeReviewLine(null);
+      setPracticeReview(null);
+      setMultiverseNotice(null);
+    }
+  };
   useEffect(() => () => { computerSession.current?.stop(); computerSession.current = null; }, []);
   const [workspaceTab, setWorkspaceTab] = useState<'analysis' | 'map' | 'games' | 'position' | 'multiverse'>('analysis');
   const [mapSnapshot, setMapSnapshot] = useState<PositionMapSnapshot | null>(null);
@@ -967,7 +1013,12 @@ export default function GameScreen({ mode }: GameScreenProps) {
     endComputer();
     engineRef.current?.stop();
     try {
-      const session = new MultiverseComputerSession(fen, computerSide, computerDepth, setComputerBranch, () => setComputerError(true));
+      const session = new MultiverseComputerSession(fen, computerSide, computerDepth, setComputerBranch,
+        () => setComputerError(true), practiceV2 ? {
+          elo: practiceStrength,
+          onRating: actual => setPracticeActualElo(typeof actual === 'number' ? actual : undefined),
+          onThinking: setPracticeThinking,
+        } : undefined);
       computerSession.current = session;
       setComputerRoot(fen);
       setComputerBranch(session.getBranch());
@@ -977,10 +1028,77 @@ export default function GameScreen({ mode }: GameScreenProps) {
   };
   const saveComputerBranch = () => {
     if (!computerBranch || computerBranch.moves.length === 0) return;
+    const practiceCopy = computerPlayCopy[language];
+    if (practiceV2) {
+      if (savedBranches.some(branch => samePracticeLine(branch, computerBranch))) {
+        setMultiverseNotice(practiceCopy.alreadySaved);
+        return;
+      }
+      if (savedBranches.length >= 20) {
+        setMultiverseNotice(practiceCopy.storageFull);
+        return;
+      }
+    }
     const entry = { ...computerBranch, id: `${Date.now()}`, label: `${mw.branch} ${savedBranches.length + 1}` };
-    setSavedBranches(old => [...old.slice(-19), entry]);
+    setSavedBranches(old => practiceV2
+      ? old.length >= 20 || old.some(branch => samePracticeLine(branch, entry)) ? old : [...old, entry]
+      : [...old.slice(-19), entry]);
     setMultiverseNotice(mw.saved);
   };
+  const takebackPractice = () => {
+    if (!practiceV2 || !computerSession.current?.takeback()) return;
+    setComputerError(false);
+    setTakebackCount(count => count + 1);
+    setMultiverseNotice(null);
+  };
+  const practiceFinishedLine = practiceV2 && computerBranch
+    ? practiceReviewLine ?? (computerGame?.isGameOver() ? computerBranch : null)
+    : null;
+  useEffect(() => {
+    if (!practiceFinishedLine) return;
+    const branch = practiceFinishedLine;
+    computerSession.current?.stop();
+    const scores: MultiverseScores = {};
+    let active = true;
+    const evaluator = new MultiverseEvaluator(12,
+      (fen, score) => { scores[fen] = score; },
+      () => { if (active) setPracticeReview({ branch, scores: null }); },
+      () => {
+        if (!active) return;
+        const finalGame = replayMultiverseBranch(branch);
+        if (finalGame.isThreefoldRepetition()) {
+          scores[branch.positions[branch.positions.length - 1]] = { evaluation: 0, depth: 0, terminal: 'draw' };
+        }
+        setPracticeReview({ branch, scores: branch.positions.every(fen => scores[fen]) ? scores : null });
+      },
+      { includeBestMove: true },
+    );
+    evaluator.enqueue(branch.positions);
+    return () => { active = false; evaluator.destroy(); };
+  }, [practiceFinishedLine]);
+
+  const reviewScores = practiceReview && practiceReview.branch === practiceFinishedLine ? practiceReview.scores : null;
+  const practiceSummary = practiceFinishedLine && reviewScores
+    ? summarizePracticeAnalysis(practiceFinishedLine, reviewScores, computerSide)
+    : null;
+  const practiceCritical = practiceSummary?.critical;
+  const momentFen = practiceCritical?.beforeFen;
+  const momentSan = practiceCritical?.san;
+  const practiceMomentBoard = useMemo(() => {
+    if (!momentFen || !momentSan) return null;
+    const position = new Chess(momentFen);
+    const move = new Chess(momentFen).move(momentSan);
+    return { position, squares: [move.from, move.to] as Square[] };
+  }, [momentFen, momentSan]);
+  const analyzePractice = () => {
+    if (!practiceV2 || !computerBranch || computerBranch.moves.length < 6) return;
+    computerSession.current?.stop();
+    setPracticeReviewLine(computerBranch);
+  };
+  const replayPracticeMoment = () => {
+    if (practiceV2 && practiceCritical) beginComputer(practiceCritical.beforeFen);
+  };
+
   const openSavedBranch = (branch: MultiverseBranch) => {
     endComputer();
     if (mode !== 'review') {
@@ -1022,8 +1140,36 @@ export default function GameScreen({ mode }: GameScreenProps) {
     onDepthChange={setComputerDepth}
     onPlayFromHere={() => beginComputer(displayedGame.fen())}
     onRetry={() => computerRoot && beginComputer(computerRoot)}
-    onReturn={endComputer}
+    onReturn={practiceV2 ? () => { endComputer(); setWorkspaceTab('analysis'); } : endComputer}
     onSave={saveComputerBranch}
+    v2={practiceV2 ? {
+      language,
+      lastMove: moveHistory[(viewMoveIndex === -1 ? moveHistory.length : viewMoveIndex) - 1],
+      strength: practiceStrength,
+      actualElo: practiceActualElo,
+      onStrengthChange: changePracticeStrength,
+      thinking: practiceThinking,
+      canTakeback: computerSession.current?.canTakeback() ?? false,
+      takebackCount,
+      onTakeback: takebackPractice,
+      alreadySaved: Boolean(computerBranch && savedBranches.some(branch => samePracticeLine(branch, computerBranch))),
+      onAnalyze: analyzePractice,
+      onReplay: replayPracticeMoment,
+      truth: !practiceFinishedLine ? undefined : !practiceSummary || !reviewScores
+        ? { state: practiceReview?.branch === practiceFinishedLine ? 'error' : 'loading' }
+        : {
+          state: 'ready',
+          critical: practiceCritical ? {
+            ...practiceCritical, before: formatMultiverseScore(practiceCritical.before, computerSide === 'b'),
+            after: formatMultiverseScore(practiceCritical.after, computerSide === 'b'),
+            bestMove: practiceCritical.bestSan ?? undefined,
+          } : null,
+          graph: practiceFinishedLine.positions.map(fen =>
+            reviewScores[fen] ? multiverseScoreValue(reviewScores[fen]) * (computerSide === 'w' ? 1 : -1) : null),
+          playerAccuracy: practiceSummary.playerAccuracy,
+          computerAccuracy: practiceSummary.computerAccuracy,
+        },
+    } : undefined}
     savedBranches={savedBranches}
     onOpen={openSavedBranch}
     onDelete={id => setSavedBranches(old => old.filter(x => x.id !== id))}
@@ -1550,17 +1696,17 @@ export default function GameScreen({ mode }: GameScreenProps) {
                 className={isMultiplayer ? 'live-game-chessboard' : `p-0 border-0 rounded-none md:p-3 md:border-[6px] md:rounded-lg max-md:[&_[draggable]_img]:scale-110 max-md:[&_.aspect-square]:!aspect-[50/51] ${mode === 'review' ? 'desktop-analysis-main-board transition-none duration-0' : ''}`}
                 externalCoordinates={isMultiplayer}
                 externalCoordinatesOnDesktop={mode === 'review'}
-                highlightedSquares={mode === 'review' && workspaceTab === 'map' && planHighlight?.fen === displayedGame.fen() ? planHighlight.squares : undefined}
+                highlightedSquares={practiceMomentBoard?.squares ?? (mode === 'review' && workspaceTab === 'map' && planHighlight?.fen === displayedGame.fen() ? planHighlight.squares : undefined)}
                 overrideBoardTheme={boardTheme}
                 confirmMovesMobile={mode === 'live' && !isPostGameAnalysis && confirmMobileMoves}
-                game={computerGame || displayedGame}
+                game={practiceMomentBoard?.position || computerGame || displayedGame}
                 onMove={handleGameMove}
                 beforeMove={liveMoveGuard ? () => checkLiveMove() === true : undefined}
                 onReadOnlyTap={liveMoveGuard ? checkLiveMove : undefined}
                 preserveSelectionOnRefusal={liveMoveGuard}
                 orientation={computerBranch ? computerSide : mode === 'review' ? (isDesktop ? desktopOrientation : mobileOrientation) : playerColor}
                 readOnly={computerBranch
-                  ? (computerGame?.turn() !== computerSide || computerError)
+                  ? (computerGame?.turn() !== computerSide || computerError || (practiceV2 && (practiceThinking || !!practiceFinishedLine)))
                   : !isPostGameAnalysis && ((mode !== 'review' && !!gameOverMessage)
                     || (!(liveMoveGuard && viewMoveIndex !== -1)
                       && ((mode !== 'review' && viewMoveIndex !== -1) || (isMultiplayer && playerColor !== game.turn()))))}
