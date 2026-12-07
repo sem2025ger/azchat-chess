@@ -80,11 +80,35 @@ export function threadBoardVisible(scroller: HTMLElement, board: Element): boole
   return bounds.top >= viewTop - 1 && bounds.bottom <= viewTop + scroller.clientHeight + 1;
 }
 
-/** Center the complete board if it fits. Otherwise show its top without shrinking it. */
-export function centerThreadBoard(scroller: HTMLElement, board: Element): void {
+export function threadBoardAtCenter(scroller: HTMLElement): Element | null {
+  const view = scroller.getBoundingClientRect();
+  const x = view.left + scroller.clientLeft + scroller.clientWidth / 2;
+  const y = view.top + scroller.clientTop + scroller.clientHeight / 2;
+  const board = scroller.ownerDocument.elementFromPoint(x, y)?.closest('.st2-board');
+  return board && scroller.contains(board) ? board : null;
+}
+
+function threadBoardScrollTop(scroller: HTMLElement, board: Element, actions?: Element | null): number {
   const viewTop = scroller.getBoundingClientRect().top + scroller.clientTop;
   const bounds = threadBoardBounds(board);
   const offset = Math.max(0, (scroller.clientHeight - (bounds.bottom - bounds.top)) / 2);
-  const target = scroller.scrollTop + bounds.top - viewTop - offset;
-  scroller.scrollTop = Math.max(0, Math.min(scroller.scrollHeight - scroller.clientHeight, target));
+  let target = scroller.scrollTop + bounds.top - viewTop - offset;
+  const actionsBottom = actions?.getBoundingClientRect().bottom;
+  if (actionsBottom !== undefined && actionsBottom - bounds.top <= scroller.clientHeight) {
+    const actionsTarget = scroller.scrollTop + actionsBottom - viewTop - scroller.clientHeight;
+    target = Math.max(target, Math.ceil(actionsTarget));
+  }
+  return Math.max(0, Math.min(scroller.scrollHeight - scroller.clientHeight, target));
+}
+
+export function threadBoardJumpDirection(scroller: HTMLElement, board: Element, actions?: Element | null): 'up' | 'down' | null {
+  if (threadBoardVisible(scroller, board)) return null;
+  const movement = threadBoardScrollTop(scroller, board, actions) - scroller.scrollTop;
+  if (Math.abs(movement) <= 1) return null;
+  return movement > 0 ? 'down' : 'up';
+}
+
+/** Center the board and keep its actions in view when both fit. */
+export function centerThreadBoard(scroller: HTMLElement, board: Element, actions?: Element | null): void {
+  scroller.scrollTop = threadBoardScrollTop(scroller, board, actions);
 }
