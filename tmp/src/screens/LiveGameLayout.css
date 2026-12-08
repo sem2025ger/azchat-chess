@@ -284,3 +284,35 @@
   .live-page .live-analysis-display { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: stretch; }
   .live-page .live-analysis-display .live-game-evaluation { display: block; padding: 16px 0 16px 10px; }
 }
+
+@media (width < 1024px) {
+  .live-page {
+    --live-gap: 10px;
+    /* 14px padding (6 top + 8 bottom) + 2 × 64px players + 32px moves
+       + 44px actions + 4 × 10px gaps. The board also subtracts safe-area insets. */
+    --live-reserved: 258px;
+  }
+  .live-page:has(.live-notice) {
+    /* 258px core + 82px notice allowance (wrap + draw controls) + 10px gap. */
+    --live-reserved: 350px;
+  }
+  .live-page[data-live-active] {
+    min-height: 100dvh;
+    align-content: center;
+  }
+  .live-player {
+    min-height: 64px;
+    grid-template-columns: 44px minmax(0, 1fr) auto;
+  }
+  .live-player-avatar {
+    width: 44px;
+    height: 44px;
+    font-size: 18px;
+  }
+  .live-player-name { font-size: 17px; }
+  .live-player-clock {
+    min-width: 88px;
+    min-height: 44px;
+    font-size: 26px;
+  }
+}
