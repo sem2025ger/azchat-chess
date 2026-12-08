@@ -44,8 +44,12 @@ export default function LiveGameView({board, opponent, self, active, ready, hist
   const analysisArea = useRef<HTMLDivElement>(null);
   const openAnalysis = () => {
     result?.onAnalysis();
-    analysisArea.current?.focus({preventScroll:true});
-    analysisArea.current?.scrollIntoView({block:'start'});
+    requestAnimationFrame(() => {
+      const area = analysisArea.current;
+      if (!area) return;
+      area.focus({preventScroll:true});
+      area.scrollIntoView({block:'nearest', behavior:'instant'});
+    });
   };
   useLayoutEffect(() => {
     if (moves.current) moves.current.scrollLeft = moves.current.scrollWidth;

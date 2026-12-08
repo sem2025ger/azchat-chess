@@ -258,3 +258,29 @@
 .live-page .analysis-engine-content .analysis-engine-decoration span,
 .live-page .analysis-engine-content .analysis-engine-status span,
 .live-page .analysis-engine-content .analysis-engine-moves span { font-size: max(13px, .75rem); }
+
+/* Tablets keep the stacked layout; desktop gets a height-sized board and a separate control column. */
+.live-page .live-analysis-display .live-game-evaluation { display: none; }
+@media (min-width: 1024px) {
+  .live-page {
+    max-width: 1540px;
+    grid-template-columns: minmax(0, min(calc(100dvh - 40px), calc(100% - 316px))) minmax(300px, 1fr);
+    grid-template-areas: "board opponent" "board moves" "board self" "board result" "board actions" "board notice" "board analysis" "board practice";
+    grid-template-rows: repeat(8, min-content);
+    column-gap: 16px;
+    align-items: start;
+    padding: 16px 16px 20px;
+  }
+  .live-page > [data-live-game-player="opponent"] { grid-area: opponent; }
+  .live-page > [data-live-moves] { grid-area: moves; }
+  .live-page > [data-live-game-player="self"] { grid-area: self; }
+  .live-page > .live-game-board-row { grid-area: board; min-width: 0; }
+  .live-page .live-game-board-frame { width: 100%; }
+  .live-page > .live-action-bar { grid-area: actions; }
+  .live-page > .live-notice { grid-area: notice; }
+  .live-page > .live-result { grid-area: result; }
+  .live-page > .live-postgame-analysis { grid-area: analysis; }
+  .live-page > .live-postgame-practice { grid-area: practice; }
+  .live-page .live-analysis-display { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: stretch; }
+  .live-page .live-analysis-display .live-game-evaluation { display: block; padding: 16px 0 16px 10px; }
+}

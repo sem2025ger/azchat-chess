@@ -1429,10 +1429,16 @@ export default function GameScreen({ mode }: GameScreenProps) {
         <button type="button" aria-pressed={activeTab === 'moves'} onClick={() => setActiveTab('moves')}>{t('game.tabs.moves')}</button>
       </div>
       {activeTab === 'analysis'
-        ? <AnalysisPanel score={currentEngineResult?.evaluation || 0} bestMove={currentEngineResult ? analysisData?.bestMove : undefined}
+        ? <div className="live-analysis-display">
+            <div className="live-game-evaluation" aria-hidden="true">
+              <EvaluationBar score={currentEngineResult?.evaluation || 0} isMate={currentEngineResult?.mate != null}
+                mateIn={currentEngineResult?.mate} flipped={playerColor === 'b'} />
+            </div>
+            <AnalysisPanel score={currentEngineResult?.evaluation || 0} bestMove={currentEngineResult ? analysisData?.bestMove : undefined}
           depth={currentEngineResult?.depth || 0} mate={currentEngineResult?.mate} loading={isAnalysing || (!currentEngineResult && !engineFailed)}
           candidates={currentEngineResult && analysisData?.continuation?.length ? [analysisData.continuation] : undefined}
           lines={currentEngineResult?.analyzedFen === displayedGame.fen() ? analysisData?.lines : undefined} stableLines error={engineFailed} />
+          </div>
         : <ol className="live-postgame-moves" aria-label={t('game.tabs.moves')}>{movePairs.map(move =>
           <li key={move.n}><span>{move.n}.</span>
             {move.w && <button type="button" onClick={() => setViewMoveIndex(move.wIndex)}>{move.w}</button>}

@@ -107,6 +107,9 @@ async function activeGeometry(page, color, size, lang) {
     assert.equal(docks,0); assert.ok(scroll[0]<=height+1&&scroll[1]<=scroll[2]+1,JSON.stringify(geometry));
     for(let i=1;i<children.length;i++)assert.ok(children[i-1].bottom<=children[i].y+.5,JSON.stringify(geometry));
     if(width===390) assert.ok(board.width>=width*.92);
+  } else if (width>=1024) {
+    for(const i of [0,1,3,4]) assert.ok(board.right<=children[i].x,JSON.stringify(geometry));
+    for(const [i,j] of [[0,1],[1,3],[3,4]]) assert.ok(children[i].bottom<=children[j].y+.5,JSON.stringify(geometry));
   }
   for(const [w,h] of targets)assert.ok(w>=40&&h>=40);
   for(const [px,style,weight] of names)assert.ok(px>=16&&style==='normal'&&weight>=600);
@@ -173,6 +176,13 @@ export async function verifyGameResult(browser,base,{captureDir=process.env.LIVE
         assert.equal(await page.getByRole('dialog').count(),0,'result never overlays the board');
         await result.getByRole('button',{name:t('game.tabs.analysis'),exact:true}).click();
         await page.locator('[data-postgame-analysis]').waitFor();
+        if (size[0]<768) {
+          await page.waitForFunction(()=>{
+            const panel=document.querySelector('[data-postgame-mobile-analysis]')?.getBoundingClientRect();
+            const dock=document.querySelector('[data-mobile-app-nav]')?.getBoundingClientRect();
+            return panel && dock && panel.top>=-1 && panel.bottom<=dock.top+1;
+          });
+        }
         await page.waitForFunction(()=>window.__uci.some(cmd=>cmd.startsWith('position fen ')));
         assert.ok((await page.evaluate(()=>window.__uci)).includes('position fen '+f.game.fen()));
         assert.ok(await page.locator('[data-piece-square=e4]').count());
