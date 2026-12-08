@@ -1908,8 +1908,8 @@ export default function GameScreen({ mode }: GameScreenProps) {
         <nav aria-label="Move navigation" data-mobile-move-navigation className={cx("md:hidden grid gap-2 mx-2 mt-1 mb-1 p-1 shrink-0 rounded-2xl border border-white/[0.06] bg-black/20", mode === 'review' ? "grid-cols-5" : "grid-cols-4")}>
           <button
             type="button"
-            aria-label={t('game.navigation.first')}
-            title={t('game.navigation.first')}
+            aria-label="First position"
+            title="First position"
             className={mobileReviewControlClass}
             disabled={!hasHistory || viewMoveIndex === 0}
             onClick={() => setViewMoveIndex(0)}
@@ -1918,8 +1918,8 @@ export default function GameScreen({ mode }: GameScreenProps) {
           </button>
           <button
             type="button"
-            aria-label={t('game.navigation.previous')}
-            title={t('game.navigation.previous')}
+            aria-label="Previous move"
+            title="Previous move"
             className={mobileReviewControlClass}
             disabled={!hasHistory || viewMoveIndex === 0}
             onClick={() => {
@@ -1931,8 +1931,8 @@ export default function GameScreen({ mode }: GameScreenProps) {
           </button>
           <button
             type="button"
-            aria-label={t('game.navigation.next')}
-            title={t('game.navigation.next')}
+            aria-label="Next move"
+            title="Next move"
             className={mobileReviewControlClass}
             disabled={!hasHistory || viewMoveIndex === -1 || viewMoveIndex >= positionHistory.length - 1}
             onClick={() => setViewMoveIndex(viewMoveIndex >= positionHistory.length - 2 ? -1 : viewMoveIndex + 1)}
@@ -1941,8 +1941,8 @@ export default function GameScreen({ mode }: GameScreenProps) {
           </button>
           <button
             type="button"
-            aria-label={t('game.navigation.last')}
-            title={t('game.navigation.last')}
+            aria-label="Last position"
+            title="Last position"
             className={mobileReviewControlClass}
             disabled={!hasHistory || viewMoveIndex === -1 || viewMoveIndex >= positionHistory.length - 1}
             onClick={() => setViewMoveIndex(-1)}
