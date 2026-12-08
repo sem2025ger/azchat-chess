@@ -67,36 +67,6 @@ function cx(...inputs: (string | undefined | null | false)[]) {
 
 type LiveMoveBlockReason = ChessBoardMoveRefusal;
 
-const liveMoveGuardCopy = {
-  ru: {
-    offline: 'Нет связи — ход не отправлен',
-    syncing: 'Синхронизация… попробуйте ещё раз',
-    viewing_history: 'Вы смотрите прошлый ход — вернулись к текущей позиции',
-    not_your_turn: 'Сейчас не ваш ход',
-    illegal: 'Недопустимый ход',
-  },
-  de: {
-    offline: 'Keine Verbindung. Zug nicht gesendet.',
-    syncing: 'Synchronisierung läuft… bitte erneut versuchen.',
-    viewing_history: 'Vergangener Zug. Zur aktuellen Stellung zurückgekehrt.',
-    not_your_turn: 'Sie sind nicht am Zug.',
-    illegal: 'Ungültiger Zug.',
-  },
-  en: {
-    offline: 'Offline. Move not sent.',
-    syncing: 'Syncing… please try again.',
-    viewing_history: 'You were viewing a past move. Back to the current position.',
-    not_your_turn: 'It is not your turn.',
-    illegal: 'Illegal move.',
-  },
-  az: {
-    offline: 'Bağlantı yoxdur. Gediş göndərilmədi.',
-    syncing: 'Sinxronlaşdırılır… yenidən cəhd edin.',
-    viewing_history: 'Əvvəlki gedişə baxırdınız. Cari mövqeyə qayıtdınız.',
-    not_your_turn: 'Sizin gedişiniz deyil.',
-    illegal: 'Qaydaya zidd gediş.',
-  },
-} satisfies Record<string, Record<LiveMoveBlockReason, string>>;
 
 function isLiveMoveGuardQaHost(hostname: string) {
   return hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '[::1]'
@@ -482,24 +452,18 @@ export default function GameScreen({ mode }: GameScreenProps) {
     return reason;
   }, [liveMoveGuard, isConnected, socket, canSendGameAction, viewMoveIndex, playerColor, game, reportLiveMoveRefusal]);
 
-  const mapGameOverReason = useCallback((data?: { reason?: string; endedBy?: 'w' | 'b' | null }, color = playerColor) => {
-    const reason = data?.reason;
-    switch (reason) {
-      case 'opponent_disconnected': return "Opponent disconnected. Game over.";
-      case 'checkmate': return "Game over: checkmate.";
-      case 'draw': return "Game over: draw.";
-      case 'stalemate': return "Game over: stalemate.";
-      case 'resignation':
-        return data?.endedBy === color
-          ? t('game.result.resignation.self')
-          : t('game.result.resignation.opponent');
-      case 'timeout':
-        return data?.endedBy === color
-          ? "You lost on time."
-          : "Opponent lost on time. You won!";
+  const mapGameOverReason = useCallback((data?: { reason?: string; endedBy?: 'w' | 'b' | null; winnerColor?: 'w' | 'b' | null; result?: string }, color = playerColor) => {
+    const winner = data?.winnerColor ?? (data?.result === '1-0' ? 'w' : data?.result === '0-1' ? 'b' : null);
+    const lost = data?.endedBy ? data.endedBy === color : winner !== null && winner !== color;
+    switch (data?.reason) {
+      case 'opponent_disconnected': return t(lost ? 'game.result.disconnected.self' : 'game.result.opponentDisconnected');
+      case 'checkmate': return t(winner ? winner === color ? 'game.result.checkmate.win' : 'game.result.checkmate.loss' : 'game.result.checkmate');
+      case 'draw': return t('game.result.draw');
+      case 'stalemate': return t('game.result.stalemate');
+      case 'resignation': return t(lost ? 'game.result.resignation.self' : 'game.result.resignation.opponent');
+      case 'timeout': return t(lost ? 'game.result.timeout.self' : 'game.result.timeout.opponent');
       case 'draw_agreement': return t('game.result.drawAgreement');
-      case 'game_over': return "Game over.";
-      default: return "Game over.";
+      default: return t(data?.result === '1/2-1/2' ? 'game.result.draw' : 'game.result.finished');
     }
   }, [playerColor, t]);
 
@@ -590,11 +554,11 @@ export default function GameScreen({ mode }: GameScreenProps) {
       });
       setViewMoveIndex(-1);
 
-      let msg = "Move rejected by server.";
-      if (data?.reason === 'not_your_turn') msg = "Move rejected: it is not your turn.";
-      else if (data?.reason === 'illegal_move') msg = "Move rejected: illegal move.";
-      else if (data?.reason === 'invalid_payload') msg = "Move rejected: invalid move data.";
-      else if (data?.reason === 'room_not_found') msg = "Game session expired. Please start a new game.";
+      let msg = tRef.current('game.moveRejected.generic');
+      if (data?.reason === 'not_your_turn') msg = tRef.current('game.moveRejected.notYourTurn');
+      else if (data?.reason === 'illegal_move') msg = tRef.current('game.moveRejected.illegal');
+      else if (data?.reason === 'invalid_payload') msg = tRef.current('game.moveRejected.invalid');
+      else if (data?.reason === 'room_not_found') msg = tRef.current('game.moveRejected.expired');
       
       setMoveRejectMessage(msg);
     };
@@ -632,14 +596,16 @@ export default function GameScreen({ mode }: GameScreenProps) {
       if (!isCurrentRoomEvent(data)) return;
       if (data?.color !== playerColorRef.current) {
         timeoutManagerRef.current.clear('disconnectNotice');
-        setDisconnectNotice(data?.graceSeconds ? `Opponent disconnected. Waiting ${data.graceSeconds}s...` : "Opponent disconnected.");
+        setDisconnectNotice(data?.graceSeconds
+          ? tRef.current('game.connection.waiting').replace('{seconds}', String(data.graceSeconds))
+          : tRef.current('game.connection.opponentDisconnected'));
       }
     };
 
     const onPlayerReconnected = (data: any) => {
       if (!isCurrentRoomEvent(data)) return;
       if (data?.color !== playerColorRef.current) {
-        setDisconnectNotice("Opponent reconnected!");
+        setDisconnectNotice(tRef.current('game.connection.opponentReconnected'));
         timeoutManagerRef.current.set('disconnectNotice', () => setDisconnectNotice(null), 3000);
       }
     };
@@ -683,7 +649,7 @@ export default function GameScreen({ mode }: GameScreenProps) {
       setSyncedRoom(null);
       timeoutManagerRef.current.clear('disconnectNotice');
       setDisconnectNotice(null);
-      setGameOverMessage("Session expired or game is no longer active.");
+      setGameOverMessage(tRef.current('game.connection.sessionExpired'));
       timeoutManagerRef.current.set('reconnectRedirect', () => {
         navigateRef.current('/play');
       }, 2500);
@@ -692,7 +658,7 @@ export default function GameScreen({ mode }: GameScreenProps) {
       if (!isCurrentRoomEvent(data)) return;
       if (data?.reason === 'recovery_pending' || data?.reason === 'storage_unavailable') {
         setSyncedRoom(null);
-        setDisconnectNotice('Recovering game. Reconnecting...');
+        setDisconnectNotice(tRef.current('game.connection.recovering'));
         return;
       }
       onSessionExpired();
@@ -912,9 +878,9 @@ export default function GameScreen({ mode }: GameScreenProps) {
           setViewMoveIndex(-1);
           // Keep the authoritative online outcome, including after analysis mate/draw.
           if (!isPostGameAnalysis) setGameOverMessage(analysis.game.isGameOver()
-            ? analysis.game.isCheckmate() ? 'Game over: checkmate.'
+            ? analysis.game.isCheckmate() ? t('game.result.checkmate')
               : analysis.game.isStalemate() ? 'Game over: stalemate.'
-              : 'Game over: draw.'
+              : t('game.result.draw')
             : null);
           return true;
         }
@@ -939,10 +905,10 @@ export default function GameScreen({ mode }: GameScreenProps) {
           
           // Ensure game over states are handled properly
           if (!isMultiplayer && g.isGameOver()) {
-            if (g.isCheckmate()) setGameOverMessage('Game over: checkmate.');
-            else if (g.isDraw()) setGameOverMessage('Game over: draw.');
+            if (g.isCheckmate()) setGameOverMessage(t('game.result.checkmate'));
+            else if (g.isDraw()) setGameOverMessage(t('game.result.draw'));
             else if (g.isStalemate()) setGameOverMessage('Game over: stalemate.');
-            else setGameOverMessage('Game over.');
+            else setGameOverMessage(t('game.result.finished'));
           }
           return true;
         }
@@ -1474,25 +1440,25 @@ export default function GameScreen({ mode }: GameScreenProps) {
                 type="button"
                 onClick={() => setActiveTab('analysis')}
                 className={cx(
-                  "min-h-11 px-1.5 rounded-lg text-[0.6875rem] font-black uppercase tracking-[0.04em] whitespace-nowrap transition-colors duration-150",
+                  "min-h-11 px-1.5 rounded-lg text-[0.6875rem] font-black tracking-[0.04em] whitespace-nowrap transition-colors duration-150",
                   activeTab === 'analysis'
                     ? "bg-cyan-500/15 text-cyan-100 ring-1 ring-cyan-400/35 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
                     : "bg-white/[0.03] text-neutral-400 ring-1 ring-white/[0.06]"
                 )}
               >
-                Analysis
+                {t('game.tabs.analysis')}
               </button>
               <button
                 type="button"
                 onClick={() => setActiveTab('moves')}
                 className={cx(
-                  "min-h-11 px-1.5 rounded-lg text-[0.6875rem] font-black uppercase tracking-[0.04em] whitespace-nowrap transition-colors duration-150",
+                  "min-h-11 px-1.5 rounded-lg text-[0.6875rem] font-black tracking-[0.04em] whitespace-nowrap transition-colors duration-150",
                   activeTab === 'moves'
                     ? "bg-cyan-500/15 text-cyan-100 ring-1 ring-cyan-400/35 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
                     : "bg-white/[0.03] text-neutral-400 ring-1 ring-white/[0.06]"
                 )}
               >
-                Moves
+                {t('game.tabs.moves')}
               </button>
             </div>
             <div className="postgame-stockfish-name min-h-11 min-w-0 justify-self-end flex items-center rounded-lg px-2 text-[0.875rem] font-bold text-cyan-100 bg-cyan-500/15 ring-1 ring-cyan-400/35 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] whitespace-nowrap">
@@ -1521,10 +1487,10 @@ export default function GameScreen({ mode }: GameScreenProps) {
                   ? line.moves.slice(0, 10).join(' ')
                   : index === 0 && analysisData?.continuation?.length
                     ? [analysisData.bestMove, ...analysisData.continuation.slice(0, 8)].filter(Boolean).join(' ')
-                    : (isAnalysing ? 'Analyzing…' : '—');
+                    : (isAnalysing ? t('game.analysis.analyzing_position') : '—');
 
                 return (
-                  <div key={index} aria-label={`Engine line ${index + 1}`} className="min-h-10 grid grid-cols-[3.5rem_minmax(0,1fr)] items-center gap-2 border-b border-white/[0.06] last:border-b-0">
+                  <div key={index} aria-label={t('game.analysis.engineLine').replace('{line}', String(index + 1))} className="min-h-10 grid grid-cols-[3.5rem_minmax(0,1fr)] items-center gap-2 border-b border-white/[0.06] last:border-b-0">
                     <div className={cx(
                       "postgame-engine-score h-8 rounded-lg flex items-center justify-center font-mono text-[0.82rem] font-black border",
                       score.startsWith('+')
@@ -1535,7 +1501,7 @@ export default function GameScreen({ mode }: GameScreenProps) {
                     )}>
                       {score}
                     </div>
-                    <div tabIndex={0} aria-label={`Moves for engine line ${index + 1}`} className="postgame-engine-moves min-w-0 whitespace-nowrap overflow-x-auto overscroll-x-contain touch-pan-x py-2 text-[0.8125rem] leading-5 font-semibold text-neutral-100 tracking-tight">
+                    <div tabIndex={0} aria-label={t('game.analysis.engineLineMoves').replace('{line}', String(index + 1))} className="postgame-engine-moves min-w-0 whitespace-nowrap overflow-x-auto overscroll-x-contain touch-pan-x py-2 text-[0.8125rem] leading-5 font-semibold text-neutral-100 tracking-tight">
                       {moves}
                     </div>
                   </div>
@@ -1550,7 +1516,7 @@ export default function GameScreen({ mode }: GameScreenProps) {
           ) : (
             <div className="h-28 min-h-0 shrink-0 overflow-y-auto overscroll-contain touch-pan-y bg-black/[0.08]">
               {movePairs.length === 0 ? (
-                <div className="flex min-h-16 items-center justify-center px-3 text-[0.62rem] font-bold uppercase tracking-widest text-neutral-600">
+                <div className="flex min-h-16 items-center justify-center px-3 text-[0.62rem] font-bold tracking-widest text-neutral-600">
                   {t('game.analysis.nomoves')}
                 </div>
               ) : (
@@ -1687,7 +1653,7 @@ export default function GameScreen({ mode }: GameScreenProps) {
                 <div className="flex items-center gap-1.5">
                   <span className="truncate font-black text-white text-xs tracking-tight italic">{isMultiplayer ? opponentName : displayPlayerName(playerColor === 'w' ? loadedGameDetails?.black : loadedGameDetails?.white, words.guest)}</span>
                 </div>
-                <div className="text-[0.55rem] text-neutral-500 font-bold uppercase tracking-[0.2em] mt-0.5 opacity-60 leading-none">UNRATED</div>
+                <div className="text-[0.55rem] text-neutral-500 font-bold uppercase tracking-[0.2em] mt-0.5 opacity-60 leading-none">{t('profile.unrated')}</div>
               </div>
             </div>
             <div className="bg-[#1a1a1a] px-3 py-1 rounded-lg border-b-[2px] border-neutral-800 font-mono text-lg font-black text-neutral-400 shadow-xl flex items-center justify-center min-w-[75px] ring-1 ring-white/5">
@@ -1766,7 +1732,7 @@ export default function GameScreen({ mode }: GameScreenProps) {
           {liveMoveGuard && liveMoveNotice && (
             <div role="status" data-live-move-guard={liveMoveNotice}
               className="pointer-events-none shrink-0 px-3 py-1 text-center text-xs text-amber-100">
-              {liveMoveGuardCopy[language === 'tr' || language === 'ua' ? 'en' : language][liveMoveNotice]}
+              {t(`game.liveMove.${liveMoveNotice}`)}
             </div>
           )}
 
@@ -1785,7 +1751,7 @@ export default function GameScreen({ mode }: GameScreenProps) {
                   ) : (
                     <span
                       className="text-sm text-neutral-500"
-                      aria-label="Country not specified"
+                      aria-label={t('profile.countryNotSet')}
                     >
                       ●
                     </span>
@@ -1796,7 +1762,7 @@ export default function GameScreen({ mode }: GameScreenProps) {
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1.5">
                   <span className="truncate font-black text-white text-xs tracking-tight italic">{isMultiplayer ? selfName : displayPlayerName(playerColor === 'w' ? loadedGameDetails?.white : loadedGameDetails?.black, selfName)}</span>
-                  {profile?.role && <span className="bg-chess-gold/20 text-chess-gold text-[0.45rem] px-1 py-0.5 rounded font-black uppercase ring-1 ring-chess-gold/40 shadow-[0_0_20px_rgba(223,176,98,0.35)] border border-chess-gold/20 tracking-widest">{profile?.role}</span>}
+                  {profile?.role && <span className="bg-chess-gold/20 text-chess-gold text-[0.45rem] px-1 py-0.5 rounded font-black uppercase ring-1 ring-chess-gold/40 shadow-[0_0_20px_rgba(223,176,98,0.35)] border border-chess-gold/20 tracking-widest">{profile.role === 'player' ? t('profile.role.player') : profile.role}</span>}
                 </div>
               </div>
             </div>
@@ -2039,7 +2005,7 @@ export default function GameScreen({ mode }: GameScreenProps) {
 
         {viewMoveIndex !== -1 && isLiveMultiplayer && (
           <div className="md:hidden text-center text-chess-gold text-[0.58rem] font-bold animate-pulse mt-0.5 -mb-0.5 leading-none">
-            Replay mode — press Live to move
+            {t('game.navigation.replayHint')}
           </div>
         )}
         {/* Mobile Move Controls Row */}
