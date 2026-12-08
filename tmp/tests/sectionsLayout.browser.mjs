@@ -7,20 +7,48 @@ import {fileURLToPath} from 'node:url';
 import {createServer} from 'vite';import react from '@vitejs/plugin-react';
 import {sectionsFixturePlugin} from './sectionsFixtures.mjs';
 
-export async function checkSectionLayouts({root=process.cwd(),captureRoot,phase='after',verify=true,playOnly=false,homePolishOnly=false}={}){
+const pause=ms=>new Promise(r=>setTimeout(r,ms));
+
+async function withSectionBrowser(capture,args=[]){
+  const binary=process.env.CHROME_BIN||['/usr/bin/google-chrome','/usr/bin/chromium','/usr/bin/chromium-browser'].find(existsSync);assert.ok(binary,'Chromium is required for section layout regression');
+  const profile=await mkdtemp(join(tmpdir(),'chessaz-sections-'));
+  const chrome=spawn(binary,['--headless=new','--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--no-first-run','--remote-allow-origins=*','--remote-debugging-port=0','--user-data-dir='+profile,...JSON.parse(process.env.CHROME_ARGS||'[]'),...args,'about:blank'],{stdio:['ignore','ignore','pipe']});
+  try{
+   let stderr='';chrome.stderr.on('data',c=>{stderr=(stderr+c).slice(-4000);});
+   let port;
+   for(let i=0;i<600;i++){if(chrome.exitCode!==null)throw Error(stderr);try{port=Number((await readFile(join(profile,'DevToolsActivePort'),'utf8')).split('\n')[0]);if(port)break;}catch{}await pause(50);}assert.ok(port,stderr);
+   const targets=await(await fetch('http://127.0.0.1:'+port+'/json/list')).json();
+   return await capture(targets.find(t=>t.type==='page').webSocketDebuggerUrl);
+  }finally{
+   chrome.kill('SIGKILL');
+   await rm(profile,{recursive:true,force:true,maxRetries:10,retryDelay:100});
+  }
+}
+
+export function checkHomeLayoutPair({baselineRoot,captureRoot}){
+ // Share the browser and page, not the origins: each worktree still serves its own fixture.
+ // Restrict screenshot paint to one sRGB software raster path for the full-frame PNG check.
+ return withSectionBrowser(async browserPage=>{
+  const before=await checkSectionLayouts({root:baselineRoot,captureRoot,phase:'before',verify:false,homePolishOnly:true,browserPage});
+  const after=await checkSectionLayouts({captureRoot,homePolishOnly:true,browserPage});
+  return {before,after};
+ },[
+  '--disable-gpu-compositing','--disable-gpu-rasterization',
+  '--disable-partial-raster','--run-all-compositor-stages-before-draw','--num-raster-threads=1',
+  '--disable-skia-runtime-opts','--force-color-profile=srgb','--disable-lcd-text'
+ ]);
+}
+
+export async function checkSectionLayouts(options={}){
+ if(!options.browserPage)return withSectionBrowser(browserPage=>checkSectionLayouts({...options,browserPage}));
+ const {root=process.cwd(),captureRoot,phase='after',verify=true,playOnly=false,homePolishOnly=false,browserPage}=options;
  const server=await createServer({root,configFile:false,cacheDir:join(tmpdir(),'chessaz-sections-vite-'+process.pid+'-'+phase),optimizeDeps:{include:['react','react-dom/client','react-router-dom','chess.js','lucide-react'],noDiscovery:true},plugins:[sectionsFixturePlugin({play:playOnly}),react()],server:{host:'127.0.0.1',port:0,hmr:false,fs:{strict:false}},define:Object.fromEntries([
   ['VITE_SERVER_URL','https://sections-fixture.invalid'],...['VITE_SPIELER_V1_ENABLED','VITE_CLUBS_NRW_ENABLED','VITE_SPIELTAG_ENABLED','VITE_VORBEREITUNG_ENABLED'].map(k=>[k,'true'])
  ].map(([k,v])=>['import.meta.env.'+k,JSON.stringify(v)]))});
- let chrome,ws,profile;const pending=new Map(),exceptions=[],diagnostics=[],measurements=[];
+ let ws;const pending=new Map(),exceptions=[],diagnostics=[],measurements=[];
  try{
   await server.listen();
-  const binary=process.env.CHROME_BIN||['/usr/bin/google-chrome','/usr/bin/chromium','/usr/bin/chromium-browser'].find(existsSync);assert.ok(binary,'Chromium is required for section layout regression');
-  profile=await mkdtemp(join(tmpdir(),'chessaz-sections-'));
-  chrome=spawn(binary,['--headless=new','--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--no-first-run','--remote-allow-origins=*','--remote-debugging-port=0','--user-data-dir='+profile,...JSON.parse(process.env.CHROME_ARGS||'[]'),'about:blank'],{stdio:['ignore','ignore','pipe']});
-  let stderr='';chrome.stderr.on('data',c=>{stderr=(stderr+c).slice(-4000);});
-  const pause=ms=>new Promise(r=>setTimeout(r,ms));let port;
-  for(let i=0;i<600;i++){if(chrome.exitCode!==null)throw Error(stderr);try{port=Number((await readFile(join(profile,'DevToolsActivePort'),'utf8')).split('\n')[0]);if(port)break;}catch{}await pause(50);}assert.ok(port,stderr);
-  const targets=await(await fetch('http://127.0.0.1:'+port+'/json/list')).json();ws=new WebSocket(targets.find(t=>t.type==='page').webSocketDebuggerUrl);
+  ws=new WebSocket(browserPage);
   await new Promise((r,j)=>{ws.addEventListener('open',r,{once:true});ws.addEventListener('error',j,{once:true});});let id=0;
   ws.addEventListener('message',({data})=>{const m=JSON.parse(data);if(m.method==='Runtime.exceptionThrown')exceptions.push(m.params.exceptionDetails);if(m.method==='Runtime.consoleAPICalled'&&m.params.type==='error')diagnostics.push(m.params.args.map(a=>a.value||a.description));if(m.method==='Network.loadingFailed')diagnostics.push(m.params);const p=pending.get(m.id);if(p){pending.delete(m.id);clearTimeout(p.timer);m.error?p.reject(Error(JSON.stringify(m.error))):p.resolve(m.result);}});
   const cdp=(method,params={})=>new Promise((resolve,reject)=>{const n=++id,timer=setTimeout(()=>{pending.delete(n);reject(Error('CDP timeout '+method));},20000);pending.set(n,{resolve,reject,timer});ws.send(JSON.stringify({id:n,method,params}));});
@@ -85,11 +113,16 @@ export async function checkSectionLayouts({root=process.cwd(),captureRoot,phase=
 
   if(homePolishOnly){
    const capture=captureMobileMilestone;
-   for(const [width,height]of[[360,780],[375,780],[390,844],[393,700],[393,723],[412,780],[430,932],[360,580],[768,1024],[1440,900]]){
+   const fixtureUrl=new URL('sections-fixture',server.resolvedUrls.local[0]).href;
+   // Do not let the baseline document satisfy the candidate's readiness check.
+   await cdp('Page.navigate',{url:'about:blank'});
+   await wait("location.href==='about:blank'");
+   // Paint desktop before any mobile resize or animation changes the compositor history.
+   for(const [width,height]of[[1440,900],[768,1024],[360,780],[375,780],[390,844],[393,700],[393,723],[412,780],[430,932],[360,580]]){
     const mobile=width<768;
     await cdp('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile});
-    await cdp('Page.navigate',{url:server.resolvedUrls.local[0]+'sections-fixture'});
-    await wait("document.querySelector('.home-screen-root .home-board [data-square]')");
+    await cdp('Page.navigate',{url:fixtureUrl});
+    await wait(`location.href===${JSON.stringify(fixtureUrl)}&&document.querySelector('.home-screen-root .home-board [data-square]')`);
     await evaluate("import('/src/components/schachTreff/moderation.css').then(()=>true)");
     await evaluate('document.fonts.ready');
     await evaluate("Promise.all([...document.images].filter(img=>img.getClientRects().length).map(img=>img.decode().catch(()=>{})))");
@@ -324,7 +357,7 @@ export async function checkSectionLayouts({root=process.cwd(),captureRoot,phase=
   assert.deepEqual(exceptions,[],'Browser runtime errors');
   if(captureRoot)await writeFile(join(captureRoot,phase+'-measurements.json'),JSON.stringify(measurements,null,2));
   return measurements;
- }finally{try{ws?.close();}catch{}chrome?.kill('SIGKILL');for(const p of pending.values())clearTimeout(p.timer);await server.close();if(profile)await rm(profile,{recursive:true,force:true,maxRetries:10,retryDelay:100});}
+ }finally{try{ws?.close();}catch{}for(const p of pending.values())clearTimeout(p.timer);await server.close();}
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  await checkSectionLayouts({root:process.env.SECTIONS_ROOT||process.cwd(),captureRoot:process.env.SECTIONS_CAPTURE,phase:process.env.SECTIONS_PHASE||'after',verify:process.env.SECTIONS_PHASE!=='before'});
