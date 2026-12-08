@@ -316,3 +316,28 @@
     font-size: 26px;
   }
 }
+
+/* The live post-game score fits the same fixed-size PV slots on larger screens. */
+@media (width >= 768px) {
+  .live-page[data-postgame-analysis] .analysis-engine-score {
+    flex-basis: 54px;
+    width: 54px;
+    min-width: 54px;
+    max-width: 54px;
+    height: 26px;
+    min-height: 26px;
+    max-height: 26px;
+  }
+}
+
+@media (width < 1024px) {
+  /* A status line needn't reserve room for the incoming draw buttons.
+     Core 258px + 10px gap + up to 28px of readable, scrollable status. */
+  .live-page:has(.live-notice):not(:has(.live-draw-response)) {
+    --live-reserved: 296px;
+  }
+  .live-page[data-live-active] .live-notice:not(:has(.live-draw-response)) {
+    max-height: 28px;
+    overflow-y: auto;
+  }
+}
