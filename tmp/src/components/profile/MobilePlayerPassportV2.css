@@ -1,0 +1,52 @@
+@media (max-width: 767px) {
+  [data-profile-v2] :is([class~="text-[10px]"], [class~="text-[11px]"]) {
+    font-size: 12px;
+  }
+
+  [data-profile-v2] section h2 {
+    font-size: 13px;
+  }
+
+  [data-profile-v2] .passport-performance > .grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr) minmax(0, 1fr);
+  }
+
+  [data-profile-v2] .passport-performance > .grid > div {
+    padding-inline: 4px;
+  }
+
+  [data-profile-v2] .passport-performance .truncate {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  [data-profile-v2] .passport-form {
+    display: grid;
+    grid-template-columns: repeat(10, minmax(0, 22px));
+    gap: 4px;
+  }
+
+  [data-profile-v2] .passport-form > span {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 1;
+    border-radius: 4px;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  [data-profile-v2] .passport-recent [role="img"][title] {
+    font-size: 16px;
+  }
+
+  [data-profile-v2] .passport-recent p.truncate {
+    font-size: 15px;
+  }
+
+  [data-profile-v2] .passport-recent button {
+    min-width: 44px;
+    justify-content: center;
+  }
+}

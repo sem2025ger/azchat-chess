@@ -1,0 +1,289 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync, spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { mkdtemp, mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { createServer } from 'vite';
+import react from '@vitejs/plugin-react';
+
+const baseline = 'e1c8b8bccfd20ac78947a05cc0bf4c77dd84e5e9';
+const user = 'fixture-user';
+const games = Array.from({ length: 10 }, (_, i) => ({
+  white_id: i % 2 === 0 ? user : 'fixture-opponent',
+  black_id: i % 2 === 0 ? 'fixture-opponent' : user,
+  result: i % 3 === 0 ? (i % 2 === 0 ? '1-0' : '0-1') : i % 3 === 1 ? '1/2-1/2' : (i % 2 === 0 ? '0-1' : '1-0'),
+  white_profile: { username: 'White player' },
+  black_profile: { username: 'Black player' },
+  created_at: new Date(Date.UTC(2026, 11, 8 - i, 12)).toISOString(),
+  time_control: '10+0',
+}));
+
+const page = `
+import '/src/index.css';
+import React from 'react';
+import { createRoot } from 'react-dom/client';
+import { MemoryRouter } from 'react-router-dom';
+import { ThemeProvider } from '/src/context/ThemeContext.tsx';
+import { LanguageProvider } from '/src/context/LanguageContext.tsx';
+import Profile, * as screen from '/src/screens/ProfileScreen.tsx';
+import * as passport from '/src/components/profile/MobilePlayerPassport.tsx';
+localStorage.setItem('app-language', new URLSearchParams(location.search).get('lang') || 'ru');
+createRoot(document.getElementById('root')).render(
+  <ThemeProvider><LanguageProvider><MemoryRouter initialEntries={['/profile']}><Profile/></MemoryRouter></LanguageProvider></ThemeProvider>
+);
+window.passportUnit = () => {
+  const games = Array.from({length: 12}, (_, i) => ({opp: String(i)}));
+  return {
+    order: passport.passportForm(games).map(item => item.opp),
+    original: games.map(item => item.opp),
+    scores: ['win','draw','loss'].map(passport.passportScore),
+    sides: [
+      screen.profileMatchSide('me','other','me'),
+      screen.profileMatchSide('other','me','me'),
+      screen.profileMatchSide('other',null,'me'),
+    ],
+    dates: ['ru','de','ua','invalid-locale','en'].map(lang =>
+      passport.passportDate('2026-12-08T12:00:00Z',lang,'fallback')
+    ),
+    invalid: passport.passportDate('bad','ru','fallback'),
+  };
+};
+`;
+
+function fixture(testHelpers) {
+  const modules = {
+    '/__passport_fixture.tsx': page,
+    '\0passport-auth': `const auth = {
+      user: { id: '${user}' }, session: { access_token: 'fixture-only' }, isLoading: false,
+      profile: { username: 'QA Player', countryCode: 'DE', ratingBlitz: 1200, ratingRapid: 1200, ratingBullet: 1200, createdAt: '2025-01-01' },
+      signOut: async () => {},
+    }; export const useAuth = () => auth;`,
+    '\0passport-db': `export const supabase = { from() {
+      const q = { select: () => q, or: () => q, order: () => q, limit: () => q,
+        then: (ok, fail) => Promise.resolve({ data: ${JSON.stringify(games)}, error: null }).then(ok, fail) };
+      return q;
+    } };`,
+    '\0passport-preload': 'export const prefetchRoute = () => {};',
+  };
+  return {
+    name: 'mobile-passport-fixture', enforce: 'pre',
+    resolveId(id) {
+      if (id === '/__passport_fixture.tsx') return id;
+      if (/(?:^|\/)context\/AuthContext(?:\.tsx)?$/.test(id)) return '\0passport-auth';
+      if (/(?:^|\/)services\/supabase(?:\.ts)?$/.test(id)) return '\0passport-db';
+      if (/(?:^|\/)routeLoaders(?:\.ts)?$/.test(id)) return '\0passport-preload';
+    },
+    load(id) { return modules[id]; },
+    transform(source, id) {
+      // Expose internal pure functions only in the synthetic test module.
+      if (!testHelpers) return;
+      if (id.endsWith('/MobilePlayerPassport.tsx')) return source + '\nexport { passportForm, passportScore, passportDate };';
+      if (id.endsWith('/ProfileScreen.tsx')) return source + '\nexport { profileMatchSide };';
+    },
+    configureServer(server) {
+      server.middlewares.use('/passport-qa', async (req, res) => {
+        res.setHeader('content-type', 'text/html');
+        res.end(await server.transformIndexHtml(req.url, '<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important}</style></head><body><div id="root"></div><script type="module" src="/__passport_fixture.tsx"></script></body></html>'));
+      });
+    },
+  };
+}
+
+const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+const publishedPatterns = { ru: 'Стартовый рейтинг', de: 'Startwertung' };
+
+test('Mobile Player Passport v2: unit contracts, mobile layout and exact legacy parity', { timeout: 180000 }, async t => {
+  const work = await mkdtemp(join(tmpdir(), 'chessaz-passport-v2-'));
+  const servers = [];
+  let browser, socket;
+  try {
+    execFileSync('bash', ['-o', 'pipefail', '-c', 'git archive "$1" tmp | tar -xf - -C "$2"', 'archive', baseline, work], { cwd: resolve('..'), timeout: 40000 });
+    const oldRoot = join(work, 'tmp');
+    await symlink(resolve('node_modules'), join(oldRoot, 'node_modules'), 'dir');
+    for (const [phase, root, flag] of [['baseline', oldRoot, 'false'], ['off', process.cwd(), 'TRUE'], ['on', process.cwd(), 'true']]) {
+      const server = await createServer({
+        root, configFile: false, cacheDir: join(work, 'cache-' + phase),
+        optimizeDeps: { include: ['react', 'react/jsx-dev-runtime', 'react-dom/client', 'react-router-dom', 'lucide-react'], noDiscovery: true },
+        plugins: [fixture(phase !== 'baseline'), react()],
+        server: { host: '127.0.0.1', port: 0, hmr: false, fs: { strict: false } },
+        define: { 'import.meta.env.VITE_PROFILE_V2': JSON.stringify(flag) },
+      });
+      servers.push(server);
+      await server.listen();
+    }
+    const binary = process.env.CHROME_BIN || ['/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'].find(existsSync);
+    assert.ok(binary, 'Chromium required');
+    const profile = join(work, 'chrome');
+    browser = spawn(binary, ['--headless=new','--no-sandbox','--disable-dev-shm-usage','--disable-gpu',
+      '--disable-gpu-compositing','--disable-gpu-rasterization','--disable-partial-raster',
+      '--run-all-compositor-stages-before-draw','--num-raster-threads=1','--disable-skia-runtime-opts',
+      '--force-color-profile=srgb','--disable-lcd-text','--remote-allow-origins=*',
+      '--remote-debugging-port=0','--user-data-dir=' + profile,'about:blank'], { stdio: 'ignore' });
+    let debugPort;
+    for (let i = 0; i < 200 && !debugPort; i++) {
+      if (browser.exitCode !== null) throw new Error('Chromium exited: ' + browser.exitCode);
+      try { debugPort = Number((await readFile(join(profile, 'DevToolsActivePort'), 'utf8')).split('\n')[0]); } catch { await pause(50); }
+    }
+    assert.ok(debugPort, 'Chromium debugging port');
+    const targets = await (await fetch('http://127.0.0.1:' + debugPort + '/json/list')).json();
+    socket = new WebSocket(targets.find(target => target.type === 'page').webSocketDebuggerUrl);
+    await new Promise((ok, fail) => {
+      socket.addEventListener('open', ok, { once: true });
+      socket.addEventListener('error', fail, { once: true });
+    });
+    let seq = 0;
+    const pending = new Map();
+    socket.addEventListener('message', ({ data }) => {
+      const msg = JSON.parse(data);
+      const job = pending.get(msg.id);
+      if (!job) return;
+      pending.delete(msg.id);
+      clearTimeout(job.timer);
+      if (msg.error) job.fail(new Error(JSON.stringify(msg.error)));
+      else job.ok(msg.result);
+    });
+    const cdp = (method, params = {}) => new Promise((ok, fail) => {
+      const id = ++seq;
+      const timer = setTimeout(() => { pending.delete(id); fail(new Error('CDP timeout: ' + method)); }, 15000);
+      pending.set(id, { ok, fail, timer });
+      socket.send(JSON.stringify({ id, method, params }));
+    });
+    const evaluate = async expression => {
+      const reply = await cdp('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
+      assert.equal(reply.exceptionDetails, undefined, JSON.stringify(reply.exceptionDetails));
+      return reply.result.value;
+    };
+    await cdp('Page.enable');
+    await cdp('Runtime.enable');
+    const pageErrors = [];
+    socket.addEventListener('message', ({ data }) => {
+      const msg = JSON.parse(data);
+      if (msg.method === 'Runtime.exceptionThrown') pageErrors.push(msg.params.exceptionDetails.exception?.description);
+    });
+    await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+    await cdp('Emulation.setTimezoneOverride', { timezoneId: 'UTC' });
+
+    const visit = async (server, width, height, lang) => {
+      pageErrors.length = 0;
+      await cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 768 });
+      const url = servers[server].resolvedUrls.local[0] + 'passport-qa?lang=' + lang + '&visit=' + seq;
+      // Do not wait on Page.navigate's loader reply: Chromium can hold it when
+      // replacing an emulated document. Wait on this exact document and the fixture.
+      await evaluate(`setTimeout(() => location.assign(${JSON.stringify(url)}), 0)`);
+      for (let i = 0; i < 300; i++) {
+        if (await evaluate(`location.href === ${JSON.stringify(url)} && document.body?.innerText.includes('Black player')`)) {
+          await evaluate('document.fonts.ready.then(() => true)');
+          await pause(120);
+          return;
+        }
+        if (pageErrors.length) assert.fail(pageErrors.join('\n'));
+        await pause(50);
+      }
+      assert.fail('Profile did not load from ' + server + ' at ' + width + '×' + height + ': ' + await evaluate('document.body?.innerText'));
+    };
+    const snap = async () => (await cdp('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false, fromSurface: true })).data;
+    const markup = () => evaluate('document.getElementById("root").innerHTML');
+    const capture = process.env.SECTIONS_CAPTURE;
+    if (capture) await mkdir(capture, { recursive: true });
+    const save = async name => {
+      if (capture) await writeFile(join(capture, 'passport-' + name + '.png'), Buffer.from(await snap(), 'base64'));
+    };
+    const capturePair = async (phase, lang) => {
+      await save(phase + '-393x723-' + lang + '-top');
+      await evaluate("document.querySelector('.passport-performance').scrollIntoView()");
+      await pause(120);
+      await save(phase + '-393x723-' + lang + '-results');
+    };
+
+    await visit(2, 393, 723, 'ru');
+    await t.test('score symbols, newest ten in chronological order, side only for a matching player, locale formatting', async () => {
+      const unit = await evaluate('window.passportUnit()');
+      assert.deepEqual(unit.order, ['9','8','7','6','5','4','3','2','1','0']);
+      assert.deepEqual(unit.original, Array.from({ length: 12 }, (_, i) => String(i)));
+      assert.deepEqual(unit.scores, ['1','½','0']);
+      assert.deepEqual(unit.sides, ['white','black',null]);
+      assert.deepEqual(unit.dates, ['08.12.2026','8.12.2026','08.12.2026','12/8/2026','12/8/2026']);
+      assert.equal(unit.invalid, 'fallback');
+    });
+    for (const [width, height, current] of [[390,844,1],[1440,900,2],[900,1100,2]]) {
+      await t.test('legacy DOM and exact screenshot at ' + width + '×' + height, async () => {
+        await visit(0, width, height, 'ru');
+        const [beforeDOM, beforeImage] = [await markup(), await snap()];
+        await visit(current, width, height, 'ru');
+        assert.equal(await markup(), beforeDOM, 'DOM changed');
+        assert.ok((await snap()) === beforeImage, 'PNG changed');
+        assert.equal(await evaluate('!!document.querySelector("[data-profile-v2]")'), false);
+      });
+    }
+    for (const [width, height] of [[360,640],[393,723],[412,915]]) for (const lang of ['ru','de']) {
+      await t.test('mobile v2 at ' + width + '×' + height + ' (' + lang + ')', async () => {
+        if (width === 393 && capture) {
+          await visit(0, width, height, lang);
+          await capturePair('before', lang);
+        }
+        await visit(2, width, height, lang);
+        const metrics = await evaluate(`(() => {
+          const root = document.querySelector('[data-profile-v2]');
+          const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+          const tiny = [];
+          for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+            const el = node.parentElement;
+            if (node.textContent.trim() && !el.closest('select,svg') && el.getClientRects().length &&
+                parseFloat(getComputedStyle(el).fontSize) < 12) tiny.push(node.textContent);
+          }
+          const form = root.querySelector('.passport-form');
+          const squares = [...form.children];
+          const badges = [...root.querySelectorAll('.passport-recent [role=img][title]')];
+          const sides = [...root.querySelectorAll('.passport-recent [role=img]:not([title])')];
+          const colors = el => [getComputedStyle(el).color, getComputedStyle(el).backgroundColor];
+          return {
+            tiny,
+            overflow: Math.max(root.scrollWidth - root.clientWidth, document.documentElement.scrollWidth - innerWidth, form.scrollWidth - form.clientWidth),
+            heading: root.querySelector('.passport-rating p').textContent,
+            history: root.querySelector('.passport-rating').innerText,
+            achievements: !!root.querySelector('.passport-achievements'),
+            resultLabels: badges.map(el => [el.textContent.trim(), el.getAttribute('aria-label'), el.title, parseFloat(getComputedStyle(el).fontSize)]),
+            dates: [...root.querySelectorAll('.passport-recent p:not(.truncate)')].map(el => el.textContent),
+            sideLabels: sides.map(el => el.getAttribute('aria-label')),
+            sideSize: sides.map(el => [el.getBoundingClientRect().width, el.getBoundingClientRect().height]),
+            statLines: [...root.querySelectorAll('.passport-performance .truncate')].map(el => {
+              const range = document.createRange();
+              range.selectNodeContents(el);
+              return range.getClientRects().length;
+            }),
+            formSymbols: squares.map(el => el.textContent.trim()).join(''),
+            formColorsMatch: badges.every(el => squares.some(square => square.textContent.trim() === el.textContent.trim() &&
+              JSON.stringify(colors(el)) === JSON.stringify(colors(square)))),
+            formSquare: squares.every(el => Math.abs(el.offsetWidth - el.offsetHeight) <= 1),
+            touch: [...root.querySelectorAll('button,label.passport-language-control')].every(el => el.offsetHeight >= 44 && el.offsetWidth >= 44),
+            interactiveGame: !!root.querySelector('.passport-recent .space-y-2 :is(button,a,[tabindex])'),
+          };
+        })()`);
+        assert.deepEqual(metrics.tiny, []);
+        assert.ok(metrics.overflow <= 0, JSON.stringify(metrics));
+        assert.equal(metrics.heading, publishedPatterns[lang]);
+        assert.doesNotMatch(metrics.history, /История рейтинга|Wertungsverlauf/);
+        assert.equal(metrics.achievements, false);
+        assert.deepEqual(metrics.resultLabels, (lang === 'ru' ? ['победа','ничья','поражение'] : ['sieg','remis','niederlage'])
+          .map((label, i) => [['1','½','0'][i], label, label, 16]));
+        assert.deepEqual(metrics.dates, lang === 'ru' ? ['08.12.2026','07.12.2026','06.12.2026'] : ['8.12.2026','7.12.2026','6.12.2026']);
+        assert.deepEqual(metrics.sideLabels, lang === 'ru' ? ['Белые','Черные','Белые'] : ['Weiß','Schwarz','Weiß']);
+        assert.deepEqual(metrics.sideSize, [[12,12],[12,12],[12,12]]);
+        assert.deepEqual(metrics.statLines, [1,1,1]);
+        assert.equal(metrics.formSymbols, '10½10½10½1');
+        assert.equal(metrics.formColorsMatch, true);
+        assert.equal(metrics.formSquare, true);
+        assert.equal(metrics.touch, true);
+        assert.equal(metrics.interactiveGame, false);
+        if (width === 393 && capture) await capturePair('after', lang);
+      });
+    }
+  } finally {
+    socket?.close();
+    browser?.kill('SIGKILL');
+    await Promise.all(servers.map(server => server.close()));
+    await rm(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  }
+});

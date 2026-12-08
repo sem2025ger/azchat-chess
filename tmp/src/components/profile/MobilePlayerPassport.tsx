@@ -5,11 +5,16 @@ import { useLanguage } from '../../context/LanguageContext';
 import { languageOptions } from '../../translations';
 import type { MatchStats, PlayerMatchResult } from '../../utils/profileContract';
 import './PlayerPassportDesktop.css';
+import './MobilePlayerPassportV2.css';
 
 type Mode = 'blitz' | 'rapid' | 'bullet';
-type RecentGame = { result: PlayerMatchResult; opp: string; type: string; date: string };
+export type RecentGame = {
+  result: PlayerMatchResult; opp: string; type: string; date: string;
+  playedAt?: string; side?: 'white' | 'black';
+};
 type Props = {
   desktop?: boolean;
+  mobileV2?: boolean;
   username: string; role?: string; countryCode?: string; joinedAt?: string;
   ratings: Record<Mode, number>; performance: MatchStats; recentGames: RecentGame[];
   onPlay: () => void; onSettings: () => void; onSignOut: () => void | Promise<void>;
@@ -24,15 +29,43 @@ const i18n = {
   ua: { passport:'ПАСПОРТ ГРАВЦЯ', subtitle:'Твоя шахова історія', player:'ГРАВЕЦЬ', member:'У ГРІ З', options:'Меню профілю', settings:'Налаштування', signout:'Вийти', rating:'ЦЕНТР РЕЙТИНГУ', current:'Поточний рейтинг', history:'Історія рейтингу з’явиться пізніше', next:'ТВІЙ НАСТУПНИЙ ХІД', first:'Кожна партія починається з першого ходу.', again:'Створюй свою історію — партія за партією.', playFirst:'Зіграти першу партію', playAgain:'Грати ще', performance:'РЕЗУЛЬТАТИ', last:'Останні 10 партій', games:'ПАРТІЙ', recent:'ОСТАННІ ПАРТІЇ', all:'Показати всі', less:'Згорнути', empty:'Партій поки немає', emptyInfo:'Тут з’являться результати ігор.', vs:'проти', achievements:'ДОСЯГНЕННЯ', achievementsInfo:'Система досягнень розробляється.', tagline:'УСЕ ПОЧИНАЄТЬСЯ З ХОДУ', win:'ПЕРЕМОГА', draw:'НІЧИЯ', loss:'ПОРАЗКА' },
 } as const;
 
+const startingRating = {
+  en: 'Starting rating', ru: 'Стартовый рейтинг', az: 'Başlanğıc reytinqi',
+  de: 'Startwertung', tr: 'Başlangıç puanı', ua: 'Початковий рейтинг',
+} as const;
+
+const resultBadges = {
+  win: { score: '1', colors: 'bg-[#235340] text-[#a7edc1]' },
+  draw: { score: '½', colors: 'bg-[#3a423d] text-[#e8f0e9]' },
+  loss: { score: '0', colors: 'bg-[#522f36] text-[#ffc2cb]' },
+} as const;
+
+function passportForm(games: readonly RecentGame[]) {
+  // The matches query is newest first. Show the newest ten in reading order.
+  return games.slice(0, 10).reverse();
+}
+
+function passportScore(result: PlayerMatchResult) {
+  return resultBadges[result].score;
+}
+
+function passportDate(playedAt: string | undefined, language: string, fallback: string) {
+  if (!playedAt || Number.isNaN(Date.parse(playedAt))) return fallback;
+  const locale = Object.hasOwn(i18n, language) ? (language === 'ua' ? 'uk' : language) : 'en';
+  return new Intl.DateTimeFormat(locale).format(new Date(playedAt));
+}
+
 const modes = [
   { id: 'blitz' as const, text:'BLITZ', Icon:Zap, color:'text-amber-300' },
   { id: 'rapid' as const, text:'RAPID', Icon:Target, color:'text-cyan-300' },
   { id: 'bullet' as const, text:'BULLET', Icon:Swords, color:'text-rose-300' },
 ];
 
-export default function MobilePlayerPassport({ desktop = false, username, role, countryCode, joinedAt, ratings, performance, recentGames, onPlay, onSettings, onSignOut }: Props) {
+export default function MobilePlayerPassport({ desktop = false, mobileV2 = false, username, role, countryCode, joinedAt, ratings, performance, recentGames, onPlay, onSettings, onSignOut }: Props) {
   const { language, setLanguage, t } = useLanguage();
   const words = i18n[language] || i18n.en;
+  const v2 = mobileV2 && !desktop;
+  const resultLabel = (result: PlayerMatchResult) => words[result].toLocaleLowerCase(language === 'ua' ? 'uk' : language);
   const [mode, setMode] = useState<Mode>('blitz');
   const [menuOpen, setMenuOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
@@ -47,7 +80,7 @@ export default function MobilePlayerPassport({ desktop = false, username, role, 
   ];
 
   return (
-    <div className={desktop ? 'desktop-player-passport w-full min-w-0 shrink-0 mx-auto text-white' : 'md:hidden w-full max-w-[620px] shrink-0 mx-auto px-3 pt-3 pb-8 text-white'}>
+    <div data-profile-v2={v2 ? '' : undefined} className={desktop ? 'desktop-player-passport w-full min-w-0 shrink-0 mx-auto text-white' : 'md:hidden w-full max-w-[620px] shrink-0 mx-auto px-3 pt-3 pb-8 text-white'}>
       <header className="flex items-center justify-between gap-3 mb-3 px-1">
         <div className="min-w-0 flex items-center gap-3">
           <div className="w-10 h-10 rounded-[14px] bg-[#16352f] border border-[#72ccb5]/30 flex items-center justify-center text-[#88dcc5]"><Crown size={22}/></div>
@@ -108,10 +141,12 @@ export default function MobilePlayerPassport({ desktop = false, username, role, 
           ))}
         </div>
         <div className="flex items-end justify-between mt-2.5">
-          <div><p className="text-[11px] text-[#a7b9ad]">{words.current}</p><div className="text-[42px] font-extrabold tracking-[-0.06em] tabular-nums leading-tight">{ratings[mode]}</div></div>
+          <div><p className="text-[11px] text-[#a7b9ad]">{v2 ? startingRating[language] ?? startingRating.en : words.current}</p><div className="text-[42px] font-extrabold tracking-[-0.06em] tabular-nums leading-tight">{ratings[mode]}</div></div>
           <div className="mb-2 flex items-center gap-1.5"><selected.Icon size={15} className={selected.color}/><span className="text-[11px] text-[#c1d4c9] font-extrabold">{selected.text}</span></div>
         </div>
-        <div className="text-[11px] text-[#7f968a] mt-2.5 pt-2 border-t border-white/[0.06]">{words.history}</div>
+        {!v2 && (
+          <div className="text-[11px] text-[#7f968a] mt-2.5 pt-2 border-t border-white/[0.06]">{words.history}</div>
+        )}
       </section>
       <section className="passport-next rounded-[22px] bg-gradient-to-br from-[#1e4336] via-[#164131] to-[#12352b] border border-[#86d6b6]/30 p-3.5 mb-3">
         <h2 className="flex items-center gap-2 text-[12px] font-extrabold tracking-[0.1em] text-[#c1f2db]"><Crown size={15}/>{words.next}</h2>
@@ -138,6 +173,15 @@ export default function MobilePlayerPassport({ desktop = false, username, role, 
             <div style={{width:String((performance.losses/total)*100)+'%'}} className="bg-[#eb8b9a]"/>
           </>}
         </div>
+        {v2 && recentGames.length > 0 && (
+          <div className="passport-form mt-3" role="group" aria-label={words.last}>
+            {passportForm(recentGames).map((game, i) => (
+              <span key={i} role="img" aria-label={resultLabel(game.result)} className={resultBadges[game.result].colors}>
+                {passportScore(game.result)}
+              </span>
+            ))}
+          </div>
+        )}
         <div className="flex justify-between mt-2 text-[11px] font-semibold"><span className="text-[#9db1a3]">{t('profile.winRate')}</span><span className="tabular-nums text-white">{total>0 ? performance.rate : 0}%</span></div>
       </section>
       <section className="passport-recent mb-3">
@@ -154,18 +198,23 @@ export default function MobilePlayerPassport({ desktop = false, username, role, 
           <div className="space-y-2">
             {(expanded?recentGames:recentGames.slice(0,3)).map((game,i)=>(
               <div key={i} className="min-w-0 flex items-center gap-3 p-3 bg-[#151e19] border border-white/[0.075] rounded-[16px]">
-                <span className={'shrink-0 w-[52px] min-h-10 rounded-xl flex items-center justify-center text-[9px] font-extrabold ' + (game.result==='win'?'bg-[#235340] text-[#a7edc1]':game.result==='loss'?'bg-[#522f36] text-[#ffc2cb]':'bg-[#3a423d] text-[#e8f0e9]')}>{game.result==='win'?words.win:game.result==='loss'?words.loss:words.draw}</span>
-                <div className="flex-1 min-w-0"><p className="truncate font-bold text-[13px]" title={displayPlayerName(game.opp)}>{words.vs} {displayPlayerName(game.opp)}</p><p className="text-[11px] text-[#9db1a6] mt-1">{game.date}</p></div>
+                <span role={v2 ? 'img' : undefined} aria-label={v2 ? resultLabel(game.result) : undefined} title={v2 ? resultLabel(game.result) : undefined}
+                  className={'shrink-0 w-[52px] min-h-10 rounded-xl flex items-center justify-center text-[9px] font-extrabold ' + resultBadges[game.result].colors}>
+                  {v2 ? passportScore(game.result) : words[game.result]}
+                </span>
+                {v2 && game.side && <span role="img" aria-label={t(game.side === 'white' ? 'game.white' : 'game.black')}
+                  className={'size-[12px] shrink-0 border border-white/15 ' + (game.side === 'white' ? 'bg-white' : 'bg-[#0c1210]')}/>}
+                <div className="flex-1 min-w-0"><p className="truncate font-bold text-[13px]" title={displayPlayerName(game.opp)}>{words.vs} {displayPlayerName(game.opp)}</p><p className="text-[11px] text-[#9db1a6] mt-1">{v2 ? passportDate(game.playedAt, language, game.date) : game.date}</p></div>
                 <span className="shrink-0 px-2 py-1.5 rounded-lg bg-white/[0.05] border border-white/[0.06] font-semibold text-[11px] text-[#dce7dd]">{game.type}</span>
               </div>
             ))}
           </div>
         )}
       </section>
-      <section className="passport-achievements flex items-center gap-3 p-3.5 bg-[#111916] border border-white/[0.085] rounded-[18px] mb-4">
+      {!v2 && <section className="passport-achievements flex items-center gap-3 p-3.5 bg-[#111916] border border-white/[0.085] rounded-[18px] mb-4">
         <div className="shrink-0 w-10 h-10 rounded-xl bg-[#8e6d33]/15 border border-[#d4b36a]/20 flex items-center justify-center"><Trophy size={20} className="text-[#dec482]"/></div>
         <div className="flex-1 min-w-0"><h2 className="text-[12px] font-extrabold tracking-[0.09em]">{words.achievements}</h2><p className="mt-1 text-[11px] leading-5 text-[#9fb0a6]">{words.achievementsInfo}</p></div><Lock size={15} className="shrink-0 text-[#7c9788]"/>
-      </section>
+      </section>}
       <footer className="text-center text-[10px] font-bold tracking-[0.1em] text-[#708679] pb-2">{words.tagline} · CHESSAZ.DE</footer>
     </div>
   );
