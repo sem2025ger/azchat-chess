@@ -910,7 +910,7 @@ export default function GameScreen({ mode }: GameScreenProps) {
           // Keep the authoritative online outcome, including after analysis mate/draw.
           if (!isPostGameAnalysis) setGameOverMessage(analysis.game.isGameOver()
             ? analysis.game.isCheckmate() ? t('game.result.checkmate')
-              : analysis.game.isStalemate() ? 'Game over: stalemate.'
+              : analysis.game.isStalemate() ? t('game.result.stalemate')
               : t('game.result.draw')
             : null);
           return true;
@@ -938,7 +938,7 @@ export default function GameScreen({ mode }: GameScreenProps) {
           if (!isMultiplayer && g.isGameOver()) {
             if (g.isCheckmate()) setGameOverMessage(t('game.result.checkmate'));
             else if (g.isDraw()) setGameOverMessage(t('game.result.draw'));
-            else if (g.isStalemate()) setGameOverMessage('Game over: stalemate.');
+            else if (g.isStalemate()) setGameOverMessage(t('game.result.stalemate'));
             else setGameOverMessage(t('game.result.finished'));
           }
           return true;
