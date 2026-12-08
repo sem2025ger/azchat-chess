@@ -13,7 +13,7 @@ import SettingsCommandCenter from '../components/settings/SettingsCommandCenter'
 import './SettingsTypography.css';
 import { 
   Palette, Globe, Sparkles, Check, Monitor, Volume2, 
-  ChevronRight, ArrowLeft, Clock, RotateCcw, Layout as LayoutIcon
+  ChevronRight, ArrowLeft, Clock, Grid2X2, RotateCcw, Layout as LayoutIcon
 } from 'lucide-react';
 import { clsx } from 'clsx';
 import { twMerge } from 'tailwind-merge';
@@ -23,6 +23,18 @@ function cx(...inputs: (string | undefined | null | false)[]) {
 }
 
 type SubView = 'main' | 'board' | 'pieces' | 'background' | 'sound' | 'language' | 'presets';
+
+const mobileSoundLabels: Record<SoundTheme, string> = {
+  Default: 'settings.soundDefault', Soft: 'settings.soundSoft', Classic: 'settings.soundClassic',
+  Wood: 'settings.soundWood', Crystal: 'settings.soundCrystal', 'Muted / Off': 'settings.soundMuted',
+};
+
+function BoardSwatch({ theme }: { theme: keyof typeof BOARD_THEMES }) {
+  const { light, dark } = BOARD_THEMES[theme] ?? BOARD_THEMES['Classic Wood'];
+  return <span aria-hidden="true" className="settings-board-swatch">
+    {[light, dark, dark, light].map((color, i) => <span key={i} className={color} />)}
+  </span>;
+}
 
 export default function SettingsScreen() {
   const {
@@ -38,6 +50,20 @@ export default function SettingsScreen() {
     typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches
   );
   const [activeSubView, setActiveSubView] = useState<SubView>('main');
+  const mobileViewRef = useRef<HTMLDivElement>(null);
+  const previousSubView = useRef<SubView>('main');
+  useEffect(() => {
+    const previous = previousSubView.current;
+    previousSubView.current = activeSubView;
+    if (!isMobile || previous === activeSubView) return;
+    const view = mobileViewRef.current;
+    if (activeSubView === 'main') {
+      view?.querySelector<HTMLButtonElement>(`[data-settings-link="${previous}"]`)?.focus();
+    } else if (view) {
+      view.scrollTop = 0;
+      view.querySelector<HTMLButtonElement>('.settings-spoke-back')?.focus({ preventScroll: true });
+    }
+  }, [activeSubView, isMobile]);
   const [previewGame, setPreviewGame] = useState(() => new Chess());
 
   const [showSaved, setShowSaved] = useState(false);
@@ -154,23 +180,30 @@ export default function SettingsScreen() {
   };
   const mobileLabels = mobileCopy[language] || mobileCopy.en;
 
+  const languageName = (code: string, name: string) => isMobile && code === 'az' ? 'Azərbaycan dili' : name;
+  const pieceName = (id: string) => id === 'neo' ? 'Merida Flat' : id === 'tournament' ? 'Merida Classic' : PIECE_STYLES.find(style => style.id === id)?.name ?? id;
+  const subViewHeader = (title: string) => <SubViewHeader title={title} onBack={() => setActiveSubView('main')} backLabel={isMobile ? t('settings.backToSettings') : undefined} />;
+
   const renderMobileView = () => {
     switch (activeSubView) {
       case 'board':
         return (
-          <div className="space-y-6 animate-fade-in">
-            <SubViewHeader title={t('settings.boardAppearance')} onBack={() => setActiveSubView('main')} />
-            <div className="flex flex-col gap-2 px-2">
+          <div className={cx("settings-spoke animate-fade-in", !isMobile && "space-y-6")}>
+            {subViewHeader(t('settings.boardAppearance'))}
+            <div className="settings-choices flex flex-col gap-2 px-2">
               {boardThemes.map((theme) => (
                 <button
                   key={theme.id}
+                  aria-pressed={isMobile ? boardTheme === theme.id : undefined}
                   onClick={() => setBoardTheme(theme.id as any)}
                   className={cx(
                     "flex items-center justify-between p-4 rounded-2xl border transition-all",
                     boardTheme === theme.id ? "bg-chess-gold/10 border-chess-gold/40 text-chess-gold" : "bg-white/[0.03] border-white/5 text-neutral-400"
                   )}
                 >
-                  <span className="font-black uppercase tracking-widest text-sm">{theme.name}</span>
+                  <span className="settings-choice-text font-black uppercase tracking-widest text-sm">
+                    {isMobile && <BoardSwatch theme={theme.id} />}{theme.name}
+                  </span>
                   {boardTheme === theme.id && <Check size={18} className="text-chess-gold" />}
                 </button>
               ))}
@@ -179,20 +212,21 @@ export default function SettingsScreen() {
         );
       case 'pieces':
         return (
-          <div className="space-y-6 animate-fade-in">
-            <SubViewHeader title={t('settings.pieceStyles')} onBack={() => setActiveSubView('main')} />
-            <div className="grid grid-cols-2 gap-3 px-2">
+          <div className={cx("settings-spoke animate-fade-in", !isMobile && "space-y-6")}>
+            {subViewHeader(t('settings.pieceStyles'))}
+            <div className="settings-piece-choices grid grid-cols-2 gap-3 px-2">
               {pieceStyles.map((style) => (
                 <SelectionCard 
                   key={style.id}
                   active={pieceTheme === style.id}
                   onClick={() => setPieceTheme(style.id as any)}
+                  exposeSelection={isMobile}
                   title={style.id === 'neo' ? 'Merida Flat' : style.id === 'tournament' ? 'Merida Classic' : style.name}
                   preview={
                     <div className="flex justify-center gap-1">
-                      <img src={pieceAssetSrc(style.id, 'wK')} alt={style.name} className="w-8 h-8 object-contain" />
-                      <img src={pieceAssetSrc(style.id, 'wQ')} alt={style.name} className="w-8 h-8 object-contain" />
-                      <img src={pieceAssetSrc(style.id, 'wN')} alt={style.name} className="w-8 h-8 object-contain" />
+                      <img src={pieceAssetSrc(style.id, 'wK')} alt={isMobile ? "" : style.name} className="w-8 h-8 object-contain" />
+                      <img src={pieceAssetSrc(style.id, 'wQ')} alt={isMobile ? "" : style.name} className="w-8 h-8 object-contain" />
+                      <img src={pieceAssetSrc(style.id, 'wN')} alt={isMobile ? "" : style.name} className="w-8 h-8 object-contain" />
                     </div>
                   }
                 />
@@ -202,9 +236,9 @@ export default function SettingsScreen() {
         );
       case 'background':
         return (
-          <div className="space-y-6 animate-fade-in">
-            <SubViewHeader title={t('settings.interfaceTheme')} onBack={() => setActiveSubView('main')} />
-            <div className="flex flex-col gap-2 px-2">
+          <div className={cx("settings-spoke animate-fade-in", !isMobile && "space-y-6")}>
+            {subViewHeader(t('settings.interfaceTheme'))}
+            <div className="settings-choices flex flex-col gap-2 px-2">
               {bgThemes.map((bg) => (
                 <button
                   key={bg.id}
@@ -227,19 +261,20 @@ export default function SettingsScreen() {
         );
       case 'sound':
         return (
-          <div className="space-y-6 animate-fade-in">
-            <SubViewHeader title={t('settings.soundThemes')} onBack={() => setActiveSubView('main')} />
-            <div className="flex flex-col gap-2 px-2">
-              {['Default', 'Soft', 'Classic', 'Wood', 'Crystal', 'Muted / Off'].map((s) => (
+          <div className={cx("settings-spoke animate-fade-in", !isMobile && "space-y-6")}>
+            {subViewHeader(t('settings.soundThemes'))}
+            <div className="settings-choices flex flex-col gap-2 px-2">
+              {(Object.keys(mobileSoundLabels) as SoundTheme[]).map((s) => (
                 <button
                   key={s}
-                  onClick={() => handleSoundThemeSelect(s as any)}
+                  aria-pressed={isMobile ? soundTheme === s : undefined}
+                  onClick={() => handleSoundThemeSelect(s)}
                   className={cx(
                     "flex items-center justify-between p-5 rounded-2xl border transition-all",
                     soundTheme === s ? "bg-white/10 border-white/20 text-white" : "bg-white/[0.03] border-white/5 text-neutral-400"
                   )}
                 >
-                  <span className="font-black uppercase tracking-widest text-sm">{s}</span>
+                  <span className="font-black uppercase tracking-widest text-sm">{isMobile ? t(mobileSoundLabels[s]) : s}</span>
                   {soundTheme === s && <Check size={18} className="text-chess-gold" />}
                 </button>
               ))}
@@ -248,12 +283,13 @@ export default function SettingsScreen() {
         );
       case 'language':
         return (
-          <div className="space-y-6 animate-fade-in">
-            <SubViewHeader title={t('settings.changeLanguage')} onBack={() => setActiveSubView('main')} />
-            <div className="flex flex-col gap-2 px-2">
+          <div className={cx("settings-spoke animate-fade-in", !isMobile && "space-y-6")}>
+            {subViewHeader(t('settings.changeLanguage'))}
+            <div className="settings-choices flex flex-col gap-2 px-2">
               {languageOptions.map((lang) => (
                 <button
                   key={lang.id}
+                  aria-pressed={isMobile ? language === lang.id : undefined}
                   onClick={() => setLanguage(lang.id)}
                   className={cx(
                     "flex items-center gap-4 p-5 rounded-2xl border transition-all",
@@ -261,7 +297,7 @@ export default function SettingsScreen() {
                   )}
                 >
                   <span className="text-2xl">{lang.flag}</span>
-                  <span className="font-black uppercase tracking-widest text-sm flex-1 text-left">{lang.name}</span>
+                  <span className="font-black uppercase tracking-widest text-sm flex-1 text-left">{languageName(lang.id, lang.name)}</span>
                   {language === lang.id && <Check size={18} className="text-chess-gold" />}
                 </button>
               ))}
@@ -270,12 +306,13 @@ export default function SettingsScreen() {
         );
       case 'presets':
         return (
-          <div className="space-y-6 animate-fade-in">
-            <SubViewHeader title={mobileLabels.presets} onBack={() => setActiveSubView('main')} />
-            <div className="flex flex-col gap-3 px-2">
+          <div className={cx("settings-spoke animate-fade-in", !isMobile && "space-y-6")}>
+            {subViewHeader(mobileLabels.presets)}
+            <div className="settings-choices flex flex-col gap-3 px-2">
               {presets.map((p) => (
                 <button
                   key={p.name}
+                  aria-pressed={isMobile ? boardTheme === p.board && pieceTheme === p.pieces : undefined}
                   onClick={() => {
                     const b = boardThemes.find(bt => bt.name === p.board)?.id;
                     if (b) setBoardTheme(b as any);
@@ -288,7 +325,7 @@ export default function SettingsScreen() {
                 >
                   <div className="flex flex-col gap-1">
                     <span className="text-xs font-black text-white uppercase tracking-widest">{p.name}</span>
-                    <span className="text-[0.75rem] text-neutral-500 font-bold uppercase">{p.board} + {p.pieces}</span>
+                    <span className="text-[0.75rem] text-neutral-500 font-bold uppercase">{p.board} + {isMobile ? pieceName(p.pieces) : p.pieces}</span>
                   </div>
                   <Sparkles size={18} className="text-neutral-700 group-hover:text-chess-gold transition-colors" />
                 </button>
@@ -298,48 +335,49 @@ export default function SettingsScreen() {
         );
       default:
         return (
-            <div className="space-y-4 animate-fade-in px-2 pt-4">
-              <div className="space-y-3">
-                <div className="p-[1px] rounded-[2.5rem] settings-section-frame shadow-2xl">
-                  <div className="settings-mobile-card rounded-[calc(2.5rem-1px)] p-1.5 space-y-1 h-full">
+            <div className={cx("settings-hub animate-fade-in px-2 pt-4", !isMobile && "space-y-4")}>
+              <div className={cx("settings-hub-section", !isMobile && "space-y-3")}>
+                {isMobile && <h2 className="settings-mobile-section-heading px-2">{t('settings.appearance')}</h2>}
+                <div className="settings-hub-frame p-[1px] rounded-[2.5rem] settings-section-frame shadow-2xl">
+                  <div className={cx("settings-mobile-card rounded-[calc(2.5rem-1px)] p-1.5 h-full", !isMobile && "space-y-1")}>
                   <HubLink 
-                    icon={<Palette size={18} />} 
+                    section="board" icon={isMobile ? <Grid2X2 size={18} /> : <Palette size={18} />}
                     title={t('settings.boardAppearance')} 
                     value={boardTheme} 
                     onClick={() => setActiveSubView('board')} 
-                    preview={<div className={cx("w-6 h-6 rounded-md", boardThemes.find(t => t.id === boardTheme)?.color)} />}
+                    preview={isMobile ? <BoardSwatch theme={boardTheme} /> : <div className={cx("w-6 h-6 rounded-md", boardThemes.find(t => t.id === boardTheme)?.color)} />}
                   />
                   <HubLink 
-                    icon={<Monitor size={18} />} 
+                    section="pieces" icon={isMobile ? <span className="settings-knight-icon" /> : <Monitor size={18} />}
                     title={t('settings.pieceStyles')} 
-                    value={pieceTheme.toUpperCase()} 
+                    value={isMobile ? pieceName(pieceTheme) : pieceTheme.toUpperCase()}
                     onClick={() => setActiveSubView('pieces')} 
-                    preview={<img src={pieceAssetSrc(pieceTheme, 'wK')} alt="Piece" className="w-6 h-6 object-contain" />}
+                    preview={<img src={pieceAssetSrc(pieceTheme, 'wK')} alt={isMobile ? "" : "Piece"} className="w-6 h-6 object-contain" />}
                   />
                   <HubLink 
-                    icon={<LayoutIcon size={18} />} 
+                    section="background" icon={<LayoutIcon size={18} />}
                     title={t('settings.interfaceTheme')} 
                     value={background} 
                     onClick={() => setActiveSubView('background')} 
                     preview={<div className={cx("w-6 h-6 rounded-md border border-white/10", bgThemes.find(t => t.id === background)?.class)} />}
                   />
-                  <HubLink icon={<Sparkles size={18} />} title={mobileLabels.presets} onClick={() => setActiveSubView('presets')} />
+                  <HubLink section="presets" icon={<Sparkles size={18} />} title={mobileLabels.presets} onClick={() => setActiveSubView('presets')} />
                   </div>
                 </div>
               </div>
 
-              <div className="space-y-3">
+              <div className={cx("settings-hub-section", !isMobile && "space-y-3")}>
                 <h2 className="settings-mobile-section-heading px-2">{mobileLabels.soundGame}</h2>
-                <div className="p-[1px] rounded-[2.5rem] settings-section-frame shadow-2xl">
-                  <div className="settings-mobile-card rounded-[calc(2.5rem-1px)] p-1.5 space-y-1 h-full">
-                  <HubLink icon={<Volume2 size={18} />} title={t('settings.soundThemes')} value={soundTheme.toUpperCase()} onClick={() => setActiveSubView('sound')} />
+                <div className="settings-hub-frame p-[1px] rounded-[2.5rem] settings-section-frame shadow-2xl">
+                  <div className={cx("settings-mobile-card rounded-[calc(2.5rem-1px)] p-1.5 h-full", !isMobile && "space-y-1")}>
+                  <HubLink section="sound" icon={<Volume2 size={18} />} title={t('settings.soundThemes')} value={isMobile ? t(mobileSoundLabels[soundTheme] ?? mobileSoundLabels.Default) : soundTheme.toUpperCase()} onClick={() => setActiveSubView('sound')} />
                   <HubLink icon={<Clock size={18} />} title={t('play.timeControl')} value={mobileLabels.inPlay} onClick={() => navigate('/play')} />
-                  <HubLink icon={<Globe size={18} />} title={t('settings.changeLanguage')} value={language.toUpperCase()} onClick={() => setActiveSubView('language')} />
-                  <div className="mx-2 my-2">
-                    <button type="button" className="settings-mobile-confirm" role="switch" aria-checked={confirmMobileMoves} aria-label={mobileLabels.confirm} onClick={() => setConfirmMobileMoves(!confirmMobileMoves)}>
+                  <HubLink section="language" icon={<Globe size={18} />} title={t('settings.changeLanguage')} value={isMobile ? languageName(language, languageOptions.find(option => option.id === language)?.name ?? language) : language.toUpperCase()} onClick={() => setActiveSubView('language')} />
+                  <div className={cx("settings-confirm-row", !isMobile && "mx-2 my-2")}>
+                    <button type="button" className="settings-mobile-confirm" role="switch" aria-checked={confirmMobileMoves} aria-label={mobileLabels.confirm} aria-describedby={isMobile ? "settings-move-hint" : undefined} onClick={() => setConfirmMobileMoves(!confirmMobileMoves)}>
                       <span className="flex min-w-0 flex-col gap-1">
-                        <span className="text-sm font-semibold text-slate-100">{mobileLabels.confirm}</span>
-                        <span className="text-xs leading-snug text-slate-300">{mobileLabels.hint}</span>
+                        <span className="settings-row-label text-sm font-semibold text-slate-100">{mobileLabels.confirm}</span>
+                        <span id={isMobile ? "settings-move-hint" : undefined} className="settings-row-hint text-xs leading-snug text-slate-300">{mobileLabels.hint}</span>
                       </span>
                       <span className="settings-mobile-toggle" aria-hidden="true"><span /></span>
                     </button>
@@ -350,9 +388,10 @@ export default function SettingsScreen() {
 
             <button 
               onClick={handleRestoreDefaults}
+              title={isMobile ? t('settings.restoreDefaults') : undefined}
               className="settings-restore-defaults w-full py-5 rounded-3xl bg-white/5 text-neutral-500 font-black text-xs uppercase tracking-[0.3em] italic hover:text-white transition-all shadow-xl active:scale-95"
             >
-              {t('settings.restoreDefaults')}
+              {isMobile ? <><RotateCcw size={16} aria-hidden="true" />{t('settings.reset')}</> : t('settings.restoreDefaults')}
             </button>
           </div>
         );
@@ -360,7 +399,7 @@ export default function SettingsScreen() {
   };
 
   return (
-    <div data-premium-theme={premiumBackground?.id} style={premiumBackground ? { background: premiumBackground.gradient } : undefined} className="settings-fixed-workspace min-h-0 h-full w-full bg-transparent flex flex-col items-center relative overflow-hidden pt-0 px-2 pb-2 md:px-5 md:pb-2 md:pt-1">
+    <div data-settings-mobile={isMobile ? (specialThemesEnabled && background === 'Champagne Light' ? 'light' : 'dark') : undefined} data-premium-theme={premiumBackground?.id} style={premiumBackground ? { background: premiumBackground.gradient } : undefined} className="settings-fixed-workspace min-h-0 h-full w-full bg-transparent flex flex-col items-center relative overflow-hidden pt-0 px-2 pb-2 md:px-5 md:pb-2 md:pt-1">
       {/* Desktop theme canvas stays neutral; decorative mobile overlays are preserved. */}
       <div className="settings-mobile-decor absolute top-0 right-1/4 w-[600px] h-[600px] bg-chess-gold/5 blur-[120px] rounded-full pointer-events-none" />
       <div className="settings-mobile-decor absolute bottom-0 left-1/4 w-[600px] h-[600px] bg-chess-active/5 blur-[120px] rounded-full pointer-events-none" />
@@ -490,34 +529,35 @@ export default function SettingsScreen() {
         </div>
 
         {/* Mobile View: Hub and Spoke */}
-        <div className="settings-mobile-view lg:hidden w-full min-h-0 flex flex-col mt-2 overflow-y-auto">
+        <div ref={mobileViewRef} className="settings-mobile-view lg:hidden w-full min-h-0 flex flex-col mt-2 overflow-y-auto">
           {renderMobileView()}
+          {isMobile && <div role="status" className="sr-only">{showSaved && `${t('settings.saved')} ✓`}</div>}
         </div>
       </div>
     </div>
   );
 }
 
-function HubLink({ icon, title, value, onClick, preview }: { icon: any; title: string; value?: string; onClick: () => void; preview?: React.ReactNode }) {
+function HubLink({ icon, title, value, onClick, preview, section }: { section?: SubView; icon: any; title: string; value?: string; onClick: () => void; preview?: React.ReactNode }) {
   return (
-    <button onClick={onClick} className="w-full flex items-center gap-4 p-4 hover:bg-white/[0.04] transition-all group rounded-2xl active:scale-[0.98]">
-      <div className="w-9 h-9 rounded-2xl bg-white/5 flex items-center justify-center text-neutral-400 group-hover:text-white transition-colors border border-white/5 shadow-inner">
+    <button type="button" data-settings-link={section} onClick={onClick} className="settings-hub-link w-full flex items-center gap-4 p-4 hover:bg-white/[0.04] transition-all group rounded-2xl active:scale-[0.98]">
+      <div aria-hidden="true" className="settings-row-icon w-9 h-9 rounded-2xl bg-white/5 flex items-center justify-center text-neutral-400 group-hover:text-white transition-colors border border-white/5 shadow-inner">
         {icon}
       </div>
-      <div className="flex-1 flex flex-col items-start overflow-hidden text-left">
-        <span className="text-sm font-black text-white italic tracking-tight">{title}</span>
-        {value && <span className="text-[0.75rem] font-black text-chess-gold uppercase tracking-widest mt-0.5 opacity-60 truncate w-full">{value}</span>}
+      <div className="settings-row-copy flex-1 flex flex-col items-start overflow-hidden text-left">
+        <span className="settings-row-label text-sm font-black text-white italic tracking-tight">{title}</span>
+        {value && <span className="settings-row-value text-[0.75rem] font-semibold text-chess-gold uppercase tracking-widest mt-0.5 opacity-60 truncate w-full">{value}</span>}
       </div>
-      {preview && <div className="shrink-0">{preview}</div>}
-      <ChevronRight size={16} className="text-neutral-700 group-hover:text-white transition-all transform group-hover:translate-x-1" />
+      {preview && <div className="settings-row-preview shrink-0">{preview}</div>}
+      <ChevronRight size={16} aria-hidden="true" className="settings-row-chevron text-neutral-700 group-hover:text-white transition-all transform group-hover:translate-x-1" />
     </button>
   );
 }
 
-function SubViewHeader({ title, onBack }: { title: string; onBack: () => void }) {
+function SubViewHeader({ title, onBack, backLabel }: { title: string; onBack: () => void; backLabel?: string }) {
   return (
-    <div className="flex items-center gap-4 px-2 mb-2">
-      <button onClick={onBack} className="w-10 h-10 rounded-full bg-white/5 flex items-center justify-center text-white border border-white/10 active:scale-90 transition-all">
+    <div className="settings-spoke-header flex items-center gap-4 px-2 mb-2">
+      <button type="button" aria-label={backLabel} onClick={onBack} className="settings-spoke-back w-10 h-10 rounded-full bg-white/5 flex items-center justify-center text-white border border-white/10 active:scale-90 transition-all">
         <ArrowLeft size={20} />
       </button>
       <h2 className="text-xl font-black text-white italic tracking-tighter uppercase">{title}</h2>
@@ -525,14 +565,14 @@ function SubViewHeader({ title, onBack }: { title: string; onBack: () => void })
   );
 }
 
-function SelectionCard({ active, onClick, title, preview }: { active: boolean; onClick: () => void; title: string; preview: React.ReactNode }) {
+function SelectionCard({ active, onClick, title, preview, exposeSelection }: { exposeSelection?: boolean; active: boolean; onClick: () => void; title: string; preview: React.ReactNode }) {
   return (
-    <button onClick={onClick} className={cx("flex flex-col items-center gap-3 p-3 rounded-[2rem] border transition-all duration-500 relative overflow-hidden shadow-xl active:scale-95 group", active ? "bg-white/10 border-white/20 ring-2 ring-white/10" : "bg-black/20 border-white/5")}>
-      <div className="w-full aspect-video flex items-center justify-center bg-black/40 rounded-2xl p-2 relative overflow-hidden group-hover:scale-105 transition-transform">
+    <button type="button" aria-pressed={exposeSelection ? active : undefined} onClick={onClick} className={cx("flex flex-col items-center gap-3 p-3 rounded-[2rem] border transition-all duration-500 relative overflow-hidden shadow-xl active:scale-95 group", active ? "bg-white/10 border-white/20 ring-2 ring-white/10" : "bg-black/20 border-white/5")}>
+      <div className="settings-piece-preview w-full aspect-video flex items-center justify-center bg-black/40 rounded-2xl p-2 relative overflow-hidden group-hover:scale-105 transition-transform">
         {preview}
       </div>
       <span className={cx("text-[0.75rem] font-black uppercase tracking-widest italic text-center", active ? "text-white" : "text-neutral-500")}>{title}</span>
-      {active && <div className="absolute top-4 right-4 text-chess-active"><Check size={16} strokeWidth={4} /></div>}
+      {active && <div className="settings-selection-mark absolute top-4 right-4 text-chess-active"><Check size={16} strokeWidth={4} /></div>}
     </button>
   );
 }
