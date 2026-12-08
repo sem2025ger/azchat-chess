@@ -279,9 +279,14 @@ test('Mobile Player Passport v2: unit contracts, mobile layout and exact legacy 
           const squares = [...form.children];
           const badges = [...root.querySelectorAll('.passport-recent [role=img][title]')];
           const sides = [...root.querySelectorAll('.passport-recent [role=img]:not([title])')];
+          const [title, subtitle] = root.querySelectorAll('header > div:first-child > div:last-child > p');
           const colors = el => [getComputedStyle(el).color, getComputedStyle(el).backgroundColor];
           return {
             tiny,
+            titleSize: parseFloat(getComputedStyle(title).fontSize),
+            subtitleSize: parseFloat(getComputedStyle(subtitle).fontSize),
+            subtitleGap: subtitle.getBoundingClientRect().top - title.getBoundingClientRect().bottom,
+            headingFits: [title, subtitle].every(el => el.scrollWidth <= el.clientWidth),
             overflow: Math.max(root.scrollWidth - root.clientWidth, document.documentElement.scrollWidth - innerWidth, form.scrollWidth - form.clientWidth),
             heading: root.querySelector('.passport-rating p').textContent,
             tabs: [...root.querySelectorAll('.passport-rating [role="group"] button')].map(button => {
@@ -315,6 +320,10 @@ test('Mobile Player Passport v2: unit contracts, mobile layout and exact legacy 
           };
         })()`);
         assert.deepEqual(metrics.tiny, []);
+        assert.ok(metrics.titleSize >= 16 && metrics.titleSize <= 18);
+        assert.equal(metrics.subtitleSize, 13);
+        assert.ok(metrics.subtitleGap >= 4);
+        assert.equal(metrics.headingFits, true);
         assert.ok(metrics.overflow <= 0, JSON.stringify(metrics));
         assert.equal(metrics.heading, publishedPatterns[lang]);
         assert.deepEqual(metrics.tabs, (lang === 'ru' ? ['Блиц','Рапид','Пуля'] : ['Blitz','Schnellschach','Bullet']).map(label => [label,1,true]));
