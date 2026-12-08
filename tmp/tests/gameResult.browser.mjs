@@ -388,6 +388,14 @@ export async function verifyGameResult(browser,base,{captureDir=process.env.LIVE
             assert.equal(await result.getByRole('button',{name:translations[key].en,exact:true}).count(),0);
           }
         }
+        if (size[0] === 1440 && size[1] === 900) {
+          const actions = await nav.boundingBox();
+          const panel = await page.locator('[data-postgame-mobile-analysis]').boundingBox();
+          assert.ok(actions && panel,'Desktop actions and analysis are both laid out');
+          const gap = panel.y - actions.y - actions.height;
+          assert.ok(gap >= 0 && gap <= 16,`Desktop analysis gap must be 0–16px: ${gap}px`);
+          if (lang === 'ru') console.info('desktop-result-gap',reason,gap);
+        }
         await assertLocale(page,lang);
         if (reason==='timeout') {
           assert.equal(await page.evaluate(()=>window.__clockAtResult),'0:00');

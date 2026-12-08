@@ -272,6 +272,11 @@
     align-items: start;
     padding: 16px 16px 20px;
   }
+  /* A finished game has no live notice. Omit its empty track and extra gap. */
+  .live-page:not([data-live-active]):not(:has(> .live-notice)) {
+    grid-template-areas: "board opponent" "board moves" "board self" "board result" "board actions" "board analysis" "board practice";
+    grid-template-rows: repeat(7, min-content);
+  }
   .live-page > [data-live-game-player="opponent"] { grid-area: opponent; }
   .live-page > [data-live-moves] { grid-area: moves; }
   .live-page > [data-live-game-player="self"] { grid-area: self; }
