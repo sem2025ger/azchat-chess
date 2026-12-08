@@ -109,6 +109,7 @@ export default function MobilePlayerPassport({ desktop = false, mobileV2 = false
   const ratingLabel = !v2 ? words.current : !ratingsVerified ? '\u00a0'
     : rating === null ? (startingRating[language] ?? startingRating.en) : words.current;
   const [menuOpen, setMenuOpen] = useState(false);
+  const [languagePointerFocus, setLanguagePointerFocus] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const recentLabel = v2 ? passportRecentCount(language, recentGames.length) : words.last;
   const selected = modes.find(item => item.id === mode) || modes[0];
@@ -125,7 +126,10 @@ export default function MobilePlayerPassport({ desktop = false, mobileV2 = false
     <div data-profile-v2={v2 ? '' : undefined} className={desktop ? 'desktop-player-passport w-full min-w-0 shrink-0 mx-auto text-white' : 'md:hidden w-full max-w-[620px] shrink-0 mx-auto px-3 pt-3 pb-8 text-white'}>
       <header className="flex items-center justify-between gap-3 mb-3 px-1">
         <div className="min-w-0 flex items-center gap-3">
-          <div className={'w-10 h-10 rounded-[14px] bg-[#16352f] border border-[#72ccb5]/30 flex items-center justify-center text-[#88dcc5]' + (v2 ? ' passport-crown-tile' : '')}>{v2 ? <span className="passport-king-mark" aria-hidden="true"/> : <Crown size={22}/>}</div>
+          <div className={'w-10 h-10 rounded-[14px] bg-[#16352f] border border-[#72ccb5]/30 flex items-center justify-center text-[#88dcc5]' + (v2 ? ' passport-crown-tile' : '')}>{v2 ? <span className="passport-king relative block" aria-hidden="true">
+            <img src="/brand/sidebar-king.svg" alt="" width="38" height="76" className="absolute inset-0 h-full w-full object-fill" />
+            <span className="sidebar-king-sheen pointer-events-none absolute inset-0" />
+          </span> : <Crown size={22}/>}</div>
           {!v2 && <div className="min-w-0">
             <p className="font-extrabold tracking-[0.10em] text-[12px]">{words.passport}</p>
             <p className="text-[11px] mt-0.5 text-[#9aafa5]">{words.subtitle}</p>
@@ -133,7 +137,12 @@ export default function MobilePlayerPassport({ desktop = false, mobileV2 = false
         </div>
         <div className={desktop ? 'contents' : 'flex shrink-0 items-center gap-2'}>
           {!desktop && (
-            <label className="passport-language-control relative flex h-11 min-w-11 items-center justify-center gap-1 rounded-xl border border-white/10 bg-[#17201d] px-2 text-[12px] font-bold text-[#d2ded7] focus-within:ring-2 focus-within:ring-teal-300">
+            <label className={'passport-language-control relative flex h-11 min-w-11 items-center justify-center gap-1 rounded-xl border border-white/10 bg-[#17201d] px-2 text-[12px] font-bold text-[#d2ded7] ' +
+              (v2 ? 'has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-teal-300' : 'focus-within:ring-2 focus-within:ring-teal-300')}
+              data-pointer-focus={v2 && languagePointerFocus ? '' : undefined}
+              onPointerDown={v2 ? () => setLanguagePointerFocus(true) : undefined}
+              onKeyDown={v2 ? () => setLanguagePointerFocus(false) : undefined}
+              onBlur={v2 ? () => setLanguagePointerFocus(false) : undefined}>
               <span aria-hidden="true">{language.toUpperCase()}</span>
               <ChevronDown size={14} aria-hidden="true"/>
               <select aria-label={t('settings.changeLanguage')} value={language} onFocus={() => setMenuOpen(false)} onChange={event => {

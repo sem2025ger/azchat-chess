@@ -13,13 +13,30 @@
     color: #D9D3C7;
   }
 
-  [data-profile-v2] .passport-king-mark {
-    width: 15px;
-    height: 30px;
-    -webkit-mask: url('/brand/sidebar-king.svg') center / 100% 100% no-repeat;
-    mask: url('/brand/sidebar-king.svg') center / 100% 100% no-repeat;
-    background: linear-gradient(180deg, #F1ECE2 0%, #D9D3C7 55%, #ABA396 100%);
-    filter: drop-shadow(0 1px 0 rgba(0, 0, 0, .45));
+  [data-profile-v2] .passport-king {
+    width: 17px;
+    height: 34px;
+  }
+
+  [data-profile-v2] .passport-king > img {
+    filter: brightness(1.19) contrast(.96);
+  }
+
+  [data-profile-v2] .passport-king .sidebar-king-sheen {
+    background-image: linear-gradient(110deg, transparent 15%, rgba(151,160,171,.13) 30%, rgba(221,226,232,.30) 43%, rgba(249,242,225,.42) 50%, rgba(219,190,137,.30) 60%, transparent 82%);
+    animation: sidebarKingSoftSheen 9s ease-in-out infinite;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    [data-profile-v2] .passport-king .sidebar-king-sheen {
+      animation: none;
+      opacity: 0;
+    }
+  }
+
+  /* Some browsers classify a tapped native select as focus-visible. */
+  [data-profile-v2] .passport-language-control[data-pointer-focus] {
+    box-shadow: none;
   }
 
   [data-profile-v2] .passport-side-pawn > svg {

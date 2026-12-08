@@ -30,9 +30,15 @@ import { LanguageProvider } from '/src/context/LanguageContext.tsx';
 import Profile, * as screen from '/src/screens/ProfileScreen.tsx';
 import * as passport from '/src/components/profile/MobilePlayerPassport.tsx';
 localStorage.setItem('app-language', new URLSearchParams(location.search).get('lang') || 'ru');
-createRoot(document.getElementById('root')).render(
-  <ThemeProvider><LanguageProvider><MemoryRouter initialEntries={['/profile']}><Profile/></MemoryRouter></LanguageProvider></ThemeProvider>
+const root = createRoot(document.getElementById('root'));
+const show = (Screen, route) => root.render(
+  <ThemeProvider><LanguageProvider><MemoryRouter initialEntries={[route]}><Screen/></MemoryRouter></LanguageProvider></ThemeProvider>
 );
+if (new URLSearchParams(location.search).has('home')) {
+  import('/src/screens/HomeScreen.tsx').then(({ default: Home }) => show(Home, '/'));
+} else {
+  show(Profile, '/profile');
+}
 window.passportUnit = () => {
   const games = Array.from({length: 12}, (_, i) => ({opp: String(i)}));
   return {
@@ -97,7 +103,9 @@ function fixture(testHelpers, fontImports) {
     configureServer(server) {
       server.middlewares.use('/passport-qa', async (req, res) => {
         res.setHeader('content-type', 'text/html');
-        res.end(await server.transformIndexHtml(req.url, '<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important}</style></head><body><div id="root"></div><script type="module" src="/__passport_fixture.tsx"></script></body></html>'));
+        const animatedKing = new URL(req.url, 'http://localhost').searchParams.has('check-motion');
+        const stable = animatedKing ? '*:not(.sidebar-king-sheen),*::before,*::after' : '*,*::before,*::after';
+        res.end(await server.transformIndexHtml(req.url, '<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>' + stable + '{animation:none!important;transition:none!important;caret-color:transparent!important}</style></head><body><div id="root"></div><script type="module" src="/__passport_fixture.tsx"></script></body></html>'));
       });
     },
   };
@@ -195,7 +203,10 @@ test('Mobile Player Passport v2: unit contracts, mobile layout and exact legacy 
       // replacing an emulated document. Wait on this exact document and the fixture.
       await evaluate(`setTimeout(() => location.assign(${JSON.stringify(url)}), 0)`);
       for (let i = 0; i < 300; i++) {
-        if (await evaluate(`location.href === ${JSON.stringify(url)} && document.body?.innerText.includes('Black player')`)) {
+        const loaded = extra.includes('&home') ? '!!document.querySelector(".mobile-home-king img")'
+          : `document.body?.innerText.includes('Black player') &&
+            (!document.querySelector('[data-profile-v2]') || !!document.querySelector('.passport-rating p')?.textContent.trim())`;
+        if (await evaluate(`location.href === ${JSON.stringify(url)} && (${loaded})`)) {
           await evaluate('document.fonts.ready.then(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true)))))');
           return;
         }
@@ -298,9 +309,11 @@ test('Mobile Player Passport v2: unit contracts, mobile layout and exact legacy 
             const style = getComputedStyle(heading);
             const spacing = getComputedStyle(heading.parentElement);
             const crownTile = passport.querySelector('header .passport-crown-tile');
-            const king = crownTile.querySelector('.passport-king-mark');
+            const king = crownTile.querySelector('.passport-king');
+            const image = king.querySelector('img');
+            const sheen = king.querySelector('.sidebar-king-sheen');
             const tileStyle = getComputedStyle(crownTile);
-            const kingStyle = getComputedStyle(king);
+            const imageStyle = getComputedStyle(image);
             const [left, diamond, right] = [...ornament.children].map(el => getComputedStyle(el));
             const role = getComputedStyle(passport.querySelector('.passport-role-badge'));
             const calendar = getComputedStyle(passport.querySelector('.passport-calendar-icon'));
@@ -319,8 +332,9 @@ test('Mobile Player Passport v2: unit contracts, mobile layout and exact legacy 
             const brand = footer.querySelector('.passport-footer-brand');
             return {
               spacing: [spacing.marginTop, spacing.marginBottom],
-              king: [king.offsetWidth, king.offsetHeight, kingStyle.maskImage.includes('/brand/sidebar-king.svg'),
-                kingStyle.animationName, king.getAttribute('aria-hidden'), !!crownTile.querySelector('svg'),
+              king: [image.offsetWidth, image.offsetHeight, image.getAttribute('src'), imageStyle.objectFit, imageStyle.filter,
+                getComputedStyle(king).maskImage, imageStyle.maskImage, !!sheen,
+                getComputedStyle(sheen).animationName, king.getAttribute('aria-hidden'), !!crownTile.querySelector('svg'),
                 tileStyle.backgroundImage, tileStyle.borderColor,
                 crownTile.offsetWidth === Math.round(2.5 * parseFloat(getComputedStyle(document.documentElement).fontSize)),
                 crownTile.offsetWidth === crownTile.offsetHeight],
@@ -353,7 +367,8 @@ test('Mobile Player Passport v2: unit contracts, mobile layout and exact legacy 
           assert.equal(metrics.weight, '600');
           assert.equal(metrics.color, 'rgb(242, 238, 227)');
           assert.deepEqual(metrics.spacing, ['12px', '22px']);
-          assert.deepEqual(metrics.king, [15, 30, true, 'none', 'true', false,
+          assert.deepEqual(metrics.king, [17, 34, '/brand/sidebar-king.svg', 'fill', 'brightness(1.19) contrast(0.96)',
+            'none', 'none', true, 'none', 'true', false,
             'linear-gradient(160deg, rgb(46, 48, 52), rgb(30, 32, 35))', 'rgba(214, 206, 190, 0.45)', true, true]);
           assert.deepEqual(metrics.accents, [
             'rgb(201, 162, 133)', 'rgb(226, 191, 160)', 'rgba(226, 191, 160, 0.18)',
@@ -379,6 +394,152 @@ test('Mobile Player Passport v2: unit contracts, mobile layout and exact legacy 
         }
       });
     }
+    await t.test('language focus ring follows the input method and preserves keyboard focus', async () => {
+      await visit(2, 390, 844, 'ru');
+      await cdp('Emulation.setTouchEmulationEnabled', { enabled:true, maxTouchPoints:1 });
+      const languageControl = '.passport-language-control';
+      const center = await evaluate(`(() => {
+        const input = document.querySelector('${languageControl} select');
+        const rect = input.getBoundingClientRect();
+        input.addEventListener('pointerdown', e => { window.languagePointer = e.pointerType; }, { once:true });
+        return { x:Math.floor(rect.x + rect.width / 2), y:Math.floor(rect.y + rect.height / 2) };
+      })()`);
+      const state = () => evaluate(`(() => {
+        const label = document.querySelector('${languageControl}');
+        const select = label.querySelector('select');
+        return { pointer:window.languagePointer, focus:document.activeElement === select,
+          visible:select.matches(':focus-visible'), shadow:getComputedStyle(label).boxShadow };
+      })()`);
+      try {
+        await cdp('Input.dispatchTouchEvent', { type:'touchStart', touchPoints:[center] });
+        await cdp('Input.dispatchTouchEvent', { type:'touchEnd', touchPoints:[] });
+        const tapped = await state();
+        assert.equal(tapped.pointer, 'touch');
+        assert.equal(tapped.focus, true);
+        assert.equal(tapped.shadow, 'none');
+        // Use a clean document so the native select popup cannot capture Tab.
+        await visit(2, 390, 844, 'ru');
+        const tab = { key:'Tab', code:'Tab', windowsVirtualKeyCode:9, nativeVirtualKeyCode:9 };
+        await cdp('Input.dispatchKeyEvent', { type:'rawKeyDown', ...tab });
+        await cdp('Input.dispatchKeyEvent', { type:'keyUp', ...tab });
+        const keyed = await state();
+        assert.equal(keyed.focus, true);
+        assert.equal(keyed.visible, true);
+        assert.notEqual(keyed.shadow, 'none');
+        assert.match(keyed.shadow, /0px 0px 0px 2px/);
+      } finally {
+        await cdp('Emulation.setTouchEmulationEnabled', { enabled:false });
+      }
+    });
+    await t.test('actual mobile Home and Passport have the same silhouette and sheen', async t => {
+      async function kingCapture(selector, extra) {
+        await visit(2, 390, 844, 'ru', 10, extra + '&check-motion');
+        const q = JSON.stringify(selector);
+        await evaluate(`document.querySelector(${q}).querySelector('img').decode().then(() => true)`);
+        const metrics = () => evaluate(`(() => {
+          const ref = document.querySelector(${q});
+          const img = ref.querySelector('img');
+          const overlay = getComputedStyle(ref.querySelector('.sidebar-king-sheen'));
+          return { image:img.getAttribute('src'), filter:getComputedStyle(img).filter,
+            gradient:overlay.backgroundImage, mask:overlay.maskImage,
+            animation:[overlay.animationName, overlay.animationDuration, overlay.animationTimingFunction, overlay.animationIterationCount],
+            opacity:overlay.opacity };
+        })()`);
+        const reduced = await metrics();
+        assert.equal(reduced.animation[0], 'none');
+        assert.equal(reduced.opacity, '0');
+        await cdp('Emulation.setEmulatedMedia', { features:[{ name:'prefers-reduced-motion', value:'no-preference' }] });
+        const live = await metrics();
+        assert.deepEqual(live.animation, ['sidebarKingSoftSheen','9s','ease-in-out','infinite']);
+        await cdp('Emulation.setEmulatedMedia', { features:[{ name:'prefers-reduced-motion', value:'reduce' }] });
+        const original = await snap();
+        const layout = await evaluate(`(() => {
+          const king = document.querySelector(${q});
+          const rect = king.getBoundingClientRect();
+          const title = king.closest('.chess-arena-reference-title') || king.closest('header')?.parentElement;
+          const logo = title?.getBoundingClientRect();
+          const upper = king.closest('[data-profile-v2]')?.querySelector('.passport-identity').getBoundingClientRect().bottom
+            ?? ((logo?.bottom ?? rect.bottom) + 32);
+          return { x:rect.x, y:rect.y, w:rect.width, h:rect.height, upper };
+        })()`);
+        const measureStage = await evaluate(`(() => {
+          const source = document.querySelector(${q});
+          const canvas = document.createElement('div');
+          canvas.id = 'king-silhouette-crop';
+          Object.assign(canvas.style, { position:'fixed', zIndex:'2147483647', top:'0', left:'0', width:'100vw',
+            height:'100vh', background:'#ff00ff', pointerEvents:'none' });
+          const img = source.querySelector('img').cloneNode();
+          const rect = source.getBoundingClientRect();
+          const h = Math.round(rect.height / 2) * 2;
+          const w = h / 2;
+          Object.assign(img.style, { position:'absolute', left:'0', top:'0', width:w+'px', height:h+'px',
+            filter:getComputedStyle(source.querySelector('img')).filter });
+          canvas.append(img);
+          document.body.append(canvas);
+          return [w,h];
+        })()`);
+        const pixels = (await cdp('Page.captureScreenshot', { format:'png', captureBeyondViewport:false, fromSurface:true,
+          clip:{ x:0, y:0, width:measureStage[0], height:measureStage[1], scale:1 } })).data;
+        await evaluate("document.getElementById('king-silhouette-crop').remove()");
+        return { original, layout, pixels, live };
+      }
+      const passport = await kingCapture('.passport-king', '');
+      const home = await kingCapture('.mobile-home-king', '&home');
+      assert.equal(passport.live.image, home.live.image);
+      assert.equal(passport.live.filter, home.live.filter);
+      assert.equal(passport.live.gradient, home.live.gradient);
+      assert.equal(passport.live.mask, home.live.mask);
+      const { overlap, union } = await evaluate(`(async () => {
+        const alphaMask = async data => {
+          const img = new Image();
+          img.src = 'data:image/png;base64,' + data;
+          await img.decode();
+          const canvas = document.createElement('canvas');
+          canvas.width = 17; canvas.height = 34;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, 17, 34);
+          const pixels = ctx.getImageData(0, 0, 17, 34).data;
+          // The isolated #ff00ff background makes the rendered alpha edge measurable.
+          return Array.from({ length: 17 * 34 }, (_, i) => pixels[i * 4 + 1] > 45);
+        };
+        const a = await alphaMask(${JSON.stringify(passport.pixels)});
+        const b = await alphaMask(${JSON.stringify(home.pixels)});
+        return { overlap:a.filter((px, i) => px && b[i]).length, union:a.filter((px, i) => px || b[i]).length };
+      })()`);
+      assert.ok(union > 100 && overlap / union >= 0.94, `King silhouette overlap: ${overlap}/${union}`);
+      t.diagnostic(`Normalized silhouette overlap: ${overlap}/${union}`);
+      if (capture) for (const [label, zoom] of [['profile-and-home', false], ['kings-3x', true]]) {
+        const png = await evaluate(`(async () => {
+          const scenes = ${JSON.stringify([passport, home].map(({ original, layout }) => ({ original, layout })))};
+          const canvas = document.createElement('canvas');
+          const gap = 16, panel = ${zoom} ? 196 : 390, pad = 2;
+          canvas.width = panel * 2 + gap;
+          canvas.height = (${zoom} ? (Math.ceil(Math.max(...scenes.map(scene => scene.layout.h))) + pad * 2) * 3
+            : Math.ceil(Math.max(...scenes.map(scene => scene.layout.upper)))) + 32;
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#22252a'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#f2eee3';
+          for (const [i, scene] of scenes.entries()) {
+            const img = new Image();
+            img.src = 'data:image/png;base64,' + scene.original;
+            await img.decode();
+            const x = i * (panel + gap);
+            ctx.fillText(i === 0 ? 'Паспорт игрока' : 'Главная', x + panel / 2, 20);
+            const { x:sx, y:sy, w, h, upper } = scene.layout;
+            if (${zoom}) {
+              const sw = Math.ceil(w) + pad * 2, sh = Math.ceil(h) + pad * 2;
+              ctx.imageSmoothingEnabled = false;
+              ctx.drawImage(img, Math.round(sx) - pad, Math.round(sy) - pad, sw, sh, x + (panel - sw * 3) / 2, 32, sw * 3, sh * 3);
+            } else {
+              const sh = Math.ceil(upper);
+              ctx.drawImage(img, 0, 0, 390, sh, x, 32, 390, sh);
+            }
+          }
+          return canvas.toDataURL('image/png').split(',')[1];
+        })()`);
+        await writeFile(join(capture, 'passport-' + label + '-390-ru.png'), Buffer.from(png, 'base64'));
+      }
+    });
     assert.deepEqual([...remoteFonts], []);
     await visit(2, 393, 723, 'ru');
     await t.test('score symbols, newest ten in chronological order, side only for a matching player, locale formatting', async () => {
