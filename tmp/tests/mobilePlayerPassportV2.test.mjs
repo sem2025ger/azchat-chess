@@ -56,9 +56,9 @@ window.passportUnit = () => {
 };
 `;
 
-function fixture(testHelpers) {
+function fixture(testHelpers, fontImports) {
   const modules = {
-    '/__passport_fixture.tsx': page,
+    '/__passport_fixture.tsx': fontImports + '\n' + page,
     '\0passport-auth': `const auth = {
       user: { id: '${user}' }, session: { access_token: 'fixture-only' }, isLoading: false,
       profile: { username: 'QA Player', countryCode: 'DE', ratingBlitz: 1200, ratingRapid: 1200, ratingBullet: 1200, createdAt: '2025-01-01' },
@@ -106,11 +106,13 @@ test('Mobile Player Passport v2: unit contracts, mobile layout and exact legacy 
     execFileSync('bash', ['-o', 'pipefail', '-c', 'git archive "$1" tmp | tar -xf - -C "$2"', 'archive', baseline, work], { cwd: resolve('..'), timeout: 40000 });
     const oldRoot = join(work, 'tmp');
     await symlink(resolve('node_modules'), join(oldRoot, 'node_modules'), 'dir');
+    const fontImports = (await readFile('src/main.tsx', 'utf8')).split('\n')
+      .filter(line => line.startsWith("import '@fontsource/cormorant-garamond/")).join('\n');
     for (const [phase, root, flag] of [['baseline', oldRoot, 'false'], ['off', process.cwd(), 'TRUE'], ['on', process.cwd(), 'true']]) {
       const server = await createServer({
         root, configFile: false, cacheDir: join(work, 'cache-' + phase),
         optimizeDeps: { include: ['react', 'react/jsx-dev-runtime', 'react-dom/client', 'react-router-dom', 'lucide-react'], noDiscovery: true },
-        plugins: [fixture(phase !== 'baseline'), react()],
+        plugins: [fixture(phase !== 'baseline', phase === 'baseline' ? '' : fontImports), react()],
         server: { host: '127.0.0.1', port: 0, hmr: false, fs: { strict: false } },
         define: { 'import.meta.env.VITE_PROFILE_V2': JSON.stringify(flag) },
       });
@@ -161,9 +163,17 @@ test('Mobile Player Passport v2: unit contracts, mobile layout and exact legacy 
     };
     await cdp('Page.enable');
     await cdp('Runtime.enable');
+    await cdp('DOM.enable');
+    await cdp('CSS.enable');
+    await cdp('Network.enable');
+    const remoteFonts = new Set();
     const pageErrors = [];
     socket.addEventListener('message', ({ data }) => {
       const msg = JSON.parse(data);
+      if (msg.method === 'Network.requestWillBeSent' &&
+          /(^|\.)(fonts\.googleapis\.com|fonts\.gstatic\.com)$/.test(new URL(msg.params.request.url).hostname)) {
+        remoteFonts.add(msg.params.request.url);
+      }
       if (msg.method === 'Runtime.exceptionThrown') pageErrors.push(msg.params.exceptionDetails.exception?.description);
     });
     await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
@@ -228,8 +238,56 @@ test('Mobile Player Passport v2: unit contracts, mobile layout and exact legacy 
         assert.equal(await markup(), beforeDOM, 'DOM changed');
         assert.ok(afterImage === beforeImage, 'PNG changed');
         assert.equal(await evaluate('!!document.querySelector("[data-profile-v2]")'), false);
+        if (current === 1) assert.equal(await evaluate(`[...document.querySelectorAll('header p')].some((el, i, all) =>
+          el.textContent === 'ПАСПОРТ ИГРОКА' && all[i + 1]?.textContent === 'Твоя шахматная история')`), true);
       });
     }
+    const titles = {
+      ru: 'Паспорт игрока', ua: 'Паспорт гравця', en: 'Player passport',
+      de: 'Spielerpass', az: 'Oyunçu pasportu', tr: 'Oyuncu pasaportu',
+    };
+    for (const [lang, title] of Object.entries(titles)) {
+      await t.test('one-line self-hosted Passport heading at 360 and 390px (' + lang + ')', async () => {
+        for (const [width, height] of [[360, 640], [390, 844]]) {
+          await visit(2, width, height, lang);
+          const metrics = await evaluate(`(() => {
+            const passport = document.querySelector('[data-profile-v2]');
+            const heading = passport.querySelector('h1');
+            const ornament = heading.nextElementSibling;
+            const range = document.createRange();
+            range.selectNodeContents(heading);
+            const text = range.getBoundingClientRect();
+            const style = getComputedStyle(heading);
+            return {
+              title: heading.textContent, h1: passport.querySelectorAll('h1').length,
+              headerText: passport.querySelector('.passport-language-control > span').textContent,
+              headerParagraphs: passport.querySelectorAll('header p').length,
+              ornament: [ornament.getAttribute('aria-hidden'), ornament.children.length],
+              lines: range.getClientRects().length, used: text.width, available: heading.clientWidth,
+              overflow: document.documentElement.scrollWidth - innerWidth,
+              size: parseFloat(style.fontSize), weight: style.fontWeight, color: style.color,
+            };
+          })()`);
+          assert.equal(metrics.title, title);
+          assert.equal(metrics.h1, 1);
+          assert.equal(metrics.headerText, lang.toUpperCase());
+          assert.equal(metrics.headerParagraphs, 0);
+          assert.deepEqual(metrics.ornament, ['true', 3]);
+          assert.equal(metrics.lines, 1);
+          assert.ok(metrics.used <= metrics.available && metrics.overflow <= 0, JSON.stringify(metrics));
+          assert.ok(metrics.size >= 36 && metrics.size <= 44, JSON.stringify(metrics));
+          assert.equal(metrics.weight, '600');
+          assert.equal(metrics.color, 'rgb(242, 238, 227)');
+          const { root } = await cdp('DOM.getDocument');
+          const { nodeId } = await cdp('DOM.querySelector', { nodeId: root.nodeId, selector: '[data-profile-v2] h1' });
+          const { fonts } = await cdp('CSS.getPlatformFontsForNode', { nodeId });
+          assert.ok(fonts.length && fonts.every(font => font.isCustomFont &&
+            font.familyName.startsWith('Cormorant Garamond')), JSON.stringify(fonts));
+          if (width === 390 && ['ru', 'de', 'az'].includes(lang)) await save('heading-390x844-' + lang);
+        }
+      });
+    }
+    assert.deepEqual([...remoteFonts], []);
     await visit(2, 393, 723, 'ru');
     await t.test('score symbols, newest ten in chronological order, side only for a matching player, locale formatting', async () => {
       const unit = await evaluate('window.passportUnit()');
@@ -279,14 +337,9 @@ test('Mobile Player Passport v2: unit contracts, mobile layout and exact legacy 
           const squares = [...form.children];
           const badges = [...root.querySelectorAll('.passport-recent [role=img][title]')];
           const sides = [...root.querySelectorAll('.passport-recent [role=img]:not([title])')];
-          const [title, subtitle] = root.querySelectorAll('header > div:first-child > div:last-child > p');
           const colors = el => [getComputedStyle(el).color, getComputedStyle(el).backgroundColor];
           return {
             tiny,
-            titleSize: parseFloat(getComputedStyle(title).fontSize),
-            subtitleSize: parseFloat(getComputedStyle(subtitle).fontSize),
-            subtitleGap: subtitle.getBoundingClientRect().top - title.getBoundingClientRect().bottom,
-            headingFits: [title, subtitle].every(el => el.scrollWidth <= el.clientWidth),
             overflow: Math.max(root.scrollWidth - root.clientWidth, document.documentElement.scrollWidth - innerWidth, form.scrollWidth - form.clientWidth),
             heading: root.querySelector('.passport-rating p').textContent,
             tabs: [...root.querySelectorAll('.passport-rating [role="group"] button')].map(button => {
@@ -320,10 +373,6 @@ test('Mobile Player Passport v2: unit contracts, mobile layout and exact legacy 
           };
         })()`);
         assert.deepEqual(metrics.tiny, []);
-        assert.ok(metrics.titleSize >= 16 && metrics.titleSize <= 18);
-        assert.equal(metrics.subtitleSize, 13);
-        assert.ok(metrics.subtitleGap >= 4);
-        assert.equal(metrics.headingFits, true);
         assert.ok(metrics.overflow <= 0, JSON.stringify(metrics));
         assert.equal(metrics.heading, publishedPatterns[lang]);
         assert.deepEqual(metrics.tabs, (lang === 'ru' ? ['Блиц','Рапид','Пуля'] : ['Blitz','Schnellschach','Bullet']).map(label => [label,1,true]));

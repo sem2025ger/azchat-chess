@@ -35,6 +35,10 @@ const startingRating = {
 } as const;
 
 type PassportLanguage = keyof typeof i18n;
+const passportTitles: Record<PassportLanguage, string> = {
+  ru: 'Паспорт игрока', ua: 'Паспорт гравця', en: 'Player passport',
+  de: 'Spielerpass', az: 'Oyunçu pasportu', tr: 'Oyuncu pasaportu',
+};
 const modeNames: Record<PassportLanguage, Record<Mode, string>> = {
   ru: { blitz: 'Блиц', rapid: 'Рапид', bullet: 'Пуля' },
   ua: { blitz: 'Бліц', rapid: 'Рапід', bullet: 'Куля' },
@@ -97,6 +101,7 @@ export default function MobilePlayerPassport({ desktop = false, mobileV2 = false
   const { language, setLanguage, t } = useLanguage();
   const words = i18n[language] || i18n.en;
   const v2 = mobileV2 && !desktop;
+  const NameHeading = v2 ? 'h2' : 'h1';
   const resultLabel = (result: PlayerMatchResult) => words[result].toLocaleLowerCase(language === 'ua' ? 'uk' : language);
   const [mode, setMode] = useState<Mode>('blitz');
   const [menuOpen, setMenuOpen] = useState(false);
@@ -117,10 +122,10 @@ export default function MobilePlayerPassport({ desktop = false, mobileV2 = false
       <header className="flex items-center justify-between gap-3 mb-3 px-1">
         <div className="min-w-0 flex items-center gap-3">
           <div className="w-10 h-10 rounded-[14px] bg-[#16352f] border border-[#72ccb5]/30 flex items-center justify-center text-[#88dcc5]"><Crown size={22}/></div>
-          <div className="min-w-0">
+          {!v2 && <div className="min-w-0">
             <p className="font-extrabold tracking-[0.10em] text-[12px]">{words.passport}</p>
             <p className="text-[11px] mt-0.5 text-[#9aafa5]">{words.subtitle}</p>
-          </div>
+          </div>}
         </div>
         <div className={desktop ? 'contents' : 'flex shrink-0 items-center gap-2'}>
           {!desktop && (
@@ -146,6 +151,10 @@ export default function MobilePlayerPassport({ desktop = false, mobileV2 = false
         </div>
         </div>
       </header>
+      {v2 && <div className="passport-heading px-1">
+        <h1>{passportTitles[language] ?? passportTitles.en}</h1>
+        <div className="passport-heading-ornament" aria-hidden="true"><span/><span/><span/></div>
+      </div>}
       <section className="passport-identity relative rounded-[23px] bg-[#141e1a] border border-[#78c3ac]/25 overflow-hidden mb-3 shadow-[0_14px_38px_-24px_rgba(0,0,0,.95)]">
         <div className="absolute inset-0 pointer-events-none" style={{backgroundImage:'radial-gradient(ellipse at 100% 0%,rgba(44,142,120,.25),transparent 62%)'}}/>
         <div className="relative p-3.5">
@@ -155,7 +164,7 @@ export default function MobilePlayerPassport({ desktop = false, mobileV2 = false
               <span className="absolute -right-1 -bottom-1 bg-[#24604c] border-[3px] border-[#141e1a] rounded-lg w-7 h-7 flex items-center justify-center text-[#b5f5d9]"><Shield size={13}/></span>
             </div>
             <div className="flex-1 min-w-0">
-              <h1 title={name} className="font-extrabold tracking-tight text-[19px] leading-[1.25] line-clamp-2 break-all">{name}</h1>
+              <NameHeading title={name} className="font-extrabold tracking-tight text-[19px] leading-[1.25] line-clamp-2 break-all">{name}</NameHeading>
               <span className="mt-2 max-w-full inline-flex items-center truncate px-2.5 py-1 rounded-md bg-[#c6a46a]/10 border border-[#c6a46a]/25 text-[#e4c78a] text-[10px] font-extrabold tracking-[0.09em] uppercase">{role && role.toLowerCase() !== 'player' ? role : words.player}</span>
             </div>
           </div>
