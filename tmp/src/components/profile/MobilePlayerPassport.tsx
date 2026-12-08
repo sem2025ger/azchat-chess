@@ -125,7 +125,7 @@ export default function MobilePlayerPassport({ desktop = false, mobileV2 = false
     <div data-profile-v2={v2 ? '' : undefined} className={desktop ? 'desktop-player-passport w-full min-w-0 shrink-0 mx-auto text-white' : 'md:hidden w-full max-w-[620px] shrink-0 mx-auto px-3 pt-3 pb-8 text-white'}>
       <header className="flex items-center justify-between gap-3 mb-3 px-1">
         <div className="min-w-0 flex items-center gap-3">
-          <div className="w-10 h-10 rounded-[14px] bg-[#16352f] border border-[#72ccb5]/30 flex items-center justify-center text-[#88dcc5]"><Crown size={22}/></div>
+          <div className={'w-10 h-10 rounded-[14px] bg-[#16352f] border border-[#72ccb5]/30 flex items-center justify-center text-[#88dcc5]' + (v2 ? ' passport-crown-tile' : '')}><Crown size={22}/></div>
           {!v2 && <div className="min-w-0">
             <p className="font-extrabold tracking-[0.10em] text-[12px]">{words.passport}</p>
             <p className="text-[11px] mt-0.5 text-[#9aafa5]">{words.subtitle}</p>
@@ -249,7 +249,12 @@ export default function MobilePlayerPassport({ desktop = false, mobileV2 = false
                   {v2 ? passportScore(game.result) : words[game.result]}
                 </span>
                 {v2 && game.side && <span role="img" aria-label={t(game.side === 'white' ? 'game.white' : 'game.black')}
-                  className={'size-[12px] shrink-0 border border-white/15 ' + (game.side === 'white' ? 'bg-white' : 'bg-[#0c1210]')}/>}
+                  className="passport-side-pawn grid size-[20px] shrink-0 place-items-center" data-side={game.side}>
+                  <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+                    <circle cx="8" cy="3.6" r="2.25"/>
+                    <path d="M5 6.4h6v1.7H9.7c.15 1.65 1 2.85 2 3.65v1.02H13v1.73H3v-1.73h1.3v-1.02c1-.8 1.85-2 2-3.65H5z" strokeLinejoin="round"/>
+                  </svg>
+                </span>}
                 <div className="flex-1 min-w-0"><p className="truncate font-bold text-[13px]" title={displayPlayerName(game.opp)}>{words.vs} {displayPlayerName(game.opp)}</p><p className="text-[11px] text-[#9db1a6] mt-1">{v2 ? passportDate(game.playedAt, language, game.date) : game.date}</p></div>
                 <span className="shrink-0 px-2 py-1.5 rounded-lg bg-white/[0.05] border border-white/[0.06] font-semibold text-[11px] text-[#dce7dd]">{game.type}</span>
               </div>
@@ -261,7 +266,7 @@ export default function MobilePlayerPassport({ desktop = false, mobileV2 = false
         <div className="shrink-0 w-10 h-10 rounded-xl bg-[#8e6d33]/15 border border-[#d4b36a]/20 flex items-center justify-center"><Trophy size={20} className="text-[#dec482]"/></div>
         <div className="flex-1 min-w-0"><h2 className="text-[12px] font-extrabold tracking-[0.09em]">{words.achievements}</h2><p className="mt-1 text-[11px] leading-5 text-[#9fb0a6]">{words.achievementsInfo}</p></div><Lock size={15} className="shrink-0 text-[#7c9788]"/>
       </section>}
-      <footer className="text-center text-[10px] font-bold tracking-[0.1em] text-[#708679] pb-2">{words.tagline} · CHESSAZ.DE</footer>
+      <footer className="text-center text-[10px] font-bold tracking-[0.1em] text-[#708679] pb-2">{words.tagline}{v2 ? <> · <span className="passport-footer-brand">CHESSAZ.DE</span></> : ' · CHESSAZ.DE'}</footer>
     </div>
   );
 }

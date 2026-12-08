@@ -248,6 +248,14 @@ test('Mobile Player Passport v2: unit contracts, mobile layout and exact legacy 
         assert.equal(await evaluate('!!document.querySelector("[data-profile-v2]")'), false);
         if (current === 1) assert.equal(await evaluate(`[...document.querySelectorAll('header p')].some((el, i, all) =>
           el.textContent === 'ПАСПОРТ ИГРОКА' && all[i + 1]?.textContent === 'Твоя шахматная история')`), true);
+        if (current === 1) assert.deepEqual(await evaluate(`(() => {
+          const passport = document.querySelector('.passport-identity').parentElement;
+          const tile = passport.querySelector('header svg.lucide-crown').parentElement;
+          const footer = passport.querySelector('footer');
+          return [tile.classList.contains('passport-crown-tile'), getComputedStyle(tile).color,
+            getComputedStyle(tile).backgroundColor, passport.querySelectorAll('.passport-side-pawn').length,
+            footer.children.length, getComputedStyle(footer).color, footer.textContent.endsWith(' · CHESSAZ.DE')];
+        })()`), [false, 'rgb(136, 220, 197)', 'rgb(22, 53, 47)', 0, 0, 'rgb(112, 134, 121)', true]);
       });
     }
     await t.test('stored and missing ratings have different labels, without changing flag-off ratings', async () => {
@@ -278,7 +286,23 @@ test('Mobile Player Passport v2: unit contracts, mobile layout and exact legacy 
             range.selectNodeContents(heading);
             const text = range.getBoundingClientRect();
             const style = getComputedStyle(heading);
+            const spacing = getComputedStyle(heading.parentElement);
+            const crownTile = passport.querySelector('header svg.lucide-crown').parentElement;
+            const crown = crownTile.querySelector('svg');
+            const crownStyle = getComputedStyle(crownTile);
+            const nextCrown = passport.querySelector('.passport-next h2 svg');
+            const footer = passport.querySelector('footer');
+            const brand = footer.querySelector('.passport-footer-brand');
             return {
+              spacing: [spacing.marginTop, spacing.marginBottom],
+              crown: [crownTile.classList.contains('passport-crown-tile'), getComputedStyle(crown).color,
+                crownStyle.backgroundImage, crownStyle.borderColor, getComputedStyle(crown).filter,
+                crownTile.offsetWidth === Math.round(2.5 * parseFloat(getComputedStyle(document.documentElement).fontSize)),
+                crownTile.offsetWidth === crownTile.offsetHeight, crown.getAttribute('width')],
+              nextCrown: [getComputedStyle(nextCrown).color, getComputedStyle(nextCrown).filter, nextCrown.getAttribute('width')],
+              footer: [brand.textContent, getComputedStyle(brand).color, getComputedStyle(footer).color,
+                footer.firstChild.textContent.trimEnd().endsWith('·') || brand.previousSibling.textContent === ' · ',
+                footer.scrollWidth - footer.clientWidth],
               title: heading.textContent, h1: passport.querySelectorAll('h1').length,
               headerText: passport.querySelector('.passport-language-control > span').textContent,
               headerParagraphs: passport.querySelectorAll('header p').length,
@@ -298,12 +322,23 @@ test('Mobile Player Passport v2: unit contracts, mobile layout and exact legacy 
           assert.ok(metrics.size >= 36 && metrics.size <= 44, JSON.stringify(metrics));
           assert.equal(metrics.weight, '600');
           assert.equal(metrics.color, 'rgb(242, 238, 227)');
+          assert.deepEqual(metrics.spacing, ['12px', '22px']);
+          assert.deepEqual(metrics.crown, [true, 'rgb(217, 211, 199)',
+            'linear-gradient(160deg, rgb(46, 48, 52), rgb(30, 32, 35))',
+            'rgba(214, 206, 190, 0.45)', 'drop-shadow(rgba(0, 0, 0, 0.45) 0px 1px 0px)', true, true, '22']);
+          assert.deepEqual(metrics.nextCrown, ['rgb(193, 242, 219)', 'none', '15']);
+          assert.deepEqual(metrics.footer, ['CHESSAZ.DE', 'rgb(217, 211, 199)', 'rgb(112, 134, 121)', true, 0]);
           const { root } = await cdp('DOM.getDocument');
           const { nodeId } = await cdp('DOM.querySelector', { nodeId: root.nodeId, selector: '[data-profile-v2] h1' });
           const { fonts } = await cdp('CSS.getPlatformFontsForNode', { nodeId });
           assert.ok(fonts.length && fonts.every(font => font.isCustomFont &&
             font.familyName.startsWith('Cormorant Garamond')), JSON.stringify(fonts));
           if (width === 390 && ['ru', 'de', 'az'].includes(lang)) await save('heading-390x844-' + lang);
+          if (width === 390 && lang === 'ru' && capture) {
+            await evaluate("document.querySelector('footer').scrollIntoView({ block: 'end' })");
+            await pause(120);
+            await save('recent-footer-390x844-ru');
+          }
         }
       });
     }
@@ -378,7 +413,24 @@ test('Mobile Player Passport v2: unit contracts, mobile layout and exact legacy 
             resultLabels: badges.map(el => [el.textContent.trim(), el.getAttribute('aria-label'), el.title, parseFloat(getComputedStyle(el).fontSize)]),
             dates: [...root.querySelectorAll('.passport-recent p:not(.truncate)')].map(el => el.textContent),
             sideLabels: sides.map(el => el.getAttribute('aria-label')),
-            sideSize: sides.map(el => [el.getBoundingClientRect().width, el.getBoundingClientRect().height]),
+            pawns: sides.map(el => {
+              const svg = el.querySelector('svg');
+              const css = getComputedStyle(svg);
+              const row = el.parentElement;
+              const bounds = row.getBoundingClientRect();
+              const slot = el.getBoundingClientRect();
+              const opponent = row.querySelector('p[title]');
+              const pw = el.style.width;
+              const ph = el.style.height;
+              el.style.width = '12px';
+              el.style.height = '12px';
+              const originalSlotBounds = row.getBoundingClientRect();
+              el.style.width = pw;
+              el.style.height = ph;
+              return [slot.width, slot.height, svg.getAttribute('viewBox'), svg.getAttribute('aria-hidden'),
+                css.fill, css.stroke, css.strokeWidth, bounds.width === originalSlotBounds.width &&
+                bounds.height === originalSlotBounds.height, getComputedStyle(opponent).textOverflow];
+            }),
             statLines: [...root.querySelectorAll('.passport-performance .truncate')].map(el => {
               const range = document.createRange();
               range.selectNodeContents(el);
@@ -404,7 +456,10 @@ test('Mobile Player Passport v2: unit contracts, mobile layout and exact legacy 
           .map((label, i) => [['1','½','0'][i], label, label, 16]));
         assert.deepEqual(metrics.dates, lang === 'ru' ? ['08.12.2026','07.12.2026','06.12.2026'] : ['8.12.2026','7.12.2026','6.12.2026']);
         assert.deepEqual(metrics.sideLabels, lang === 'ru' ? ['Белые','Черные','Белые'] : ['Weiß','Schwarz','Weiß']);
-        assert.deepEqual(metrics.sideSize, [[12,12],[12,12],[12,12]]);
+        assert.deepEqual(metrics.pawns, ['white','black','white'].map(side => [
+          20, 20, '0 0 16 16', 'true', side === 'white' ? 'rgb(242, 238, 227)' : 'rgb(12, 18, 16)',
+          side === 'white' ? 'rgba(0, 0, 0, 0.55)' : 'rgba(242, 238, 227, 0.7)', '1px', true, 'ellipsis',
+        ]));
         assert.deepEqual(metrics.statLines, [1,1,1]);
         assert.equal(metrics.formSymbols, '10½10½10½1');
         assert.equal(metrics.formColorsMatch, true);

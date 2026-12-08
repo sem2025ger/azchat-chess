@@ -7,9 +7,35 @@
     margin-bottom: 0;
   }
 
+  [data-profile-v2] .passport-crown-tile {
+    background: linear-gradient(160deg, #2E3034, #1E2023);
+    border: 1px solid rgba(214, 206, 190, .45);
+    color: #D9D3C7;
+  }
+
+  [data-profile-v2] .passport-crown-tile > svg {
+    filter: drop-shadow(0 1px 0 rgba(0, 0, 0, .45));
+  }
+
+  [data-profile-v2] .passport-side-pawn > svg {
+    fill: #F2EEE3;
+    stroke: rgba(0, 0, 0, .55);
+    stroke-width: 1px;
+  }
+
+  [data-profile-v2] .passport-side-pawn[data-side="black"] > svg {
+    fill: #0C1210;
+    stroke: rgba(242, 238, 227, .70);
+  }
+
+  [data-profile-v2] .passport-footer-brand {
+    color: #D9D3C7;
+    text-shadow: 0 1px 0 rgba(0, 0, 0, .45);
+  }
+
   [data-profile-v2] .passport-heading {
-    margin-top: 26px;
-    margin-bottom: 12px;
+    margin-top: 12px;
+    margin-bottom: 22px;
   }
 
   [data-profile-v2] .passport-heading h1 {
