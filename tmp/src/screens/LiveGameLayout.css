@@ -353,6 +353,10 @@
   /* Let the result's scroll margin account for the fixed dock exactly once.
      Keep the same bottom clearance at the end of the scrollable game page. */
   main:has(> [data-route-scroll] > .live-page > .live-result) { padding-bottom: 0; }
+  /* Keep the scrollport geometry, but don't paint game content through the dock. */
+  [data-route-scroll]:has(> .live-page > .live-result) {
+    clip-path: inset(0 0 var(--mobile-app-nav-height) 0);
+  }
   .live-page:has(> .live-result) {
     --live-dock-height: calc(4.5rem + env(safe-area-inset-bottom, 0px));
     padding-bottom: calc(var(--live-dock-height) + max(8px, env(safe-area-inset-bottom, 0px)));

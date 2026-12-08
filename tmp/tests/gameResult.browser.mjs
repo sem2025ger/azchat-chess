@@ -11,7 +11,7 @@ const users = {
 const socketPattern = /127\.0\.0\.1:6129\/socket\.io\//;
 const moves = ['e4','e5','Nf3','Nc6','Bb5','a6','Ba4','Nf6','O-O','Be7'];
 const cases = [
-  [[360,640],'ru'], [[1024,600],'ru'], [[412,915],'ru'],
+  [[360,640],'ru'], [[1024,600],'ru'], [[412,915],'ru'], [[412,780],'az'],
   ...[[360,780],[390,844],[430,932],[768,1024],[1440,900]].flatMap(size=>['ru','az'].map(lang=>[size,lang])),
   ...['de','en','tr','ua'].map(lang=>[[390,844],lang]),
 ];
@@ -42,6 +42,48 @@ async function assertResultAboveDock(page) {
       `Result section/button is clipped or covered by the dock: ${JSON.stringify(box)}`);
   }
   return box.scroll;
+}
+
+async function assertDockPaintOrder(page, phase) {
+  const samples = await page.evaluate(() => {
+    const dock = document.querySelector('[data-mobile-app-nav]');
+    const rect = dock.getBoundingClientRect();
+    return [.1,.3,.5,.7,.9].flatMap(x => [.2,.5,.8].map(y => {
+      const px = rect.left + rect.width * x;
+      const py = rect.top + rect.height * y;
+      const top = document.elementFromPoint(px,py);
+      return {
+        x:px, y:py, dockOnTop:!!top && dock.contains(top),
+        // Hit testing just the top element would pass with a transparent dock
+        // even while game controls remain visible through it.
+        gameBehind:document.elementsFromPoint(px,py).some(el => el.closest('.live-page')),
+      };
+    }));
+  });
+  assert.equal(samples.length,15);
+  for (const sample of samples) {
+    assert.ok(sample.dockOnTop && !sample.gameBehind,
+      `${phase}: dock must own the point without any live content behind it: ${JSON.stringify(sample)}`);
+  }
+}
+
+async function assertDockBeforeAndAfterScroll(page) {
+  await assertDockPaintOrder(page,'Immediately after game over');
+  const route = page.locator('[data-route-scroll]');
+  const {start,target} = await route.evaluate(el => {
+    const start = el.scrollTop;
+    const target = Math.min(start + 200,el.scrollHeight - el.clientHeight);
+    el.scrollBy({top:200,behavior:'instant'});
+    return {start,target};
+  });
+  try {
+    assert.ok(target > start,'The manual scroll must move the live page');
+    assert.ok(Math.abs(await route.evaluate(el => el.scrollTop) - target) <= 1,
+      'The route scrolled 200px (or to its natural end)');
+    await assertDockPaintOrder(page,'After scrolling 200px');
+  } finally {
+    await route.evaluate((el,top) => el.scrollTo({top,behavior:'instant'}),start);
+  }
 }
 
 async function geometrySnapshot(page) {
@@ -414,6 +456,9 @@ export async function verifyGameResult(browser,base,{captureDir=process.env.LIVE
           await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
           assert.equal(await assertResultAboveDock(page),scroll,'Clock refresh does not scroll again');
           assert.equal(await page.evaluate(() => window.__resultScrolls.length),1,'Result requested one scroll only');
+        }
+        if (['360x780','390x844','412x915','412x780'].includes(size.join('x'))) {
+          await assertDockBeforeAndAfterScroll(page);
         }
         assert.equal(await page.getByRole('dialog').count(),0,'result never overlays the board');
         await result.getByRole('button',{name:t('game.tabs.analysis'),exact:true}).click();
