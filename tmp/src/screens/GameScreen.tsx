@@ -102,6 +102,16 @@ type LiveClockAnchor = {
   deadline: number;
 };
 
+function flaggedSide(data?: LiveClockPayload) {
+  return data?.endedBy === 'w' || data?.endedBy === 'b' ? data.endedBy
+    : data?.winnerColor === 'w' ? 'b' : data?.winnerColor === 'b' ? 'w' : null;
+}
+
+function clockMillis(ms?: number, seconds?: number) {
+  if (typeof ms === 'number' && Number.isFinite(ms)) return Math.max(0, ms);
+  if (typeof seconds === 'number' && Number.isFinite(seconds)) return Math.max(0, seconds) * 1000;
+}
+
 function remainingLiveClock(anchor: LiveClockAnchor, now: number): ClockTimes {
   return anchor.active
     ? { ...anchor.times, [anchor.active]: Math.max(0, anchor.deadline - now) }
@@ -147,16 +157,13 @@ function useLiveClock(enabled: boolean, running: boolean, roomId: string | null)
     const now = performance.now();
     const previous = anchor.current?.roomId === roomId ? anchor.current : null;
     const current = previous ? remainingLiveClock(previous, now) : { white: 600_000, black: 600_000 };
-    const read = (ms: number | undefined, sec: number | undefined, fallback: number) =>
-      typeof ms === 'number' && Number.isFinite(ms) ? Math.max(0, ms)
-        : typeof sec === 'number' && Number.isFinite(sec) ? Math.max(0, sec * 1000) : fallback;
     const times = {
-      white: read(data?.whiteTimeMs, data?.whiteTime, current.white),
-      black: read(data?.blackTimeMs, data?.blackTime, current.black),
+      white: clockMillis(data?.whiteTimeMs, data?.whiteTime) ?? current.white,
+      black: clockMillis(data?.blackTimeMs, data?.blackTime) ?? current.black,
     };
     const active = data?.status === 'ended' || turn === null ? null : turn === 'w' ? 'white' : 'black';
     if (!active && data?.reason === 'timeout') {
-      const loser = data.endedBy ?? (data.winnerColor === 'w' ? 'b' : data.winnerColor === 'b' ? 'w' : null);
+      const loser = flaggedSide(data);
       if (loser === 'w') times.white = 0;
       if (loser === 'b') times.black = 0;
     }
@@ -532,7 +539,7 @@ export default function GameScreen({ mode }: GameScreenProps) {
     return reason;
   }, [liveMoveGuard, isConnected, socket, canSendGameAction, viewMoveIndex, playerColor, game, reportLiveMoveRefusal]);
 
-  const mapGameOverReason = useCallback((data?: { reason?: string; endedBy?: 'w' | 'b' | null }, color = playerColor) => {
+  const mapGameOverReason = useCallback((data?: LiveClockPayload, color = playerColor) => {
     const reason = data?.reason;
     switch (reason) {
       case 'opponent_disconnected': return t('game.result.opponentDisconnected');
@@ -544,7 +551,7 @@ export default function GameScreen({ mode }: GameScreenProps) {
           ? t('game.result.resignation.self')
           : t('game.result.resignation.opponent');
       case 'timeout':
-        return data?.endedBy === color
+        return flaggedSide(data) === color
           ? t('game.result.timeout.self')
           : t('game.result.timeout.opponent');
       case 'draw_agreement': return t('game.result.drawAgreement');
@@ -608,26 +615,40 @@ export default function GameScreen({ mode }: GameScreenProps) {
       setGame(snapshot.game);
       setPositionHistory(snapshot.positions);
       setViewMoveIndex(-1);
-      if (liveClockV2) {
-        if (!snapshot.ended) receiveClock(data, snapshot.game.turn());
-      } else if (data.whiteTime !== undefined) {
-         setTimeLeft({ white: data.whiteTime, black: data.blackTime });
+      if (!snapshot.ended) {
+        if (liveClockV2) receiveClock(data, snapshot.game.turn());
+        else if (data.whiteTime !== undefined) setTimeLeft({ white: data.whiteTime, black: data.blackTime });
       }
       if (Array.isArray(data.history)) {
         setMoveHistory(data.history);
       }
       if (snapshot.ended) onGameOver(data.outcome, data);
     };
-    const onGameOver = (data: any, clockPayload?: LiveClockPayload) => {
+    const applyFinalClocks = (data: LiveClockPayload) => {
+      if (liveClockV2) {
+        receiveClock({ ...data, status: 'ended' }, null);
+        return;
+      }
+      const loser = data.reason === 'timeout' ? flaggedSide(data) : null;
+      const whiteMs = loser === 'w' ? 0 : clockMillis(data.whiteTimeMs, data.whiteTime);
+      const blackMs = loser === 'b' ? 0 : clockMillis(data.blackTimeMs, data.blackTime);
+      // Preserve the legacy whole-second display and rounding outside the new clock.
+      setTimeLeft(previous => ({
+        white: whiteMs === undefined ? previous.white : Math.ceil(whiteMs / 1000),
+        black: blackMs === undefined ? previous.black : Math.ceil(blackMs / 1000),
+      }));
+    };
+    const onGameOver = (data?: LiveClockPayload, clockPayload?: LiveClockPayload) => {
       if (!isCurrentRoomEvent(data)) return;
-      if (liveClockV2) receiveClock({ ...clockPayload, ...data, status: 'ended' }, null);
       confirmedEndedRoomRef.current = roomId;
+      const final = { ...clockPayload, ...data };
+      applyFinalClocks(final);
       timeoutManagerRef.current.clear('gameActionMessage');
       timeoutManagerRef.current.clear('disconnectNotice');
       setDrawOfferBy(null);
       setGameActionMessage(null);
       setDisconnectNotice(null);
-      setGameOverMessage(mapGameOverReasonRef.current(data, playerColorRef.current));
+      setGameOverMessage(mapGameOverReasonRef.current(final, playerColorRef.current));
       setActiveTab('analysis');
     };
 
@@ -721,16 +742,16 @@ export default function GameScreen({ mode }: GameScreenProps) {
         playerColorRef.current = snapshot.color;
         setServerColor({ roomId, color: snapshot.color });
       }
-      setGameOverMessage(snapshot.ended ? mapGameOverReasonRef.current(data.outcome, playerColorRef.current) : null);
       if (snapshot.ended) {
         confirmedEndedRoomRef.current = roomId;
+        const final = { ...data, ...data.outcome };
+        applyFinalClocks(final);
+        setGameOverMessage(mapGameOverReasonRef.current(final, playerColorRef.current));
         setActiveTab('analysis');
-      }
-      if (liveClockV2) {
-        receiveClock(snapshot.ended ? { ...data, ...data.outcome, status: 'ended' } : data,
-          snapshot.ended ? null : snapshot.game.turn());
-      } else if (data?.whiteTime !== undefined) {
-        setTimeLeft({ white: data.whiteTime, black: data.blackTime });
+      } else {
+        setGameOverMessage(null);
+        if (liveClockV2) receiveClock(data, snapshot.game.turn());
+        else if (data?.whiteTime !== undefined) setTimeLeft({ white: data.whiteTime, black: data.blackTime });
       }
       if (Array.isArray(data?.history)) {
         setMoveHistory(data.history);
@@ -859,6 +880,8 @@ export default function GameScreen({ mode }: GameScreenProps) {
   useEffect(() => {
     if (!isLiveMultiplayer || liveClockV2) return;
     const timer = setInterval(() => {
+      // A tick can already be queued while React commits the terminal frame.
+      if (roomId && confirmedEndedRoomRef.current === roomId) return;
       const activeColor = game.turn() === 'w' ? 'white' : 'black';
       setTimeLeft((prev) => ({
         ...prev,
@@ -866,7 +889,7 @@ export default function GameScreen({ mode }: GameScreenProps) {
       }));
     }, 1000);
     return () => clearInterval(timer);
-  }, [isLiveMultiplayer, liveClockV2, game]);
+  }, [isLiveMultiplayer, liveClockV2, game, roomId]);
 
   // Engine Initialization
   useEffect(() => {

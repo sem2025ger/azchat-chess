@@ -1,6 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium } from '../../server/node_modules/playwright/index.mjs';
+import { build, preview } from 'vite';
+import { verifyGameResult } from './gameResult.browser.mjs';
 import vm from 'node:vm';
 import ts from 'typescript';
 import { Chess } from 'chess.js';
@@ -23,7 +30,7 @@ function extract(name) {
 function clockFixture(flag) {
   let now = 0, id = 0, cursor = 0, game = new Chess(), ended = false, installs = 0, clears = 0, ms1000 = [];
   const hooks = [], frames = new Map(), visibility = new Map(), pending = [];
-  let legacy = { white: 600, black: 600 };
+  let legacy = { white: 600, black: 600 }, atResult = null;
   const same = (a, b) => a && a.length === b.length && a.every((v, i) => Object.is(v, b[i]));
   const noop = () => {};
   const context = vm.createContext({
@@ -64,12 +71,12 @@ function clockFixture(flag) {
     decodeLiveSnapshot, playChessSound: noop, setMoveRejectMessage: noop, setPositionHistory: noop,
     setViewMoveIndex: noop, setMoveHistory: noop, setDrawOfferBy: noop, setGameActionMessage: noop,
     setDisconnectNotice: noop, setActiveTab: noop, readPlayerIds: noop, setSyncedRoom: noop,
-    setGame(next) { game = next; }, setGameOverMessage(value) { ended = value !== null; },
+    setGame(next) { game = next; }, setGameOverMessage(value) { ended = value !== null; if (ended) atResult = flag ? { ...hooks[1].value } : { ...legacy }; },
     setTimeLeft(value) { legacy = typeof value === 'function' ? value(legacy) : value; },
   });
-  const legacyTimer = source.text.match(/\/\/ Authoritative server clock countdown\s*(useEffect\([\s\S]*?\}, \[isLiveMultiplayer, liveClockV2, game\]\);)/)?.[1];
+  const legacyTimer = source.text.match(/\/\/ Authoritative server clock countdown\s*(useEffect\([\s\S]*?\}, \[isLiveMultiplayer, liveClockV2, game, roomId\]\);)/)?.[1];
   assert.ok(legacyTimer);
-  const functions = ['remainingLiveClock', 'formatLiveClock', 'useLiveClock', 'onStart', 'onUpdate', 'onGameOver', 'onReconnectSuccess'];
+  const functions = ['clockMillis', 'flaggedSide', 'remainingLiveClock', 'formatLiveClock', 'useLiveClock', 'onStart', 'onUpdate', 'applyFinalClocks', 'onGameOver', 'onReconnectSuccess'];
   const js = ts.transpileModule(functions.map(extract).join('\n') + '\n' +
     'const render = (game, isLiveMultiplayer) => {const result = useLiveClock(liveClockV2, isLiveMultiplayer, roomId); ' +
     'receiveClock = result.receive; ' + legacyTimer + 'return result.display;};', {
@@ -96,6 +103,7 @@ function clockFixture(flag) {
     paint, frame, call,
     advanceWithoutPaint(time) { now = time; },
     foreground() { visibility.get('visibilitychange')?.(); return paint(); },
+    atResult: () => atResult,
     legacy: () => ({ ...legacy }),
     legacyTick: () => { for (const tick of ms1000) tick(); },
     metrics: () => ({ installs, clears, frames: frames.size, legacy: ms1000.length }),
@@ -173,7 +181,7 @@ test('flag ON: legacy seconds fallback, including saved games and terminal snaps
   assert.equal(live.frame(99_000).black, '0:03.1');
 });
 
-test('flag OFF: preserves rounded seconds, interval decrement and result behavior', () => {
+test('flag OFF: preserves live legacy countdown but applies final clock values', () => {
   const f = clockFixture(false), chess = new Chess();
   f.call('onStart', { whiteTime: 60, blackTime: 55, whiteTimeMs: 59_356, blackTimeMs: 54_987 });
   assert.deepEqual(f.legacy(), { white: 60, black: 55 });
@@ -186,6 +194,52 @@ test('flag OFF: preserves rounded seconds, interval decrement and result behavio
   assert.deepEqual(f.legacy(), { white: 59, black: 54 });
   f.call('onGameOver', { reason: 'timeout', endedBy: 'b', whiteTimeMs: 58_871, blackTimeMs: 0 });
   assert.equal(f.paint(), null);
-  assert.deepEqual(f.legacy(), { white: 59, black: 54 });
+  assert.deepEqual(f.legacy(), { white: 59, black: 0 });
   assert.deepEqual(f.metrics(), { installs: 0, clears: 0, frames: 0, legacy: 0 });
+});
+
+for (const flag of [false, true]) {
+  for (const event of ['onGameOver', 'onUpdate', 'onReconnectSuccess']) {
+    test(`flag ${flag}: ${event} applies exact white 0:00 before requesting a timeout dialog`, () => {
+      const f = clockFixture(flag), chess = new Chess();
+      f.call('onStart', { whiteTime: 2, blackTime: 28, whiteTimeMs: 2000, blackTimeMs: 27501 });
+      const outcome = { reason: 'timeout', winnerColor: 'b' };
+      const clocks = { whiteTimeMs: 0, whiteTime: 2, blackTime: 28 };
+      f.call(event, event === 'onGameOver'
+        ? { ...outcome, ...clocks }
+        : snapshot(chess, { status: 'ended', outcome, ...clocks }));
+      assert.equal(f.atResult().white, flag ? '0:00' : 0);
+      assert.equal(f.atResult().black, flag ? '0:28' : 28);
+      f.legacyTick(); // An already-scheduled legacy tick must not overwrite final values.
+      assert.equal(flag ? f.frame(2100).white : f.legacy().white, flag ? '0:00' : 0);
+      f.call('onGameOver', outcome); // Old reason-only notifications leave the other clock unchanged.
+      assert.equal(flag ? f.paint().black : f.legacy().black, flag ? '0:28' : 28);
+    });
+  }
+}
+
+test('mobile timeout paints 0:00 with the result on both clock modes; 3 widths × 6 locales', {timeout: 180_000}, async () => {
+  const root = fileURLToPath(new URL('..', import.meta.url));
+  const executablePath = process.env.CHROME_BIN || ['/usr/bin/google-chrome', '/usr/bin/chromium'].find(existsSync);
+  const browser = await chromium.launch({executablePath, args:['--no-sandbox','--disable-gpu']});
+  try {
+    for (const clockV2 of [false, true]) {
+      const outDir = await mkdtemp(join(tmpdir(), 'chessaz-timeout-'));
+      let server;
+      try {
+        await build({root, logLevel:'error', define:{
+          'import.meta.env.VITE_LIVE_CLOCK_V2': JSON.stringify(String(clockV2)),
+          'import.meta.env.VITE_MAINTENANCE_MODE': JSON.stringify('false'),
+          'import.meta.env.VITE_SERVER_URL': JSON.stringify('http://127.0.0.1:6129'),
+          'import.meta.env.VITE_SUPABASE_URL': JSON.stringify('https://fixture.supabase.co'),
+          'import.meta.env.VITE_SUPABASE_ANON_KEY': JSON.stringify('fixture-only'),
+        }, build:{outDir}});
+        server = await preview({root, build:{outDir}, preview:{host:'127.0.0.1', port:0}});
+        await verifyGameResult(browser, server.resolvedUrls.local[0], {timeoutMatrix:true, clockV2});
+      } finally {
+        await server?.close();
+        await rm(outDir, {recursive:true, force:true});
+      }
+    }
+  } finally { await browser.close(); }
 });

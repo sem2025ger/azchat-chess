@@ -5,7 +5,7 @@ import { translations } from '../src/translations.ts';
 
 // All auth, socket and engine responses below are synthetic and browser-local.
 // No requests or game actions reach a real account, database or server.
-export async function verifyGameResult(browser, base, { supabaseHost = 'fixture', socketPattern = /127\.0\.0\.1:6129\/socket\.io\//, captureDir = process.env.LIVE_GAME_CAPTURE } = {}) {
+export async function verifyGameResult(browser, base, { supabaseHost = 'fixture', socketPattern = /127\.0\.0\.1:6129\/socket\.io\//, captureDir = process.env.LIVE_GAME_CAPTURE, timeoutMatrix = false, clockV2 = false } = {}) {
   if (captureDir) await mkdir(captureDir, {recursive:true});
   const profiles = [{id:'11111111-1111-4111-8111-111111111111',username:'QA White'}, {id:'22222222-2222-4222-8222-222222222222',username:'QA Black'}];
   const locales = {
@@ -14,10 +14,14 @@ export async function verifyGameResult(browser, base, { supabaseHost = 'fixture'
     tr: ['Yeni oyun', 'Sonucu kapat'], ua: ['Нова партія', 'Закрити результат'],
   };
   const sizes = [[1536,864], [1366,768], [1024,600], [768,1024], [390,844], [360,640]];
-  for (const [index, [language, [newGame, close]]] of Object.entries(locales).entries()) {
-    const [width,height] = sizes[index];
-    const color = index % 2 ? 'b' : 'w';
-    const page = await browser.newPage({ viewport: {width,height}, reducedMotion: 'reduce' });
+  const cases = Object.entries(locales).flatMap(([language, copy], index) =>
+    (timeoutMatrix ? [[360,640], [390,844], [430,932]] : [sizes[index]])
+      .map(size => ({ index, language, copy, size })));
+  for (const {index, language, copy: [newGame, close], size: [width,height]} of cases) {
+    const color = timeoutMatrix ? width === 430 ? 'b' : 'w' : index % 2 ? 'b' : 'w';
+    const page = await browser.newPage({
+      viewport: {width,height}, reducedMotion: 'reduce', ...(timeoutMatrix ? {isMobile:true,hasTouch:true} : {}),
+    });
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     const game = new Chess();
@@ -78,6 +82,42 @@ export async function verifyGameResult(browser, base, { supabaseHost = 'fixture'
       const clockSeconds = async row => (await clock(row).innerText()).split(':').reduce((minutes, seconds) => minutes * 60 + Number(seconds), 0);
       const whiteRow = color === 'w' ? self : opponent;
       const blackRow = color === 'b' ? self : opponent;
+      if (timeoutMatrix) {
+        const whiteClock = clock(whiteRow), blackClock = clock(blackRow);
+        await page.waitForFunction(() => [...document.querySelectorAll('[data-live-game-player] .font-mono')]
+          .some(clock => clock.textContent.trim() === '2:57'));
+        assert.notEqual(await whiteClock.innerText(), '0:00');
+        // Observe the first committed frame that contains the result, not a later clock tick.
+        await page.evaluate(row => {
+          window.__clockAtResult = null;
+          const observer = new MutationObserver(() => {
+            if (!document.querySelector('#game-result-title')) return;
+            window.__clockAtResult = document.querySelector(`[data-live-game-player="${row}"] .font-mono`)?.textContent?.trim();
+            observer.disconnect();
+          });
+          observer.observe(document.body, {subtree:true, childList:true, characterData:true});
+        }, color === 'w' ? 'self' : 'opponent');
+        send('game_over', {roomId:snapshot.roomId, reason:'timeout', endedBy:'w',
+          whiteTimeMs:0, blackTimeMs:27_875, whiteTime:2, blackTime:28});
+        const expected = translations[color === 'w' ? 'game.result.timeout.self' : 'game.result.timeout.opponent'][language];
+        const dialog = page.getByRole('dialog');
+        await dialog.getByRole('heading', {name:expected,exact:true}).waitFor();
+        await dialog.getByRole('button', {name:newGame,exact:true}).waitFor();
+        assert.equal(await page.evaluate(() => window.__clockAtResult), '0:00');
+        assert.equal(await whiteClock.innerText(), '0:00');
+        assert.equal(await blackClock.innerText(), clockV2 ? '0:27' : '0:28');
+        const overflow = await dialog.evaluate(el => {
+          const r = el.getBoundingClientRect();
+          return r.left < 0 || r.right > innerWidth || el.scrollWidth > el.clientWidth + 1
+            || document.documentElement.scrollWidth > innerWidth + 1;
+        });
+        assert.equal(overflow, false, `${language} ${width}: result overflow`);
+        assert.deepEqual(errors, []);
+        if (captureDir && clockV2 && width === 390 && ['ru','de','az'].includes(language)) {
+          await page.screenshot({path:`${captureDir}/timeout-${language}-390.png`});
+        }
+        continue;
+      }
       if (index < 2) {
         assert.equal(await clockSeconds(whiteRow),178,'White clock belongs to the white player');
         assert.equal(await clockSeconds(blackRow),177,'Black clock belongs to the black player');

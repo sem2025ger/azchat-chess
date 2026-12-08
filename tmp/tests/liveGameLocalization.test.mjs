@@ -39,26 +39,28 @@ function translation(language) {
 }
 
 const reasons = [
-  [{ reason: 'opponent_disconnected' }, 'Соперник отключился. Партия окончена.', 'Der Gegner hat die Verbindung verloren. Die Partie ist beendet.'],
-  [{ reason: 'checkmate' }, 'Партия окончена: мат.', 'Partie beendet: Schachmatt.'],
-  [{ reason: 'draw' }, 'Партия окончена: ничья.', 'Partie beendet: Remis.'],
-  [{ reason: 'stalemate' }, 'Партия окончена: пат.', 'Partie beendet: Patt.'],
-  [{ reason: 'resignation', endedBy: 'w' }, 'Вы сдались.', 'Du hast aufgegeben.'],
-  [{ reason: 'resignation', endedBy: 'b' }, 'Соперник сдался.', 'Gegner hat aufgegeben.'],
-  [{ reason: 'timeout', endedBy: 'w' }, 'Вы проиграли по времени.', 'Du hast auf Zeit verloren.'],
-  [{ reason: 'timeout', endedBy: 'b' }, 'У соперника закончилось время. Вы победили!', 'Dein Gegner hat auf Zeit verloren. Du hast gewonnen!'],
-  [{ reason: 'draw_agreement' }, 'Ничья по соглашению.', 'Remis durch Vereinbarung.'],
-  [{ reason: 'game_over' }, 'Партия окончена.', 'Die Partie ist beendet.'],
-  [undefined, 'Партия окончена.', 'Die Partie ist beendet.'],
+  [{ reason: 'opponent_disconnected' }, 'Соперник отключился. Партия окончена.', 'Der Gegner hat die Verbindung verloren. Die Partie ist beendet.', 'Rəqibin bağlantısı kəsildi. Partiya bitdi.'],
+  [{ reason: 'checkmate' }, 'Партия окончена: мат.', 'Partie beendet: Schachmatt.', 'Partiya bitdi: mat.'],
+  [{ reason: 'draw' }, 'Партия окончена: ничья.', 'Partie beendet: Remis.', 'Partiya bitdi: heç-heçə.'],
+  [{ reason: 'stalemate' }, 'Партия окончена: пат.', 'Partie beendet: Patt.', 'Partiya bitdi: pat.'],
+  [{ reason: 'resignation', endedBy: 'w' }, 'Вы сдались.', 'Du hast aufgegeben.', 'Siz təslim oldunuz.'],
+  [{ reason: 'resignation', endedBy: 'b' }, 'Соперник сдался.', 'Gegner hat aufgegeben.', 'Rəqib təslim oldu.'],
+  [{ reason: 'timeout', endedBy: 'w' }, 'Вы проиграли по времени.', 'Du hast auf Zeit verloren.', 'Vaxta görə uduzdunuz.'],
+  [{ reason: 'timeout', endedBy: 'b' }, 'У соперника закончилось время. Вы победили!', 'Dein Gegner hat auf Zeit verloren. Du hast gewonnen!', 'Rəqibin vaxtı bitdi. Qazandınız!'],
+  [{ reason: 'draw_agreement' }, 'Ничья по соглашению.', 'Remis durch Vereinbarung.', 'Razılıqla heç-heçə.'],
+  [{ reason: 'game_over' }, 'Партия окончена.', 'Die Partie ist beendet.', 'Partiya bitdi.'],
+  [undefined, 'Партия окончена.', 'Die Partie ist beendet.', 'Partiya bitdi.'],
 ];
 
-for (const [localeIndex, locale] of ['ru', 'de'].entries()) {
+for (const [localeIndex, locale] of ['ru', 'de', 'az'].entries()) {
   test(`live game result renders every reason in ${locale} without the old English copy`, () => {
     const t = translation(locale);
-    const map = evaluate(`module.exports = ${resultMapper}`, { useCallback: f => f, playerColor: 'w', t });
+    const side = find(node => ts.isFunctionDeclaration(node) && node.name?.getText(screen) === 'flaggedSide');
+    const map = evaluate(`${side}\nmodule.exports = ${resultMapper}`, { useCallback: f => f, playerColor: 'w', t });
     const Component = evaluate(dialogSource, { require: name =>
       name === '../context/LanguageContext' ? { useLanguage: () => ({ t }) } : require(name),
     }).default;
+    assert.equal(map({ reason: 'timeout', winnerColor: 'b' }), reasons[6][localeIndex + 1]);
     const english = /You lost on time|Opponent lost on time|Game over|Opponent disconnected|You resigned|Opponent resigned|Draw by agreement|New game|Close result|>\s*(?:Analysis|Moves|Unrated|Player)\s*</i;
     for (const [data, ...expected] of reasons) {
       const markup = renderToStaticMarkup(React.createElement(Component, {

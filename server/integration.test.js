@@ -181,6 +181,12 @@ test('INT-1 to INT-10: Socket.IO Integration Harness with 2 Authenticated Client
     assert.equal(gameOverData.result, '1-0');
     assert.equal(gameOverData.whiteTimeMs, 599625);
     assert.equal(gameOverData.blackTimeMs, 0);
+    // Model an old client: read only the legacy clocks and terminal reason.
+    // game_over historically carries no whole-second clock fields.
+    const legacyClock = ({ whiteTime, blackTime }) => [whiteTime, blackTime];
+    assert.deepEqual([updateData, reconnectData].map(legacyClock), [[600, 600], [600, 600]]);
+    assert.equal(gameOverData.whiteTime, undefined);
+    assert.equal(gameOverData.blackTime, undefined);
     assert.equal(room.status, 'ended');
     assert.equal(persistedMatches.length, 1);
     assert.equal(persistedMatches[0].terminationReason, 'timeout');
