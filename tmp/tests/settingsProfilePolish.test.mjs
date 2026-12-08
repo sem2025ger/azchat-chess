@@ -47,7 +47,7 @@ function fixturePlugin(){
 }
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
 const dimensions=[[1366,768],[1440,900],[1920,1080],[1920,880]];
-test('Settings/Profile browser geometry and mobile Settings baseline pixel identity',{timeout:420000},async t=>{
+test('Settings/Profile browser geometry and strict mobile Profile and Settings shell',{timeout:420000},async t=>{
  let oldDir,chromeDir,chrome,ws,server;const pending=new Map();
  try{
   assert.ok(existsSync(resolve('node_modules')),'npm ci required');
@@ -75,7 +75,7 @@ test('Settings/Profile browser geometry and mobile Settings baseline pixel ident
   await cdp('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
   await cdp('Page.addScriptToEvaluateOnNewDocument',{source:"localStorage.setItem('app-language','ru');document.addEventListener('DOMContentLoaded',()=>{const s=document.createElement('style');s.textContent='*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important}';document.head.appendChild(s)});"});
   const capture=process.env.SECTIONS_CAPTURE;if(capture)await mkdir(capture,{recursive:true});
-  const results={before:{},after:{}};let baselineMobile,baselineProfileMobile;
+  const results={before:{},after:{}};let baselineProfileMobile;
   let baselineNavHeight;
   const captureRoute = async (phase, artifactName) => {
    const measure=()=>evaluate("(()=>{const nav=document.querySelector('[data-mobile-app-nav]'),main=nav.nextElementSibling,route=main.querySelector('[data-route-scroll]'),n=nav.getBoundingClientRect(),r=route.getBoundingClientRect();return {height:n.height,top:n.top,bottom:n.bottom,routeBottom:r.bottom,padding:parseFloat(getComputedStyle(main).paddingBottom),viewport:innerHeight,rootFont:parseFloat(getComputedStyle(document.documentElement).fontSize)}})()");
@@ -150,36 +150,16 @@ test('Settings/Profile browser geometry and mobile Settings baseline pixel ident
      }
     }
     if(width===1366||width===1920&&height===880||width===390){
-     // Apply only the approved changes to the historical Settings reference.
-     if(width===390) await evaluate(`(() => {
-       const piece = document.querySelectorAll('.settings-mobile-view .settings-mobile-card button')[1];
-       if (!piece?.textContent.includes('Шахматные фигуры')) throw Error('Missing Settings piece picker');
-       piece.style.visibility = 'hidden';
-       for (const frame of document.querySelectorAll('.settings-mobile-view :is(.settings-animated-border, .settings-section-frame)')) {
-         frame.style.background = 'transparent';
-         frame.style.outline = 'none';
-       }
-       const center = document.querySelector('.settings-command-center');
-       const reset = document.querySelector('.settings-mobile-view .settings-restore-defaults');
-       if (${JSON.stringify(phase)} === 'before') {
-         if (!center?.getClientRects().length) throw Error('Missing mobile Settings reference command center');
-         center.remove();
-         reset.style.color = '#DFE3E8';
-         reset.style.background = '#282A2E';
-         reset.style.border = '1px solid rgba(195, 203, 213, .50)';
-       } else {
-         if (center) throw Error('Mobile Settings still mounts the command center');
-         const style = getComputedStyle(reset);
-         if (style.color !== 'rgb(223, 227, 232)' || style.backgroundColor !== 'rgb(40, 42, 46)' ||
-             style.borderTopColor !== 'rgba(195, 203, 213, 0.5)' || style.borderTopWidth !== '1px') {
-           throw Error('Mobile Settings reset does not have the approved style');
-         }
-       }
-       return true;
-     })()`);
+     // The owner approved a redesign of mobile Settings content, not the
+     // shared shell. Keep its exact dock/content boundary check above Profile's
+     // strict pixel comparison. The new mobileSettingsPremium test owns the
+     // contents, geometry, interactions and accessibility of the Settings hub.
+     if(width===390&&phase==='after'){
+      assert.equal(await evaluate("!!document.querySelector('[data-settings-mobile] .settings-hub')"),true);
+      assert.equal(await evaluate("!!document.querySelector('.settings-command-center')"),false);
+     }
      const image=width===390?await captureRoute(phase,'settings-390x844'):(await cdp('Page.captureScreenshot',{format:'png',captureBeyondViewport:false})).data;
      if(capture)await writeFile(join(capture,phase+'-settings-'+width+'x'+height+'.png'),Buffer.from(image,'base64'));
-     if(width===390){if(phase==='before')baselineMobile=image;else assert.equal(image,baselineMobile,'mobile Settings differs outside the approved changes');}
     }
     if(width>=1024||width===390){
      await evaluate("window.qaNavigate('/profile')");

@@ -178,6 +178,13 @@ export const translations: TranslationDictionary = {
   'settings.specialThemes': { en: 'Special Themes', de: 'Spezielle Themen', ua: 'Спеціальні теми', ru: 'Специальные темы', az: 'Xüsusi Mövzuları Aktivləşdir', tr: 'Özel Temaları Etkinleştir' },
   'settings.boardAppearance': { en: 'Board Appearance', de: 'Board-Aussehen', ua: 'Зовнішній вигляд дошки', ru: 'Внешний вид доски', az: 'Lövhə Görünüşü', tr: 'Tahta Görünümü' },
   'settings.pieceStyles': { en: 'Chess Pieces', de: 'Schachfiguren', ua: 'Шахові фігури', ru: 'Шахматные фигуры', az: 'Şahmat Fiqurları', tr: 'Satranç Taşları' },
+  'settings.soundDefault': { en: 'Default', de: 'Standard', ua: 'За замовчуванням', ru: 'По умолчанию', az: 'Standart', tr: 'Varsayılan' },
+  'settings.soundSoft': { en: 'Soft', de: 'Sanft', ua: 'М’який', ru: 'Мягкий', az: 'Yumşaq', tr: 'Yumuşak' },
+  'settings.soundClassic': { en: 'Classic', de: 'Klassisch', ua: 'Класичний', ru: 'Классический', az: 'Klassik', tr: 'Klasik' },
+  'settings.soundWood': { en: 'Wood', de: 'Holz', ua: 'Дерево', ru: 'Дерево', az: 'Taxta', tr: 'Ahşap' },
+  'settings.soundCrystal': { en: 'Crystal', de: 'Kristall', ua: 'Кришталь', ru: 'Хрусталь', az: 'Kristal', tr: 'Kristal' },
+  'settings.soundMuted': { en: 'Off', de: 'Aus', ua: 'Вимкнено', ru: 'Выключен', az: 'Söndürülüb', tr: 'Kapalı' },
+  'settings.backToSettings': { en: 'Back to settings', de: 'Zurück zu den Einstellungen', ua: 'Назад до налаштувань', ru: 'Назад к настройкам', az: 'Ayarlara qayıt', tr: 'Ayarlara dön' },
   'settings.soundThemes': { en: 'Sound Themes', de: 'Sound-Themen', ua: 'Звукові теми', ru: 'Звуковые темы', az: 'Səs Mövzuları', tr: 'Ses Temaları' },
 
   // Role Separation & Categories
