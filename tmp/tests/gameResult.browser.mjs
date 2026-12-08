@@ -11,7 +11,7 @@ const users = {
 const socketPattern = /127\.0\.0\.1:6129\/socket\.io\//;
 const moves = ['e4','e5','Nf3','Nc6','Bb5','a6','Ba4','Nf6','O-O','Be7'];
 const cases = [
-  [[360,640],'ru'], [[1024,600],'ru'],
+  [[360,640],'ru'], [[1024,600],'ru'], [[412,915],'ru'],
   ...[[360,780],[390,844],[430,932],[768,1024],[1440,900]].flatMap(size=>['ru','az'].map(lang=>[size,lang])),
   ...['de','en','tr','ua'].map(lang=>[[390,844],lang]),
 ];
@@ -23,6 +23,26 @@ const liveGeometrySelectors = [
   '[data-live-game-player=self]', '[data-live-game-navigation]',
 ];
 const baselineBoardWidths = new Map([['360x780',344],['390x844',374],['430x932',414]]);
+
+async function assertResultAboveDock(page) {
+  const box = await page.evaluate(() => {
+    const result = document.querySelector('[data-live-result]');
+    const dock = document.querySelector('[data-mobile-app-nav]').getBoundingClientRect();
+    const route = document.querySelector('[data-route-scroll]');
+    const viewport = route.getBoundingClientRect();
+    const rects = [result, ...result.querySelectorAll('button')].map(el => el.getBoundingClientRect().toJSON());
+    return {dock: dock.toJSON(), viewport: viewport.toJSON(), width: innerWidth, rects, scroll: route.scrollTop + window.scrollY};
+  });
+  assert.equal(box.rects.length,3,'The result and both buttons are present');
+  assert.ok(box.dock.height > 0,'The bottom nav is restored and visible');
+  for (const rect of box.rects) {
+    assert.ok(rect.height > 0 && rect.width > 0 && rect.left >= 0 && rect.right <= box.width
+      && rect.top >= Math.max(0,box.viewport.top)
+      && rect.bottom <= Math.min(box.dock.top,box.viewport.bottom),
+      `Result section/button is clipped or covered by the dock: ${JSON.stringify(box)}`);
+  }
+  return box.scroll;
+}
 
 async function geometrySnapshot(page) {
   return page.evaluate(selectors => {
@@ -120,6 +140,12 @@ async function fixture(browser, base, size, lang, color) {
     playerIds:{w:users.w.id,b:users.b.id}, whiteTime:53, blackTime:51, status:'active',
   });
   await page.addInitScript(({lang,u})=>{
+    window.__resultScrolls = [];
+    const scrollIntoView = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (options) {
+      if (this.matches('[data-live-result]')) window.__resultScrolls.push(options);
+      return scrollIntoView.call(this, options);
+    };
     localStorage.setItem('app-language',lang);
     localStorage.setItem('chess_confirmMobileMoves','true');
     localStorage.setItem('sb-fixture-auth-token',JSON.stringify({access_token:'fixture',refresh_token:'fixture',
@@ -322,12 +348,26 @@ export async function verifyGameResult(browser,base,{captureDir=process.env.LIVE
             obs.observe(document.body,{subtree:true,childList:true,characterData:true});
           },whiteRow);
         }
+        const checkResultScroll = size[0] < 768;
+        const focusBefore = await page.evaluateHandle(() => document.activeElement);
         const beforeResult = await geometrySnapshot(page);
         f.send('game_over',{reason,endedBy:'w',winnerColor:'b'}); // Main's existing result event carries no clocks.
         const expected=t(color==='w'?'game.result.resignation.self':'game.result.timeout.opponent');
         const result=page.locator(resultSelector);
         await result.getByRole('heading',{name:expected,exact:true}).waitFor();
+        if (checkResultScroll) {
+          await page.waitForFunction(() => window.__resultScrolls.length > 0);
+          assert.deepEqual(await page.evaluate(() => window.__resultScrolls),[{block:'nearest',behavior:'instant'}]);
+          assert.equal(await focusBefore.evaluate(el => !el.isConnected || el === document.activeElement),true,
+            'Result auto-scroll does not move focus from a control that stays mounted');
+          assert.equal(await result.evaluate(el => el.contains(document.activeElement)),false,'Result did not receive focus');
+          await assertResultAboveDock(page);
+        }
         await assertResultGeometry(page,beforeResult,size);
+        if (lang === 'ru' && size[0] === 360 && size[1] === 640) {
+          const geometry = await geometrySnapshot(page);
+          console.info('short-result-board',reason,JSON.stringify(geometry.blocks[2]));
+        }
         if (lang==='tr' || lang==='ua') {
           const outcomeKey=color==='w'?'game.result.resignation.self':'game.result.timeout.opponent';
           assert.notEqual(expected,translations[outcomeKey].en);
@@ -343,6 +383,19 @@ export async function verifyGameResult(browser,base,{captureDir=process.env.LIVE
           assert.equal(await page.locator(clockSelector('opponent')).innerText(),'0:00');
         }
         await shot(page,reason);
+        if (checkResultScroll) {
+          // A second result payload updates a clock and re-renders the view;
+          // it must leave the reader at the same scroll offset.
+          const scroll = await assertResultAboveDock(page);
+          const blackClock = page.locator(clockSelector(color === 'b' ? 'self' : 'opponent'));
+          assert.notEqual(await blackClock.innerText(),'0:17');
+          f.send('game_over',{reason,endedBy:'w',winnerColor:'b',blackTime:17});
+          await page.waitForFunction(selector => document.querySelector(selector)?.textContent === '0:17',
+            clockSelector(color === 'b' ? 'self' : 'opponent'));
+          await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+          assert.equal(await assertResultAboveDock(page),scroll,'Clock refresh does not scroll again');
+          assert.equal(await page.evaluate(() => window.__resultScrolls.length),1,'Result requested one scroll only');
+        }
         assert.equal(await page.getByRole('dialog').count(),0,'result never overlays the board');
         await result.getByRole('button',{name:t('game.tabs.analysis'),exact:true}).click();
         await page.locator('[data-postgame-analysis]').waitFor();

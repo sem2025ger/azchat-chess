@@ -42,6 +42,20 @@ export default function LiveGameView({board, opponent, self, active, ready, hist
   const { t } = useLanguage();
   const moves = useRef<HTMLDivElement>(null);
   const analysisArea = useRef<HTMLDivElement>(null);
+  const resultSection = useRef<HTMLElement>(null);
+  const wasActive = useRef(active);
+  const showResult = !active && !!result;
+  useLayoutEffect(() => {
+    const justFinished = wasActive.current && showResult;
+    wasActive.current = active;
+    if (!justFinished || !window.matchMedia('(width < 1024px)').matches) return;
+
+    // Wait for the shell to restore the dock and its scroll container.
+    const frame = requestAnimationFrame(() => {
+      resultSection.current?.scrollIntoView({block:'nearest', behavior:'instant'});
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [active, showResult]);
   const openAnalysis = () => {
     result?.onAnalysis();
     requestAnimationFrame(() => {
@@ -72,7 +86,7 @@ export default function LiveGameView({board, opponent, self, active, ready, hist
     </div>
     <div className="live-game-board-row">{board}</div>
     <LivePlayer player={self} side="self" />
-    {!active && result && <section data-live-result className="live-result" aria-labelledby="live-result-title">
+    {!active && result && <section ref={resultSection} data-live-result className="live-result" aria-labelledby="live-result-title">
       <h2 id="live-result-title" aria-live="polite">{result.message}</h2>
       <div className="live-result-actions">
         <button type="button" onClick={result.onNewGame}>{t('game.result.newGame')}</button>
