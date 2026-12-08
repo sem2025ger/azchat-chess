@@ -435,6 +435,14 @@
     outline-offset: -3px;
   }
 
+  .settings-fixed-workspace[data-settings-mobile][data-premium-theme="Soft Graphite"] {
+    --settings-section-heading-ink: #b8d4e6;
+  }
+
+  .settings-fixed-workspace[data-settings-mobile] .settings-mobile-view .settings-mobile-section-heading {
+    color: var(--settings-section-heading-ink, var(--settings-ink));
+  }
+
   [data-settings-mobile] .settings-hub-link {
     min-height: 56px;
     gap: 10px;
