@@ -34,7 +34,7 @@ function LivePlayer({player, side}: {player: Player; side: 'opponent' | 'self'})
       </div>
       <span className="live-player-rating">{t('profile.unrated')}</span>
     </div>
-    <span className="live-player-clock font-mono" data-clock-active={player.active}>{player.clock}</span>
+    <span className="live-player-clock" data-clock-active={player.active}>{player.clock}</span>
   </div>;
 }
 

@@ -250,6 +250,17 @@ async function activeGeometry(page, color, size, lang, state) {
   const a=await square(page,color==='w'?'a8':'h1').boundingBox();
   assert.ok(Math.abs(a.x-board.x)<2&&Math.abs(a.y-board.y)<2,'Orientation is correct');
   assert.equal(await page.locator('[data-postgame-mobile-analysis]').count(),0);
+  const clockStyles = await page.locator('.live-player-clock').evaluateAll(clocks => clocks.map(clock => {
+    const {fontFamily,fontVariantNumeric,fontFeatureSettings} = getComputedStyle(clock);
+    return {fontFamily,fontVariantNumeric,fontFeatureSettings};
+  }));
+  assert.equal(clockStyles.length,2);
+  for (const style of clockStyles) {
+    assert.match(style.fontVariantNumeric,/\btabular-nums\b/);
+    assert.equal(style.fontFeatureSettings,'"tnum"');
+    assert.match(style.fontFamily,/\bsans-serif\b/);
+    assert.doesNotMatch(style.fontFamily,/mono/i);
+  }
   await assertLocale(page,lang);
   return geometry;
 }

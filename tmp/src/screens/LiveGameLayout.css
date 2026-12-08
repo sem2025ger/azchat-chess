@@ -39,6 +39,7 @@
   padding: 2px 6px; min-width: 72px; min-height: 35px; display: grid; place-items:center;
   border: 1px solid rgb(255 255 255 / 10%); border-radius: 8px;
   color: #b6b9b0; background: #1a1a1a; font-size: 22px; line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
 }
 .live-player-clock[data-clock-active="true"] { color: #f3f1eb; border-color: rgb(0 206 209 / 62%); background: #202e40; }
 .live-move-strip { min-width: 0; height: 32px; display: flex; align-items: center; gap: 8px; overflow-x: auto; overflow-y:hidden; white-space: nowrap; scrollbar-width: none; padding-inline: 8px; border-radius: 8px; background: #111310; font-size: 13px; }
