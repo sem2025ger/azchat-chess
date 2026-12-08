@@ -85,6 +85,12 @@ test('completed-game restoration supplies the same identities only after partici
   await manager.reconnect(f.white, f.roomId);
   const reply = f.white.events.find(event => event.name === 'reconnect_success');
   assert.equal(reply.data.status, 'ended');
+  assert.equal(reply.data.whiteTime, 0);
+  assert.equal(reply.data.blackTime, 0);
+  assert.equal(Object.hasOwn(reply.data, 'whiteTimeMs'), false);
+  assert.equal(Object.hasOwn(reply.data, 'blackTimeMs'), false);
+  const terminal = f.white.events.find(event => event.name === 'game_over');
+  assert.deepEqual(terminal.data, { roomId: f.roomId, ...row.state.outcome });
   assert.deepEqual(reply.data.playerIds, f.room.userIds);
   const stranger = client('stranger');
   await manager.reconnect(stranger, f.roomId);
@@ -140,4 +146,45 @@ test('review: a compacted terminal row also ends both stale in-memory clients', 
   const manager = createDurableGames(options({ scan: async () => [], read: async () => row }, f));
   await manager.recover();
   for (const socket of [f.white, f.black]) assert.equal(socket.events.filter(e => e.name === 'game_over').length, 1);
+});
+
+test('durable clock payloads preserve whole seconds, sample exact running time and stop at completion', async () => {
+  const f = terminalFixture();
+  let time = f.at + 325;
+  const manager = createDurableGames(options({ ownerId: f.ownerId,
+    write: async (operation, row, state) => {
+      if (operation === 'commit') {
+        time += 175; // The opponent's clock must include time spent awaiting storage.
+        return { ...row, state, revision: row.revision + 1 };
+      }
+      return { ...row, result_saved: true };
+    },
+  }, { ...f, enabled: true, now: () => time }));
+  const event = (socket, name) => socket.events.filter(item => item.name === name).at(-1)?.data;
+  const clockFields = ({ whiteTime, blackTime, whiteTimeMs, blackTimeMs }) => ({
+    whiteTime, blackTime, whiteTimeMs, blackTimeMs,
+  });
+
+  await manager.reconnect(f.white, f.roomId);
+  assert.deepEqual(clockFields(event(f.white, 'reconnect_success')), {
+    whiteTime: 600, blackTime: 600, whiteTimeMs: 599675, blackTimeMs: 600000,
+  });
+  await manager.action(f.white, 'make_move', { roomId: f.roomId, move: 'e4' });
+  assert.deepEqual(clockFields(event(f.black, 'update_board')), {
+    whiteTime: 600, blackTime: 600, whiteTimeMs: 599675, blackTimeMs: 599825,
+  });
+
+  time += 1234;
+  await manager.action(f.black, 'resign_game', { roomId: f.roomId });
+  const result = event(f.white, 'game_over');
+  assert.equal(result.reason, 'resignation');
+  assert.equal(result.whiteTimeMs, 599675);
+  assert.equal(result.blackTimeMs, 598591);
+  assert.equal(Object.hasOwn(result, 'whiteTime'), false);
+  assert.equal(Object.hasOwn(result, 'blackTime'), false);
+  time += 5432;
+  await manager.reconnect(f.white, f.roomId);
+  assert.deepEqual(clockFields(event(f.white, 'reconnect_success')), {
+    whiteTime: 600, blackTime: 599, whiteTimeMs: 599675, blackTimeMs: 598591,
+  });
 });

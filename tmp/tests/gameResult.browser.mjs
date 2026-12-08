@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { Chess } from 'chess.js';
 import { mkdir } from 'node:fs/promises';
+import { translations } from '../src/translations.ts';
 
 // All auth, socket and engine responses below are synthetic and browser-local.
 // No requests or game actions reach a real account, database or server.
@@ -248,7 +249,7 @@ export async function verifyGameResult(browser, base, { supabaseHost = 'fixture'
         }
       };
       const previousMove = async () => {
-        if (width >= 768) await page.getByRole('button',{name:'Предыдущий ход',exact:true}).click();
+        if (width >= 768) await page.getByRole('button',{name:translations['game.navigation.previous'][language],exact:true}).click();
         else await page.locator('[data-live-game-navigation] button').nth(1).click();
       };
       const expectFen = async fen => page.waitForFunction(fen => window.__uci.at(-1) !== undefined && window.__uci.includes('position fen '+fen),fen);
