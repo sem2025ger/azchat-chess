@@ -1905,7 +1905,7 @@ export default function GameScreen({ mode }: GameScreenProps) {
 
       {/* Mobile review navigation stays visible in both Analysis and Moves. */}
       {!isMultiplayer && !showPracticeOnly && (
-        <nav aria-label={t('home.board.moveNavigation')} data-mobile-move-navigation className={cx("md:hidden grid gap-2 mx-2 mt-1 mb-1 p-1 shrink-0 rounded-2xl border border-white/[0.06] bg-black/20", mode === 'review' ? "grid-cols-5" : "grid-cols-4")}>
+        <nav aria-label="Move navigation" data-mobile-move-navigation className={cx("md:hidden grid gap-2 mx-2 mt-1 mb-1 p-1 shrink-0 rounded-2xl border border-white/[0.06] bg-black/20", mode === 'review' ? "grid-cols-5" : "grid-cols-4")}>
           <button
             type="button"
             aria-label={t('game.navigation.first')}
