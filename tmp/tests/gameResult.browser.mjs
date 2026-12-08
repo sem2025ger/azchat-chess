@@ -58,6 +58,10 @@ async function assertResultGeometry(page, before, [width,height]) {
 }
 
 async function assertStablePv(page, game) {
+  // Opening Analysis focuses its region and scrolls in the next animation frame.
+  // Sample the pending slots after that intentional scroll, before any engine data.
+  await page.waitForFunction(() => document.activeElement?.matches('[data-postgame-mobile-analysis]'));
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   const panel = page.locator('[data-postgame-mobile-analysis] .analysis-engine-content');
   const slots = panel.locator('[data-engine-slot]');
   assert.equal(await slots.count(),3,'Three PV slots before any synthetic result');
