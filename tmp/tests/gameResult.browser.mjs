@@ -122,9 +122,16 @@ async function activeGeometry(page, color, size, lang) {
 
 async function assertLocale(page,lang) {
   if(lang==='en')return;
-  const visible=(await page.locator('[data-live-game-layout]').innerText()).split('\n').map(s=>s.trim());
-  for(const key of ['game.result.timeout.self','game.result.timeout.opponent','game.result.resignation.self','game.result.resignation.opponent','profile.unrated','game.tabs.moves','game.tabs.analysis','profile.role.player','game.result.newGame','game.live.waiting','game.live.noMoves']) {
-    assert.ok(!visible.includes(translations[key].en),`${lang}: untranslated ${key}`);
+  const visible=await page.locator('[data-live-game-layout]').evaluate(root=>{
+    const names=[...root.querySelectorAll('[aria-label],button[title]')].filter(e=>e.getClientRects().length)
+      .flatMap(e=>[e.getAttribute('aria-label'),e.getAttribute('title')]).filter(Boolean);
+    return [...root.innerText.split('\n').map(s=>s.trim()),...names];
+  });
+  const norms = new Set(visible.map(s=>s.toLowerCase()));
+  for(const [key,record] of Object.entries(translations)){
+    if(!/^(game\.(live|result|tabs|navigation|analysis|draw|resign)(\.|$)|profile\.(unrated|role\.player)$)/.test(key))continue;
+    if(record.en.toLowerCase()===record[lang].toLowerCase() || record.en.includes('{'))continue;
+    assert.ok(!norms.has(record.en.toLowerCase()),`${lang}: untranslated ${key}`);
   }
   assert.ok(!visible.includes('ANALYSİS'));
 }
@@ -140,7 +147,31 @@ export async function verifyGameResult(browser,base,{captureDir=process.env.LIVE
       try{
         const pre=await activeGeometry(page,color,size,lang);
         if(color==='w')await shot(page,'pregame');
-        await f.start(); f.play();
+        await f.start();
+        // Preserve the live-clock regression independently of the result display:
+        // the side to move counts down, and the other player's clock does not.
+        if (lang === 'ru' && size[0] === 390) {
+          const white = color === 'w' ? 'self' : 'opponent';
+          const black = color === 'b' ? 'self' : 'opponent';
+          const assertCountdown = async (moving, waiting) => {
+            const before = await page.locator(clockSelector(moving)).innerText();
+            const stopped = await page.locator(clockSelector(waiting)).innerText();
+            await page.waitForFunction(({ selector, before }) => {
+              const clock = document.querySelector(selector);
+              return clock?.getAttribute('data-clock-active') === 'true' && clock.textContent.trim() !== before;
+            }, { selector: clockSelector(moving), before });
+            assert.equal(await page.locator(clockSelector(waiting)).innerText(), stopped);
+          };
+          assert.equal(await page.locator(clockSelector(white)).innerText(), '0:53');
+          assert.equal(await page.locator(clockSelector(black)).innerText(), '0:51');
+          await assertCountdown(white, black);
+          f.game.move('e4');
+          f.send('update_board', f.snapshot());
+          await page.locator('[data-piece-square=e4]').waitFor();
+          await assertCountdown(black, white);
+          f.game.undo();
+        }
+        f.play();
         await page.locator('[data-live-moves]').getByText('Be7',{exact:false}).waitFor();
         const active=await activeGeometry(page,color,size,lang);
         assert.deepEqual(active.board,pre.board,'board does not jump after the first move');
@@ -167,11 +198,27 @@ export async function verifyGameResult(browser,base,{captureDir=process.env.LIVE
         }
 
         const reason=color==='w'?'resignation':'timeout';
-        f.send('game_over',{reason,endedBy:'w',winnerColor:'b',whiteTime:0,blackTime:45});
+        if (reason==='timeout') {
+          const whiteRow = color==='w' ? 'self' : 'opponent';
+          assert.notEqual(await page.locator(clockSelector(whiteRow)).innerText(),'0:00');
+          await page.evaluate(row=>{
+            const obs=new MutationObserver(()=>{
+              if(!document.querySelector('[data-live-result]'))return;
+              window.__clockAtResult=document.querySelector(`[data-live-game-player="${row}"] .live-player-clock`)?.textContent?.trim();
+              obs.disconnect();
+            });
+            obs.observe(document.body,{subtree:true,childList:true,characterData:true});
+          },whiteRow);
+        }
+        f.send('game_over',{reason,endedBy:'w',winnerColor:'b'}); // Main's existing result event carries no clocks.
         const expected=t(color==='w'?'game.result.resignation.self':'game.result.timeout.opponent');
         const result=page.locator(resultSelector);
         await result.getByRole('heading',{name:expected,exact:true}).waitFor();
         await assertLocale(page,lang);
+        if (reason==='timeout') {
+          assert.equal(await page.evaluate(()=>window.__clockAtResult),'0:00');
+          assert.equal(await page.locator(clockSelector('opponent')).innerText(),'0:00');
+        }
         await shot(page,reason);
         assert.equal(await page.getByRole('dialog').count(),0,'result never overlays the board');
         await result.getByRole('button',{name:t('game.tabs.analysis'),exact:true}).click();

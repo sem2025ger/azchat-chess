@@ -40,3 +40,18 @@ test('the live result mapper localizes both sides and all terminal reasons', () 
     }
   }
 });
+
+test('existing result data zeros the flagged clock without requiring a new socket field', () => {
+  const source = ts.createSourceFile('GameScreen.tsx', readFileSync(new URL('../src/screens/GameScreen.tsx',import.meta.url),'utf8'), ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
+  const fn=source.statements.find(n=>ts.isFunctionDeclaration(n)&&n.name?.text==='finalLiveClocks');
+  assert.ok(fn);
+  const transform=ts.transpileModule(fn.getText(source),{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText;
+  const resolve=vm.runInNewContext(transform+'\nfinalLiveClocks');
+  const previous={white:1,black:22};
+  const eq=(payload,expected)=>assert.deepEqual({...resolve(previous,payload)},expected);
+  eq({reason:'timeout',endedBy:'w'}, {white:0,black:22});
+  eq({reason:'timeout',winnerColor:'w',blackTime:1}, {white:1,black:0});
+  eq({reason:'timeout',result:'0-1',whiteTimeMs:987,blackTimeMs:21100}, {white:0,black:22});
+  eq({reason:'resignation',whiteTimeMs:1500,whiteTime:5,blackTime:16}, {white:2,black:16});
+  eq({reason:'resignation'}, previous);
+});

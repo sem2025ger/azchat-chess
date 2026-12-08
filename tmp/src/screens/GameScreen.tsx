@@ -62,6 +62,24 @@ function countryCodeToFlag(code: string): string | null {
     .join('');
 }
 
+type LiveSeconds = { white: number; black: number };
+type FinalClockPayload = {
+  reason?: string; endedBy?: 'w' | 'b' | null; winnerColor?: 'w' | 'b' | null; result?: string;
+  whiteTime?: number; blackTime?: number; whiteTimeMs?: number; blackTimeMs?: number;
+};
+
+function finalLiveClocks(previous: LiveSeconds, data: FinalClockPayload): LiveSeconds {
+  const seconds = (ms: number | undefined, whole: number | undefined, fallback: number) =>
+    typeof ms === 'number' && Number.isFinite(ms) ? Math.max(0, Math.ceil(ms / 1000))
+      : typeof whole === 'number' && Number.isFinite(whole) ? Math.max(0, Math.ceil(whole)) : fallback;
+  const winner = data.winnerColor ?? (data.result === '1-0' ? 'w' : data.result === '0-1' ? 'b' : null);
+  const flagged = data.reason === 'timeout' ? data.endedBy ?? (winner === 'w' ? 'b' : winner === 'b' ? 'w' : null) : null;
+  return {
+    white: flagged === 'w' ? 0 : seconds(data.whiteTimeMs, data.whiteTime, previous.white),
+    black: flagged === 'b' ? 0 : seconds(data.blackTimeMs, data.blackTime, previous.black),
+  };
+}
+
 function cx(...inputs: (string | undefined | null | false)[]) {
   return twMerge(clsx(inputs));
 }
@@ -529,23 +547,25 @@ export default function GameScreen({ mode }: GameScreenProps) {
       setGame(snapshot.game);
       setPositionHistory(snapshot.positions);
       setViewMoveIndex(-1);
-      if (data.whiteTime !== undefined) {
-         setTimeLeft({ white: data.whiteTime, black: data.blackTime });
+      if (!snapshot.ended && data.whiteTime !== undefined) {
+        setTimeLeft({ white: data.whiteTime, black: data.blackTime });
       }
       if (Array.isArray(data.history)) {
         setMoveHistory(data.history);
       }
-      if (snapshot.ended) onGameOver(data.outcome);
+      if (snapshot.ended) onGameOver(data.outcome, data);
     };
-    const onGameOver = (data: any) => {
+    const onGameOver = (data: any, snapshot?: FinalClockPayload) => {
       if (!isCurrentRoomEvent(data)) return;
       confirmedEndedRoomRef.current = roomId;
+      const final = { ...snapshot, ...data };
+      setTimeLeft(previous => finalLiveClocks(previous, final));
       timeoutManagerRef.current.clear('gameActionMessage');
       timeoutManagerRef.current.clear('disconnectNotice');
       setDrawOfferBy(null);
       setGameActionMessage(null);
       setDisconnectNotice(null);
-      setGameOverMessage(mapGameOverReasonRef.current(data, playerColorRef.current));
+      setGameOverMessage(mapGameOverReasonRef.current(final, playerColorRef.current));
       setActiveTab('analysis');
     };
 
@@ -639,13 +659,15 @@ export default function GameScreen({ mode }: GameScreenProps) {
         playerColorRef.current = snapshot.color;
         setServerColor({ roomId, color: snapshot.color });
       }
-      setGameOverMessage(snapshot.ended ? mapGameOverReasonRef.current(data.outcome, playerColorRef.current) : null);
       if (snapshot.ended) {
         confirmedEndedRoomRef.current = roomId;
+        const final = { ...data, ...data.outcome };
+        setTimeLeft(previous => finalLiveClocks(previous, final));
+        setGameOverMessage(mapGameOverReasonRef.current(final, playerColorRef.current));
         setActiveTab('analysis');
-      }
-      if (data?.whiteTime !== undefined) {
-        setTimeLeft({ white: data.whiteTime, black: data.blackTime });
+      } else {
+        setGameOverMessage(null);
+        if (data?.whiteTime !== undefined) setTimeLeft({ white: data.whiteTime, black: data.blackTime });
       }
       if (Array.isArray(data?.history)) {
         setMoveHistory(data.history);
@@ -774,6 +796,7 @@ export default function GameScreen({ mode }: GameScreenProps) {
   useEffect(() => {
     if (!isLiveMultiplayer) return;
     const timer = setInterval(() => {
+      if (roomId && confirmedEndedRoomRef.current === roomId) return;
       const activeColor = game.turn() === 'w' ? 'white' : 'black';
       setTimeLeft((prev) => ({
         ...prev,
@@ -781,7 +804,7 @@ export default function GameScreen({ mode }: GameScreenProps) {
       }));
     }, 1000);
     return () => clearInterval(timer);
-  }, [isLiveMultiplayer, game]);
+  }, [isLiveMultiplayer, game, roomId]);
 
   // Engine Initialization
   useEffect(() => {
