@@ -1,0 +1,78 @@
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import { ChevronLeft, ChevronRight, FastForward, Flag, Handshake, Rewind } from 'lucide-react';
+import { useLanguage } from '../context/LanguageContext';
+
+type Player = { name: string; flag?: string | null; clock: string; active: boolean };
+type Props = {
+  board: ReactNode;
+  opponent: Player;
+  self: Player;
+  active: boolean;
+  ready: boolean;
+  history: string[];
+  viewed: number;
+  onPosition: (position: number) => void;
+  canAct: boolean;
+  drawPending: boolean;
+  onDraw: () => void;
+  onResign: () => void;
+  notice?: ReactNode;
+  analysis?: ReactNode;
+  practice?: ReactNode;
+  analysisMode?: boolean;
+};
+
+function LivePlayer({player, side}: {player: Player; side: 'opponent' | 'self'}) {
+  const { t } = useLanguage();
+  return <div data-live-game-player={side} className="live-player">
+    <span className="live-player-avatar" aria-hidden="true">{Array.from(player.name.trim())[0]?.toLocaleUpperCase() ?? '·'}</span>
+    <div className="live-player-info">
+      <div className="live-player-identity">
+        <span className="live-player-name" title={player.name}>{player.name}</span>
+        {player.flag && <span className="live-player-flag" aria-hidden="true">{player.flag}</span>}
+      </div>
+      <span className="live-player-rating">{t('profile.unrated')}</span>
+    </div>
+    <span className="live-player-clock font-mono" data-clock-active={player.active}>{player.clock}</span>
+  </div>;
+}
+
+export default function LiveGameView({board, opponent, self, active, ready, history, viewed, onPosition, canAct, drawPending, onDraw, onResign, notice, analysis, practice, analysisMode}: Props) {
+  const { t } = useLanguage();
+  const moves = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (moves.current) moves.current.scrollLeft = moves.current.scrollWidth;
+  }, [history.length]);
+
+  const last = history.length;
+  const position = viewed === -1 ? last : viewed;
+  const controls = [
+    {key:'first', icon: Rewind, value:0, disabled:position===0},
+    {key:'previous', icon: ChevronLeft, value:position-1, disabled:position===0},
+    {key:'next', icon: ChevronRight, value:position + 1 >= last ? -1 : position+1, disabled:position>=last},
+    {key:'last', icon: FastForward, value:-1, disabled:position>=last},
+  ] as const;
+  return <section data-live-game-layout data-postgame-analysis={analysisMode ? '' : undefined} data-live-active={active ? '' : undefined} className="live-page">
+    <LivePlayer player={opponent} side="opponent" />
+    <div className="live-move-strip" data-live-moves ref={moves} tabIndex={0} role="region" aria-label={t('game.tabs.moves')}>
+      {history.length ? history.map((san, i) => <span className="live-move" key={i} data-current={position===i+1 ? '' : undefined}>
+        {i%2===0 && <span className="live-move-number">{Math.floor(i/2)+1}.</span>}{san}
+      </span>) : <span className="live-move-number">{t(ready ? 'game.live.noMoves' : 'game.live.waiting')}</span>}
+    </div>
+    <div className="live-game-board-row">{board}</div>
+    <LivePlayer player={self} side="self" />
+    <div className="live-action-bar" data-live-game-navigation role="group" aria-label={t('game.live.actions')}>
+      {controls.map(({key, icon: Icon, value, disabled}) => {
+        const name = t(`game.navigation.${key}`);
+        return <button key={key} type="button" onClick={() => onPosition(value)} disabled={disabled} aria-label={name} title={name}><Icon size={20} aria-hidden="true" /></button>;
+      })}
+      {active && <>
+        <button type="button" onClick={onDraw} disabled={!canAct || drawPending} aria-label={t('game.draw')} title={t('game.draw')}><Handshake size={20} aria-hidden="true" /></button>
+        <button type="button" onClick={onResign} disabled={!canAct} aria-label={t('game.resign')} title={t('game.resign')}><Flag size={20} aria-hidden="true" /></button>
+      </>}
+    </div>
+    {notice && <div className="live-notice">{notice}</div>}
+    {!active && analysis && <div className="live-postgame-analysis" data-postgame-mobile-analysis>{analysis}</div>}
+    {!active && practice && <div className="live-postgame-practice" data-postgame-multiverse-mobile>{practice}</div>}
+  </section>;
+}

@@ -1,60 +1,71 @@
-/* Online games keep the same square grid before and after the result.
-   Evaluation and coordinates use the gutter, never a new flex column. */
-[data-live-game-layout] .live-game-board-row {
-  gap: 0;
-  padding: 0 0 18px 18px;
+/* Only the live match workspace uses this compact layout. */
+.live-page {
+  --live-gap: 6px;
+  --live-reserved: 222px;
+  display: grid;
+  align-content: start;
+  gap: var(--live-gap);
+  width: 100%;
+  max-width: 620px;
+  margin-inline: auto;
+  padding: max(6px, env(safe-area-inset-top, 0px)) max(8px, env(safe-area-inset-right, 0px)) max(8px, env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px));
+  min-width: 0;
+  color: #f3f1eb;
 }
-[data-live-game-layout] .live-game-board-frame {
-  overflow: visible;
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
+.live-page:has(.live-notice) { --live-reserved: 304px; }
+.live-player {
+  box-sizing: border-box;
+  min-height: 52px;
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  border: 1px solid rgb(255 255 255 / 9%);
+  border-radius: 12px;
+  background: #111310;
 }
-[data-live-game-layout] .live-game-chessboard {
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  overflow: visible;
-  background: transparent;
-  box-shadow: none;
-  transition: none;
+.live-player-avatar {
+  display: grid; place-items: center; width: 34px; height: 34px;
+  border: 1px solid rgb(255 255 255 / 12%); border-radius: 8px;
+  font-size: 16px; font-weight: 600; background: #222720;
 }
-[data-live-game-layout] .live-game-chessboard > .aspect-square {
-  border-radius: 0;
+.live-player-info, .live-player-identity { min-width: 0; }
+.live-player-identity { display: flex; align-items: center; gap: 6px; min-height: 20px; }
+.live-player-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: inherit; font-size: 16px; line-height: 20px; font-weight: 700; }
+.live-player-flag { flex: none; font-size: 19px; line-height: 20px; }
+.live-player-rating { display: block; font-size: 13px; line-height: 16px; color: #b6b9b0; }
+.live-player-clock {
+  padding: 2px 6px; min-width: 72px; min-height: 35px; display: grid; place-items:center;
+  border: 1px solid rgb(255 255 255 / 10%); border-radius: 8px;
+  color: #b6b9b0; background: #1a1a1a; font-size: 22px; line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums;
 }
-[data-live-game-layout] .live-game-evaluation[aria-hidden="true"] { visibility: hidden; }
-@media (min-width: 768px) {
-  [data-live-game-layout] .live-game-board-row { padding-left: 40px; }
-  [data-live-game-layout] .live-game-evaluation {
-    position: absolute;
-    left: 0;
-    top: 0;
-    bottom: 18px;
-    width: 24px;
-    padding: 0;
-    transform: none;
-    transition: opacity 150ms ease;
-  }
-  [data-live-game-layout] .live-game-evaluation > div { width: 100%;
-  }
+.live-player-clock[data-clock-active="true"] { color: #f3f1eb; border-color: rgb(0 206 209 / 62%); background: #202e40; }
+.live-move-strip { min-width: 0; height: 32px; display: flex; align-items: center; gap: 8px; overflow-x: auto; overflow-y:hidden; white-space: nowrap; scrollbar-width: none; padding-inline: 8px; border-radius: 8px; background: #111310; font-size: 13px; }
+.live-move-strip::-webkit-scrollbar { display:none; }
+.live-move { flex: none; display:flex; gap: 4px; align-items:center; padding: 2px 4px; border-radius: 4px; }
+.live-move[data-current] { background: #202e40; color: #fff; }
+.live-move-number { color: #b6b9b0; }
+.live-page .live-game-board-row { width: 100%; }
+.live-page .live-game-board-frame { position: relative; margin-inline: auto; width: min(100%, max(40px, calc(100dvh - var(--live-reserved) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)))); }
+.live-page .live-game-chessboard { padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; transition: none; }
+.live-page .live-game-chessboard > .aspect-square { border-radius: 5px; }
+.live-page [data-live-coordinate] { font-size: 10px; font-weight: 700; }
+.live-action-bar { min-height: 44px; display: grid; grid-auto-flow:column; grid-auto-columns: minmax(40px, 1fr); gap: 6px; }
+.live-action-bar button, .live-draw-response button, .live-analysis-tabs button, .live-postgame-moves button {
+  min-width: 40px; min-height: 40px; display: grid; place-items:center; padding: 0 6px;
+  background: #1a1a1a; border: 1px solid rgb(255 255 255 / 10%); border-radius: 8px; font-size: 13px;
 }
-@media (min-width: 1024px) {
-  [data-live-game-layout] > .panel-glow-cycle { left: 0; }
-  /* The online board size stays fixed from live play through result dismissal. */
-  [data-live-game-layout] .live-game-board-stack { max-width: 72vh; }
-  /* Only the dismissed-result analysis sidebar moves closer to the board. */
-  [data-live-game-layout][data-postgame-analysis] > .panel-glow-cycle { left: -12px; }
-}
-@media (min-width: 1280px) {
-  [data-live-game-layout] .live-game-board-stack { max-width: 84vh; }
-}
-@media (max-width: 767px) {
-  [data-live-game-layout] .live-game-board-column { order: 1; }
-  [data-live-game-layout] [data-postgame-mobile-analysis] { order: 3; flex-shrink: 0; }
-  [data-live-game-layout] > .panel-glow-cycle { order: 2; flex: none; }
-  [data-live-game-layout] { overflow-y: auto; }
-  [data-live-game-layout] .live-game-board-column { flex-shrink: 0; }
-}
+.live-action-bar button:disabled, .live-draw-response button:disabled { opacity: .43; }
+.live-action-bar button:enabled:active, .live-analysis-tabs button[aria-pressed="true"] { background: #202e40; }
+.live-page :focus-visible { outline: 2px solid #a3c4d8; outline-offset: -2px; }
+.live-notice { min-width: 0; font-size: 13px; color: #e7c37b; padding-inline: 4px; }
+.live-draw-response { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.live-draw-response span { flex-basis: 100%; }
+.live-analysis-tabs { display:flex; gap:6px; padding: 6px 6px 0; }
+.live-postgame-analysis, .live-postgame-practice { min-width:0; border-radius:12px; background:#111310; }
+.live-postgame-moves { padding: 6px 10px; font-size: 13px; }
+.live-postgame-moves li { display:grid; grid-template-columns: 34px minmax(0,1fr) minmax(0,1fr); gap:6px; align-items:center; }
 
 /* Three fixed PV slots survive the pending -> partial -> complete search cycle.
    Long lines scroll horizontally instead of wrapping and shifting other rows. */

@@ -1,5 +1,5 @@
 import { useDesktop } from './schachTreff/useDesktop';
-import { Suspense, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
+import { Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import nightEarthAnimation from '../assets/night-earth-rotation.mp4';
 import nightEarthStill from '../assets/night-earth-still.webp';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
@@ -29,6 +29,9 @@ const languageActiveClass: Record<Language, string> = {
 export default function Layout() {
   const location = useLocation();
   const desktop = useDesktop();
+  const [activeRoom, setActiveRoom] = useState<string | null>(null);
+  const immersiveGame = location.pathname === '/play' && activeRoom !== null
+    && new URLSearchParams(location.search).get('roomId') === activeRoom;
   const showSpieltag = import.meta.env.VITE_SPIELTAG_ENABLED === 'true' ||
     import.meta.env.VITE_TEAM_TOURNAMENTS_ENABLED === 'true';
   const routeScrollRef = useRef<HTMLDivElement>(null);
@@ -165,7 +168,7 @@ export default function Layout() {
       </aside>
 
       {/* Mobile Bottom Navigation - Visible only on Small Screens */}
-      <nav data-mobile-app-nav data-spieltag-enabled={showSpieltag || undefined} className="md:hidden fixed bottom-0 left-0 right-0 bg-[#11110f]/97 border-t border-white/[0.05] flex items-center justify-around px-1 z-50 pb-safe pt-1.5 h-[calc(4.5rem+env(safe-area-inset-bottom,0px))]">
+      {!immersiveGame && <nav data-mobile-app-nav data-spieltag-enabled={showSpieltag || undefined} className="md:hidden fixed bottom-0 left-0 right-0 bg-[#11110f]/97 border-t border-white/[0.05] flex items-center justify-around px-1 z-50 pb-safe pt-1.5 h-[calc(4.5rem+env(safe-area-inset-bottom,0px))]">
         <MobileNavItem to="/home" icon={<Home size={20} />} label={t('nav.home')} premiumHome />
         <MobileNavItem to="/game" icon={<Grid size={20} />} label={t('nav.game')} accent="analysis" />
         <MobileNavItem to="/chat" icon={<MobileSchachTreffIcon />} label="Schach-Treff" accent="chat" />
@@ -173,21 +176,23 @@ export default function Layout() {
           label={t('nav.spieltag')} accent="settings" />}
         <MobileNavItem to="/profile" icon={<User size={20} />} label={t('nav.profile')} accent="profile" />
         {!showSpieltag && <MobileNavItem to="/settings" icon={<Settings size={20} />} label={t('nav.settings')} accent="settings" />}
-      </nav>
+      </nav>}
 
       {/* Main Content Area */}
       <main className={cx(
         "flex-1 flex flex-col relative overflow-hidden pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))] md:pb-0 max-md:min-h-0",
+        immersiveGame && "pb-0",
         needsConstrainedScroll && "min-h-0",
         isDesktopAnalysisRoute && "lg:min-h-0"
       )}>
         <div ref={routeScrollRef} data-route-scroll className={cx(
           "flex-1 min-h-0 overflow-y-auto relative z-10 custom-scrollbar flex flex-col max-md:overflow-anchor-none",
+          immersiveGame && "overflow-hidden",
           needsConstrainedScroll ? "overscroll-y-contain touch-pan-y min-h-0" : isReadingRoute ? "overscroll-y-auto touch-pan-y" : "overscroll-none",
           isDesktopAnalysisRoute && "lg:overflow-hidden lg:min-h-0"
         )}>
           <Suspense key={location.pathname} fallback={<RouteLoadingFallback />}>
-            <Outlet />
+            <Outlet context={setActiveRoom} />
           </Suspense>
         </div>
       </main>

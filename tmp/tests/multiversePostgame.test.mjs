@@ -78,12 +78,9 @@ test('MULTIVERSE after a finished online game: dismiss, play Stockfish from the 
         await panel.waitFor();
         assert.equal(await panel.count(), 1, `${width}: exactly one training panel`);
         assert.equal(await page.locator('[data-testid=multiverse-variations]').count(), 1);
-        if (width >= 1024) assert.equal(await page.locator('[data-postgame-multiverse] [data-testid=multiverse-play]').count(), 1, 'Desktop: panel in the right-hand analysis column');
-        else {
-          const boardBox = await page.locator('.live-game-chessboard').boundingBox();
-          const panelBox = await panel.boundingBox();
-          assert.ok(panelBox.y >= boardBox.y + boardBox.height, `Mobile: training panel below the board (${panelBox.y} vs ${boardBox.y + boardBox.height})`);
-        }
+        const boardBox = await page.locator('.live-game-chessboard').boundingBox();
+        const panelBox = await panel.boundingBox();
+        assert.ok(panelBox.y >= boardBox.y + boardBox.height, 'Training panel below the board in the stacked layout');
         assert.equal(await page.locator('[data-piece-square="f3"]').count(), 1, 'Final position shown');
         const movesBefore = commands.filter(([name]) => name === 'make_move').length;
         const commandsBefore = commands.length;

@@ -1,8 +1,9 @@
 import { lazy, Suspense, useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback, type CSSProperties } from 'react';
-import { useSearchParams, useNavigate } from 'react-router-dom';
+import { useSearchParams, useNavigate, useOutletContext } from 'react-router-dom';
 import { useSocket } from '../context/SocketContext';
 import ChessBoard, { type ChessBoardMoveRefusal } from '../components/ChessBoard';
 import GameResultDialog from '../components/GameResultDialog';
+import LiveGameView from './LiveGameView';
 import './LiveGameLayout.css';
 import { Flag, Handshake, ChevronLeft, ChevronRight, FastForward, Rewind, History, Cpu, RotateCcw, Clock, Map, FolderOpen, Pencil, X, ArrowUpDown } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
@@ -39,7 +40,7 @@ import { analysisMovePairs, playAnalysisMoveAtView, positionDraft, placeDraftPie
 import { analysisCopy } from '../components/analysis/copy';
 import { attachLiveRecovery, decodeLiveSnapshot } from '../utils/liveGameRecovery';
 import { displayPlayerName } from '../utils/displayPlayerName';
-import { fetchPlayerNames, readPlayerIds, type PlayerIds } from '../services/playerNames';
+import { fetchLivePlayerCards, readPlayerIds, type PlayerIds } from '../services/playerNames';
 const PositionMap = lazy(() => import('../components/analysis/PositionMap'));
 const PositionMapVariations = lazy(() => import('../components/analysis/PositionMapVariations'));
 const SavedGamesPanel = lazy(() => import('../components/analysis/SavedGamesPanel'));
@@ -294,15 +295,16 @@ export default function GameScreen({ mode }: GameScreenProps) {
   const playerColor: 'w' | 'b' = serverColor?.roomId === roomId ? serverColor.color : mode === 'live' && requestedColor === 'b' ? 'b' : 'w';
   const isMultiplayer = mode === 'live' && Boolean(roomId);
   const [roomPlayers, setRoomPlayers] = useState<{ roomId: string; ids: PlayerIds } | null>(null);
-  const [roomNames, setRoomNames] = useState<{ roomId: string; w: string; b: string } | null>(null);
-  const visibleRoomNames = roomNames?.roomId === roomId ? roomNames : null;
+  const [roomCards, setRoomCards] = useState<{ roomId: string; cards: Awaited<ReturnType<typeof fetchLivePlayerCards>> } | null>(null);
+  const opponentColor = playerColor === 'w' ? 'b' : 'w';
+  const opponentCard = roomCards?.roomId === roomId ? roomCards?.cards[opponentColor] : undefined;
   const selfName = displayPlayerName(profile?.username || user?.user_metadata?.username, words.guest);
-  const opponentName = displayPlayerName(visibleRoomNames?.[playerColor === 'w' ? 'b' : 'w'], t('play.opponent'));
+  const opponentName = displayPlayerName(opponentCard?.name, t('play.opponent'));
   useEffect(() => {
     if (!isMultiplayer || !roomPlayers || roomPlayers.roomId !== roomId) return;
     const request = new AbortController();
-    void fetchPlayerNames(roomPlayers.ids, request.signal).then(names => {
-      if (!request.signal.aborted) setRoomNames({ roomId: roomPlayers.roomId, ...names });
+    void fetchLivePlayerCards(roomPlayers.ids, request.signal).then(cards => {
+      if (!request.signal.aborted) setRoomCards({ roomId: roomPlayers.roomId, cards });
     }).catch(() => { /* A profile failure must never interrupt the game. */ });
     return () => request.abort();
   }, [isMultiplayer, roomId, roomPlayers]);
@@ -406,6 +408,12 @@ export default function GameScreen({ mode }: GameScreenProps) {
   const [drawOfferBy, setDrawOfferBy] = useState<'w' | 'b' | null>(null);
   const [gameActionMessage, setGameActionMessage] = useState<string | null>(null);
   const isLiveMultiplayer = isMultiplayer && !gameOverMessage;
+  const setImmersiveRoom = useOutletContext<((room: string | null) => void) | null>();
+  useLayoutEffect(() => {
+    if (!isLiveMultiplayer || !roomId || !setImmersiveRoom) return;
+    setImmersiveRoom(roomId);
+    return () => setImmersiveRoom(null);
+  }, [setImmersiveRoom, isLiveMultiplayer, roomId]);
   const analysisActive = !isLiveMultiplayer && !computerBranch && (isDesktop || activeTab === 'analysis');
   const canSendGameAction =
     isMultiplayer && isConnected && syncedRoom === roomId && Boolean(socket) && Boolean(roomId) && !gameOverMessage;
@@ -1391,6 +1399,55 @@ export default function GameScreen({ mode }: GameScreenProps) {
     setPlanHighlight(selection);
     if (selection) setMobileTool(null);
   }, []);
+  if (isMultiplayer) {
+    const currentTurn = isLiveMultiplayer && syncedRoom === roomId ? game.turn() : null;
+    const board = <div className="live-game-board-frame">
+      {gameOverMessage && <GameResultDialog key={`${roomId}:${gameOverMessage}`} message={gameOverMessage} onDismiss={dismissResult} onNewGame={() => navigate('/play')} />}
+      <ChessBoard className="live-game-chessboard" markInsideCoordinates overrideBoardTheme={boardTheme}
+        confirmMovesMobile={!isPostGameAnalysis && confirmMobileMoves} game={computerGame || displayedGame}
+        onMove={handleGameMove} beforeMove={liveMoveGuard ? () => checkLiveMove() === true : undefined}
+        onReadOnlyTap={liveMoveGuard ? checkLiveMove : undefined} preserveSelectionOnRefusal={liveMoveGuard}
+        orientation={computerBranch ? computerSide : playerColor}
+        readOnly={computerBranch
+          ? (computerGame?.turn() !== computerSide || computerError || (practiceV2 && (practiceThinking || !!practiceFinishedLine)))
+          : !isPostGameAnalysis && (!!gameOverMessage || (!(liveMoveGuard && viewMoveIndex !== -1)
+            && (viewMoveIndex !== -1 || playerColor !== game.turn())))}
+      />
+    </div>;
+    const noticeText = disconnectNotice || moveRejectMessage || (liveMoveGuard && liveMoveNotice ? t(`game.liveMove.${liveMoveNotice}`) : null)
+      || gameActionMessage || (drawOfferBy === playerColor ? t('game.draw.pending') : null)
+      || (viewMoveIndex !== -1 ? t('game.navigation.replayHint') : null);
+    const notice = isLiveMultiplayer && (drawOfferBy && drawOfferBy !== playerColor
+      ? <div className="live-draw-response">
+        <span role="status">{t('game.draw.received')}</span>
+        <button type="button" disabled={!canSendGameAction} onClick={handleAcceptDraw}>{t('game.draw.accept')}</button>
+        <button type="button" disabled={!canSendGameAction} onClick={handleDeclineDraw}>{t('game.draw.decline')}</button>
+      </div>
+      : noticeText ? <p role="status" data-live-move-guard={liveMoveNotice ?? undefined}>{noticeText}</p> : null);
+    const analysis = !isLiveMultiplayer && <>
+      <div className="live-analysis-tabs" role="group" aria-label={t('game.tabs.analysis')}>
+        <button type="button" aria-pressed={activeTab === 'analysis'} onClick={() => setActiveTab('analysis')}>{t('game.tabs.analysis')}</button>
+        <button type="button" aria-pressed={activeTab === 'moves'} onClick={() => setActiveTab('moves')}>{t('game.tabs.moves')}</button>
+      </div>
+      {activeTab === 'analysis'
+        ? <AnalysisPanel score={currentEngineResult?.evaluation || 0} bestMove={currentEngineResult ? analysisData?.bestMove : undefined}
+          depth={currentEngineResult?.depth || 0} mate={currentEngineResult?.mate} loading={isAnalysing || (!currentEngineResult && !engineFailed)}
+          candidates={currentEngineResult && analysisData?.continuation?.length ? [analysisData.continuation] : undefined}
+          lines={currentEngineResult?.analyzedFen === displayedGame.fen() ? analysisData?.lines : undefined} stableLines error={engineFailed} />
+        : <ol className="live-postgame-moves" aria-label={t('game.tabs.moves')}>{movePairs.map(move =>
+          <li key={move.n}><span>{move.n}.</span>
+            {move.w && <button type="button" onClick={() => setViewMoveIndex(move.wIndex)}>{move.w}</button>}
+            {move.b && <button type="button" onClick={() => setViewMoveIndex(move.bIndex)}>{move.b}</button>}
+          </li>)}</ol>}
+    </>;
+    return <LiveGameView board={board} active={isLiveMultiplayer} ready={syncedRoom === roomId}
+      opponent={{name: opponentName, flag: countryCodeToFlag(opponentCard?.countryCode || ''), clock: formatTime(playerColor === 'w' ? timeLeft.black : timeLeft.white), active: currentTurn === opponentColor}}
+      self={{name: selfName, flag: playerFlag, clock: formatTime(playerColor === 'w' ? timeLeft.white : timeLeft.black), active: currentTurn === playerColor}}
+      history={moveHistory} viewed={viewMoveIndex} onPosition={setViewMoveIndex} canAct={canSendGameAction}
+      drawPending={drawOfferBy !== null} onDraw={handleOfferDraw} onResign={handleResign} notice={notice}
+      analysis={analysis} practice={multiversePanel} analysisMode={isPostGameAnalysis} />;
+  }
+
   return (
     <div data-computer-analysis-three={mobilePracticeAnalysis && !showPracticeOnly ? "" : undefined} data-live-game-layout={isMultiplayer ? "" : undefined} data-postgame-analysis={isPostGameAnalysis ? "" : undefined} ref={reviewWorkspaceRef} style={mode === 'review' && reviewGeometry ? {
       "--review-scale": reviewGeometry.scale,

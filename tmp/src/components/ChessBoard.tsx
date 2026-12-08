@@ -63,6 +63,7 @@ function legalTargets(game: Chess, origin: GuardedOrigin): Square[] {
 function ChessBoard({
   className,
   showCoordinates = true,
+  markInsideCoordinates = false,
   externalCoordinatesOnDesktop = false,
   externalCoordinates = false,
   highlightedSquares = [],
@@ -81,6 +82,7 @@ function ChessBoard({
 }: {
   className?: string;
   showCoordinates?: boolean;
+  markInsideCoordinates?: boolean;
   externalCoordinatesOnDesktop?: boolean;
   externalCoordinates?: boolean;
   highlightedSquares?: Square[];
@@ -465,7 +467,7 @@ function ChessBoard({
                   )}
 
                   {showCoordinates && fIndex === 0 && (
-                    <span
+                    <span data-live-coordinate={markInsideCoordinates ? 'rank' : undefined}
                       className={cx(
                         'absolute top-0.5 left-1 text-[0.55rem] md:text-[0.7rem] font-bold select-none z-10 pointer-events-none',
                         isDark ? 'text-white/50' : 'text-black/40',
@@ -477,7 +479,7 @@ function ChessBoard({
                   )}
 
                   {showCoordinates && rIndex === 7 && (
-                    <span
+                    <span data-live-coordinate={markInsideCoordinates ? 'file' : undefined}
                       className={cx(
                         'absolute bottom-0.5 right-1 text-[0.55rem] md:text-[0.7rem] font-bold select-none z-10 pointer-events-none',
                         isDark ? 'text-white/50' : 'text-black/40',
