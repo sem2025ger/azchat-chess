@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { existsSync } from 'node:fs';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { resolve, join } from 'node:path';
 import { chromium } from '../../server/node_modules/playwright/index.mjs';
-import { preview } from 'vite';
+import { build, preview } from 'vite';
 import { languageOptions, translations } from '../src/translations.ts';
 import { BOARD_THEME_DETAILS, pieceAssetSrc, BOARD_THEMES } from '../src/lib/chessThemes.ts';
 import { premiumInterfaceThemes } from '../src/lib/interfaceThemes.ts';
@@ -29,14 +30,34 @@ const contrast = (foreground, background) => {
 
 test('Premium mobile settings: responsive, translated controls and real selections persist', { timeout: 150_000 }, async () => {
   const local = process.env.SETTINGS_TEST_URL;
-  const server = local ? null : await preview({ root, preview: { host: '127.0.0.1', port: 0 }, logLevel: 'silent' });
-  const base = local || server.resolvedUrls.local[0];
-  const chrome = await chromium.launch({
-    executablePath: process.env.CHROME_BIN || ['/usr/bin/google-chrome', '/usr/bin/chromium'].find(existsSync),
-    args: ['--no-sandbox', '--disable-gpu'],
-  });
-  const consoleErrors = [];
+  // CI's ordinary artifact intentionally has no Supabase environment. Build a
+  // separate fixture with reserved .invalid origins; do not modify that artifact,
+  // depend on secrets, or hide application console errors.
+  let output, server, chrome;
   try {
+    let base = local;
+    if (!base) {
+      output = await mkdtemp(join(tmpdir(), 'chessaz-settings-fixture-'));
+      await build({
+        root,
+        logLevel: 'silent',
+        build: { outDir: output },
+        define: {
+          'import.meta.env.VITE_SUPABASE_URL': JSON.stringify('https://settings-fixture.invalid'),
+          'import.meta.env.VITE_SUPABASE_ANON_KEY': JSON.stringify('local-fixture-only'),
+          'import.meta.env.VITE_SERVER_URL': JSON.stringify('https://settings-fixture.invalid'),
+        },
+      });
+      server = await preview({
+        root, build: { outDir: output }, preview: { host: '127.0.0.1', port: 0 }, logLevel: 'silent',
+      });
+      base = server.resolvedUrls.local[0];
+    }
+    chrome = await chromium.launch({
+      executablePath: process.env.CHROME_BIN || ['/usr/bin/google-chrome', '/usr/bin/chromium'].find(existsSync),
+      args: ['--no-sandbox', '--disable-gpu'],
+    });
+    const consoleErrors = [];
     if (capture) await mkdir(capture, { recursive: true });
     const newContext = opts => chrome.newContext({ ...opts, serviceWorkers: 'block', reducedMotion: 'reduce', deviceScaleFactor: 1 });
     const configure = async page => {
@@ -216,7 +237,8 @@ test('Premium mobile settings: responsive, translated controls and real selectio
     await desktop.close();
     assert.deepEqual(consoleErrors, []);
   } finally {
-    await chrome.close();
+    await chrome?.close();
     if (server) await new Promise(resolve => server.httpServer.close(resolve));
+    if (output) await rm(output, { recursive: true, force: true });
   }
 });
