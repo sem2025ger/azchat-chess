@@ -18,6 +18,7 @@ type Props = {
   onResign: () => void;
   notice?: ReactNode;
   analysis?: ReactNode;
+  result?: {message: string; onNewGame: () => void; onAnalysis: () => void};
   practice?: ReactNode;
   analysisMode?: boolean;
 };
@@ -37,9 +38,15 @@ function LivePlayer({player, side}: {player: Player; side: 'opponent' | 'self'})
   </div>;
 }
 
-export default function LiveGameView({board, opponent, self, active, ready, history, viewed, onPosition, canAct, drawPending, onDraw, onResign, notice, analysis, practice, analysisMode}: Props) {
+export default function LiveGameView({board, opponent, self, active, ready, history, viewed, onPosition, canAct, drawPending, onDraw, onResign, notice, analysis, practice, analysisMode, result}: Props) {
   const { t } = useLanguage();
   const moves = useRef<HTMLDivElement>(null);
+  const analysisArea = useRef<HTMLDivElement>(null);
+  const openAnalysis = () => {
+    result?.onAnalysis();
+    analysisArea.current?.focus({preventScroll:true});
+    analysisArea.current?.scrollIntoView({block:'start'});
+  };
   useLayoutEffect(() => {
     if (moves.current) moves.current.scrollLeft = moves.current.scrollWidth;
   }, [history.length]);
@@ -61,6 +68,13 @@ export default function LiveGameView({board, opponent, self, active, ready, hist
     </div>
     <div className="live-game-board-row">{board}</div>
     <LivePlayer player={self} side="self" />
+    {!active && result && <section data-live-result className="live-result" aria-labelledby="live-result-title">
+      <h2 id="live-result-title" aria-live="polite">{result.message}</h2>
+      <div className="live-result-actions">
+        <button type="button" onClick={result.onNewGame}>{t('game.result.newGame')}</button>
+        <button type="button" onClick={openAnalysis}>{t('game.tabs.analysis')}</button>
+      </div>
+    </section>}
     <div className="live-action-bar" data-live-game-navigation role="group" aria-label={t('game.live.actions')}>
       {controls.map(({key, icon: Icon, value, disabled}) => {
         const name = t(`game.navigation.${key}`);
@@ -72,7 +86,7 @@ export default function LiveGameView({board, opponent, self, active, ready, hist
       </>}
     </div>
     {notice && <div className="live-notice">{notice}</div>}
-    {!active && analysis && <div className="live-postgame-analysis" data-postgame-mobile-analysis>{analysis}</div>}
+    {!active && analysis && <div className="live-postgame-analysis" data-postgame-mobile-analysis ref={analysisArea} tabIndex={-1}>{analysis}</div>}
     {!active && practice && <div className="live-postgame-practice" data-postgame-multiverse-mobile>{practice}</div>}
   </section>;
 }

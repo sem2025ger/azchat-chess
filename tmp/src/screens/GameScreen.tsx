@@ -1402,7 +1402,6 @@ export default function GameScreen({ mode }: GameScreenProps) {
   if (isMultiplayer) {
     const currentTurn = isLiveMultiplayer && syncedRoom === roomId ? game.turn() : null;
     const board = <div className="live-game-board-frame">
-      {gameOverMessage && <GameResultDialog key={`${roomId}:${gameOverMessage}`} message={gameOverMessage} onDismiss={dismissResult} onNewGame={() => navigate('/play')} />}
       <ChessBoard className="live-game-chessboard" markInsideCoordinates overrideBoardTheme={boardTheme}
         confirmMovesMobile={!isPostGameAnalysis && confirmMobileMoves} game={computerGame || displayedGame}
         onMove={handleGameMove} beforeMove={liveMoveGuard ? () => checkLiveMove() === true : undefined}
@@ -1445,7 +1444,7 @@ export default function GameScreen({ mode }: GameScreenProps) {
       self={{name: selfName, flag: playerFlag, clock: formatTime(playerColor === 'w' ? timeLeft.white : timeLeft.black), active: currentTurn === playerColor}}
       history={moveHistory} viewed={viewMoveIndex} onPosition={setViewMoveIndex} canAct={canSendGameAction}
       drawPending={drawOfferBy !== null} onDraw={handleOfferDraw} onResign={handleResign} notice={notice}
-      analysis={analysis} practice={multiversePanel} analysisMode={isPostGameAnalysis} />;
+      analysis={analysis} result={gameOverMessage ? {message:gameOverMessage, onNewGame:() => navigate('/play'), onAnalysis:dismissResult} : undefined} practice={multiversePanel} analysisMode={isPostGameAnalysis} />;
   }
 
   return (

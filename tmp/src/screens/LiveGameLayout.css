@@ -248,3 +248,13 @@
     padding-bottom: 6px;
   }
 }
+
+.live-result { min-width: 0; padding: 10px 12px; border: 1px solid rgb(255 255 255 / 9%); border-radius: 12px; background: #111310; }
+.live-result h2 { font-size: 17px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+.live-result-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 8px; }
+.live-result-actions button { min-width: 40px; min-height: 40px; padding: 4px 6px; border-radius: 8px; border: 1px solid rgb(255 255 255 / 10%); background: #1a1a1a; font-size: 13px; overflow-wrap: anywhere; }
+.live-result-actions button:first-child { background: #202e40; }
+.live-page .analysis-engine-content .uppercase { text-transform: none; }
+.live-page .analysis-engine-content .analysis-engine-decoration span,
+.live-page .analysis-engine-content .analysis-engine-status span,
+.live-page .analysis-engine-content .analysis-engine-moves span { font-size: max(13px, .75rem); }

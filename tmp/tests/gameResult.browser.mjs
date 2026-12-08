@@ -16,7 +16,7 @@ const cases = [
 ];
 const clockSelector = side => `[data-live-game-player="${side}"] .live-player-clock`;
 const square = (page,s) => page.locator(`[data-square="${s}"]:not([data-piece-square])`);
-const resultSelector = '[role="dialog"]';
+const resultSelector = '[data-live-result]';
 
 async function fixture(browser, base, size, lang, color) {
   const page = await browser.newPage({ viewport:{width:size[0],height:size[1]}, reducedMotion:'reduce', ...(size[0]<768?{isMobile:true,hasTouch:true}:{}) });
@@ -170,17 +170,40 @@ export async function verifyGameResult(browser,base,{captureDir=process.env.LIVE
         await result.getByRole('heading',{name:expected,exact:true}).waitFor();
         await assertLocale(page,lang);
         await shot(page,reason);
-        await result.getByRole('button',{name:t('game.result.close'),exact:true}).click();
+        assert.equal(await page.getByRole('dialog').count(),0,'result never overlays the board');
+        await result.getByRole('button',{name:t('game.tabs.analysis'),exact:true}).click();
         await page.locator('[data-postgame-analysis]').waitFor();
         await page.waitForFunction(()=>window.__uci.some(cmd=>cmd.startsWith('position fen ')));
         assert.ok((await page.evaluate(()=>window.__uci)).includes('position fen '+f.game.fen()));
         assert.ok(await page.locator('[data-piece-square=e4]').count());
         await nav.getByRole('button',{name:t('game.navigation.first'),exact:true}).click();
         await page.locator('[data-piece-square=e2]').waitFor();
+        const play = async (from,to)=>{
+          for (const pos of [from,to]) {
+            const cell = square(page,pos);
+            await cell.scrollIntoViewIfNeeded();
+            const r = await cell.boundingBox();
+            assert.ok(r);
+            await page.mouse.click(r.x + r.width/2,r.y + r.height/2);
+          }
+        };
+        await play('e2','e5');
+        assert.equal(await page.locator('[data-piece-square=e5]').count(),0,'invalid analysis move rejected');
+        await play('e2','e4');
+        await page.locator('[data-piece-square=e4]').waitFor();
+        await play('c7','c5');
+        await page.locator('[data-piece-square=c5]').waitFor();
+        const local = new Chess(); local.move('e4'); local.move('c5');
+        await page.waitForFunction(fen=>window.__uci.includes('position fen '+fen),local.fen());
+        f.send('update_board', f.snapshot()); // A late packet cannot overwrite local analysis.
+        await page.waitForTimeout(70);
+        assert.equal(await page.locator('[data-piece-square=c5]').count(),1);
         assert.equal(commands.filter(([name])=>name==='make_move').length,0);
         assert.ok(await page.locator('[data-mobile-app-nav]').count(),'Dock is restored after the game');
+        assert.equal(await page.locator('[data-testid="multiverse-play"]').count(),0);
         assert.deepEqual(f.errors,[]);
-        await page.goto(base+'home',{waitUntil:'domcontentloaded'});
+        await result.getByRole('button',{name:t('game.result.newGame'),exact:true}).click();
+        await page.waitForURL(u=>u.pathname==='/play'&&!u.searchParams.has('roomId'));
         await page.locator('[data-mobile-app-nav]').waitFor({state:'attached'});
       }finally{await page.close();}
     }
