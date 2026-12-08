@@ -1,0 +1,181 @@
+@media (max-width: 767px) {
+  [data-profile-v2] :is([class~="text-[10px]"], [class~="text-[11px]"]) {
+    font-size: 12px;
+  }
+
+  [data-profile-v2] > header {
+    margin-bottom: 0;
+  }
+
+  [data-profile-v2] .passport-crown-tile {
+    background: linear-gradient(160deg, #2E3034, #1E2023);
+    border: 1px solid rgba(214, 206, 190, .45);
+    color: #D9D3C7;
+  }
+
+  [data-profile-v2] .passport-king {
+    width: 19px;
+    height: 38px;
+  }
+
+  [data-profile-v2] .passport-king > img {
+    filter: brightness(1.19) contrast(.96);
+  }
+
+  [data-profile-v2] .passport-king .sidebar-king-sheen {
+    background-image: linear-gradient(110deg, transparent 15%, rgba(151,160,171,.13) 30%, rgba(221,226,232,.30) 43%, rgba(249,242,225,.42) 50%, rgba(219,190,137,.30) 60%, transparent 82%);
+    animation: sidebarKingSoftSheen 9s ease-in-out infinite;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    [data-profile-v2] .passport-king .sidebar-king-sheen {
+      animation: none;
+      opacity: 0;
+    }
+  }
+
+  /* Some browsers classify a tapped native select as focus-visible. */
+  [data-profile-v2] .passport-language-control[data-pointer-focus] {
+    box-shadow: none;
+  }
+
+  [data-profile-v2] .passport-side-pawn > svg {
+    fill: #F2EEE3;
+    stroke: rgba(0, 0, 0, .55);
+    stroke-width: 1px;
+  }
+
+  [data-profile-v2] .passport-side-pawn[data-side="black"] > svg {
+    fill: #0C1210;
+    stroke: rgba(242, 238, 227, .70);
+  }
+
+  [data-profile-v2] .passport-footer-brand {
+    color: #D9D3C7;
+    text-shadow: 0 1px 0 rgba(0, 0, 0, .45);
+  }
+
+  [data-profile-v2] .passport-heading {
+    margin-top: 12px;
+    margin-bottom: 22px;
+  }
+
+  [data-profile-v2] .passport-heading h1 {
+    font-family: 'Cormorant Garamond', Georgia, serif;
+    font-weight: 600;
+    font-size: 44px;
+    line-height: 1.02;
+    color: #F2EEE3;
+    white-space: nowrap;
+  }
+
+  [data-profile-v2] .passport-heading-ornament {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 14px;
+  }
+
+  [data-profile-v2] .passport-heading-ornament span {
+    display: block;
+    width: 56px;
+    height: 1px;
+    background: #C9A285;
+  }
+
+  [data-profile-v2] .passport-heading-ornament span:nth-child(2) {
+    width: 7px;
+    height: 7px;
+    transform: rotate(45deg);
+    border: 1px solid #E2BFA0;
+    background: rgba(226, 191, 160, .18);
+  }
+
+  [data-profile-v2] .passport-heading-ornament span:last-child {
+    background: linear-gradient(90deg, #C9A285, transparent);
+  }
+
+  [data-profile-v2] .passport-role-badge {
+    background: rgba(226, 191, 160, .10);
+    border: 1px solid rgba(226, 191, 160, .35);
+    color: #E2BFA0;
+  }
+
+  [data-profile-v2] .passport-calendar-icon {
+    color: #E2BFA0;
+  }
+
+  [data-profile-v2] .passport-identity-line {
+    background: linear-gradient(to right, #C9A285, #67ccb1, transparent);
+  }
+
+  [data-profile-v2] section:not(.passport-identity) h2 {
+    font-size: 13px;
+  }
+
+  [data-profile-v2] .passport-rating [role="group"] {
+    grid-template-columns: minmax(0, .9fr) minmax(0, 1.2fr) minmax(0, .9fr);
+  }
+
+  [data-profile-v2] .passport-rating [role="group"] button {
+    min-width: 44px;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 12px;
+  }
+
+  [data-profile-v2] .passport-rating [role="group"] button span {
+    white-space: nowrap;
+  }
+
+  [data-profile-v2] .passport-performance > .grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr) minmax(0, 1fr);
+  }
+
+  /* Let the two longer German stats reserve their actual width, even
+     with the wider Linux fallback. Keep wrapping available on smaller phones. */
+  @media (min-width: 350px) {
+    [data-profile-v2]:lang(de) .passport-performance > .grid {
+      grid-template-columns: minmax(0, .55fr) minmax(max-content, 1.3fr) minmax(max-content, 1.15fr);
+    }
+  }
+
+  [data-profile-v2] .passport-performance > .grid > div {
+    padding-inline: 4px;
+  }
+
+  [data-profile-v2] .passport-performance .truncate {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  [data-profile-v2] .passport-form {
+    display: grid;
+    grid-template-columns: repeat(10, minmax(0, 22px));
+    gap: 4px;
+  }
+
+  [data-profile-v2] .passport-form > span {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 1;
+    border-radius: 4px;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  [data-profile-v2] .passport-recent [role="img"][title] {
+    font-size: 16px;
+  }
+
+  [data-profile-v2] .passport-recent p.truncate {
+    font-size: 15px;
+  }
+
+  [data-profile-v2] .passport-recent button {
+    min-width: 44px;
+    justify-content: center;
+  }
+}

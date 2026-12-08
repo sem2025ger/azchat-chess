@@ -1,6 +1,6 @@
 import { displayPlayerName } from '../utils/displayPlayerName';
 import { useState, useEffect } from 'react';
-import MobilePlayerPassport from '../components/profile/MobilePlayerPassport';
+import MobilePlayerPassport, { type PassportRatings, type RecentGame } from '../components/profile/MobilePlayerPassport';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Target, Swords, Zap, Activity, Calendar, MapPin, LogOut, Loader2 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
@@ -18,8 +18,15 @@ function cx(...inputs: (string | undefined | null | false)[]) {
   return twMerge(clsx(inputs));
 }
 
+function profileMatchSide(whiteId: unknown, blackId: unknown, userId: string): RecentGame['side'] {
+  if (whiteId === userId) return 'white';
+  if (blackId === userId) return 'black';
+  return undefined;
+}
+
 export default function ProfileScreen() {
   const { t } = useLanguage();
+  const profileV2 = import.meta.env.VITE_PROFILE_V2 === 'true';
   // Reuse the approved Player Passport on phones and large desktop screens.
   // The existing tablet profile below stays unchanged.
   const [showMobilePassport, setShowMobilePassport] = useState(() => window.matchMedia('(max-width: 767px)').matches);
@@ -82,7 +89,28 @@ export default function ProfileScreen() {
     return { emailRedirectTo: url.toString() };
   }
 
-  const [recentGames, setRecentGames] = useState<any[]>([]);
+  const ratingOwner = profileV2 && showMobilePassport ? user?.id : undefined;
+  const [storedRatings, setStoredRatings] = useState<{ owner: string; values: PassportRatings } | null>(null);
+  useEffect(() => {
+    if (!ratingOwner) return;
+    let active = true;
+    // The shared auth profile fills nulls with 1200; read the raw values
+    // here so this view can distinguish a stored 1200 from no rating.
+    supabase.from('profiles').select('rating_blitz, rating_rapid, rating_bullet')
+      .eq('id', ratingOwner).maybeSingle<{ rating_blitz: number | null; rating_rapid: number | null; rating_bullet: number | null }>()
+      .then(({ data, error }) => {
+        if (!active || error) return;
+        setStoredRatings({ owner: ratingOwner, values: {
+          blitz: data?.rating_blitz ?? null,
+          rapid: data?.rating_rapid ?? null,
+          bullet: data?.rating_bullet ?? null,
+        } });
+      });
+    return () => { active = false; };
+  }, [ratingOwner]);
+  const passportRatings = ratingOwner && storedRatings?.owner === ratingOwner ? storedRatings.values : null;
+
+  const [recentGames, setRecentGames] = useState<RecentGame[]>([]);
   const [dbStats, setDbStats] = useState({ wins: 0, losses: 0, draws: 0, rate: 0 });
 
   useEffect(() => {
@@ -95,7 +123,7 @@ export default function ProfileScreen() {
         if (data) {
           const stats = calculateMatchStats(data, user.id);
           setDbStats(stats);
-          const fmt = data.map((m: any) => {
+          const fmt = data.map((m): RecentGame => {
             const isWhite = m.white_id === user.id;
             const res = getMatchResultForPlayer(m, user.id);
             const oppProfile = isWhite ? m.black_profile : m.white_profile;
@@ -105,7 +133,9 @@ export default function ProfileScreen() {
               result: res, 
               opp: oppName, 
               type: m.time_control || '10+0', 
-              date: new Date(m.created_at).toLocaleDateString()
+              date: new Date(m.created_at).toLocaleDateString(),
+              playedAt: m.created_at,
+              side: profileMatchSide(m.white_id, m.black_id, user.id),
             };
           });
           setRecentGames(fmt);
@@ -406,15 +436,17 @@ export default function ProfileScreen() {
     return (
       <MobilePlayerPassport
         desktop={showDesktopPassport}
+        mobileV2={showMobilePassport && profileV2}
         username={displayPlayerName(profile?.username || user?.user_metadata?.username, 'Guest')}
         role={profile?.role}
         countryCode={profile?.countryCode}
         joinedAt={profile?.createdAt ?? profile?.created_at}
-        ratings={{
-          blitz: profile?.ratingBlitz ?? 1200,
-          rapid: profile?.ratingRapid ?? 1200,
-          bullet: profile?.ratingBullet ?? 1200,
+        ratings={passportRatings ?? {
+          blitz: profile?.ratingBlitz ?? null,
+          rapid: profile?.ratingRapid ?? null,
+          bullet: profile?.ratingBullet ?? null,
         }}
+        ratingsVerified={!ratingOwner || passportRatings !== null}
         performance={dbStats}
         recentGames={recentGames}
         onPlay={() => navigate('/play')}
