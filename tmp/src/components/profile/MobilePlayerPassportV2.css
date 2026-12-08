@@ -26,9 +26,12 @@
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr) minmax(0, 1fr);
   }
 
-  /* German result words need more width with the Linux fallback font. */
-  [data-profile-v2]:lang(de) .passport-performance > .grid {
-    grid-template-columns: minmax(0, .7fr) minmax(0, 1.15fr) minmax(0, 1.15fr);
+  /* Let the two longer German stats reserve their actual width, even
+     with the wider Linux fallback. Keep wrapping available on smaller phones. */
+  @media (min-width: 350px) {
+    [data-profile-v2]:lang(de) .passport-performance > .grid {
+      grid-template-columns: minmax(0, .55fr) minmax(max-content, 1.3fr) minmax(max-content, 1.15fr);
+    }
   }
 
   [data-profile-v2] .passport-performance > .grid > div {
