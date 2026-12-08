@@ -4,7 +4,7 @@ import {mkdtemp,readFile,rm,symlink,mkdir} from 'node:fs/promises';
 import {execFileSync} from 'node:child_process';
 import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
-import {checkSectionLayouts} from './sectionsLayout.browser.mjs';
+import {checkHomeLayoutPair} from './sectionsLayout.browser.mjs';
 
 test('mobile Home engraved ornament, reduced motion and unchanged board/desktop',{timeout:180000},async()=>{
  const temp=await mkdtemp(join(tmpdir(),'chessaz-home-engraving-')),baseline=join(temp,'baseline');
@@ -15,9 +15,7 @@ test('mobile Home engraved ornament, reduced motion and unchanged board/desktop'
   execFileSync('git',['worktree','add','--detach',baseline,'de93b53935ced234c19e61e818be459bc1de9ff7'],{stdio:'pipe'});added=true;
   await symlink(resolve('node_modules'),join(baseline,'tmp','node_modules'),'dir');
   assert.ok((await readFile(join(baseline,'tmp','public','brand','sidebar-king.svg'))).equals(await readFile(resolve('public/brand/sidebar-king.svg'))),'King artwork bytes changed');
-  // Desktop screenshots are checked pixel-by-pixel by checkSectionLayouts, outside the two approved wordmark bounds.
-  const before=await checkSectionLayouts({root:join(baseline,'tmp'),captureRoot,phase:'before',verify:false,homePolishOnly:true});
-  const after=await checkSectionLayouts({captureRoot,homePolishOnly:true});
+  const {before,after}=await checkHomeLayoutPair({baselineRoot:join(baseline,'tmp'),captureRoot});
   for(const metric of after){
    const previous=before.find(m=>m.width===metric.width&&m.height===metric.height);
    assert.ok(previous);
