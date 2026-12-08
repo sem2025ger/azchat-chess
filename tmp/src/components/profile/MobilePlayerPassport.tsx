@@ -8,6 +8,7 @@ import './PlayerPassportDesktop.css';
 import './MobilePlayerPassportV2.css';
 
 type Mode = 'blitz' | 'rapid' | 'bullet';
+export type PassportRatings = Record<Mode, number | null>;
 export type RecentGame = {
   result: PlayerMatchResult; opp: string; type: string; date: string;
   playedAt?: string; side?: 'white' | 'black';
@@ -16,7 +17,7 @@ type Props = {
   desktop?: boolean;
   mobileV2?: boolean;
   username: string; role?: string; countryCode?: string; joinedAt?: string;
-  ratings: Record<Mode, number>; performance: MatchStats; recentGames: RecentGame[];
+  ratings: PassportRatings; ratingsVerified?: boolean; performance: MatchStats; recentGames: RecentGame[];
   onPlay: () => void; onSettings: () => void; onSignOut: () => void | Promise<void>;
 };
 
@@ -97,13 +98,16 @@ const modes = [
   { id: 'bullet' as const, text:'BULLET', Icon:Swords, color:'text-rose-300' },
 ];
 
-export default function MobilePlayerPassport({ desktop = false, mobileV2 = false, username, role, countryCode, joinedAt, ratings, performance, recentGames, onPlay, onSettings, onSignOut }: Props) {
+export default function MobilePlayerPassport({ desktop = false, mobileV2 = false, username, role, countryCode, joinedAt, ratings, ratingsVerified = true, performance, recentGames, onPlay, onSettings, onSignOut }: Props) {
   const { language, setLanguage, t } = useLanguage();
   const words = i18n[language] || i18n.en;
   const v2 = mobileV2 && !desktop;
   const NameHeading = v2 ? 'h2' : 'h1';
   const resultLabel = (result: PlayerMatchResult) => words[result].toLocaleLowerCase(language === 'ua' ? 'uk' : language);
   const [mode, setMode] = useState<Mode>('blitz');
+  const rating = ratings[mode];
+  const ratingLabel = !v2 ? words.current : !ratingsVerified ? '\u00a0'
+    : rating === null ? (startingRating[language] ?? startingRating.en) : words.current;
   const [menuOpen, setMenuOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const recentLabel = v2 ? passportRecentCount(language, recentGames.length) : words.last;
@@ -183,7 +187,7 @@ export default function MobilePlayerPassport({ desktop = false, mobileV2 = false
           ))}
         </div>
         <div className="flex items-end justify-between mt-2.5">
-          <div><p className="text-[11px] text-[#a7b9ad]">{v2 ? startingRating[language] ?? startingRating.en : words.current}</p><div className="text-[42px] font-extrabold tracking-[-0.06em] tabular-nums leading-tight">{ratings[mode]}</div></div>
+          <div><p className="text-[11px] text-[#a7b9ad]">{ratingLabel}</p><div className="text-[42px] font-extrabold tracking-[-0.06em] tabular-nums leading-tight">{rating ?? 1200}</div></div>
           {!v2 && <div className="mb-2 flex items-center gap-1.5"><selected.Icon size={15} className={selected.color}/><span className="text-[11px] text-[#c1d4c9] font-extrabold">{selected.text}</span></div>}
         </div>
         {!v2 && (

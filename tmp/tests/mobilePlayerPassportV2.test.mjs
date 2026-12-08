@@ -64,7 +64,15 @@ function fixture(testHelpers, fontImports) {
       profile: { username: 'QA Player', countryCode: 'DE', ratingBlitz: 1200, ratingRapid: 1200, ratingBullet: 1200, createdAt: '2025-01-01' },
       signOut: async () => {},
     }; export const useAuth = () => auth;`,
-    '\0passport-db': `export const supabase = { from() {
+    '\0passport-db': `export const supabase = { from(table) {
+      if (table === 'profiles') {
+        const profile = { select: () => profile, eq: () => profile, maybeSingle: async () => ({ data: {
+          rating_blitz: new URLSearchParams(location.search).has('rating-cases') ? null : 1200,
+          rating_rapid: new URLSearchParams(location.search).has('rating-cases') ? 1187 : 1200,
+          rating_bullet: 1200,
+        }, error: null }) };
+        return profile;
+      }
       const q = { select: () => q, or: () => q, order: () => q, limit: () => q,
         then: (ok, fail) => Promise.resolve({ data: ${JSON.stringify(games)}.slice(0, new URLSearchParams(location.search).get('games') ?? 10), error: null }).then(ok, fail) };
       return q;
@@ -96,7 +104,7 @@ function fixture(testHelpers, fontImports) {
 }
 
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
-const publishedPatterns = { ru: 'Стартовый рейтинг', de: 'Startwertung' };
+const publishedPatterns = { ru: 'Текущий рейтинг', de: 'Aktuelle Wertung' };
 
 test('Mobile Player Passport v2: unit contracts, mobile layout and exact legacy parity', { timeout: 180000 }, async t => {
   const work = await mkdtemp(join(tmpdir(), 'chessaz-passport-v2-'));
@@ -179,10 +187,10 @@ test('Mobile Player Passport v2: unit contracts, mobile layout and exact legacy 
     await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
     await cdp('Emulation.setTimezoneOverride', { timezoneId: 'UTC' });
 
-    const visit = async (server, width, height, lang, count = 10) => {
+    const visit = async (server, width, height, lang, count = 10, extra = '') => {
       pageErrors.length = 0;
       await cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 768 });
-      const url = servers[server].resolvedUrls.local[0] + 'passport-qa?lang=' + lang + '&games=' + count + '&visit=' + seq;
+      const url = servers[server].resolvedUrls.local[0] + 'passport-qa?lang=' + lang + '&games=' + count + '&visit=' + seq + extra;
       // Do not wait on Page.navigate's loader reply: Chromium can hold it when
       // replacing an emulated document. Wait on this exact document and the fixture.
       await evaluate(`setTimeout(() => location.assign(${JSON.stringify(url)}), 0)`);
@@ -242,6 +250,18 @@ test('Mobile Player Passport v2: unit contracts, mobile layout and exact legacy 
           el.textContent === 'ПАСПОРТ ИГРОКА' && all[i + 1]?.textContent === 'Твоя шахматная история')`), true);
       });
     }
+    await t.test('stored and missing ratings have different labels, without changing flag-off ratings', async () => {
+      const rating = () => evaluate(`[...document.querySelector('.passport-rating [role="group"]')
+        .nextElementSibling.firstElementChild.children].map(el => el.textContent)`);
+      await visit(2, 390, 844, 'ru', 10, '&rating-cases');
+      assert.deepEqual(await rating(), ['Стартовый рейтинг', '1200']);
+      await evaluate(`document.querySelectorAll('.passport-rating [role="group"] button')[1].click()`);
+      assert.deepEqual(await rating(), ['Текущий рейтинг', '1187']);
+      await evaluate(`document.querySelectorAll('.passport-rating [role="group"] button')[2].click()`);
+      assert.deepEqual(await rating(), ['Текущий рейтинг', '1200']);
+      await visit(1, 390, 844, 'ru', 10, '&rating-cases');
+      assert.deepEqual(await rating(), ['Текущий рейтинг', '1200']);
+    });
     const titles = {
       ru: 'Паспорт игрока', ua: 'Паспорт гравця', en: 'Player passport',
       de: 'Spielerpass', az: 'Oyunçu pasportu', tr: 'Oyuncu pasaportu',
