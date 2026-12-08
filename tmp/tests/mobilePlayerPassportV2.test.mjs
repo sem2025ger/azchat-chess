@@ -232,11 +232,16 @@ test('Mobile Player Passport v2: unit contracts, mobile layout and exact legacy 
       await save(phase + '-393x723-' + lang + '-results');
     };
 
+    let legacyAmber;
     for (const [width, height, current] of [[1440,900,2],[900,1100,2],[390,844,1]]) {
       await t.test('legacy DOM and exact screenshot at ' + width + '×' + height, async () => {
         await visit(0, width, height, 'ru');
         if (width < 768) await restingMobileScroll();
         const [beforeDOM, beforeImage] = [await markup(), await snap()];
+        if (current === 1) {
+          legacyAmber = await evaluate("getComputedStyle(document.querySelector('.passport-identity .lucide-calendar')).color");
+          assert.ok(legacyAmber, 'legacy calendar color must be available for comparison');
+        }
         await visit(current, width, height, 'ru');
         if (width < 768) await restingMobileScroll();
         const afterImage = await snap();
@@ -252,10 +257,15 @@ test('Mobile Player Passport v2: unit contracts, mobile layout and exact legacy 
           const passport = document.querySelector('.passport-identity').parentElement;
           const tile = passport.querySelector('header svg.lucide-crown').parentElement;
           const footer = passport.querySelector('footer');
+          const identity = passport.querySelector('.passport-identity');
           return [tile.classList.contains('passport-crown-tile'), getComputedStyle(tile).color,
             getComputedStyle(tile).backgroundColor, passport.querySelectorAll('.passport-side-pawn').length,
-            footer.children.length, getComputedStyle(footer).color, footer.textContent.endsWith(' · CHESSAZ.DE')];
-        })()`), [false, 'rgb(136, 220, 197)', 'rgb(22, 53, 47)', 0, 0, 'rgb(112, 134, 121)', true]);
+            footer.children.length, getComputedStyle(footer).color, footer.textContent.endsWith(' · CHESSAZ.DE'),
+            getComputedStyle(identity.querySelector('.uppercase')).color,
+            getComputedStyle(identity.querySelector('.lucide-calendar')).color === ${JSON.stringify(legacyAmber)},
+            getComputedStyle(identity.lastElementChild).backgroundImage.includes('rgb(212, 181, 108)')];
+        })()`), [false, 'rgb(136, 220, 197)', 'rgb(22, 53, 47)', 0, 0, 'rgb(112, 134, 121)', true,
+          'rgb(228, 199, 138)', true, true]);
       });
     }
     await t.test('stored and missing ratings have different labels, without changing flag-off ratings', async () => {
@@ -287,18 +297,38 @@ test('Mobile Player Passport v2: unit contracts, mobile layout and exact legacy 
             const text = range.getBoundingClientRect();
             const style = getComputedStyle(heading);
             const spacing = getComputedStyle(heading.parentElement);
-            const crownTile = passport.querySelector('header svg.lucide-crown').parentElement;
-            const crown = crownTile.querySelector('svg');
-            const crownStyle = getComputedStyle(crownTile);
+            const crownTile = passport.querySelector('header .passport-crown-tile');
+            const king = crownTile.querySelector('.passport-king-mark');
+            const tileStyle = getComputedStyle(crownTile);
+            const kingStyle = getComputedStyle(king);
+            const [left, diamond, right] = [...ornament.children].map(el => getComputedStyle(el));
+            const role = getComputedStyle(passport.querySelector('.passport-role-badge'));
+            const calendar = getComputedStyle(passport.querySelector('.passport-calendar-icon'));
+            const identityLine = getComputedStyle(passport.querySelector('.passport-identity-line'));
+            const amber = ${JSON.stringify(legacyAmber)};
+            const oldGold = /rgb[a]?[()] *(198, 164, 106|228, 199, 138|212, 181, 108|212, 179, 106|222, 196, 130|142, 109, 51)(?=[,)])/;
+            const colorProperties = ['color', 'backgroundColor', 'backgroundImage', 'borderTopColor',
+              'borderRightColor', 'borderBottomColor', 'borderLeftColor', 'stroke', 'fill', 'boxShadow', 'textShadow'];
+            const legacyGolds = [...passport.querySelectorAll('*')].flatMap(element => {
+              const css = getComputedStyle(element);
+              return colorProperties.filter(key => oldGold.test(css[key]) || (amber && css[key].includes(amber)))
+                .map(key => [element.tagName, key, css[key]]);
+            });
             const nextCrown = passport.querySelector('.passport-next h2 svg');
             const footer = passport.querySelector('footer');
             const brand = footer.querySelector('.passport-footer-brand');
             return {
               spacing: [spacing.marginTop, spacing.marginBottom],
-              crown: [crownTile.classList.contains('passport-crown-tile'), getComputedStyle(crown).color,
-                crownStyle.backgroundImage, crownStyle.borderColor, getComputedStyle(crown).filter,
+              king: [king.offsetWidth, king.offsetHeight, kingStyle.maskImage.includes('/brand/sidebar-king.svg'),
+                kingStyle.animationName, king.getAttribute('aria-hidden'), !!crownTile.querySelector('svg'),
+                tileStyle.backgroundImage, tileStyle.borderColor,
                 crownTile.offsetWidth === Math.round(2.5 * parseFloat(getComputedStyle(document.documentElement).fontSize)),
-                crownTile.offsetWidth === crownTile.offsetHeight, crown.getAttribute('width')],
+                crownTile.offsetWidth === crownTile.offsetHeight],
+              accents: [left.backgroundColor, diamond.borderColor, diamond.backgroundColor, right.backgroundImage,
+                role.color, role.backgroundColor, role.borderColor, calendar.color,
+                identityLine.backgroundImage, identityLine.height],
+              legacyGolds,
+              achievements: !!passport.querySelector('.passport-achievements'),
               nextCrown: [getComputedStyle(nextCrown).color, getComputedStyle(nextCrown).filter, nextCrown.getAttribute('width')],
               footer: [brand.textContent, getComputedStyle(brand).color, getComputedStyle(footer).color,
                 footer.firstChild.textContent.trimEnd().endsWith('·') || brand.previousSibling.textContent === ' · ',
@@ -323,9 +353,16 @@ test('Mobile Player Passport v2: unit contracts, mobile layout and exact legacy 
           assert.equal(metrics.weight, '600');
           assert.equal(metrics.color, 'rgb(242, 238, 227)');
           assert.deepEqual(metrics.spacing, ['12px', '22px']);
-          assert.deepEqual(metrics.crown, [true, 'rgb(217, 211, 199)',
-            'linear-gradient(160deg, rgb(46, 48, 52), rgb(30, 32, 35))',
-            'rgba(214, 206, 190, 0.45)', 'drop-shadow(rgba(0, 0, 0, 0.45) 0px 1px 0px)', true, true, '22']);
+          assert.deepEqual(metrics.king, [15, 30, true, 'none', 'true', false,
+            'linear-gradient(160deg, rgb(46, 48, 52), rgb(30, 32, 35))', 'rgba(214, 206, 190, 0.45)', true, true]);
+          assert.deepEqual(metrics.accents, [
+            'rgb(201, 162, 133)', 'rgb(226, 191, 160)', 'rgba(226, 191, 160, 0.18)',
+            'linear-gradient(90deg, rgb(201, 162, 133), rgba(0, 0, 0, 0))',
+            'rgb(226, 191, 160)', 'rgba(226, 191, 160, 0.1)', 'rgba(226, 191, 160, 0.35)',
+            'rgb(226, 191, 160)', 'linear-gradient(to right, rgb(201, 162, 133), rgb(103, 204, 177), rgba(0, 0, 0, 0))', '2px',
+          ]);
+          assert.deepEqual(metrics.legacyGolds, []);
+          assert.equal(metrics.achievements, false);
           assert.deepEqual(metrics.nextCrown, ['rgb(193, 242, 219)', 'none', '15']);
           assert.deepEqual(metrics.footer, ['CHESSAZ.DE', 'rgb(217, 211, 199)', 'rgb(112, 134, 121)', true, 0]);
           const { root } = await cdp('DOM.getDocument');

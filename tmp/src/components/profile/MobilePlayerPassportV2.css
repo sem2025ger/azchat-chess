@@ -13,7 +13,12 @@
     color: #D9D3C7;
   }
 
-  [data-profile-v2] .passport-crown-tile > svg {
+  [data-profile-v2] .passport-king-mark {
+    width: 15px;
+    height: 30px;
+    -webkit-mask: url('/brand/sidebar-king.svg') center / 100% 100% no-repeat;
+    mask: url('/brand/sidebar-king.svg') center / 100% 100% no-repeat;
+    background: linear-gradient(180deg, #F1ECE2 0%, #D9D3C7 55%, #ABA396 100%);
     filter: drop-shadow(0 1px 0 rgba(0, 0, 0, .45));
   }
 
@@ -58,19 +63,33 @@
     display: block;
     width: 56px;
     height: 1px;
-    background: #75d3b4;
+    background: #C9A285;
   }
 
   [data-profile-v2] .passport-heading-ornament span:nth-child(2) {
     width: 7px;
     height: 7px;
     transform: rotate(45deg);
-    border: 1px solid #75d3b4;
-    background: transparent;
+    border: 1px solid #E2BFA0;
+    background: rgba(226, 191, 160, .18);
   }
 
   [data-profile-v2] .passport-heading-ornament span:last-child {
-    background: linear-gradient(90deg, #75d3b4, transparent);
+    background: linear-gradient(90deg, #C9A285, transparent);
+  }
+
+  [data-profile-v2] .passport-role-badge {
+    background: rgba(226, 191, 160, .10);
+    border: 1px solid rgba(226, 191, 160, .35);
+    color: #E2BFA0;
+  }
+
+  [data-profile-v2] .passport-calendar-icon {
+    color: #E2BFA0;
+  }
+
+  [data-profile-v2] .passport-identity-line {
+    background: linear-gradient(to right, #C9A285, #67ccb1, transparent);
   }
 
   [data-profile-v2] section:not(.passport-identity) h2 {

@@ -125,7 +125,7 @@ export default function MobilePlayerPassport({ desktop = false, mobileV2 = false
     <div data-profile-v2={v2 ? '' : undefined} className={desktop ? 'desktop-player-passport w-full min-w-0 shrink-0 mx-auto text-white' : 'md:hidden w-full max-w-[620px] shrink-0 mx-auto px-3 pt-3 pb-8 text-white'}>
       <header className="flex items-center justify-between gap-3 mb-3 px-1">
         <div className="min-w-0 flex items-center gap-3">
-          <div className={'w-10 h-10 rounded-[14px] bg-[#16352f] border border-[#72ccb5]/30 flex items-center justify-center text-[#88dcc5]' + (v2 ? ' passport-crown-tile' : '')}><Crown size={22}/></div>
+          <div className={'w-10 h-10 rounded-[14px] bg-[#16352f] border border-[#72ccb5]/30 flex items-center justify-center text-[#88dcc5]' + (v2 ? ' passport-crown-tile' : '')}>{v2 ? <span className="passport-king-mark" aria-hidden="true"/> : <Crown size={22}/>}</div>
           {!v2 && <div className="min-w-0">
             <p className="font-extrabold tracking-[0.10em] text-[12px]">{words.passport}</p>
             <p className="text-[11px] mt-0.5 text-[#9aafa5]">{words.subtitle}</p>
@@ -169,15 +169,15 @@ export default function MobilePlayerPassport({ desktop = false, mobileV2 = false
             </div>
             <div className="flex-1 min-w-0">
               <NameHeading title={name} className="font-extrabold tracking-tight text-[19px] leading-[1.25] line-clamp-2 break-all">{name}</NameHeading>
-              <span className="mt-2 max-w-full inline-flex items-center truncate px-2.5 py-1 rounded-md bg-[#c6a46a]/10 border border-[#c6a46a]/25 text-[#e4c78a] text-[10px] font-extrabold tracking-[0.09em] uppercase">{role && role.toLowerCase() !== 'player' ? role : words.player}</span>
+              <span className={'mt-2 max-w-full inline-flex items-center truncate px-2.5 py-1 rounded-md bg-[#c6a46a]/10 border border-[#c6a46a]/25 text-[#e4c78a] text-[10px] font-extrabold tracking-[0.09em] uppercase' + (v2 ? ' passport-role-badge' : '')}>{role && role.toLowerCase() !== 'player' ? role : words.player}</span>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2 mt-3">
             {countryCode && <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#c1d4c9] bg-white/[0.045] border border-white/10 rounded-full px-2.5 py-1.5"><MapPin size={12} className="text-teal-300"/>{countryCode.toUpperCase()}</span>}
-            {joinedYear && <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#c1d4c9] bg-white/[0.045] border border-white/10 rounded-full px-2.5 py-1.5"><Calendar size={12} className="text-amber-300"/>{words.member} {joinedYear}</span>}
+            {joinedYear && <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#c1d4c9] bg-white/[0.045] border border-white/10 rounded-full px-2.5 py-1.5"><Calendar size={12} className={v2 ? 'passport-calendar-icon' : 'text-amber-300'}/>{words.member} {joinedYear}</span>}
           </div>
         </div>
-        <div className="h-[2px] bg-gradient-to-r from-[#d4b56c] via-[#67ccb1] to-transparent"/>
+        <div className={'h-[2px] bg-gradient-to-r from-[#d4b56c] via-[#67ccb1] to-transparent' + (v2 ? ' passport-identity-line' : '')}/>
       </section>
       <section aria-label={words.rating} className="passport-rating rounded-[22px] p-3.5 bg-[#111a17] border border-white/[0.09] mb-3">
         <h2 className="flex items-center gap-2 text-[12px] font-extrabold tracking-[0.1em] text-[#e6eee8] mb-2.5"><Activity size={16} className="text-[#75d3b4]"/>{words.rating}</h2>
