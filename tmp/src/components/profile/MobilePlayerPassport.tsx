@@ -126,7 +126,7 @@ export default function MobilePlayerPassport({ desktop = false, mobileV2 = false
     <div data-profile-v2={v2 ? '' : undefined} className={desktop ? 'desktop-player-passport w-full min-w-0 shrink-0 mx-auto text-white' : 'md:hidden w-full max-w-[620px] shrink-0 mx-auto px-3 pt-3 pb-8 text-white'}>
       <header className="flex items-center justify-between gap-3 mb-3 px-1">
         <div className="min-w-0 flex items-center gap-3">
-          <div className={'w-10 h-10 rounded-[14px] bg-[#16352f] border border-[#72ccb5]/30 flex items-center justify-center text-[#88dcc5]' + (v2 ? ' passport-crown-tile' : '')}>{v2 ? <span className="passport-king relative block" aria-hidden="true">
+          <div className={(v2 ? 'w-11 h-11' : 'w-10 h-10') + ' rounded-[14px] bg-[#16352f] border border-[#72ccb5]/30 flex items-center justify-center text-[#88dcc5]' + (v2 ? ' passport-crown-tile' : '')}>{v2 ? <span className="passport-king relative block" aria-hidden="true">
             <img src="/brand/sidebar-king.svg" alt="" width="38" height="76" className="absolute inset-0 h-full w-full object-fill" />
             <span className="sidebar-king-sheen pointer-events-none absolute inset-0" />
           </span> : <Crown size={22}/>}</div>

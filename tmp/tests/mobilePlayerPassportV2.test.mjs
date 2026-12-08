@@ -9,6 +9,7 @@ import { createServer } from 'vite';
 import react from '@vitejs/plugin-react';
 
 const baseline = 'e1c8b8bccfd20ac78947a05cc0bf4c77dd84e5e9';
+const beforeTileResize = 'd08c039b28a1f4cfbc1aa8f4133869ebf77298c4';
 const user = 'fixture-user';
 const games = Array.from({ length: 10 }, (_, i) => ({
   white_id: i % 2 === 0 ? user : 'fixture-opponent',
@@ -122,9 +123,18 @@ test('Mobile Player Passport v2: unit contracts, mobile layout and exact legacy 
     execFileSync('bash', ['-o', 'pipefail', '-c', 'git archive "$1" tmp | tar -xf - -C "$2"', 'archive', baseline, work], { cwd: resolve('..'), timeout: 40000 });
     const oldRoot = join(work, 'tmp');
     await symlink(resolve('node_modules'), join(oldRoot, 'node_modules'), 'dir');
+    const resizeBaseline = join(work, 'before-tile-resize');
+    await mkdir(resizeBaseline);
+    execFileSync('bash', ['-o', 'pipefail', '-c', 'git archive "$1" tmp | tar -xf - -C "$2"', 'archive',
+      beforeTileResize, resizeBaseline], { cwd: resolve('..'), timeout: 40000 });
+    const resizeBaselineRoot = join(resizeBaseline, 'tmp');
+    await symlink(resolve('node_modules'), join(resizeBaselineRoot, 'node_modules'), 'dir');
     const fontImports = (await readFile('src/main.tsx', 'utf8')).split('\n')
       .filter(line => line.startsWith("import '@fontsource/cormorant-garamond/")).join('\n');
-    for (const [phase, root, flag] of [['baseline', oldRoot, 'false'], ['off', process.cwd(), 'TRUE'], ['on', process.cwd(), 'true']]) {
+    for (const [phase, root, flag] of [
+      ['baseline', oldRoot, 'false'], ['off', process.cwd(), 'TRUE'], ['on', process.cwd(), 'true'],
+      ['before-tile-resize', resizeBaselineRoot, 'true'],
+    ]) {
       const server = await createServer({
         root, configFile: false, cacheDir: join(work, 'cache-' + phase),
         optimizeDeps: { include: ['react', 'react/jsx-dev-runtime', 'react-dom/client', 'react-router-dom', 'lucide-react'], noDiscovery: true },
@@ -274,9 +284,11 @@ test('Mobile Player Passport v2: unit contracts, mobile layout and exact legacy 
             footer.children.length, getComputedStyle(footer).color, footer.textContent.endsWith(' · CHESSAZ.DE'),
             getComputedStyle(identity.querySelector('.uppercase')).color,
             getComputedStyle(identity.querySelector('.lucide-calendar')).color === ${JSON.stringify(legacyAmber)},
-            getComputedStyle(identity.lastElementChild).backgroundImage.includes('rgb(212, 181, 108)')];
+            getComputedStyle(identity.lastElementChild).backgroundImage.includes('rgb(212, 181, 108)'),
+            tile.getBoundingClientRect().width === parseFloat(getComputedStyle(document.documentElement).fontSize) * 2.5,
+            tile.getBoundingClientRect().width === tile.getBoundingClientRect().height];
         })()`), [false, 'rgb(136, 220, 197)', 'rgb(22, 53, 47)', 0, 0, 'rgb(112, 134, 121)', true,
-          'rgb(228, 199, 138)', true, true]);
+          'rgb(228, 199, 138)', true, true, true, true]);
       });
     }
     await t.test('stored and missing ratings have different labels, without changing flag-off ratings', async () => {
@@ -296,8 +308,10 @@ test('Mobile Player Passport v2: unit contracts, mobile layout and exact legacy 
       de: 'Spielerpass', az: 'Oyunçu pasportu', tr: 'Oyuncu pasaportu',
     };
     for (const [lang, title] of Object.entries(titles)) {
-      await t.test('one-line self-hosted Passport heading at 360 and 390px (' + lang + ')', async () => {
+      await t.test('one-line Passport heading and aligned king tile at 360 and 390px (' + lang + ')', async t => {
         for (const [width, height] of [[360, 640], [390, 844]]) {
+          await visit(3, width, height, lang);
+          const previousTitleTop = await evaluate("document.querySelector('.passport-heading h1').getBoundingClientRect().top");
           await visit(2, width, height, lang);
           const metrics = await evaluate(`(() => {
             const passport = document.querySelector('[data-profile-v2]');
@@ -314,6 +328,11 @@ test('Mobile Player Passport v2: unit contracts, mobile layout and exact legacy 
             const sheen = king.querySelector('.sidebar-king-sheen');
             const tileStyle = getComputedStyle(crownTile);
             const imageStyle = getComputedStyle(image);
+            const tileRect = crownTile.getBoundingClientRect();
+            const buttonRect = passport.querySelector('header button').getBoundingClientRect();
+            const languageRect = passport.querySelector('.passport-language-control').getBoundingClientRect();
+            const kingRect = king.getBoundingClientRect();
+            const edges = rect => [rect.top, rect.bottom];
             const [left, diamond, right] = [...ornament.children].map(el => getComputedStyle(el));
             const role = getComputedStyle(passport.querySelector('.passport-role-badge'));
             const calendar = getComputedStyle(passport.querySelector('.passport-calendar-icon'));
@@ -335,9 +354,14 @@ test('Mobile Player Passport v2: unit contracts, mobile layout and exact legacy 
               king: [image.offsetWidth, image.offsetHeight, image.getAttribute('src'), imageStyle.objectFit, imageStyle.filter,
                 getComputedStyle(king).maskImage, imageStyle.maskImage, !!sheen,
                 getComputedStyle(sheen).animationName, king.getAttribute('aria-hidden'), !!crownTile.querySelector('svg'),
-                tileStyle.backgroundImage, tileStyle.borderColor,
-                crownTile.offsetWidth === Math.round(2.5 * parseFloat(getComputedStyle(document.documentElement).fontSize)),
-                crownTile.offsetWidth === crownTile.offsetHeight],
+                tileStyle.backgroundImage, tileStyle.borderColor],
+              titleTop: heading.getBoundingClientRect().top,
+              tileSize: [tileRect.width, tileRect.height],
+              buttonSize: [buttonRect.width, buttonRect.height],
+              edgeOffsets: [buttonRect, languageRect].flatMap(control =>
+                edges(control).map((edge, i) => Math.abs(edge - edges(tileRect)[i]))),
+              clearance: [kingRect.top - tileRect.top, tileRect.bottom - kingRect.bottom,
+                kingRect.left - tileRect.left, tileRect.right - kingRect.right],
               accents: [left.backgroundColor, diamond.borderColor, diamond.backgroundColor, right.backgroundImage,
                 role.color, role.backgroundColor, role.borderColor, calendar.color,
                 identityLine.backgroundImage, identityLine.height],
@@ -367,9 +391,14 @@ test('Mobile Player Passport v2: unit contracts, mobile layout and exact legacy 
           assert.equal(metrics.weight, '600');
           assert.equal(metrics.color, 'rgb(242, 238, 227)');
           assert.deepEqual(metrics.spacing, ['12px', '22px']);
-          assert.deepEqual(metrics.king, [17, 34, '/brand/sidebar-king.svg', 'fill', 'brightness(1.19) contrast(0.96)',
+          assert.deepEqual(metrics.king, [19, 38, '/brand/sidebar-king.svg', 'fill', 'brightness(1.19) contrast(0.96)',
             'none', 'none', true, 'none', 'true', false,
-            'linear-gradient(160deg, rgb(46, 48, 52), rgb(30, 32, 35))', 'rgba(214, 206, 190, 0.45)', true, true]);
+            'linear-gradient(160deg, rgb(46, 48, 52), rgb(30, 32, 35))', 'rgba(214, 206, 190, 0.45)']);
+          assert.ok(metrics.tileSize.every((size, i) => Math.abs(size - metrics.buttonSize[i]) <= 0.5), JSON.stringify(metrics));
+          assert.ok(metrics.edgeOffsets.every(offset => offset <= 0.5), JSON.stringify(metrics.edgeOffsets));
+          assert.ok(metrics.clearance.every(space => space >= 2), JSON.stringify(metrics.clearance));
+          assert.ok(Math.abs(metrics.titleTop - previousTitleTop) <= 4, `Title moved ${metrics.titleTop - previousTitleTop}px`);
+          if (lang === 'ru') t.diagnostic(`Tile ${width}px: ${metrics.tileSize.join('×')}, edge offsets ${metrics.edgeOffsets}, title delta ${metrics.titleTop - previousTitleTop}px, clearance ${metrics.clearance}`);
           assert.deepEqual(metrics.accents, [
             'rgb(201, 162, 133)', 'rgb(226, 191, 160)', 'rgba(226, 191, 160, 0.18)',
             'linear-gradient(90deg, rgb(201, 162, 133), rgba(0, 0, 0, 0))',
@@ -387,6 +416,13 @@ test('Mobile Player Passport v2: unit contracts, mobile layout and exact legacy 
             font.familyName.startsWith('Cormorant Garamond')), JSON.stringify(fonts));
           if (width === 390 && ['ru', 'de', 'az'].includes(lang)) await save('heading-390x844-' + lang);
           if (width === 390 && lang === 'ru' && capture) {
+            const clip = await evaluate(`(() => {
+              const tile = document.querySelector('.passport-crown-tile').getBoundingClientRect();
+              const x = Math.floor(tile.left) - 4, y = Math.floor(tile.top) - 4;
+              return { x, y, width: Math.ceil(tile.right) + 4 - x, height: Math.ceil(tile.bottom) + 4 - y, scale: 3 };
+            })()`);
+            const zoom = (await cdp('Page.captureScreenshot', { format:'png', fromSurface:true, clip })).data;
+            await writeFile(join(capture, 'passport-king-tile-3x-390-ru.png'), Buffer.from(zoom, 'base64'));
             await evaluate("document.querySelector('footer').scrollIntoView({ block: 'end' })");
             await pause(120);
             await save('recent-footer-390x844-ru');
@@ -495,12 +531,12 @@ test('Mobile Player Passport v2: unit contracts, mobile layout and exact legacy 
           img.src = 'data:image/png;base64,' + data;
           await img.decode();
           const canvas = document.createElement('canvas');
-          canvas.width = 17; canvas.height = 34;
+          canvas.width = 19; canvas.height = 38;
           const ctx = canvas.getContext('2d');
-          ctx.drawImage(img, 0, 0, 17, 34);
-          const pixels = ctx.getImageData(0, 0, 17, 34).data;
+          ctx.drawImage(img, 0, 0, 19, 38);
+          const pixels = ctx.getImageData(0, 0, 19, 38).data;
           // The isolated #ff00ff background makes the rendered alpha edge measurable.
-          return Array.from({ length: 17 * 34 }, (_, i) => pixels[i * 4 + 1] > 45);
+          return Array.from({ length: 19 * 38 }, (_, i) => pixels[i * 4 + 1] > 45);
         };
         const a = await alphaMask(${JSON.stringify(passport.pixels)});
         const b = await alphaMask(${JSON.stringify(home.pixels)});
