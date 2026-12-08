@@ -48,6 +48,10 @@ window.passportUnit = () => {
       passport.passportDate('2026-12-08T12:00:00Z',lang,'fallback')
     ),
     invalid: passport.passportDate('bad','ru','fallback'),
+    modes: ['ru','ua','de','az','tr','en'].map(lang =>
+      ['blitz','rapid','bullet'].map(mode => passport.passportModeName(lang,mode))
+    ),
+    counts: ['ru','ua','de'].map(lang => [1,3,5,10].map(n => passport.passportRecentCount(lang,n))),
   };
 };
 `;
@@ -62,7 +66,7 @@ function fixture(testHelpers) {
     }; export const useAuth = () => auth;`,
     '\0passport-db': `export const supabase = { from() {
       const q = { select: () => q, or: () => q, order: () => q, limit: () => q,
-        then: (ok, fail) => Promise.resolve({ data: ${JSON.stringify(games)}, error: null }).then(ok, fail) };
+        then: (ok, fail) => Promise.resolve({ data: ${JSON.stringify(games)}.slice(0, new URLSearchParams(location.search).get('games') ?? 10), error: null }).then(ok, fail) };
       return q;
     } };`,
     '\0passport-preload': 'export const prefetchRoute = () => {};',
@@ -79,7 +83,7 @@ function fixture(testHelpers) {
     transform(source, id) {
       // Expose internal pure functions only in the synthetic test module.
       if (!testHelpers) return;
-      if (id.endsWith('/MobilePlayerPassport.tsx')) return source + '\nexport { passportForm, passportScore, passportDate };';
+      if (id.endsWith('/MobilePlayerPassport.tsx')) return source + '\nexport { passportForm, passportScore, passportDate, passportModeName, passportRecentCount };';
       if (id.endsWith('/ProfileScreen.tsx')) return source + '\nexport { profileMatchSide };';
     },
     configureServer(server) {
@@ -165,23 +169,36 @@ test('Mobile Player Passport v2: unit contracts, mobile layout and exact legacy 
     await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
     await cdp('Emulation.setTimezoneOverride', { timezoneId: 'UTC' });
 
-    const visit = async (server, width, height, lang) => {
+    const visit = async (server, width, height, lang, count = 10) => {
       pageErrors.length = 0;
       await cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 768 });
-      const url = servers[server].resolvedUrls.local[0] + 'passport-qa?lang=' + lang + '&visit=' + seq;
+      const url = servers[server].resolvedUrls.local[0] + 'passport-qa?lang=' + lang + '&games=' + count + '&visit=' + seq;
       // Do not wait on Page.navigate's loader reply: Chromium can hold it when
       // replacing an emulated document. Wait on this exact document and the fixture.
       await evaluate(`setTimeout(() => location.assign(${JSON.stringify(url)}), 0)`);
       for (let i = 0; i < 300; i++) {
         if (await evaluate(`location.href === ${JSON.stringify(url)} && document.body?.innerText.includes('Black player')`)) {
-          await evaluate('document.fonts.ready.then(() => true)');
-          await pause(120);
+          await evaluate('document.fonts.ready.then(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true)))))');
           return;
         }
         if (pageErrors.length) assert.fail(pageErrors.join('\n'));
         await pause(50);
       }
       assert.fail('Profile did not load from ' + server + ' at ' + width + '×' + height + ': ' + await evaluate('document.body?.innerText'));
+    };
+    const restingMobileScroll = async () => {
+      // Navigation/viewport emulation can show the platform's transient
+      // overlay scrollbar on one document only. Capture both in the same
+      // resting state, without hiding scrollbars or masking any pixels.
+      await evaluate(`new Promise(resolve => {
+        window.scrollTo(0, 1);
+        requestAnimationFrame(() => {
+          window.scrollTo(0, 0);
+          requestAnimationFrame(() => resolve(window.scrollY));
+        });
+      })`);
+      await pause(1200);
+      assert.equal(await evaluate('window.scrollY'), 0);
     };
     const snap = async () => (await cdp('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false, fromSurface: true })).data;
     const markup = () => evaluate('document.getElementById("root").innerHTML');
@@ -197,6 +214,22 @@ test('Mobile Player Passport v2: unit contracts, mobile layout and exact legacy 
       await save(phase + '-393x723-' + lang + '-results');
     };
 
+    for (const [width, height, current] of [[1440,900,2],[900,1100,2],[390,844,1]]) {
+      await t.test('legacy DOM and exact screenshot at ' + width + '×' + height, async () => {
+        await visit(0, width, height, 'ru');
+        if (width < 768) await restingMobileScroll();
+        const [beforeDOM, beforeImage] = [await markup(), await snap()];
+        await visit(current, width, height, 'ru');
+        if (width < 768) await restingMobileScroll();
+        const afterImage = await snap();
+        if (capture) for (const [phase, png] of [['baseline', beforeImage], ['current', afterImage]]) {
+          await writeFile(join(capture, 'passport-parity-' + width + 'x' + height + '-' + phase + '.png'), Buffer.from(png, 'base64'));
+        }
+        assert.equal(await markup(), beforeDOM, 'DOM changed');
+        assert.ok(afterImage === beforeImage, 'PNG changed');
+        assert.equal(await evaluate('!!document.querySelector("[data-profile-v2]")'), false);
+      });
+    }
     await visit(2, 393, 723, 'ru');
     await t.test('score symbols, newest ten in chronological order, side only for a matching player, locale formatting', async () => {
       const unit = await evaluate('window.passportUnit()');
@@ -207,14 +240,23 @@ test('Mobile Player Passport v2: unit contracts, mobile layout and exact legacy 
       assert.deepEqual(unit.dates, ['08.12.2026','8.12.2026','08.12.2026','12/8/2026','12/8/2026']);
       assert.equal(unit.invalid, 'fallback');
     });
-    for (const [width, height, current] of [[390,844,1],[1440,900,2],[900,1100,2]]) {
-      await t.test('legacy DOM and exact screenshot at ' + width + '×' + height, async () => {
-        await visit(0, width, height, 'ru');
-        const [beforeDOM, beforeImage] = [await markup(), await snap()];
-        await visit(current, width, height, 'ru');
-        assert.equal(await markup(), beforeDOM, 'DOM changed');
-        assert.ok((await snap()) === beforeImage, 'PNG changed');
-        assert.equal(await evaluate('!!document.querySelector("[data-profile-v2]")'), false);
+    await t.test('localized mode names and counts for Russian, Ukrainian and German', async () => {
+      const unit = await evaluate('window.passportUnit()');
+      assert.deepEqual(unit.modes, [
+        ['Блиц','Рапид','Пуля'], ['Бліц','Рапід','Куля'], ['Blitz','Schnellschach','Bullet'],
+        ['Blits','Rapid','Bullet'], ['Yıldırım','Hızlı','Bullet'], ['Blitz','Rapid','Bullet'],
+      ]);
+      assert.deepEqual(unit.counts, [
+        ['Последняя партия','Последние 3 партии','Последние 5 партий','Последние 10 партий'],
+        ['Остання партія','Останні 3 партії','Останніх 5 партій','Останні 10 партій'],
+        ['Letzte Partie','Letzte 3 Partien','Letzte 5 Partien','Letzte 10 Partien'],
+      ]);
+    });
+    for (const [lang, text] of [['ru','Последние 3 партии'],['de','Letzte 3 Partien']]) {
+      await t.test('performance displays actual game count (' + lang + ')', async () => {
+        await visit(2, 393, 723, lang, 3);
+        assert.equal(await evaluate("document.querySelector('.passport-performance h2 + p').textContent"), text);
+        assert.equal(await evaluate("document.querySelectorAll('.passport-form > span').length"), 3);
       });
     }
     for (const [width, height] of [[360,640],[393,723],[412,915]]) for (const lang of ['ru','de']) {
@@ -242,6 +284,17 @@ test('Mobile Player Passport v2: unit contracts, mobile layout and exact legacy 
             tiny,
             overflow: Math.max(root.scrollWidth - root.clientWidth, document.documentElement.scrollWidth - innerWidth, form.scrollWidth - form.clientWidth),
             heading: root.querySelector('.passport-rating p').textContent,
+            tabs: [...root.querySelectorAll('.passport-rating [role="group"] button')].map(button => {
+              const span = button.querySelector('span');
+              const range = document.createRange();
+              range.selectNodeContents(span);
+              const rect = range.getBoundingClientRect();
+              const bounds = button.getBoundingClientRect();
+              return [span.textContent, range.getClientRects().length, rect.left >= bounds.left &&
+                rect.right <= bounds.right && rect.top >= bounds.top && rect.bottom <= bounds.bottom];
+            }),
+            ratingItemCount: root.querySelector('.passport-rating [role="group"]').nextElementSibling.children.length,
+            performanceHeaderCount: root.querySelector('.passport-performance').firstElementChild.children.length,
             history: root.querySelector('.passport-rating').innerText,
             achievements: !!root.querySelector('.passport-achievements'),
             resultLabels: badges.map(el => [el.textContent.trim(), el.getAttribute('aria-label'), el.title, parseFloat(getComputedStyle(el).fontSize)]),
@@ -264,6 +317,9 @@ test('Mobile Player Passport v2: unit contracts, mobile layout and exact legacy 
         assert.deepEqual(metrics.tiny, []);
         assert.ok(metrics.overflow <= 0, JSON.stringify(metrics));
         assert.equal(metrics.heading, publishedPatterns[lang]);
+        assert.deepEqual(metrics.tabs, (lang === 'ru' ? ['Блиц','Рапид','Пуля'] : ['Blitz','Schnellschach','Bullet']).map(label => [label,1,true]));
+        assert.equal(metrics.ratingItemCount, 1, 'duplicate mode label');
+        assert.equal(metrics.performanceHeaderCount, 1, 'duplicate games pill');
         assert.doesNotMatch(metrics.history, /История рейтинга|Wertungsverlauf/);
         assert.equal(metrics.achievements, false);
         assert.deepEqual(metrics.resultLabels, (lang === 'ru' ? ['победа','ничья','поражение'] : ['sieg','remis','niederlage'])

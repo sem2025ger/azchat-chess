@@ -34,6 +34,38 @@ const startingRating = {
   de: 'Startwertung', tr: 'Başlangıç puanı', ua: 'Початковий рейтинг',
 } as const;
 
+type PassportLanguage = keyof typeof i18n;
+const modeNames: Record<PassportLanguage, Record<Mode, string>> = {
+  ru: { blitz: 'Блиц', rapid: 'Рапид', bullet: 'Пуля' },
+  ua: { blitz: 'Бліц', rapid: 'Рапід', bullet: 'Куля' },
+  de: { blitz: 'Blitz', rapid: 'Schnellschach', bullet: 'Bullet' },
+  az: { blitz: 'Blits', rapid: 'Rapid', bullet: 'Bullet' },
+  tr: { blitz: 'Yıldırım', rapid: 'Hızlı', bullet: 'Bullet' },
+  en: { blitz: 'Blitz', rapid: 'Rapid', bullet: 'Bullet' },
+};
+
+function passportModeName(language: PassportLanguage, mode: Mode) {
+  return (modeNames[language] ?? modeNames.en)[mode];
+}
+
+const eastSlavicGameCounts = {
+  ru: { one: 'Последняя партия', few: 'Последние {n} партии', many: 'Последние {n} партий' },
+  ua: { one: 'Остання партія', few: 'Останні {n} партії', many: 'Останніх {n} партій' },
+} as const;
+
+function passportRecentCount(language: PassportLanguage, count: number) {
+  if (count >= 10) return (i18n[language] ?? i18n.en).last;
+  if (language === 'ru' || language === 'ua') {
+    const category = new Intl.PluralRules(language === 'ua' ? 'uk' : 'ru').select(count);
+    const forms = eastSlavicGameCounts[language];
+    return (category === 'one' ? forms.one : category === 'few' ? forms.few : forms.many).replace('{n}', String(count));
+  }
+  if (language === 'de') return count === 1 ? 'Letzte Partie' : `Letzte ${count} Partien`;
+  if (language === 'az') return `Son ${count} oyun`;
+  if (language === 'tr') return `Son ${count} oyun`;
+  return count === 1 ? 'Last game' : `Last ${count} games`;
+}
+
 const resultBadges = {
   win: { score: '1', colors: 'bg-[#235340] text-[#a7edc1]' },
   draw: { score: '½', colors: 'bg-[#3a423d] text-[#e8f0e9]' },
@@ -69,6 +101,7 @@ export default function MobilePlayerPassport({ desktop = false, mobileV2 = false
   const [mode, setMode] = useState<Mode>('blitz');
   const [menuOpen, setMenuOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
+  const recentLabel = v2 ? passportRecentCount(language, recentGames.length) : words.last;
   const selected = modes.find(item => item.id === mode) || modes[0];
   const total = performance.wins + performance.draws + performance.losses;
   const joinedYear = joinedAt && !Number.isNaN(Date.parse(joinedAt)) ? new Date(joinedAt).getFullYear() : null;
@@ -137,12 +170,12 @@ export default function MobilePlayerPassport({ desktop = false, mobileV2 = false
         <h2 className="flex items-center gap-2 text-[12px] font-extrabold tracking-[0.1em] text-[#e6eee8] mb-2.5"><Activity size={16} className="text-[#75d3b4]"/>{words.rating}</h2>
         <div className="grid grid-cols-3 gap-1.5 p-1.5 rounded-xl bg-[#0c1210] border border-white/[0.06]" role="group" aria-label={words.rating}>
           {modes.map(({id,text,Icon}) => (
-            <button key={id} type="button" aria-pressed={mode===id} onClick={() => setMode(id)} className={'min-w-0 min-h-11 rounded-[10px] flex items-center justify-center gap-1 font-bold text-[11px] transition-colors focus-visible:ring-2 focus-visible:ring-cyan-300 ' + (mode===id ? 'border border-[#68c5a9]/35 bg-[#25463a] text-[#b4f6d9]' : 'border border-transparent text-[#91a69b] hover:text-white')}><Icon size={14}/>{text}</button>
+            <button key={id} type="button" aria-pressed={mode===id} onClick={() => setMode(id)} className={'min-w-0 min-h-11 rounded-[10px] flex items-center justify-center gap-1 font-bold text-[11px] transition-colors focus-visible:ring-2 focus-visible:ring-cyan-300 ' + (mode===id ? 'border border-[#68c5a9]/35 bg-[#25463a] text-[#b4f6d9]' : 'border border-transparent text-[#91a69b] hover:text-white')}><Icon size={14}/>{v2 ? <span>{passportModeName(language, id)}</span> : text}</button>
           ))}
         </div>
         <div className="flex items-end justify-between mt-2.5">
           <div><p className="text-[11px] text-[#a7b9ad]">{v2 ? startingRating[language] ?? startingRating.en : words.current}</p><div className="text-[42px] font-extrabold tracking-[-0.06em] tabular-nums leading-tight">{ratings[mode]}</div></div>
-          <div className="mb-2 flex items-center gap-1.5"><selected.Icon size={15} className={selected.color}/><span className="text-[11px] text-[#c1d4c9] font-extrabold">{selected.text}</span></div>
+          {!v2 && <div className="mb-2 flex items-center gap-1.5"><selected.Icon size={15} className={selected.color}/><span className="text-[11px] text-[#c1d4c9] font-extrabold">{selected.text}</span></div>}
         </div>
         {!v2 && (
           <div className="text-[11px] text-[#7f968a] mt-2.5 pt-2 border-t border-white/[0.06]">{words.history}</div>
@@ -155,8 +188,8 @@ export default function MobilePlayerPassport({ desktop = false, mobileV2 = false
       </section>
       <section className="passport-performance rounded-[22px] p-3.5 bg-[#111a17] border border-white/[0.09] mb-3">
         <div className="flex justify-between items-center gap-2 mb-3">
-          <div><h2 className="text-[12px] font-extrabold tracking-[0.1em] flex items-center gap-2"><Activity size={16} className="text-teal-300"/>{words.performance}</h2><p className="text-[11px] text-[#98aea2] mt-1">{words.last}</p></div>
-          <div className="rounded-full border border-white/10 bg-white/[0.05] px-2 py-1 text-[11px] text-[#c5d9cb] font-bold tabular-nums">{total} {words.games}</div>
+          <div><h2 className="text-[12px] font-extrabold tracking-[0.1em] flex items-center gap-2"><Activity size={16} className="text-teal-300"/>{words.performance}</h2><p className="text-[11px] text-[#98aea2] mt-1">{recentLabel}</p></div>
+          {!v2 && <div className="rounded-full border border-white/10 bg-white/[0.05] px-2 py-1 text-[11px] text-[#c5d9cb] font-bold tabular-nums">{total} {words.games}</div>}
         </div>
         <div className="grid grid-cols-3 gap-2">
           {results.map((item) => (
@@ -174,7 +207,7 @@ export default function MobilePlayerPassport({ desktop = false, mobileV2 = false
           </>}
         </div>
         {v2 && recentGames.length > 0 && (
-          <div className="passport-form mt-3" role="group" aria-label={words.last}>
+          <div className="passport-form mt-3" role="group" aria-label={recentLabel}>
             {passportForm(recentGames).map((game, i) => (
               <span key={i} role="img" aria-label={resultLabel(game.result)} className={resultBadges[game.result].colors}>
                 {passportScore(game.result)}
