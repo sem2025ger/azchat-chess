@@ -32,20 +32,55 @@ async function serve(outDir, enabled) {
   return preview({root,build:{outDir},preview:{host:'127.0.0.1',port:0}});
 }
 
-async function openAnalysis(browser, server, size, mobile = false) {
+async function openAnalysis(browser, server, size, mobile = false, language = 'ru') {
   const page = await browser.newPage({viewport:size,deviceScaleFactor:1,isMobile:mobile,
     hasTouch:mobile,serviceWorkers:'block',reducedMotion:'reduce'});
   page.setDefaultTimeout(9_000);
   const base = server.resolvedUrls.local[0];
-  await page.addInitScript(() => {
-    localStorage.setItem('app-language','ru');
+  await page.addInitScript(lang => {
+    localStorage.setItem('app-language',lang);
     localStorage.setItem('chess_confirmMobileMoves','false');
     localStorage.setItem('chess_sound','Muted / Off');
-  });
+  }, language);
   await page.route('**/*',route => route.request().url().startsWith(base) ? route.continue() : route.abort());
   await page.routeWebSocket('**/*',ws => ws.close());
   await page.goto(base+'game');
   return page;
+}
+
+const chip = locator => locator.evaluate(icon => {
+  const box = icon.getBoundingClientRect();
+  return {
+    shape: icon.innerHTML,
+    width: box.width,
+    height: box.height,
+    decorative: icon.parentElement.getAttribute('aria-hidden'),
+  };
+});
+
+async function assertTitleParity(browser, server) {
+  for (const language of ['ru', 'az', 'de', 'en']) {
+    const mobile = await openAnalysis(browser,server,{width:390,height:844},true,language);
+    let launcherTitle, launcherChip;
+    try {
+      const launcher = mobile.locator('[data-computer-v2-launcher]');
+      await launcher.waitFor();
+      launcherTitle = await launcher.locator('#mobile-practice-launcher-title').innerText();
+      launcherChip = await chip(launcher.locator('.computer-v2-launcher-tile svg'));
+      assert.equal(launcherTitle,computerPlayCopy[language].launcher);
+    } finally { await mobile.close(); }
+
+    const desktop = await openAnalysis(browser,server,{width:1440,height:900},false,language);
+    try {
+      await desktop.locator('.desktop-analysis-workspace-tabs').getByRole('button',
+        {name:multiverseCopy[language].tab,exact:true}).click();
+      const heading = desktop.getByTestId('multiverse-play').getByRole('heading');
+      await heading.waitFor();
+      assert.equal((await heading.innerText()).trim(),launcherTitle,`${language}: desktop matches mobile launcher`);
+      assert.deepEqual(await chip(heading.locator('.computer-v2-launcher-tile svg')),launcherChip,
+        `${language}: desktop uses the same decorative Cpu chip`);
+    } finally { await desktop.close(); }
+  }
 }
 
 const typography = panel => panel.evaluate(node => ['.computer-v2-title',
@@ -81,6 +116,7 @@ test('desktop Analysis Training reuses the full mobile practice card and real St
   let on, off;
   try {
     on = await serve(join(baseDir,'on'), true);
+    await assertTitleParity(browser,on);
     const mobile = await openAnalysis(browser,on,{width:390,height:844},true);
     let mobileFonts;
     try {

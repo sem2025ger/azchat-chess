@@ -110,6 +110,18 @@
 .computer-v2-result-nav { padding-inline: calc(clamp(.55rem, 3vw, .9rem) + 1px); }
 .computer-v2 .computer-v2-mobile-action { display: none; }
 
+.computer-v2-card-title { display: contents; }
+.computer-v2-training-title { display: none; }
+.computer-v2-launcher-tile {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid rgba(255,255,255,.18);
+  background: rgba(255,255,255,.12);
+}
+
 @media (max-width: 767.98px) {
   [data-computer-analysis-three] > .computer-v2-launcher {
     display: grid;
@@ -128,15 +140,6 @@
     color: #f5f7f6;
     text-align: start;
     transition: background-color 120ms ease, transform 120ms ease;
-  }
-  .computer-v2-launcher-tile {
-    display: grid;
-    place-items: center;
-    width: 30px;
-    height: 30px;
-    border-radius: 8px;
-    border: 1px solid rgba(255,255,255,.18);
-    background: rgba(255,255,255,.12);
   }
   [data-computer-analysis-three] > .computer-v2-launcher .computer-v2-launcher-tile > svg {
     width: 17px;
@@ -388,6 +391,14 @@ span.computer-v2-light-figurine { display: none; }
   .desktop-analysis-panel .computer-v2-title {
     font-size: 1.125rem;
   }
+
+  .desktop-analysis-panel .computer-v2-card-title { display: none; }
+  .desktop-analysis-panel .computer-v2-training-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .desktop-analysis-panel .computer-v2-training-title .computer-v2-launcher-tile { flex: none; }
 
   .desktop-analysis-panel .computer-v2-strength {
     grid-template-columns: repeat(4, minmax(44px, 1fr)) minmax(max-content, 1fr);

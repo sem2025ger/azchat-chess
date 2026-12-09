@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, Trash2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Cpu, Trash2 } from 'lucide-react';
 import type { Chess } from 'chess.js';
 import { computerPlayCopy, samePositionVariationCount, type multiverseCopy } from '../../utils/multiverseCopy';
 import type { Language } from '../../translations';
@@ -251,7 +251,10 @@ function ComputerPlayCard({ panel, v2, thinking }: { panel: MultiversePanelProps
   return <section className="computer-v2" data-testid="multiverse-play"
     data-computer-v2={computerBranch ? 'during' : 'before'} aria-label={words.title + titleSuffix}>
     <header className="computer-v2-header">
-      <h2 className="computer-v2-title">{words.title}{titleSuffix && <span className="computer-v2-legacy-title">{titleSuffix}</span>}</h2>
+      <h2 className="computer-v2-title">
+        <span className="computer-v2-card-title">{words.title}{titleSuffix && <span className="computer-v2-legacy-title">{titleSuffix}</span>}</span>
+        <span className="computer-v2-training-title"><span className="computer-v2-launcher-tile" aria-hidden="true"><Cpu size={17} /></span>{words.launcher}</span>
+      </h2>
       {computerBranch && <button type="button" className="computer-v2-icon" onClick={panel.onReturn} aria-label={mw.stop} title={mw.stop}><ArrowLeft size={18} aria-hidden="true" /></button>}
     </header>
 
