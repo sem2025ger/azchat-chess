@@ -14,7 +14,7 @@ import AnalysisPanel from '../components/AnalysisPanel';
 import AnalysisWorkspaceHeader from '../components/analysis/AnalysisWorkspaceHeader';
 import { MobileAnalysisHeader, MobileAnalysisDetails } from '../components/analysis/MobileAnalysis';
 import { mobileAnalysisCopy } from '../components/analysis/mobileAnalysisCopy';
-import { type StockfishEngine, type EngineResult } from '../utils/StockfishEngine';
+import { PRACTICE_LEVELS, type PracticeStrength, type StockfishEngine, type EngineResult } from '../utils/StockfishEngine';
 import { acquireAnalysisEngine, releaseAnalysisEngine } from '../utils/analysisEngineSession';
 import { Chess, DEFAULT_POSITION, type Square } from 'chess.js';
 import { MultiverseComputerSession } from '../utils/multiverseComputer';
@@ -106,9 +106,7 @@ function isLiveMoveGuardQaHost(hostname: string) {
     ));
 }
 
-type PracticeStrength = 1400 | 1700 | 2000 | 2400 | 'max';
 const PRACTICE_STRENGTH_KEY = 'chessaz.computerPlay.strength.v1';
-const PRACTICE_STRENGTHS = [1400, 1700, 2000, 2400, 'max'] as const;
 
 function samePracticeLine(first: MultiverseBranch, second: MultiverseBranch): boolean {
   return first.rootFen === second.rootFen && first.moves.length === second.moves.length
@@ -136,7 +134,7 @@ export default function GameScreen({ mode }: GameScreenProps) {
     if (practiceV2) {
       try {
         const saved = localStorage.getItem(PRACTICE_STRENGTH_KEY);
-        return PRACTICE_STRENGTHS.find(preset => String(preset) === saved) ?? 1700;
+        return PRACTICE_LEVELS.find(([preset]) => String(preset) === saved)?.[0] ?? 1700;
       } catch { /* Storage is optional. */ }
     }
     return 1700;
@@ -153,6 +151,7 @@ export default function GameScreen({ mode }: GameScreenProps) {
   const changePracticeStrength = (preset: PracticeStrength) => {
     setPracticeStrength(preset);
     setPracticeActualElo(undefined);
+    if (mode === 'review') computerSession.current?.setLevel(preset);
     try { localStorage.setItem(PRACTICE_STRENGTH_KEY, String(preset)); } catch { /* Storage is optional. */ }
   };
   const [computerRoot, setComputerRoot] = useState<string | null>(null);
@@ -1058,6 +1057,7 @@ export default function GameScreen({ mode }: GameScreenProps) {
       const session = new MultiverseComputerSession(fen, computerSide, computerDepth, setComputerBranch,
         () => setComputerError(true), practiceV2 ? {
           elo: practiceStrength,
+          legacyTiming: mode !== 'review',
           onRating: actual => setPracticeActualElo(typeof actual === 'number' ? actual : undefined),
           onThinking: setPracticeThinking,
         } : undefined);

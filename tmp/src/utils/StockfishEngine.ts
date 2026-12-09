@@ -21,6 +21,13 @@ export interface EngineResult {
 }
 
 export type PracticeLevel = number | 'max';
+export const PRACTICE_LEVELS = [
+  [1400, 'beginner'], [1700, 'amateur'], [2000, 'club'], [2400, 'strong'], ['max', 'max'],
+] as const satisfies readonly (readonly [PracticeLevel, string])[];
+export type PracticeStrength = typeof PRACTICE_LEVELS[number][0];
+
+const LIMITED_PRACTICE_MS = 1000;
+const MAX_PRACTICE_MS = 1500;
 export type PracticeRating = { elo: PracticeLevel; min: number; max: number };
 
 export type MoveQuality = 'best' | 'excellent' | 'good' | 'inaccurate' | 'mistake' | 'blunder' | 'book';
@@ -32,6 +39,7 @@ export class StockfishEngine {
   private onErrorCallback: (() => void) | null = null;
   private onReadyCallback: ((rating: PracticeRating | null) => void) | null = null;
   private _practiceLevel: PracticeLevel | undefined;
+  private readonly _legacyPracticeTiming: boolean;
   private _practiceRange: { min: number; max: number } | null = null;
   private _hasLimitStrength = false;
   private _practiceRating: PracticeRating | null = null;
@@ -56,8 +64,9 @@ export class StockfishEngine {
   private _queuedAnalysis: { fen?: string; depth: number; multiPv: number } | null = null;
   private _stoppingForRestart = false;
 
-  constructor(options?: { practiceLevel: PracticeLevel }) {
+  constructor(options?: { practiceLevel: PracticeLevel; legacyPracticeTiming?: boolean }) {
     this._practiceLevel = options?.practiceLevel;
+    this._legacyPracticeTiming = options?.legacyPracticeTiming ?? false;
     this.initWorker();
   }
 
@@ -339,7 +348,10 @@ export class StockfishEngine {
     const pos = (!fen || fen === 'startpos') ? 'position startpos' : `position fen ${fen}`;
     this.send(pos);
     if (this._practiceRating) {
-      this.send(this._practiceRating.elo === 'max' ? 'go depth 16' : 'go movetime 800');
+      const fullStrength = this._practiceRating.elo === 'max';
+      // Do not change computer practice opened from a finished multiplayer game.
+      if (this._legacyPracticeTiming) this.send(fullStrength ? 'go depth 16' : 'go movetime 800');
+      else this.send(`go movetime ${fullStrength ? MAX_PRACTICE_MS : LIMITED_PRACTICE_MS}`);
     } else {
       this.send(`go depth ${depth}`);
     }

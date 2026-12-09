@@ -7,20 +7,18 @@ import './computerPlayV2.css';
 import { type MultiverseBranch, multiverseBranchPgn } from '../../utils/multiverse';
 import { MultiverseEvaluator, type MultiverseScores, formatMultiverseDelta, formatMultiverseScore, multiversePositionsToScore, summarizeMultiverseBranches } from '../../utils/multiverseEvaluation';
 import { multiverseShareUrl } from '../../utils/multiverseShare';
+import { PRACTICE_LEVELS, type PracticeStrength } from '../../utils/StockfishEngine';
 
 type Copy = (typeof multiverseCopy)['en'];
 const COMPARE_DEPTH = 12;
 const DEPTHS = [4, 8, 12, 16, 20];
 
-type Strength = 1400 | 1700 | 2000 | 2400 | 'max';
-const PRESETS = [[1400, 'beginner'], [1700, 'amateur'], [2000, 'club'], [2400, 'strong'], ['max', 'max']] as const;
-
 export interface ComputerPlayV2Props {
   language?: Language;
   lastMove?: string;
-  strength: Strength;
+  strength: PracticeStrength;
   actualElo?: number;
-  onStrengthChange: (value: Strength) => void;
+  onStrengthChange: (value: PracticeStrength) => void;
   canTakeback: boolean;
   canRedo: boolean;
   onRedo: () => void;
@@ -301,7 +299,7 @@ function ComputerPlayCard({ panel, v2, thinking }: { panel: MultiversePanelProps
       <fieldset>
         <legend>{words.strength}</legend>
         <div className="computer-v2-strength">
-          {PRESETS.map(([value, name]) =>
+          {PRACTICE_LEVELS.map(([value, name]) =>
             <button type="button" key={value} aria-pressed={v2.strength === value} onClick={() => v2.onStrengthChange(value)}>
               {value !== 'max' && <b>{value}</b>}<span>{words[name]}</span>
             </button>)}
