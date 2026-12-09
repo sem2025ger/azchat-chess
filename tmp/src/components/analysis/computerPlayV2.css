@@ -85,6 +85,7 @@
   scrollbar-color: #727c88 transparent;
 }
 .computer-v2-moves:focus-visible { outline: 2px solid #eef2f5; outline-offset: 2px; }
+.computer-v2-numbered-turn { display: contents; }
 .computer-v2-moves .computer-v2-san { block-size: var(--computer-v2-move-row); }
 .computer-v2-status[data-player-turn="true"] { font-weight: 700; border-color: rgba(190, 198, 208, .44); }
 .computer-v2-san { display: inline-flex; align-items: center; white-space: nowrap; padding: .14rem .26rem; border-radius: .3rem; background: #30353c; font-variant-numeric: tabular-nums; }
@@ -433,6 +434,59 @@ span.computer-v2-light-figurine { display: none; }
   .desktop-analysis-panel .computer-v2-moves {
     border-color: var(--computer-border);
     background: linear-gradient(180deg, #242421, #191a18);
+  }
+
+  /* Keep each numbered full move together when the ribbon wraps. */
+  .desktop-analysis-panel .computer-v2-moves {
+    --computer-v2-move-row: 28px;
+  }
+
+  .desktop-analysis-panel .computer-v2-numbered-turn {
+    display: inline-flex;
+    gap: .34rem;
+  }
+
+  .desktop-analysis-panel .computer-v2-san {
+    background: #30312d;
+    font-size: 15px;
+  }
+
+  .desktop-analysis-panel .computer-v2-variation .computer-v2-legacy-action:has(+ .computer-v2-variation-preview) {
+    display: none;
+  }
+
+  .desktop-analysis-panel .computer-v2-variation .computer-v2-variation-preview {
+    display: block;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: 15px;
+  }
+
+  .desktop-analysis-panel .computer-v2-preview-san { margin-inline-end: .3em; }
+
+  .desktop-analysis-panel :is(.computer-v2-san, .computer-v2-preview-san) :is(img, .computer-v2-light-figurine) {
+    display: inline-block;
+    width: 23px;
+    height: 23px;
+    vertical-align: -5px;
+  }
+
+  .desktop-analysis-panel :is(.computer-v2-san, .computer-v2-preview-san) img[data-san-piece="w"] { display: none; }
+
+  .desktop-analysis-panel :is(.computer-v2-san, .computer-v2-preview-san) .computer-v2-light-figurine {
+    background-color: #F2F3ED;
+    -webkit-mask-size: contain;
+    mask-size: contain;
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    -webkit-mask-position: center;
+    mask-position: center;
+  }
+
+  .desktop-analysis-panel :is(.computer-v2-san, .computer-v2-preview-san) img[data-san-piece="b"] {
+    filter: drop-shadow(.75px 0 #e2dacf) drop-shadow(-.75px 0 #e2dacf)
+      drop-shadow(0 .75px #e2dacf) drop-shadow(0 -.75px #e2dacf);
   }
 
   .desktop-analysis-panel .computer-v2-status[data-player-turn="true"] {

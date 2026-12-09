@@ -143,11 +143,12 @@ export default function MultiversePanel(props: MultiversePanelProps) {
               const prefix = side === 'w' ? `${turn}. ` : index === 0 ? `${turn}…` : '';
               return { san, side, prefix } as const;
             }) : null;
+            const notationText = notation?.map(({ prefix, san }) => prefix + san).join(' ');
             return <li key={branch.id} className="computer-v2-variation flex flex-wrap items-center justify-between gap-2 rounded border border-white/5 px-2 py-1">
-              <span className="min-w-0 truncate" title={branch.moves.join(' ')}>
+              <span className="min-w-0 truncate" title={notationText ?? branch.moves.join(' ')}>
                 <span className={props.v2 ? "computer-v2-legacy-action" : undefined}>{branch.label} · {branch.moves.length} {mw.plies}</span>
                 {notation && <span className="computer-v2-mobile-action computer-v2-variation-preview"
-                  title={notation.map(({ prefix, san }) => prefix + san).join(' ')}>
+                  title={notationText}>
                   {variationNames?.get(branch.id)}{notation.length > 0 && <> · {notation.slice(0, 6).map((move, index) =>
                     <FigurineSan key={index} {...move} preview />)}{notation.length > 6 && '…'}</>}
                 </span>}
@@ -215,6 +216,17 @@ function ComputerPlayCard({ panel, v2, thinking }: { panel: MultiversePanelProps
   const titleSuffix = words.titleSuffix ?? '';
   const sideToMove = computerSide === 'w' ? words.whiteTurn : words.blackTurn;
   const moves = computerBranch?.moves;
+  const numberedMoves = computerBranch?.moves.reduce<{
+    index: number;
+    moves: { san: string; side: 'w' | 'b'; prefix: string }[];
+  }[]>((groups, san, index) => {
+    const [, active, , , , turn] = computerBranch.positions[index].split(' ');
+    const side = active === 'b' ? 'b' : 'w';
+    const prefix = side === 'w' ? `${turn}. ` : index === 0 ? `${turn}… ` : '';
+    if (side === 'w' || index === 0) groups.push({ index, moves: [] });
+    groups[groups.length - 1].moves.push({ san, side, prefix });
+    return groups;
+  }, []) ?? [];
   const ribbonRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const ribbon = ribbonRef.current;
@@ -265,12 +277,11 @@ function ComputerPlayCard({ panel, v2, thinking }: { panel: MultiversePanelProps
         {v2.actualElo !== undefined && v2.actualElo !== v2.strength && <span className="computer-v2-rating">≈{v2.actualElo} Elo</span>}
       </div>
       <div ref={ribbonRef} className="computer-v2-moves" data-empty={moveCount === 0 || undefined} role="region" aria-label={words.moves} tabIndex={0} data-testid="multiverse-moves">
-        {moves?.length ? moves.map((san, index) => {
-          const [, active, , , , turn] = computerBranch.positions[index].split(' ');
-          const side = active === 'b' ? 'b' : 'w';
-          const prefix = side === 'w' ? `${turn}. ` : index === 0 ? `${turn}… ` : '';
-          return <FigurineSan key={index} san={san} side={side} prefix={prefix} />;
-        }) : <p className={playerTurn ? "computer-v2-note" : "computer-v2-note computer-v2-legacy-action"}>{words.firstMove}</p>}
+        {numberedMoves.length ? numberedMoves.map(group =>
+          <span key={group.index} className="computer-v2-numbered-turn">
+            {group.moves.map(move => <FigurineSan key={move.side} {...move} />)}
+          </span>
+        ) : <p className={playerTurn ? "computer-v2-note" : "computer-v2-note computer-v2-legacy-action"}>{words.firstMove}</p>}
       </div>
       <div className="computer-v2-actions">
         <button type="button" aria-label={words.takeback} disabled={!v2.canTakeback || thinking} onClick={v2.onTakeback}>

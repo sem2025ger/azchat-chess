@@ -32,7 +32,7 @@ async function serve(outDir, enabled) {
   return preview({root,build:{outDir},preview:{host:'127.0.0.1',port:0}});
 }
 
-async function openAnalysis(browser, server, size, mobile = false, language = 'ru') {
+async function openAnalysis(browser, server, size, mobile = false, language = 'ru', fen) {
   const page = await browser.newPage({viewport:size,deviceScaleFactor:1,isMobile:mobile,
     hasTouch:mobile,serviceWorkers:'block',reducedMotion:'reduce'});
   page.setDefaultTimeout(9_000);
@@ -44,7 +44,7 @@ async function openAnalysis(browser, server, size, mobile = false, language = 'r
   }, language);
   await page.route('**/*',route => route.request().url().startsWith(base) ? route.continue() : route.abort());
   await page.routeWebSocket('**/*',ws => ws.close());
-  await page.goto(base+'game');
+  await page.goto(base+'game'+(fen ? '?' + new URLSearchParams({fen}) : ''));
   return page;
 }
 
@@ -184,6 +184,16 @@ test('desktop Analysis Training reuses the full mobile practice card and real St
         await panel.locator('[data-player-turn="true"]').waitFor();
         assert.equal(await panel.locator('.computer-v2-san').count(),0);
         await play('g1','f3',2);
+        const turn = panel.locator('.computer-v2-numbered-turn').first();
+        assert.equal(await turn.locator('.computer-v2-san').count(),2);
+        assert.equal(await turn.locator('.computer-v2-san').first().getAttribute('aria-label'),'1. Nf3');
+        const white = turn.locator('.computer-v2-light-figurine');
+        assert.equal(await white.evaluate(el => el.getBoundingClientRect().width),23);
+        assert.match(await white.evaluate(el => getComputedStyle(el).maskImage),/pieces\/classic\/bN\.svg/);
+        assert.equal(await white.evaluate(el => getComputedStyle(el).backgroundColor),'rgb(242, 243, 237)');
+        assert.equal(await turn.locator('.computer-v2-san').evaluateAll(nodes =>
+          nodes[0].getBoundingClientRect().top === nodes[1].getBoundingClientRect().top),true,
+        'white and black parts of a numbered turn never wrap apart');
         await assertLayout(panel,size,'during');
         if (width===1440) await capture(page,'training-desktop-during-ru-1440x900');
         await panel.getByRole('button',{name:copy.finish,exact:true}).click();
@@ -199,6 +209,44 @@ test('desktop Analysis Training reuses the full mobile practice card and real St
         assert.deepEqual(errors,[]);
       } finally { await page.close(); }
     }
+
+    const blackStart = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR b KQkq - 0 29';
+    const blackPage = await openAnalysis(browser,on,{width:1440,height:900},false,'ru',blackStart);
+    try {
+      await blackPage.locator('.desktop-analysis-workspace-tabs').getByRole('button',
+        {name:legacy.tab,exact:true}).click();
+      const panel = blackPage.getByTestId('multiverse-play');
+      await panel.getByRole('button',{name:copy.asBlack,exact:true}).click();
+      await panel.getByRole('button',{name:copy.start,exact:true}).click();
+      await panel.locator('[data-player-turn="true"]').waitFor();
+      for (const square of ['b8','c6']) {
+        const rect = await blackPage.locator(
+          `.desktop-analysis-main-board [data-square="${square}"]:not([data-piece-square])`).first().boundingBox();
+        assert.ok(rect);
+        await blackPage.mouse.click(rect.x + rect.width / 2,rect.y + rect.height / 2);
+      }
+      const turns = panel.locator('.computer-v2-numbered-turn');
+      await turns.nth(1).waitFor();
+      assert.equal(await turns.first().locator('.computer-v2-san').getAttribute('aria-label'),'29… Nc6');
+      assert.match(await turns.nth(1).locator('.computer-v2-san').first().getAttribute('aria-label'),/^30\. /);
+      const black = turns.first().locator('img[data-san-piece="b"]');
+      const geometry = await black.evaluate(img => {
+        const box = img.getBoundingClientRect();
+        const token = img.closest('.computer-v2-san').getBoundingClientRect();
+        return [box.width,box.height,box.top >= token.top && box.bottom <= token.bottom,getComputedStyle(img).filter];
+      });
+      assert.deepEqual(geometry.slice(0,3),[23,23,true]);
+      assert.match(geometry[3],/drop-shadow/);
+      await panel.getByRole('button',{name:legacy.save,exact:true}).click();
+      const saved = blackPage.getByTestId('multiverse-variations').locator('.computer-v2-variation-preview');
+      await saved.waitFor();
+      assert.match(await saved.innerText(),/Вариант 1 · 29….*30\./s);
+      assert.match(await saved.getAttribute('title'),/^29…Nc6 30\. /);
+      assert.equal(await saved.locator('img[data-san-piece="b"]').first()
+        .evaluate(img=>img.getBoundingClientRect().width),23);
+      await assertLayout(panel,{width:1440,height:900},'numbered saved variation');
+      await capture(blackPage,'training-numbered-black-start-ru-1440x900');
+    } finally { await blackPage.close(); }
 
     off = await serve(join(baseDir,'off'), false);
     const page = await openAnalysis(browser,off,{width:1440,height:900});
