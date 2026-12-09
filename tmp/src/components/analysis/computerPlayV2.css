@@ -380,7 +380,78 @@ span.computer-v2-light-figurine { display: none; }
 }
 
 @media (min-width: 1024px) {
-  /* Training mounts the same card as mobile; only its desktop presentation differs. */
+  /* Use the desktop Analysis engine, notation and action surfaces in Training.
+     The shared card and its mobile appearance stay unchanged. */
+  .desktop-analysis-panel :is(.computer-v2, .computer-v2-result-nav) {
+    --computer-border: rgba(192, 162, 109, .22);
+    --computer-text: #eee9df;
+    --computer-muted: #c5c7c3;
+    --training-control: linear-gradient(165deg, #2c2d2a, #1a1c19);
+    --training-control-border: rgba(171, 171, 167, .38);
+    --training-selected: #c4a362;
+    font-family: Inter, system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+  }
+
+  .desktop-analysis-panel .computer-v2 {
+    background: linear-gradient(170deg, #171916, #101210);
+  }
+
+  .desktop-analysis-panel .computer-v2-training-title .computer-v2-launcher-tile {
+    border-color: var(--computer-border);
+    background: rgba(215, 198, 165, .12);
+    color: #c0a47c;
+  }
+
+  .desktop-analysis-panel :is(.computer-v2, .computer-v2-result-nav) button {
+    background: var(--training-control);
+    border-color: var(--training-control-border);
+    color: #dad6cc;
+  }
+
+  .desktop-analysis-panel :is(.computer-v2, .computer-v2-result-nav) button:hover:not(:disabled) {
+    border-color: rgba(224, 186, 122, .65);
+    color: #f3ead7;
+  }
+
+  .desktop-analysis-panel .computer-v2 button[aria-pressed="true"],
+  .desktop-analysis-panel .computer-v2 .computer-v2-primary:not(:disabled) {
+    background: linear-gradient(165deg, #33302a, #24231d);
+    border-color: var(--training-selected);
+    color: #fff7e7;
+  }
+
+  .desktop-analysis-panel :is(.computer-v2, .computer-v2-result-nav) button:focus-visible {
+    outline-color: #e0c080;
+  }
+
+  .desktop-analysis-panel :is(.computer-v2, .computer-v2-result-nav) button:disabled {
+    background: #232420;
+    color: #a7a69d;
+  }
+
+  .desktop-analysis-panel .computer-v2-status,
+  .desktop-analysis-panel .computer-v2-moves {
+    border-color: var(--computer-border);
+    background: linear-gradient(180deg, #242421, #191a18);
+  }
+
+  .desktop-analysis-panel .computer-v2-status[data-player-turn="true"] {
+    border-color: rgba(192, 162, 109, .44);
+  }
+
+  .desktop-analysis-panel .computer-v2-dot[data-active="true"] {
+    background: #c0ad91;
+  }
+
+  .desktop-analysis-panel .computer-v2-status[data-thinking="true"]::after {
+    background: #c0ad91;
+  }
+
+  .desktop-analysis-panel .computer-v2 .computer-v2-finish {
+    background: transparent;
+  }
+
+
   .desktop-analysis-panel .computer-v2:not(.computer-v2-variations) {
     inline-size: 100%;
     gap: .75rem;

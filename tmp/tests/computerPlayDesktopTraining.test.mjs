@@ -135,9 +135,21 @@ test('desktop Analysis Training reuses the full mobile practice card and real St
         page.on('pageerror',error => errors.push(error.message));
         const panel = page.getByTestId('multiverse-play');
         const board = page.locator('.desktop-analysis-main-board');
+        const engine = page.locator('.desktop-analysis-stockfish > .analysis-engine-content');
+        await engine.waitFor();
+        const analysisSurface = await engine.evaluate(node => getComputedStyle(node).backgroundImage);
+        const analysisAction = await page.locator('.desktop-analysis-save-button').evaluate(node => getComputedStyle(node).backgroundImage);
+        if (width===1440) await capture(page,'analysis-style-reference-ru-1440x900');
         await page.locator('.desktop-analysis-workspace-tabs').getByRole('button',{name:legacy.tab,exact:true}).click();
         await panel.waitFor();
         assert.equal(await panel.getAttribute('data-computer-v2'),'before');
+        assert.equal(await panel.evaluate(node => getComputedStyle(node).backgroundImage),analysisSurface,
+          'Training uses the same surface as the Analysis engine');
+        assert.equal(await panel.locator('.computer-v2-split button[aria-pressed="false"]').first()
+          .evaluate(node => getComputedStyle(node).backgroundImage),analysisAction,
+          'Training keeps the Analysis action-button finish');
+        assert.match(await panel.evaluate(node => getComputedStyle(node).fontFamily),/^Inter/);
+
         assert.equal(await panel.locator('select').count(),0,'old colour and depth selects are absent');
         assert.equal(await panel.getByRole('button',{name:legacy.start,exact:true}).count(),0,'old start is absent');
         const levels = panel.locator('.computer-v2-strength button');
