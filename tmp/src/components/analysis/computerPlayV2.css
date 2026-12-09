@@ -375,3 +375,40 @@ span.computer-v2-light-figurine { display: none; }
   }
   #mobile-computer-practice .computer-v2-moves::-webkit-scrollbar { display: none; }
 }
+
+@media (min-width: 1024px) {
+  /* Training mounts the same card as mobile; only its desktop presentation differs. */
+  .desktop-analysis-panel .computer-v2:not(.computer-v2-variations) {
+    inline-size: 100%;
+    gap: .75rem;
+    padding: .85rem;
+    font-size: .875rem;
+  }
+
+  .desktop-analysis-panel .computer-v2-title {
+    font-size: 1.125rem;
+  }
+
+  .desktop-analysis-panel .computer-v2-strength {
+    grid-template-columns: repeat(4, minmax(44px, 1fr)) minmax(max-content, 1fr);
+  }
+
+  .desktop-analysis-panel .computer-v2-strength button {
+    font-size: .75rem;
+  }
+
+  .desktop-analysis-panel .computer-v2-strength b {
+    font-size: .875rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .desktop-analysis-panel .computer-v2-strength button > span {
+    display: block;
+    max-inline-size: 100%;
+  }
+
+  .desktop-analysis-panel .computer-v2-actions button {
+    white-space: normal;
+    font-size: .8125rem;
+  }
+}
