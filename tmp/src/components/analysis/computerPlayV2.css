@@ -548,3 +548,14 @@ span.computer-v2-light-figurine { display: none; }
     font-size: .8125rem;
   }
 }
+
+/* Owner QA 12.12: on regular phone heights the header and the practice board get breathing room under
+   the browser bar. Short screens keep the compact values above so nothing is pushed below the dock. */
+@media (max-width: 767.98px) and (min-height: 741px) {
+  [data-computer-analysis-three] > .mobile-analysis-header { padding-block-start: 10px; }
+  .desktop-analysis-screen:has(> #mobile-computer-practice .computer-v2[data-computer-v2="during"]) > .desktop-analysis-board-column,
+  .desktop-analysis-screen:has(> #mobile-computer-practice .computer-v2[data-computer-v2="result"]) > .desktop-analysis-board-column,
+  #mobile-computer-practice:has(.computer-v2[data-computer-v2="during"]) {
+    margin-block-start: 16px;
+  }
+}
