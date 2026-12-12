@@ -88,7 +88,7 @@ test('the actual GameScreen board-update handler applies an ended snapshot witho
   const onUpdate = screenHandler('onUpdate', { decodeLiveSnapshot, roomId: 'r', isCurrentRoomEvent: () => true,
     locallyPlayedFenRef: { current: null }, lastConfirmedFenRef: { current: null }, soundThemeRef: { current: 'default' },
     playChessSound: noop, setMoveRejectMessage: noop, setGame: noop, setPositionHistory: noop,
-    setViewMoveIndex: noop, setTimeLeft: noop, setMoveHistory: noop, onGameOver: data => ended.push(data) });
+    liveClockV2: false, setViewMoveIndex: noop, setTimeLeft: noop, setMoveHistory: noop, onGameOver: data => ended.push(data) });
   onUpdate({ roomId: 'r', fen: game.fen(), history: [], status: 'ended', outcome });
   assert.deepEqual(ended, [outcome]);
 });

@@ -8,6 +8,7 @@ import {openingPrepCopy} from '../src/i18n/openingPrepCopy.ts';
 import {Chess} from 'chess.js';
 import {BOARD_THEMES,PIECE_STYLES} from '../src/lib/chessThemes.ts';
 import {premiumInterfaceThemes} from '../src/lib/interfaceThemes.ts';
+import {translations} from '../src/translations.ts';
 import {analysisCopy} from '../src/components/analysis/copy.ts';
 // Include legacy palettes still accepted by ThemeProvider, plus its current registry.
 const backgrounds=['Void Black','Deep Space','Velvet Gold','Champagne Light','Coffee Brown','Walnut Dark','Emerald Night','Royal Blue','Royal Violet','Obsidian Gold',...premiumInterfaceThemes.map(t=>t.id)];
@@ -94,8 +95,9 @@ export async function checkOpeningPrep({captureRoot}={}){
  const actualPieces=()=>evaluate(`[...document.querySelectorAll('.desktop-analysis-main-board [data-piece-square]')].map(e=>[e.dataset.pieceSquare,e.querySelector('img').alt]).sort()`);
  const assertBoard=async(board,label)=>assert.deepEqual(await actualPieces(),expectedPieces(board),label);
  const squareClick=square=>evaluate(`document.querySelector('.desktop-analysis-main-board [data-square="'+${JSON.stringify(square)}+'"]').click()`);
- const nav=async(width,action)=>{
-  const label=width<768?{previous:'Previous move',next:'Next move',last:'Last position'}[action]:{previous:'Предыдущий ход',next:'Следующий ход',last:'К концу партии'}[action];
+ const nav=async(width,lang,action)=>{
+  // The standalone mobile analysis controls retain main's accessible names.
+  const label=width<768?{previous:'Previous move',next:'Next move',last:'Last position'}[action]:translations[`game.navigation.${action}`][lang];
   await evaluate(`(()=>{const el=[...document.querySelectorAll('button')].find(b=>b.getAttribute('aria-label')===${JSON.stringify(label)}&&b.getBoundingClientRect().width>0);if(!el)throw Error('Visible navigation missing');el.click();})()`);
  };
  const assertGeometry=async label=>{const g=await evaluate(`(()=>{const r=document.querySelector('.desktop-analysis-main-board .aspect-square').getBoundingClientRect();return{w:r.width,h:r.height,left:r.left,right:r.right,scroll:document.documentElement.scrollWidth,width:innerWidth};})()`);assert.ok(g.w>200&&Math.abs(g.w-g.h)<1,label+' square board');assert.ok(g.left>=-1&&g.right<=g.width+1&&g.scroll<=g.width+1,label+' horizontal fit');};
@@ -108,9 +110,9 @@ export async function checkOpeningPrep({captureRoot}={}){
    await fill(copy.input,'Nf3 d5 g3 Nf6');await click(copy.start);await wait(`document.querySelector('.chessaz-ai-coach-results')`);await evaluate(`document.querySelector('.chessaz-ai-coach-group').open=true`);await click(copy.open);
    await wait(`document.querySelector('.desktop-analysis-main-board [data-piece-square]')`);
    await assertBoard(expectedAt(8),lang+' '+width+' actual board at model ply 8, not query ply 4');await assertGeometry(lang+' '+width);assert.equal(await evaluate(`document.querySelector('.analysis-redesign-header')?.getAttribute('aria-label')`),analysisCopy[lang].analysis,lang+': localized analysis region');
-   await nav(width,'previous');await wait(`window.analysis().viewMoveIndex===7`);await assertBoard(expectedAt(7),'previous position');
-   await nav(width,'next');await wait(`window.analysis().viewMoveIndex===8`);await assertBoard(expectedAt(8),'next position');
-   await nav(width,'last');await wait(`window.analysis().viewMoveIndex===-1`);await assertBoard(expectedAt(10),'last position');
+   await nav(width,lang,'previous');await wait(`window.analysis().viewMoveIndex===7`);await assertBoard(expectedAt(7),'previous position');
+   await nav(width,lang,'next');await wait(`window.analysis().viewMoveIndex===8`);await assertBoard(expectedAt(8),'next position');
+   await nav(width,lang,'last');await wait(`window.analysis().viewMoveIndex===-1`);await assertBoard(expectedAt(10),'last position');
    await squareClick('e2');await squareClick('e5');await assertBoard(expectedAt(10),'illegal e2-e5 rejected');
    await squareClick('e2');await squareClick('e4');await wait(`window.analysis().moveHistory.length===11`);const continued=expectedAt(10);continued.move('e4');await assertBoard(continued,'legal e2-e4 continues model game');
    if(lang==='ru')await capture('coach-analysis-'+width);

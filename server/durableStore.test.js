@@ -44,8 +44,8 @@ test('durable replay preserves castling, en passant and promotion', () => {
 
 test('wall-clock snapshots count downtime once and leave the reference unchanged', () => {
   const original = room(); original.lastMoveTimestamp = 1000;
-  assert.deepEqual(clocks(original, 6100), { whiteTime: 595, blackTime: 600 });
-  assert.deepEqual(clocks(original, 6100), { whiteTime: 595, blackTime: 600 });
+  assert.deepEqual(clocks(original, 6100), { whiteTime: 595, blackTime: 600, whiteTimeMs: 594900, blackTimeMs: 600000 });
+  assert.deepEqual(clocks(original, 6100), { whiteTime: 595, blackTime: 600, whiteTimeMs: 594900, blackTimeMs: 600000 });
   assert.equal(original.whiteTimeMs, 600000); assert.equal(original.lastMoveTimestamp, 1000);
 });
 

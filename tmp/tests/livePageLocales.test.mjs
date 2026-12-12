@@ -45,7 +45,8 @@ test('existing result data zeros the flagged clock without requiring a new socke
   const source = ts.createSourceFile('GameScreen.tsx', readFileSync(new URL('../src/screens/GameScreen.tsx',import.meta.url),'utf8'), ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
   const fn=source.statements.find(n=>ts.isFunctionDeclaration(n)&&n.name?.text==='finalLiveClocks');
   assert.ok(fn);
-  const transform=ts.transpileModule(fn.getText(source),{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText;
+  const dependencies = source.statements.filter(n=>ts.isFunctionDeclaration(n) && ['flaggedSide','clockMillis'].includes(n.name?.text));
+  const transform=ts.transpileModule([...dependencies,fn].map(n=>n.getText(source)).join('\n'),{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText;
   const resolve=vm.runInNewContext(transform+'\nfinalLiveClocks');
   const previous={white:1,black:22};
   const eq=(payload,expected)=>assert.deepEqual({...resolve(previous,payload)},expected);

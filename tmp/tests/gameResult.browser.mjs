@@ -170,16 +170,17 @@ async function assertStablePv(page, game) {
   }
 }
 
-async function fixture(browser, base, size, lang, color) {
+async function fixture(browser, base, size, lang, color, initial = {}) {
   const page = await browser.newPage({ viewport:{width:size[0],height:size[1]}, reducedMotion:'reduce', ...(size[0]<768?{isMobile:true,hasTouch:true}:{}) });
   const errors = [];
   const commands = [];
+  page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
   page.on('pageerror', e=>errors.push(e.message));
   let send, resync;
   const game = new Chess();
   const snapshots = () => ({
     roomId, fen:game.fen(), initialFen:new Chess().fen(), history:game.history(), color,
-    playerIds:{w:users.w.id,b:users.b.id}, whiteTime:53, blackTime:51, status:'active',
+    playerIds:{w:users.w.id,b:users.b.id}, whiteTime:53, blackTime:51, status:'active', ...initial,
   });
   await page.addInitScript(({lang,u})=>{
     window.__resultScrolls = [];
@@ -211,7 +212,10 @@ async function fixture(browser, base, size, lang, color) {
       if(message.startsWith('40'))ws.send('40'+JSON.stringify({sid:'live-fixture'}));
       if(!message.startsWith('42'))return;
       const [name,data]=JSON.parse(message.slice(2)); commands.push([name,data]);
-      if(name==='reconnect_game')resync=()=>send('reconnect_success',snapshots());
+      if(name==='reconnect_game'){
+        resync=()=>send('reconnect_success',snapshots());
+        if (initial.status === 'ended') resync();
+      }
     });
     ws.send('0'+JSON.stringify({sid:'live-engine',upgrades:[],pingInterval:25000,pingTimeout:20000,maxPayload:1000000}));
   });
@@ -323,7 +327,9 @@ async function assertLocale(page,lang) {
   assert.ok(!visible.includes('ANALYSİS'));
 }
 
-export async function verifyGameResult(browser,base,{captureDir=process.env.LIVE_GAME_CAPTURE}={}) {
+export async function verifyGameResult(browser,base,{captureDir=process.env.LIVE_GAME_CAPTURE,timeoutMatrix=false,clockV2=false}={}) {
+  await verifyClockAndReplay(browser,base,timeoutMatrix,clockV2,captureDir);
+  if (timeoutMatrix) return;
   if(captureDir)await mkdir(captureDir,{recursive:true});
   for(const [size,lang] of cases){
     const t = key=>translations[key][lang];
@@ -408,6 +414,7 @@ export async function verifyGameResult(browser,base,{captureDir=process.env.LIVE
         const expected=t(color==='w'?'game.result.resignation.self':'game.result.timeout.opponent');
         const result=page.locator(resultSelector);
         await result.getByRole('heading',{name:expected,exact:true}).waitFor();
+        await assertResultFits(page, result);
         if (checkResultScroll) {
           await page.waitForFunction(() => window.__resultScrolls.length > 0);
           assert.deepEqual(await page.evaluate(() => window.__resultScrolls),[{block:'nearest',behavior:'instant'}]);
@@ -505,5 +512,305 @@ export async function verifyGameResult(browser,base,{captureDir=process.env.LIVE
         await page.locator('[data-mobile-app-nav]').waitFor({state:'attached'});
       }finally{await page.close();}
     }
+  }
+}
+
+async function assertResultFits(page, result) {
+  const overflow = await result.evaluate(el => {
+    const r = el.getBoundingClientRect();
+    return r.left < 0 || r.right > innerWidth || el.scrollWidth > el.clientWidth + 1
+      || document.documentElement.scrollWidth > innerWidth + 1;
+  });
+  assert.equal(overflow, false, 'Result overflow');
+  assert.equal(await page.getByRole('dialog').count(),0);
+  assert.equal(await page.locator('[data-game-result-overlay]').count(),0);
+  assert.ok(await page.locator('.live-game-chessboard > .aspect-square').isVisible());
+}
+
+// Keep the clock matrix and the Sicilian replay independent of the layout fixtures.
+async function verifyClockAndReplay(browser,base,timeoutMatrix,clockV2,captureDir) {
+  if (captureDir) await mkdir(captureDir,{recursive:true});
+  const languages = ['ru','de','en','az','tr','ua'];
+  const sizes = [[1536,864], [1366,768], [1024,600], [768,1024], [390,844], [360,640]];
+  const scenarios = languages.flatMap((language,index) =>
+    (timeoutMatrix ? [[360,640],[390,844],[430,932]] : [sizes[index]])
+      .map(size => ({index,language,size})));
+  for (const {index,language,size:[width,height]} of scenarios) {
+    const color = timeoutMatrix ? width === 430 ? 'b' : 'w' : index % 2 ? 'b' : 'w';
+    const newGame = translations['game.result.newGame'][language];
+    const initial = {whiteTime:178,blackTime:177};
+    const f = await fixture(browser,base,[width,height],language,color,initial);
+    const {page,errors,commands,game,send}=f;
+    try {
+      for (const san of ['e4','c5','Nf3','d6']) game.move(san);
+      const snapshot = f.snapshot();
+      await f.start();
+      const result = page.locator(resultSelector);
+      const noSearch = async () => assert.ok(!(await page.evaluate(() => window.__uci)).some(cmd => cmd.startsWith('go ')), 'No engine searches during a live game');
+      const grid = page.locator('.live-game-chessboard > .aspect-square');
+      const opponent = page.locator('[data-live-game-player="opponent"]');
+      const self = page.locator('[data-live-game-player="self"]');
+
+      const pvBounds = () => page.evaluate(() => [...document.querySelectorAll('.analysis-engine-content,[data-engine-slot]')].map(el=>{
+        const r=el.getBoundingClientRect(), parent=el.closest('[data-postgame-mobile-analysis]').getBoundingClientRect();
+        return {x:r.x-parent.x,y:r.y-parent.y,width:r.width,height:r.height};
+      }));
+      const assertSamePvBounds = (before, after) => {
+        for (let i=0;i<before.length;i++) for (const dimension of ['x','y','width','height']) assert.ok(Math.abs(before[i][dimension]-after[i][dimension]) < 1,`PV ${i}/${dimension} moved (${before[i][dimension]} -> ${after[i][dimension]})`);
+      };
+      let stablePvBounds;
+
+      const clock = row => row.locator('.live-player-clock');
+      const clockSeconds = async row => (await clock(row).innerText()).split(':').reduce((minutes, seconds) => minutes * 60 + Number(seconds), 0);
+      const whiteRow = color === 'w' ? self : opponent;
+      const blackRow = color === 'b' ? self : opponent;
+      if (timeoutMatrix) {
+        const whiteClock = clock(whiteRow), blackClock = clock(blackRow);
+        await page.waitForFunction(() => [...document.querySelectorAll('[data-live-game-player] .live-player-clock')]
+          .some(clock => clock.textContent.trim() === '2:57'));
+        assert.notEqual(await whiteClock.innerText(), '0:00');
+        // Observe the first committed frame that contains the result, not a later clock tick.
+        await page.evaluate(row => {
+          window.__clockAtResult = null;
+          const observer = new MutationObserver(() => {
+            if (!document.querySelector('[data-live-result]')) return;
+            window.__clockAtResult = document.querySelector(`[data-live-game-player="${row}"] .live-player-clock`)?.textContent?.trim();
+            observer.disconnect();
+          });
+          observer.observe(document.body, {subtree:true, childList:true, characterData:true});
+        }, color === 'w' ? 'self' : 'opponent');
+        await noSearch();
+        const before = await geometrySnapshot(page);
+        send('game_over', {roomId:snapshot.roomId, reason:'timeout', endedBy:'w',
+          whiteTimeMs:0, blackTimeMs:27_875, whiteTime:2, blackTime:28});
+        const expected = translations[color === 'w' ? 'game.result.timeout.self' : 'game.result.timeout.opponent'][language];
+        await result.getByRole('heading', {name:expected,exact:true}).waitFor();
+        await result.getByRole('button', {name:newGame,exact:true}).waitFor();
+        assert.equal(await page.evaluate(() => window.__clockAtResult), '0:00');
+        assert.equal(await whiteClock.innerText(), '0:00');
+        assert.equal(await blackClock.innerText(), clockV2 ? '0:27' : '0:28');
+
+        await page.waitForFunction(()=>window.__resultScrolls.length>0);
+        await assertResultFits(page,result);
+        await assertResultAboveDock(page);
+        await assertResultGeometry(page,before,[width,height]);
+        assert.deepEqual(errors, []);
+        if (captureDir && clockV2 && width === 390 && ['ru','de','az'].includes(language)) {
+          await page.screenshot({path:`${captureDir}/timeout-${language}-390.png`});
+        }
+        continue;
+      }
+      if (index < 2) {
+        assert.equal(await clockSeconds(whiteRow),178,'White clock belongs to the white player');
+        assert.equal(await clockSeconds(blackRow),177,'Black clock belongs to the black player');
+        const expectRunning = async (running, stopped) => {
+          const beforeRunning = await clockSeconds(running), beforeStopped = await clockSeconds(stopped);
+          await page.waitForTimeout(1200);
+          assert.ok(await clockSeconds(running) < beforeRunning,'Side to move counts down');
+          assert.equal(await clockSeconds(stopped),beforeStopped,'Other side stays stopped');
+        };
+        await expectRunning(whiteRow, blackRow);
+        game.move('a3');
+        snapshot.fen = game.fen(); snapshot.history = game.history(); snapshot.whiteTime = 175;
+        send('update_board',snapshot);
+        await page.locator('[data-piece-square="a3"]').waitFor();
+        await expectRunning(blackRow, whiteRow);
+        game.move('a6');
+        snapshot.fen = game.fen(); snapshot.history = game.history(); snapshot.blackTime = 174;
+        send('update_board',snapshot);
+        await page.locator('[data-piece-square="a6"]').waitFor();
+        await expectRunning(whiteRow, blackRow);
+        // Resync supplies final authoritative times before the game is ended.
+        send('update_board',snapshot);
+        await page.waitForTimeout(50);
+        console.log(`PASS ${color}: clock ownership and white -> black -> white countdown`);
+      }
+
+      const before = await geometrySnapshot(page);
+      assert.equal(await page.getByRole('dialog').count(),0);
+      assert.equal(await page.locator('.live-game-evaluation').isVisible(),false);
+      await noSearch();
+      const ranks = grid.locator('[data-live-coordinate="rank"]');
+      const files = grid.locator('[data-live-coordinate="file"]');
+      assert.deepEqual(await ranks.allTextContents(),color === 'w' ? ['8','7','6','5','4','3','2','1'] : ['1','2','3','4','5','6','7','8']);
+      assert.deepEqual(await files.allTextContents(),color === 'w' ? ['a','b','c','d','e','f','g','h'] : ['h','g','f','e','d','c','b','a']);
+
+      for (const labels of [ranks,files]) assert.ok(await labels.evaluateAll(elements=>elements.every(el=>{
+        const a=el.getBoundingClientRect(), b=el.closest('[data-square]').getBoundingClientRect();
+        return a.left>=b.left-.5 && a.right<=b.right+.5 && a.top>=b.top-.5 && a.bottom<=b.bottom+.5;
+      })));
+      const board=before.blocks[2];
+      assert.ok(board.width>0 && Math.abs(board.width-board.height)<1);
+      for(const row of [before.blocks[0],before.blocks[3]]) assert.ok(row.bottom<=board.y || row.y>=board.bottom || row.x>=board.right);
+      if (captureDir && index === 0) await page.screenshot({path:`${captureDir}/live-before.png`});
+      snapshot.status = 'ended'; snapshot.outcome = {reason:'resignation',endedBy:color};
+
+      Object.assign(initial, {status:'ended',outcome:snapshot.outcome,whiteTime:snapshot.whiteTime,blackTime:snapshot.blackTime});
+      send(index % 2 ? 'update_board' : 'game_over', index % 2 ? snapshot : {roomId:snapshot.roomId,...snapshot.outcome});
+
+      await result.getByRole('heading',{name:translations['game.result.resignation.self'][language],exact:true}).waitFor();
+      await result.getByRole('button',{name:newGame,exact:true}).waitFor();
+      if(width<1024) await page.waitForFunction(()=>window.__resultScrolls.length>0);
+      await assertResultFits(page,result);
+      if(width<768) await assertResultAboveDock(page);
+      await assertResultGeometry(page,before,[width,height]);
+      if (width>=768) await page.locator('[data-engine-slot]').first().waitFor();
+      // Opening Analysis scrolls the route. Compare positions in layout coordinates.
+      const relativeGeometry = () => page.evaluate(selectors => {
+        const origin = document.querySelector('[data-live-game-layout]').getBoundingClientRect();
+        return selectors.map(selector => {
+          const r = document.querySelector(selector).getBoundingClientRect();
+          return {x:r.x-origin.x,y:r.y-origin.y,width:r.width,height:r.height};
+        });
+      },liveGeometrySelectors);
+      const resultBlocks = await relativeGeometry();
+      const beforeAnalysis = width>=768 ? await pvBounds() : null;
+      await result.getByRole('button',{name:translations['game.tabs.analysis'][language],exact:true}).click();
+      await page.locator('[data-postgame-analysis]').waitFor();
+      await page.waitForFunction(() => window.__uci.some(command => command.startsWith('position fen ')));
+      assert.ok((await page.evaluate(() => window.__uci)).includes('position fen '+game.fen()),'Analysis uses exact final FEN');
+
+      if(width>=768) {
+        await assertStablePv(page,game);
+        stablePvBounds=await pvBounds();
+        assert.equal(stablePvBounds.length,4);
+        assert.equal(beforeAnalysis.length,4);
+        assertSamePvBounds(beforeAnalysis,stablePvBounds);
+      }
+      if (captureDir) await page.screenshot({path:`${captureDir}/live-result-${width}.png`});
+
+      assert.equal(await page.getByRole('dialog').count(),0);
+      assert.equal(await page.locator('[data-game-result-overlay]').count(),0);
+      assert.equal(await page.locator('[data-testid="multiverse-play"]').count(),0,'MULTIVERSE stays hidden when its flag is off');
+      assert.ok(page.url().includes('roomId=layout-fixture'));
+      assert.equal(await page.locator('[data-piece-square="f3"]').count(),1, 'Final position preserved');
+      assert.equal(await page.locator('[data-postgame-analysis]').count(), 1);
+
+      const after = await geometrySnapshot(page);
+      const analysisBlocks = await relativeGeometry();
+      for (const i of [0,2,3]) for (const key of ['x','y','width','height']) {
+        assert.ok(Math.abs(resultBlocks[i][key]-analysisBlocks[i][key])<1, `Analysis shifted block ${i} on ${key}: ${resultBlocks[i][key]} to ${analysisBlocks[i][key]}`);
+      }
+      const slots = page.locator('[data-live-game-layout] [data-engine-slot]');
+      if (width >= 768) {
+        const name = page.locator('[data-postgame-analysis] .analysis-stockfish-name');
+        assert.equal(await name.count(), 1, 'Postgame Stockfish label is present');
+        const typography = await name.evaluate(el => {
+          const style = getComputedStyle(el);
+          return { weight: Number(style.fontWeight), color: style.color, size: style.fontSize };
+        });
+        assert.equal(typography.weight, 600, 'Postgame Stockfish name is lighter');
+        assert.equal(typography.color, 'rgb(192, 164, 124)', 'Postgame name uses subdued metallic bronze');
+        const depthBadge = page.locator('[data-postgame-analysis] .analysis-stockfish-depth');
+        assert.equal(await depthBadge.evaluate(el => getComputedStyle(el).display), 'none', 'Postgame depth caption is hidden');
+        const scoreBadge = slots.first().locator('.analysis-engine-score');
+        const scoreStyle = await scoreBadge.evaluate(el => {
+          const s = getComputedStyle(el);
+          return { size: parseFloat(s.fontSize), weight: Number(s.fontWeight), variant: s.fontVariantNumeric };
+        });
+        // Desktop review sets the score to 0.8125rem; the app root is 17px (index.css), so compare in rem.
+        const rootFontSize = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize));
+        assert.equal(scoreStyle.size, 0.8125 * rootFontSize, 'Postgame score matches the 0.8125rem desktop review');
+        assert.equal(scoreStyle.weight, 500, 'Postgame score matches the Inter review weight');
+        const scoreBadgeRect = await scoreBadge.boundingBox();
+        assert.equal(Math.round(scoreBadgeRect.width), 54, 'Postgame score matches review badge width');
+        assert.equal(Math.round(scoreBadgeRect.height), 26, 'Postgame score matches review badge height');
+        assert.equal(await scoreBadge.evaluate(el => getComputedStyle(el).borderRadius), '9px', 'Postgame score matches review rounded corners');
+        assert.ok((await scoreBadge.evaluate(el => getComputedStyle(el).fontFamily)).startsWith('Inter'), 'Postgame score uses review Inter font');
+        assert.ok(scoreStyle.variant.includes('tabular-nums'), 'Postgame score digits align');
+        const firstMoves = page.locator('[data-postgame-analysis] .analysis-engine-moves > span.text-white');
+        if (await firstMoves.count()) {
+          const firstMoveStyle = await firstMoves.first().evaluate(el => {
+            const s = getComputedStyle(el);
+            return { color: s.color, weight: Number(s.fontWeight) };
+          });
+          assert.equal(firstMoveStyle.color, 'rgb(199, 203, 194)', 'First two engine moves have softer highlight');
+          assert.equal(firstMoveStyle.weight, 600);
+        }
+      } else {
+        const mobileName = page.locator('[data-postgame-analysis] .analysis-stockfish-name');
+        assert.equal(await mobileName.count(), 1, 'Mobile postgame engine label is present');
+        assert.equal(await mobileName.evaluate(el => getComputedStyle(el).color), 'rgb(192, 164, 124)');
+        const mobileScore = page.locator('[data-postgame-analysis] .analysis-engine-score').first();
+        // Mobile review and postgame both use .8125rem; compare in rem against the 17px app root.
+        const mobileRootFontSize = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize));
+        assert.equal(parseFloat(await mobileScore.evaluate(el => getComputedStyle(el).fontSize)), 0.8125 * mobileRootFontSize, 'Mobile postgame score matches the .8125rem mobile review');
+        const mobileBadgeRect = await mobileScore.boundingBox();
+        assert.equal(Math.round(mobileBadgeRect.width), 56, 'Mobile postgame score matches review badge width');
+        assert.equal(Math.round(mobileBadgeRect.height), 28, 'Mobile postgame score matches review badge height');
+      }
+
+      const pvScroll = page.locator('[data-postgame-analysis] .analysis-engine-moves').first();
+      assert.ok((await pvScroll.evaluate(el => getComputedStyle(el).scrollbarColor)).startsWith('rgb(75, 84, 75)'), 'Postgame scrollbar is dark');
+
+      if (width>=1024) {
+        const panel = await page.locator('[data-postgame-mobile-analysis]').boundingBox();
+        assert.ok(Math.abs(panel.x-after.blocks[2].right-16)<1,'Analysis column adjoins the board');
+        const available = await page.locator('[data-live-game-layout]').evaluate(el=>el.clientWidth-32);
+        assert.ok(Math.abs(after.blocks[2].width-Math.min(height-40,available-316))<2,'Desktop board fills its column');
+      }
+      const sentBefore = commands.filter(([name]) => name === 'make_move').length;
+      const play = async (from, to) => {
+        for (const square of [from, to]) {
+          const cell = page.locator(`[data-square="${square}"]:not([data-piece-square])`);
+          await cell.scrollIntoViewIfNeeded();
+          const box = await cell.boundingBox();
+          await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+        }
+      };
+      const previousMove = async () => {
+        if (width >= 768) await page.getByRole('button',{name:translations['game.navigation.previous'][language],exact:true}).click();
+        else await page.locator('[data-live-game-navigation] button').nth(1).click();
+      };
+      const expectFen = async fen => page.waitForFunction(fen => window.__uci.at(-1) !== undefined && window.__uci.includes('position fen '+fen),fen);
+      // Invalid moves remain rejected, but legal moves for either colour now work locally.
+      await play('f3','f5');
+      assert.equal(await page.locator('[data-piece-square="f5"]').count(),0);
+      await play('f3','g5');
+      await page.waitForFunction(() => document.querySelector('[data-piece-square="g5"]'),null,{timeout:3000});
+      const variation = new Chess(game.fen()); variation.move('Ng5');
+      await expectFen(variation.fen());
+      if (stablePvBounds) assertSamePvBounds(stablePvBounds,await pvBounds());
+      await play('g8','f6');
+      await page.waitForFunction(() => document.querySelector('[data-piece-square="f6"]'));
+      variation.move('Nf6'); await expectFen(variation.fen());
+      assert.equal(commands.filter(([name]) => name === 'make_move').length,sentBefore, 'Analysis sends no live moves');
+      // Stale socket delivery, recovery and rejections must not overwrite the local variation.
+      send('game_over',{roomId:snapshot.roomId,...snapshot.outcome});
+      send('update_board',snapshot);
+      send('reconnect_success',snapshot);
+      send('move_rejected',{reason:'game_over'});
+      send('reconnect_failed',{roomId:snapshot.roomId,reason:'room_not_found'});
+      await page.waitForTimeout(100);
+      assert.equal(await page.getByRole('dialog').count(),0);
+      assert.equal(await page.locator('[data-piece-square="g5"]').count(),1);
+      assert.equal(await page.locator('[data-piece-square="f6"]').count(),1);
+      assert.ok(page.url().includes('roomId=layout-fixture'));
+      assert.equal(await clockSeconds(opponent),color === 'w' ? snapshot.blackTime : snapshot.whiteTime);
+      assert.equal(await clockSeconds(self),color === 'w' ? snapshot.whiteTime : snapshot.blackTime);
+      await previousMove();
+      await page.waitForFunction(() => document.querySelector('[data-piece-square="g8"]'));
+      await previousMove();
+      await page.waitForFunction(() => document.querySelector('[data-piece-square="f3"]'));
+      // Branch from the original final ply, replacing the previous analysis continuation.
+      await play('d2','d4');
+      await page.waitForFunction(() => document.querySelector('[data-piece-square="d4"]'));
+      await play('c5','d4');
+      await page.waitForFunction(() => !document.querySelector('[data-piece-square="c5"]'));
+      const branched = new Chess(game.fen()); branched.move('d4'); branched.move('cxd4');
+      await expectFen(branched.fen());
+      assert.equal(await page.locator('[data-piece-square="d4"] img').getAttribute('alt'),'bP');
+      assert.equal(commands.filter(([name]) => name === 'make_move').length,sentBefore);
+      assert.deepEqual(snapshot.history,game.history(),'Recorded game remains unchanged');
+      if (captureDir && index === 0) await page.screenshot({path:`${captureDir}/live-review.png`});
+      console.log(`PASS ${language} ${width}x${height} ${color}: stable board, local moves for both sides, branching, FEN, replay and socket isolation`);
+      assert.deepEqual(errors,[]);
+      // A fresh result still opens and the new-game button returns to the lobby.
+      await page.reload({waitUntil:'domcontentloaded'});
+      await result.waitFor();
+      await result.getByRole('button',{name:newGame,exact:true}).click();
+      await page.waitForURL(url => url.pathname === '/play' && !url.searchParams.has('roomId'));
+      assert.deepEqual(errors,[]);
+    } finally { await page.close(); }
   }
 }

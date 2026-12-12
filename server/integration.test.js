@@ -17,6 +17,7 @@ const {
   setMatchPersistenceAdapter,
   finalizeGame,
   cleanupRoom,
+  checkRoomTimeouts,
 } = require('./index');
 
 function connectClient(port, userId) {
@@ -46,6 +47,7 @@ function waitForEvent(socket, eventName, timeoutMs = 4000) {
 }
 
 test('INT-1 to INT-10: Socket.IO Integration Harness with 2 Authenticated Clients', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
   // Set up mock token verifier that parses accessToken as the user ID
   setTokenVerifier(async (token) => {
     if (!token || typeof token !== 'string') return null;
@@ -92,7 +94,9 @@ test('INT-1 to INT-10: Socket.IO Integration Harness with 2 Authenticated Client
     client2.emit('join_queue');
 
     const [matchData1, matchData2] = await Promise.all([matchFoundPromise1, matchFoundPromise2]);
-    await Promise.all([gameStartPromise1, gameStartPromise2]);
+    for (const start of await Promise.all([gameStartPromise1, gameStartPromise2])) {
+      assert.deepEqual(start, { whiteTime: 600, blackTime: 600, whiteTimeMs: 600000, blackTimeMs: 600000 });
+    }
 
     assert.equal(matchData1.roomId, matchData2.roomId);
     assert.notEqual(matchData1.color, matchData2.color);
@@ -106,12 +110,17 @@ test('INT-1 to INT-10: Socket.IO Integration Harness with 2 Authenticated Client
     assert.equal(room.status, 'active');
 
     // 3. Legal move accepted
+    t.mock.timers.tick(375);
     const updatePromise = waitForEvent(blackSocket, 'update_board');
     whiteSocket.emit('make_move', { roomId, move: { from: 'e2', to: 'e4' } });
     const updateData = await updatePromise;
 
     assert.ok(updateData.fen.startsWith('rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR'));
     assert.equal(room.game.turn(), 'b');
+    assert.equal(updateData.whiteTimeMs, 599625);
+    assert.equal(updateData.blackTimeMs, 600000);
+    assert.equal(updateData.whiteTime, 600);
+    assert.equal(updateData.blackTime, 600);
 
     // 4. Illegal move rejected without mutating clocks or state
     const preMoveBlackTime = room.blackTimeMs;
@@ -144,12 +153,17 @@ test('INT-1 to INT-10: Socket.IO Integration Harness with 2 Authenticated Client
     const whiteUserId = room.userIds.w;
     const reconnectedWhiteClient = await connectClient(port, whiteUserId);
 
+    t.mock.timers.tick(750);
     const reconnectSuccessPromise = waitForEvent(reconnectedWhiteClient, 'reconnect_success');
     reconnectedWhiteClient.emit('reconnect_game', { roomId });
     const reconnectData = await reconnectSuccessPromise;
 
     assert.equal(reconnectData.color, 'w');
     assert.equal(reconnectData.roomId, roomId);
+    assert.equal(reconnectData.whiteTimeMs, 599625);
+    assert.equal(reconnectData.blackTimeMs, 599250);
+    assert.equal(reconnectData.whiteTime, 600);
+    assert.equal(reconnectData.blackTime, 600);
 
     // Check that White timer was cleared and Black timer remains intact
     assert.equal(room.disconnects.w.timer, null);
@@ -159,16 +173,20 @@ test('INT-1 to INT-10: Socket.IO Integration Harness with 2 Authenticated Client
 
     // 8. Timeout ends game once with terminationReason: 'timeout'
     const gameOverPromise = waitForEvent(reconnectedWhiteClient, 'game_over');
-    finalizeGame(roomId, {
-      reason: 'timeout',
-      result: '1-0',
-      winnerColor: 'w',
-      endedBy: 'b',
-    });
+    t.mock.timers.tick(599250);
+    checkRoomTimeouts();
     const gameOverData = await gameOverPromise;
 
     assert.equal(gameOverData.reason, 'timeout');
     assert.equal(gameOverData.result, '1-0');
+    assert.equal(gameOverData.whiteTimeMs, 599625);
+    assert.equal(gameOverData.blackTimeMs, 0);
+    // Model an old client: read only the legacy clocks and terminal reason.
+    // game_over historically carries no whole-second clock fields.
+    const legacyClock = ({ whiteTime, blackTime }) => [whiteTime, blackTime];
+    assert.deepEqual([updateData, reconnectData].map(legacyClock), [[600, 600], [600, 600]]);
+    assert.equal(gameOverData.whiteTime, undefined);
+    assert.equal(gameOverData.blackTime, undefined);
     assert.equal(room.status, 'ended');
     assert.equal(persistedMatches.length, 1);
     assert.equal(persistedMatches[0].terminationReason, 'timeout');
@@ -196,7 +214,8 @@ test('INT-1 to INT-10: Socket.IO Integration Harness with 2 Authenticated Client
   }
 });
 
-test('Private invitations preserve all selected clocks, increments and legacy defaults', async () => {
+test('Private invitations preserve all selected clocks, increments and legacy defaults', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
   setTokenVerifier(async token => token ? { id: token } : null);
   setMatchPersistenceAdapter({ async persistCompletedMatch(record) { return { id: record.id }; } });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
@@ -244,7 +263,9 @@ test('Private invitations preserve all selected clocks, increments and legacy de
       const [hostData, guestData] = await Promise.all([hostMatch, guestMatch]);
       assert.notEqual(hostData.color, guestData.color);
       assert.equal(hostData.roomId, guestData.roomId);
-      for (const start of await starts) assert.deepEqual(start, { whiteTime: initialTime, blackTime: initialTime });
+      for (const start of await starts) assert.deepEqual(start, {
+        whiteTime: initialTime, blackTime: initialTime, whiteTimeMs: initialTime * 1000, blackTimeMs: initialTime * 1000,
+      });
       const white = hostData.color === 'w' ? host : guest;
       const update = waitForEvent(guest, 'update_board');
       white.emit('make_move', { roomId: invitation.roomId, move: { from: 'e2', to: 'e4' } });
