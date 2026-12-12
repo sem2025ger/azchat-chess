@@ -1305,6 +1305,11 @@ export default function GameScreen({ mode }: GameScreenProps) {
       onRedo: redoPractice,
       alreadySaved: computerBranch !== null && practiceSavedAttempt === computerBranch,
       onAnalyze: finishPractice,
+      onOpenInAnalysis: practiceFinishedLine ? () => {
+        if (compactPractice) setPracticeSetupOpen(false);
+        openSavedBranch(practiceFinishedLine);
+        setWorkspaceTab('analysis');
+      } : undefined,
       result: !practiceFinishedLine ? undefined : !practiceSummary
         ? { state: practiceReview?.branch === practiceFinishedLine ? 'error' : 'loading' }
         : {

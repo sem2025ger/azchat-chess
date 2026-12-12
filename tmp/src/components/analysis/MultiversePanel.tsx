@@ -27,6 +27,8 @@ export interface ComputerPlayV2Props {
   onTakeback: () => void;
   alreadySaved: boolean;
   onAnalyze: () => void;
+  /** Loads the finished practice line into Analysis. */
+  onOpenInAnalysis?: () => void;
   result?: { state: 'loading' | 'error' } | {
     state: 'ready';
     playerAccuracy: number | null;
@@ -257,6 +259,16 @@ function ComputerPlayCard({ panel, v2, thinking }: { panel: MultiversePanelProps
         </dl>
         {v2.takebackCount > 0 && <p className="computer-v2-note">{words.takebackCount.replace('{count}', String(v2.takebackCount))}</p>}
       </>}
+      {result.state !== 'loading' && numberedMoves.length > 0 &&
+        <div className="computer-v2-moves computer-v2-result-moves" role="region" aria-label={words.resultMoves} tabIndex={0} data-testid="multiverse-result-moves">
+          {numberedMoves.map(group => <span key={group.index} className="computer-v2-numbered-turn">
+            {group.moves.map(move => <FigurineSan key={move.side} {...move} />)}
+          </span>)}
+        </div>}
+      {result.state !== 'loading' && <div className="computer-v2-result-actions">
+        <button type="button" onClick={panel.onRetry}>{words.newGame}</button>
+        {v2.onOpenInAnalysis && <button type="button" className="computer-v2-result-primary" onClick={v2.onOpenInAnalysis}>{words.openInAnalysis}</button>}
+      </div>}
     </section>
   </>;
 

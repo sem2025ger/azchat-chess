@@ -73,3 +73,41 @@ test('closing the mobile ⋯ analysis menu restores the scroll position it was o
   // The ref is declared with the other hooks, before any early return.
   assert.ok(header.indexOf('const scrollBeforeMenu = useRef') < header.indexOf('if (mobile) return'));
 });
+
+test('finished practice game shows its moves and the next steps instead of an empty area', async () => {
+  const { createElement } = await import('react');
+  const { renderToStaticMarkup } = await import('react-dom/server');
+  await withVite(async server => {
+    const { default: MultiversePanel } = await server.ssrLoadModule('/src/components/analysis/MultiversePanel.tsx');
+    const { multiverseCopy, computerPlayCopy } = await server.ssrLoadModule('/src/utils/multiverseCopy.ts');
+    const { Chess } = await import('chess.js');
+    const chess = new Chess(); const positions = [];
+    for (const san of ['e4', 'c5', 'Nf3']) { positions.push(chess.fen()); chess.move(san); }
+    const branch = { id: 'b', rootFen: positions[0], moves: ['e4', 'c5', 'Nf3'], positions, label: 'x' };
+    const render = (language, result, onOpenInAnalysis) => renderToStaticMarkup(createElement(MultiversePanel, {
+      mw: multiverseCopy[language], playable: true, computerBranch: branch, computerGame: chess, computerError: false,
+      computerSide: 'w', computerDepth: 12, onSideChange() {}, onDepthChange() {}, onPlayFromHere() {}, onRetry() {}, onReturn() {},
+      onSave() {}, savedBranches: [], onOpen() {}, onDelete() {}, notice: null,
+      v2: { language, strength: 'max', onStrengthChange() {}, canTakeback: false, canRedo: false, onRedo() {}, takebackCount: 0,
+        onTakeback() {}, alreadySaved: false, onAnalyze() {}, onOpenInAnalysis, result },
+    }));
+    for (const language of ['de', 'en', 'ru', 'ua', 'az', 'tr']) {
+      const words = computerPlayCopy[language];
+      for (const key of ['newGame', 'openInAnalysis', 'resultMoves']) assert.ok(words[key]?.trim(), `${language}.${key}`);
+      const html = render(language, { state: 'ready', playerAccuracy: 92.3, computerAccuracy: 91.3 }, () => {});
+      assert.match(html, new RegExp(`data-testid="multiverse-result-moves"[^>]*>|aria-label="${words.resultMoves}"`));
+      assert.match(html, /class="computer-v2-numbered-turn"/);
+      assert.ok(html.includes(`>${words.newGame}</button>`), `${language} new game`);
+      assert.ok(html.includes(`class="computer-v2-result-primary">${words.openInAnalysis}</button>`), `${language} open in analysis`);
+    }
+    // While accuracy is loading nothing extra is shown; without a handler there is no dead "open" button.
+    const loading = render('de', { state: 'loading' }, () => {});
+    assert.doesNotMatch(loading, /computer-v2-result-actions|multiverse-result-moves/);
+    assert.doesNotMatch(render('de', { state: 'error' }, undefined), /computer-v2-result-primary/);
+  });
+  const screen = read('../src/screens/GameScreen.tsx');
+  assert.match(screen, /onOpenInAnalysis: practiceFinishedLine \? \(\) => \{\n\s+if \(compactPractice\) setPracticeSetupOpen\(false\);\n\s+openSavedBranch\(practiceFinishedLine\);/);
+  const css = read('../src/components/analysis/computerPlayV2.css');
+  assert.match(css, /\.computer-v2-result-actions \{\n\s+display: grid;\n\s+grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/);
+  assert.match(css, /\.computer-v2-result-actions button \{\n\s+min-block-size: 44px;/);
+});
