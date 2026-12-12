@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
 import { analysisFromMoves, playAnalysisMoveAtView } from '../src/utils/analysisWorkspace.ts';
+import { translations } from '../src/translations.ts';
 import { attachLiveRecovery, decodeLiveSnapshot } from '../src/utils/liveGameRecovery.ts';
 
 function screenHandler(name, globals) {
@@ -19,7 +20,7 @@ function screenHandler(name, globals) {
   visit(source); assert.ok(handler, name);
   const module = { exports: null };
   const code = ts.transpileModule('module.exports = ' + handler, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
-  vm.runInNewContext(code, { module, ...globals });
+  vm.runInNewContext(code, { module, t: key => translations[key].en, ...globals });
   return module.exports;
 }
 
@@ -43,6 +44,7 @@ test('unknown recovery expires within 30 seconds including an in-flight retry an
   const expireScreen = screenHandler('onSessionExpired', {
     isLocalAnalysis: () => false,
     setSyncedRoom: () => {}, setDisconnectNotice: () => {}, setGameOverMessage: value => { message = value; },
+    tRef: { current: key => translations[key].en },
     navigateRef: { current: path => { redirect = path; } },
     timeoutManagerRef: { current: { clear() {}, set: (_, fn, ms) => setTimeout(fn, ms) } },
   });
@@ -86,7 +88,7 @@ test('the actual GameScreen board-update handler applies an ended snapshot witho
   const onUpdate = screenHandler('onUpdate', { decodeLiveSnapshot, roomId: 'r', isCurrentRoomEvent: () => true,
     locallyPlayedFenRef: { current: null }, lastConfirmedFenRef: { current: null }, soundThemeRef: { current: 'default' },
     playChessSound: noop, setMoveRejectMessage: noop, setGame: noop, setPositionHistory: noop,
-    setViewMoveIndex: noop, setTimeLeft: noop, setMoveHistory: noop, onGameOver: data => ended.push(data) });
+    liveClockV2: false, setViewMoveIndex: noop, setTimeLeft: noop, setMoveHistory: noop, onGameOver: data => ended.push(data) });
   onUpdate({ roomId: 'r', fen: game.fen(), history: [], status: 'ended', outcome });
   assert.deepEqual(ended, [outcome]);
 });

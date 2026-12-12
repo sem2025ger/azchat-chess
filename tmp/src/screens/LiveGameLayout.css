@@ -1,60 +1,72 @@
-/* Online games keep the same square grid before and after the result.
-   Evaluation and coordinates use the gutter, never a new flex column. */
-[data-live-game-layout] .live-game-board-row {
-  gap: 0;
-  padding: 0 0 18px 18px;
+/* Only the live match workspace uses this compact layout. */
+.live-page {
+  --live-gap: 6px;
+  --live-reserved: 222px;
+  display: grid;
+  align-content: start;
+  gap: var(--live-gap);
+  width: 100%;
+  max-width: 620px;
+  margin-inline: auto;
+  padding: max(6px, env(safe-area-inset-top, 0px)) max(8px, env(safe-area-inset-right, 0px)) max(8px, env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px));
+  min-width: 0;
+  color: #f3f1eb;
 }
-[data-live-game-layout] .live-game-board-frame {
-  overflow: visible;
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
+.live-page:has(.live-notice) { --live-reserved: 304px; }
+.live-player {
+  box-sizing: border-box;
+  min-height: 52px;
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  border: 1px solid rgb(255 255 255 / 9%);
+  border-radius: 12px;
+  background: #111310;
 }
-[data-live-game-layout] .live-game-chessboard {
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  overflow: visible;
-  background: transparent;
-  box-shadow: none;
-  transition: none;
+.live-player-avatar {
+  display: grid; place-items: center; width: 34px; height: 34px;
+  border: 1px solid rgb(255 255 255 / 12%); border-radius: 8px;
+  font-size: 16px; font-weight: 600; background: #222720;
 }
-[data-live-game-layout] .live-game-chessboard > .aspect-square {
-  border-radius: 0;
+.live-player-info, .live-player-identity { min-width: 0; }
+.live-player-identity { display: flex; align-items: center; gap: 6px; min-height: 20px; }
+.live-player-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: inherit; font-size: 16px; line-height: 20px; font-weight: 700; }
+.live-player-flag { flex: none; font-size: 19px; line-height: 20px; }
+.live-player-rating { display: block; font-size: 13px; line-height: 16px; color: #b6b9b0; }
+.live-player-clock {
+  padding: 2px 6px; min-width: 72px; min-height: 35px; display: grid; place-items:center;
+  border: 1px solid rgb(255 255 255 / 10%); border-radius: 8px;
+  color: #b6b9b0; background: #1a1a1a; font-size: 22px; line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
 }
-[data-live-game-layout] .live-game-evaluation[aria-hidden="true"] { visibility: hidden; }
-@media (min-width: 768px) {
-  [data-live-game-layout] .live-game-board-row { padding-left: 40px; }
-  [data-live-game-layout] .live-game-evaluation {
-    position: absolute;
-    left: 0;
-    top: 0;
-    bottom: 18px;
-    width: 24px;
-    padding: 0;
-    transform: none;
-    transition: opacity 150ms ease;
-  }
-  [data-live-game-layout] .live-game-evaluation > div { width: 100%;
-  }
+.live-player-clock[data-clock-active="true"] { color: #f3f1eb; border-color: rgb(0 206 209 / 62%); background: #202e40; }
+.live-move-strip { min-width: 0; height: 32px; display: flex; align-items: center; gap: 8px; overflow-x: auto; overflow-y:hidden; white-space: nowrap; scrollbar-width: none; padding-inline: 8px; border-radius: 8px; background: #111310; font-size: 13px; }
+.live-move-strip::-webkit-scrollbar { display:none; }
+.live-move { flex: none; display:flex; gap: 4px; align-items:center; padding: 2px 4px; border-radius: 4px; }
+.live-move[data-current] { background: #202e40; color: #fff; }
+.live-move-number { color: #b6b9b0; }
+.live-page .live-game-board-row { width: 100%; }
+.live-page .live-game-board-frame { position: relative; margin-inline: auto; width: min(100%, max(40px, calc(100dvh - var(--live-reserved) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)))); }
+.live-page .live-game-chessboard { padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; transition: none; }
+.live-page .live-game-chessboard > .aspect-square { border-radius: 5px; }
+.live-page [data-live-coordinate] { font-size: 10px; font-weight: 700; }
+.live-action-bar { min-height: 44px; display: grid; grid-auto-flow:column; grid-auto-columns: minmax(40px, 1fr); gap: 6px; }
+.live-action-bar button, .live-draw-response button, .live-analysis-tabs button, .live-postgame-moves button {
+  min-width: 40px; min-height: 40px; display: grid; place-items:center; padding: 0 6px;
+  background: #1a1a1a; border: 1px solid rgb(255 255 255 / 10%); border-radius: 8px; font-size: 13px;
 }
-@media (min-width: 1024px) {
-  [data-live-game-layout] > .panel-glow-cycle { left: 0; }
-  /* The online board size stays fixed from live play through result dismissal. */
-  [data-live-game-layout] .live-game-board-stack { max-width: 72vh; }
-  /* Only the dismissed-result analysis sidebar moves closer to the board. */
-  [data-live-game-layout][data-postgame-analysis] > .panel-glow-cycle { left: -12px; }
-}
-@media (min-width: 1280px) {
-  [data-live-game-layout] .live-game-board-stack { max-width: 84vh; }
-}
-@media (max-width: 767px) {
-  [data-live-game-layout] .live-game-board-column { order: 1; }
-  [data-live-game-layout] [data-postgame-mobile-analysis] { order: 3; flex-shrink: 0; }
-  [data-live-game-layout] > .panel-glow-cycle { order: 2; flex: none; }
-  [data-live-game-layout] { overflow-y: auto; }
-  [data-live-game-layout] .live-game-board-column { flex-shrink: 0; }
-}
+.live-action-bar button:disabled, .live-draw-response button:disabled { opacity: .43; }
+.live-action-bar button:enabled:active, .live-analysis-tabs button[aria-pressed="true"] { background: #202e40; }
+.live-page :focus-visible { outline: 2px solid #a3c4d8; outline-offset: -2px; }
+.live-notice { min-width: 0; font-size: 13px; color: #e7c37b; padding-inline: 4px; }
+.live-draw-response { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.live-draw-response span { flex-basis: 100%; }
+.live-analysis-tabs { display:flex; gap:6px; padding: 6px 6px 0; }
+.live-postgame-analysis, .live-postgame-practice { min-width:0; border-radius:12px; background:#111310; }
+.live-postgame-moves { padding: 6px 10px; font-size: 13px; }
+.live-postgame-moves li { display:grid; grid-template-columns: 34px minmax(0,1fr) minmax(0,1fr); gap:6px; align-items:center; }
 
 /* Three fixed PV slots survive the pending -> partial -> complete search cycle.
    Long lines scroll horizontally instead of wrapping and shifting other rows. */
@@ -235,5 +247,121 @@
     font: oblique 6deg 900 1.3125rem/1.25 Arial, "Helvetica Neue", sans-serif;
     padding-top: 6px;
     padding-bottom: 6px;
+  }
+}
+
+.live-result { min-width: 0; padding: 10px 12px; border: 1px solid rgb(255 255 255 / 9%); border-radius: 12px; background: #111310; }
+.live-result h2 { font-size: 17px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+.live-result-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 8px; }
+.live-result-actions button { min-width: 40px; min-height: 40px; padding: 4px 6px; border-radius: 8px; border: 1px solid rgb(255 255 255 / 10%); background: #1a1a1a; font-size: 13px; overflow-wrap: anywhere; }
+.live-result-actions button:first-child { background: #202e40; }
+.live-page .analysis-engine-content .uppercase { text-transform: none; }
+.live-page .analysis-engine-content .analysis-engine-decoration span,
+.live-page .analysis-engine-content .analysis-engine-status span,
+.live-page .analysis-engine-content .analysis-engine-moves span { font-size: max(13px, .75rem); }
+
+/* Tablets keep the stacked layout; desktop gets a height-sized board and a separate control column. */
+.live-page .live-analysis-display .live-game-evaluation { display: none; }
+@media (min-width: 1024px) {
+  .live-page {
+    max-width: 1540px;
+    grid-template-columns: minmax(0, min(calc(100dvh - 40px), calc(100% - 316px))) minmax(300px, 1fr);
+    grid-template-areas: "board opponent" "board moves" "board self" "board result" "board actions" "board notice" "board analysis" "board practice";
+    grid-template-rows: repeat(8, min-content);
+    column-gap: 16px;
+    align-items: start;
+    padding: 16px 16px 20px;
+  }
+  /* A finished game has no live notice. Omit its empty track and extra gap. */
+  .live-page:not([data-live-active]):not(:has(> .live-notice)) {
+    grid-template-areas: "board opponent" "board moves" "board self" "board result" "board actions" "board analysis" "board practice";
+    grid-template-rows: repeat(7, min-content);
+  }
+  .live-page > [data-live-game-player="opponent"] { grid-area: opponent; }
+  .live-page > [data-live-moves] { grid-area: moves; }
+  .live-page > [data-live-game-player="self"] { grid-area: self; }
+  .live-page > .live-game-board-row { grid-area: board; min-width: 0; }
+  .live-page .live-game-board-frame { width: 100%; }
+  .live-page > .live-action-bar { grid-area: actions; }
+  .live-page > .live-notice { grid-area: notice; }
+  .live-page > .live-result { grid-area: result; }
+  .live-page > .live-postgame-analysis { grid-area: analysis; }
+  .live-page > .live-postgame-practice { grid-area: practice; }
+  .live-page .live-analysis-display { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: stretch; }
+  .live-page .live-analysis-display .live-game-evaluation { display: block; padding: 16px 0 16px 10px; }
+}
+
+@media (width < 1024px) {
+  .live-page {
+    --live-gap: 10px;
+    /* 14px padding (6 top + 8 bottom) + 2 × 64px players + 32px moves
+       + 44px actions + 4 × 10px gaps. The board also subtracts safe-area insets. */
+    --live-reserved: 258px;
+  }
+  .live-page:has(.live-notice) {
+    /* 258px core + 82px notice allowance (wrap + draw controls) + 10px gap. */
+    --live-reserved: 350px;
+  }
+  .live-page[data-live-active] {
+    min-height: 100dvh;
+    align-content: center;
+  }
+  .live-player {
+    min-height: 64px;
+    grid-template-columns: 44px minmax(0, 1fr) auto;
+  }
+  .live-player-avatar {
+    width: 44px;
+    height: 44px;
+    font-size: 18px;
+  }
+  .live-player-name { font-size: 17px; }
+  .live-result { scroll-margin-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px) + 8px); }
+  .live-player-clock {
+    min-width: 88px;
+    min-height: 44px;
+    font-size: 26px;
+  }
+}
+
+/* The live post-game score fits the same fixed-size PV slots on larger screens. */
+@media (width >= 768px) {
+  .live-page[data-postgame-analysis] .analysis-engine-score {
+    flex-basis: 54px;
+    width: 54px;
+    min-width: 54px;
+    max-width: 54px;
+    height: 26px;
+    min-height: 26px;
+    max-height: 26px;
+  }
+}
+
+@media (width < 1024px) {
+  /* A status line needn't reserve room for the incoming draw buttons.
+     Core 258px + 10px gap + up to 28px of readable, scrollable status. */
+  .live-page:has(.live-notice):not(:has(.live-draw-response)) {
+    --live-reserved: 296px;
+  }
+  .live-page[data-live-active] .live-notice:not(:has(.live-draw-response)) {
+    max-height: 28px;
+    overflow-y: auto;
+  }
+}
+
+@media (width < 768px) {
+  /* Let the result's scroll margin account for the fixed dock exactly once.
+     Keep the same bottom clearance at the end of the scrollable game page. */
+  main:has(> [data-route-scroll] > .live-page > .live-result) { padding-bottom: 0; }
+  /* Keep the scrollport geometry, but don't paint game content through the dock. */
+  [data-route-scroll]:has(> .live-page > .live-result) {
+    clip-path: inset(0 0 var(--mobile-app-nav-height) 0);
+  }
+  .live-page:has(> .live-result) {
+    --live-dock-height: calc(4.5rem + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(var(--live-dock-height) + max(8px, env(safe-area-inset-bottom, 0px)));
+  }
+  .live-page:has(> .live-result) > .live-postgame-analysis {
+    scroll-margin-bottom: var(--live-dock-height);
   }
 }

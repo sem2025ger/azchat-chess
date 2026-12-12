@@ -12,7 +12,7 @@ const { createSocketAuthMiddleware } = require('./socketAuth');
 const { createMatchPersistenceFromEnv, persistRoomCompletedMatch } = require('./matchPersistence');
 const { createSocketRateLimiter } = require('./rateLimiter');
 const { createDurableStoreFromEnv } = require('./durableStore');
-const { createDurableGames } = require('./durableGames');
+const { createDurableGames, clockMilliseconds } = require('./durableGames');
 const { registerClubChallenges } = require('./clubChallenges');
 
 const SUPABASE_URL = process.env.SUPABASE_URL;
@@ -268,6 +268,7 @@ function finalizeGame(roomId, payload) {
     return false;
   }
 
+  const finalClock = clockMilliseconds(room);
   room.status = 'ended';
 
   if (room.disconnects) {
@@ -287,6 +288,7 @@ function finalizeGame(roomId, payload) {
     result: payload.result,
     winnerColor: payload.winnerColor ?? null,
     endedBy: payload.endedBy ?? null,
+    ...finalClock,
   };
 
   io.to(roomId).emit('game_over', gameOverPayload);
@@ -427,10 +429,11 @@ function reconnectPlayerToRoom(roomId, playerColor, newSocket) {
     io.to(roomId).emit('player_reconnected', { roomId, color: playerColor });
   }
 
+  const clockSampleAt = Date.now();
   let whiteTime = Math.ceil(room.whiteTimeMs / 1000);
   let blackTime = Math.ceil(room.blackTimeMs / 1000);
   if (room.lastMoveTimestamp) {
-    const elapsed = Math.floor((Date.now() - room.lastMoveTimestamp) / 1000);
+    const elapsed = Math.floor((clockSampleAt - room.lastMoveTimestamp) / 1000);
     if (room.game.turn() === 'w') whiteTime = Math.max(0, whiteTime - elapsed);
     else blackTime = Math.max(0, blackTime - elapsed);
   }
@@ -443,6 +446,7 @@ function reconnectPlayerToRoom(roomId, playerColor, newSocket) {
     history: room.game.history(),
     whiteTime,
     blackTime,
+    ...clockMilliseconds(room, clockSampleAt),
     turn: room.game.turn(),
     drawOfferBy: room.drawOfferBy,
   };
@@ -729,6 +733,7 @@ async function joinPrivateRoom(socket, payload, limiterChecked = false) {
       io.to(roomId).emit('game_start', {
         whiteTime: roomData.initialTime,
         blackTime: roomData.initialTime,
+        ...clockMilliseconds(roomData),
       });
       if (roomData.durable) {
         for (const color of ['w', 'b']) if (!io.sockets.sockets.get(roomData.players[color])?.connected) {
@@ -800,7 +805,11 @@ function announceTournamentRoom(roomId) {
   for (const color of ['w', 'b']) {
     io.to(room.players[color]).emit('match_found', { roomId, color, tournament: true });
   }
-  io.to(roomId).emit('game_start', { whiteTime: room.initialTime, blackTime: room.initialTime });
+  io.to(roomId).emit('game_start', {
+    whiteTime: room.initialTime,
+    blackTime: room.initialTime,
+    ...clockMilliseconds(room),
+  });
 }
 
 io.on('connection', (socket) => {
@@ -974,6 +983,7 @@ io.on('connection', (socket) => {
         io.to(roomId).emit('game_start', {
           whiteTime: roomData.initialTime,
           blackTime: roomData.initialTime,
+          ...clockMilliseconds(roomData),
         });
         if (roomData.durable) {
           for (const player of [player1, player2]) if (!player.connected) {
@@ -1209,6 +1219,7 @@ io.on('connection', (socket) => {
         history: game.history(),
         whiteTime: Math.ceil(roomData.whiteTimeMs / 1000),
         blackTime: Math.ceil(roomData.blackTimeMs / 1000),
+        ...clockMilliseconds(roomData),
       });
 
       const gameOverPayload = getNaturalGameOverPayload(game);

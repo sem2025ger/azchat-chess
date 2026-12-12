@@ -13,7 +13,7 @@ import { build, preview } from 'vite';
 const root = resolve(import.meta.dirname, '..');
 const profiles = [{ id: '11111111-1111-4111-8111-111111111111', username: 'QA White' }, { id: '22222222-2222-4222-8222-222222222222', username: 'QA Black' }];
 
-test('MULTIVERSE after a finished online game: dismiss, play Stockfish from the final position, return unchanged', { timeout: 180_000 }, async () => {
+test('MULTIVERSE after a finished online game: open analysis, play Stockfish from the final position, return unchanged', { timeout: 180_000 }, async () => {
   const outDir = await mkdtemp(join(tmpdir(), 'chessaz-multiverse-postgame-'));
   let server, browser;
   try {
@@ -68,20 +68,22 @@ test('MULTIVERSE after a finished online game: dismiss, play Stockfish from the 
 
         snapshot.status = 'ended'; snapshot.outcome = { reason: 'resignation', endedBy: 'b' };
         send('game_over', { roomId: snapshot.roomId, ...snapshot.outcome });
-        const dialog = page.getByRole('dialog');
-        await dialog.waitFor();
-        assert.equal(await page.locator('[data-testid=multiverse-play]').count(), 0, `${width}: no training before the result is dismissed`);
-        await dialog.getByRole('button', { name: 'Закрыть результат', exact: true }).click();
-        await dialog.waitFor({ state: 'detached' });
+        const result = page.locator('[data-live-result]');
+        await result.waitFor();
+        assert.equal(await page.getByRole('dialog').count(), 0, 'Result does not cover the board');
+        assert.equal(await page.locator('[data-testid=multiverse-play]').count(), 0, `${width}: no training before analysis is opened`);
+        await result.getByRole('button', { name: 'Анализ', exact: true }).click();
+        assert.ok(await result.isVisible(), 'The match result remains available during analysis');
 
         const panel = page.locator('[data-testid=multiverse-play]');
         await panel.waitFor();
         assert.equal(await panel.count(), 1, `${width}: exactly one training panel`);
         assert.equal(await page.locator('[data-testid=multiverse-variations]').count(), 1);
-        if (width >= 1024) assert.equal(await page.locator('[data-postgame-multiverse] [data-testid=multiverse-play]').count(), 1, 'Desktop: panel in the right-hand analysis column');
-        else {
-          const boardBox = await page.locator('.live-game-chessboard').boundingBox();
-          const panelBox = await panel.boundingBox();
+        const boardBox = await page.locator('.live-game-chessboard').boundingBox();
+        const panelBox = await panel.boundingBox();
+        if (width >= 1024) {
+          assert.ok(panelBox.x >= boardBox.x + boardBox.width, 'Desktop: panel in the right-hand analysis column');
+        } else {
           assert.ok(panelBox.y >= boardBox.y + boardBox.height, `Mobile: training panel below the board (${panelBox.y} vs ${boardBox.y + boardBox.height})`);
         }
         assert.equal(await page.locator('[data-piece-square="f3"]').count(), 1, 'Final position shown');

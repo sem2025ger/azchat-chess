@@ -1,6 +1,8 @@
 import { useState, useEffect, useMemo, useRef, useCallback, memo } from 'react';
 import { clsx } from 'clsx';
 import { twMerge } from 'tailwind-merge';
+import { useOptionalLanguage } from '../context/LanguageContext';
+import { translations } from '../translations';
 import { useThemeContext } from '../context/ThemeContext';
 import { BOARD_THEMES, pieceAssetSrc, type BoardTheme, type PieceTheme } from '../lib/chessThemes';
 import { Chess, type Square, type Move, type PieceSymbol, type Color } from 'chess.js';
@@ -61,6 +63,7 @@ function legalTargets(game: Chess, origin: GuardedOrigin): Square[] {
 function ChessBoard({
   className,
   showCoordinates = true,
+  markInsideCoordinates = false,
   externalCoordinatesOnDesktop = false,
   externalCoordinates = false,
   highlightedSquares = [],
@@ -79,6 +82,7 @@ function ChessBoard({
 }: {
   className?: string;
   showCoordinates?: boolean;
+  markInsideCoordinates?: boolean;
   externalCoordinatesOnDesktop?: boolean;
   externalCoordinates?: boolean;
   highlightedSquares?: Square[];
@@ -97,6 +101,8 @@ function ChessBoard({
   homeChessComPalette?: boolean;
 }) {
   const { boardTheme, pieceTheme, specialThemesEnabled } = useThemeContext();
+  const locale = useOptionalLanguage();
+  const label = (key: string) => locale ? locale.t(key) : translations[key].en;
   const [localGame, setLocalGame] = useState(() => new Chess());
 
   const activeGame = game || localGame;
@@ -461,7 +467,7 @@ function ChessBoard({
                   )}
 
                   {showCoordinates && fIndex === 0 && (
-                    <span
+                    <span data-live-coordinate={markInsideCoordinates ? 'rank' : undefined}
                       className={cx(
                         'absolute top-0.5 left-1 text-[0.55rem] md:text-[0.7rem] font-bold select-none z-10 pointer-events-none',
                         isDark ? 'text-white/50' : 'text-black/40',
@@ -473,7 +479,7 @@ function ChessBoard({
                   )}
 
                   {showCoordinates && rIndex === 7 && (
-                    <span
+                    <span data-live-coordinate={markInsideCoordinates ? 'file' : undefined}
                       className={cx(
                         'absolute bottom-0.5 right-1 text-[0.55rem] md:text-[0.7rem] font-bold select-none z-10 pointer-events-none',
                         isDark ? 'text-white/50' : 'text-black/40',
@@ -518,23 +524,24 @@ function ChessBoard({
           </div>
 
           {pendingConfirmation && (
-            <div className="absolute inset-x-2 bottom-2 z-50 flex items-center justify-between gap-2 rounded-xl border border-[#A3C4D8]/50 bg-[#202E40]/95 p-2 shadow-2xl" data-mobile-move-confirmation role="group" aria-label="Confirm chess move">
+            <div className="absolute inset-x-2 bottom-2 z-50 flex items-center justify-between gap-2 rounded-xl border border-[#A3C4D8]/50 bg-[#202E40]/95 p-2 shadow-2xl" data-mobile-move-confirmation role="group" aria-label={label('game.live.confirmMove')}>
               <span className="min-w-0 truncate px-1 text-xs font-semibold text-slate-100">{pendingConfirmation.source} → {pendingConfirmation.target}</span>
-              <button type="button" onClick={() => setPendingConfirmation(null)} className="min-h-11 rounded-lg border border-white/20 px-3 text-xs font-semibold text-slate-100" aria-label="Cancel pending move">✕</button>
-              <button type="button" onClick={() => handleMove(pendingConfirmation.source, pendingConfirmation.target, pendingConfirmation.promotion, true)} className="min-h-11 rounded-lg bg-[#91BFC6] px-3 text-xs font-bold text-[#111F2B]" aria-label="Confirm pending move">✓</button>
+              <button type="button" onClick={() => setPendingConfirmation(null)} className="min-h-11 rounded-lg border border-white/20 px-3 text-xs font-semibold text-slate-100" aria-label={label('game.live.cancelMove')}>✕</button>
+              <button type="button" onClick={() => handleMove(pendingConfirmation.source, pendingConfirmation.target, pendingConfirmation.promotion, true)} className="min-h-11 rounded-lg bg-[#91BFC6] px-3 text-xs font-bold text-[#111F2B]" aria-label={label('game.live.confirmPendingMove')}>✓</button>
             </div>
           )}
           {pendingPromotion && (
             <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/88 animate-fade-in p-4 pointer-events-auto">
               <div className="bg-neutral-900/95 border border-white/20 rounded-2xl p-4 shadow-2xl flex flex-col items-center gap-3">
                 <span className="text-white font-black text-xs uppercase tracking-widest">
-                  Promote Pawn
+                  {label('game.live.promotion')}
                 </span>
                 <div className="flex gap-2">
                   {(['q', 'r', 'b', 'n'] as const).map((pieceType) => (
                     <button
                       key={pieceType}
                       type="button"
+                      aria-label={label(({q:'game.live.queen',r:'game.live.rook',b:'game.live.bishop',n:'game.live.knight'})[pieceType])}
                       onClick={() => {
                         handleMove(pendingPromotion.source, pendingPromotion.target, pieceType);
                       }}

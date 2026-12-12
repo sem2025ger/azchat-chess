@@ -47,6 +47,9 @@ test('move confirmation is opt-in, persists, validates moves and never affects r
   assert.match(board, /candidate\.move\(moveObj\)/);
   assert.match(board, /data-mobile-move-confirmation/);
   assert.match(live, /confirmMovesMobile=\{mode === 'live' && !isPostGameAnalysis && confirmMobileMoves\}/);
-  assert.match(board, /Cancel pending move/);
-  assert.match(board, /Confirm pending move/);
+  assert.match(board, /aria-label=\{label\('game\.live\.cancelMove'\)\}/);
+  assert.match(board, /aria-label=\{label\('game\.live\.confirmPendingMove'\)\}/);
+  const copy = readFileSync('src/translations.ts', 'utf8');
+  assert.match(copy, /'game\.live\.cancelMove':[^\n]*Cancel pending move/);
+  assert.match(copy, /'game\.live\.confirmPendingMove':[^\n]*Confirm pending move/);
 });
