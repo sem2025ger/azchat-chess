@@ -426,7 +426,7 @@ test('Play vs computer V2 mobile layout and behavior; legacy form unchanged with
             await strip.getByText(copy.firstMove, { exact: true }).waitFor();
             await panel.getByRole('status').getByText(/Ваш ход/).waitFor();
             const redo = panel.getByRole('button', {name: copy.redo, exact: true});
-            const searches = () => page.evaluate(() => window.__computerWorkers.flat().filter(x => x === 'go movetime 800').length);
+            const searches = () => page.evaluate(() => window.__computerWorkers.flat().filter(x => x === 'go movetime 1000').length);
             const searched = await searches();
             await redo.tap();
             await page.waitForFunction(() => document.querySelectorAll('.computer-v2-san').length === 2);
@@ -523,7 +523,7 @@ test('Play vs computer V2 mobile layout and behavior; legacy form unchanged with
               assert.equal(await strip.evaluate(el=>el.scrollTop), 0, 'older turns remain browsable');
             }
             const workers = await page.evaluate(() => window.__computerWorkers);
-            assert.ok(workers.some(commands => commands.includes('go movetime 800')));
+            assert.ok(workers.some(commands => commands.includes('go movetime 1000')));
             assert.ok(workers.filter(commands => commands.some(cmd => cmd.includes('UCI_Elo'))).every(commands => commands.includes('setoption name UCI_Elo value 1500')));
             assert.ok(workers.filter(commands => commands.some(cmd => cmd.startsWith('go depth'))).every(commands => commands.every(cmd => !cmd.includes('UCI_LimitStrength'))));
           } finally {

@@ -1,9 +1,10 @@
 import { Chess } from 'chess.js';
-import { StockfishEngine, type PracticeLevel, type PracticeRating } from './StockfishEngine.ts';
+import { StockfishEngine, type PracticeLevel, type PracticeRating, type PracticeStrength } from './StockfishEngine.ts';
 import { appendMultiverseMove, createMultiverseBranch, type MultiverseBranch } from './multiverse.ts';
 
 export interface RatedPracticeOptions {
   elo: PracticeLevel;
+  legacyTiming?: boolean;
   onRating?: (elo: PracticeLevel, range: { min: number; max: number }) => void;
   onThinking?: (thinking: boolean) => void;
 }
@@ -32,7 +33,7 @@ export class MultiverseComputerSession {
     this.depth = depth;
     this.onChange = onChange;
     this.onFailure = onFailure;
-    this.practice = practice;
+    this.practice = practice && { ...practice };
     this.startEngine();
   }
 
@@ -46,7 +47,7 @@ export class MultiverseComputerSession {
 
   private startEngine(): void {
     if (this.practice) this.setWaiting(true, false);
-    const engine = this.practice ? new StockfishEngine({ practiceLevel: this.practice.elo }) : new StockfishEngine();
+    const engine = this.practice ? new StockfishEngine({ practiceLevel: this.practice.elo, legacyPracticeTiming: this.practice.legacyTiming }) : new StockfishEngine();
     this.engine = engine;
     const fail = () => {
       if (this.closed || engine !== this.engine || this.failed) return;
@@ -88,6 +89,22 @@ export class MultiverseComputerSession {
     if (waiting) this.engine?.analyze(game.fen(), this.depth, 1);
   }
 
+  setLevel(elo: PracticeStrength): void {
+    if (!this.practice || this.closed || this.practice.elo === elo) return;
+    this.practice.elo = elo;
+    // Negotiate on a fresh worker, replacing any in-flight search without accepting its result.
+    this.replaceWorker();
+    this.startEngine();
+  }
+
+  private replaceWorker(): void {
+    const previous = this.engine;
+    this.engine = null;
+    previous?.destroy();
+    this.failed = false;
+    this.rating = null;
+  }
+
   move(uci: string): boolean {
     if (this.closed || this.isComputerThinking() || this.failed) return false;
     const game = new Chess(this.currentFen());
@@ -121,13 +138,8 @@ export class MultiverseComputerSession {
       failed: this.failed,
     });
     this.branch = { ...this.branch, moves: this.branch.moves.slice(0, ply), positions: this.branch.positions.slice(0, ply + 1) };
-    // A user can replay the same move (identical FEN) immediately. A fresh worker plus
-    // the identity check above prevents a late result from an earlier search winning.
-    const previous = this.engine;
-    this.engine = null;
-    previous?.destroy();
-    this.failed = false;
-    this.rating = null;
+    // A user can replay the same move immediately; ignore replies from the old worker.
+    this.replaceWorker();
     this.onChange(this.branch);
     this.startEngine();
     return true;

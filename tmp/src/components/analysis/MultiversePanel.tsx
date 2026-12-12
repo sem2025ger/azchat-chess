@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, Trash2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Cpu, Trash2 } from 'lucide-react';
 import type { Chess } from 'chess.js';
 import { computerPlayCopy, samePositionVariationCount, type multiverseCopy } from '../../utils/multiverseCopy';
 import type { Language } from '../../translations';
@@ -7,20 +7,18 @@ import './computerPlayV2.css';
 import { type MultiverseBranch, multiverseBranchPgn } from '../../utils/multiverse';
 import { MultiverseEvaluator, type MultiverseScores, formatMultiverseDelta, formatMultiverseScore, multiversePositionsToScore, summarizeMultiverseBranches } from '../../utils/multiverseEvaluation';
 import { multiverseShareUrl } from '../../utils/multiverseShare';
+import { PRACTICE_LEVELS, type PracticeStrength } from '../../utils/StockfishEngine';
 
 type Copy = (typeof multiverseCopy)['en'];
 const COMPARE_DEPTH = 12;
 const DEPTHS = [4, 8, 12, 16, 20];
 
-type Strength = 1400 | 1700 | 2000 | 2400 | 'max';
-const PRESETS = [[1400, 'beginner'], [1700, 'amateur'], [2000, 'club'], [2400, 'strong'], ['max', 'max']] as const;
-
 export interface ComputerPlayV2Props {
   language?: Language;
   lastMove?: string;
-  strength: Strength;
+  strength: PracticeStrength;
   actualElo?: number;
-  onStrengthChange: (value: Strength) => void;
+  onStrengthChange: (value: PracticeStrength) => void;
   canTakeback: boolean;
   canRedo: boolean;
   onRedo: () => void;
@@ -145,11 +143,12 @@ export default function MultiversePanel(props: MultiversePanelProps) {
               const prefix = side === 'w' ? `${turn}. ` : index === 0 ? `${turn}…` : '';
               return { san, side, prefix } as const;
             }) : null;
+            const notationText = notation?.map(({ prefix, san }) => prefix + san).join(' ');
             return <li key={branch.id} className="computer-v2-variation flex flex-wrap items-center justify-between gap-2 rounded border border-white/5 px-2 py-1">
-              <span className="min-w-0 truncate" title={branch.moves.join(' ')}>
+              <span className="min-w-0 truncate" title={notationText ?? branch.moves.join(' ')}>
                 <span className={props.v2 ? "computer-v2-legacy-action" : undefined}>{branch.label} · {branch.moves.length} {mw.plies}</span>
                 {notation && <span className="computer-v2-mobile-action computer-v2-variation-preview"
-                  title={notation.map(({ prefix, san }) => prefix + san).join(' ')}>
+                  title={notationText}>
                   {variationNames?.get(branch.id)}{notation.length > 0 && <> · {notation.slice(0, 6).map((move, index) =>
                     <FigurineSan key={index} {...move} preview />)}{notation.length > 6 && '…'}</>}
                 </span>}
@@ -217,6 +216,17 @@ function ComputerPlayCard({ panel, v2, thinking }: { panel: MultiversePanelProps
   const titleSuffix = words.titleSuffix ?? '';
   const sideToMove = computerSide === 'w' ? words.whiteTurn : words.blackTurn;
   const moves = computerBranch?.moves;
+  const numberedMoves = computerBranch?.moves.reduce<{
+    index: number;
+    moves: { san: string; side: 'w' | 'b'; prefix: string }[];
+  }[]>((groups, san, index) => {
+    const [, active, , , , turn] = computerBranch.positions[index].split(' ');
+    const side = active === 'b' ? 'b' : 'w';
+    const prefix = side === 'w' ? `${turn}. ` : index === 0 ? `${turn}… ` : '';
+    if (side === 'w' || index === 0) groups.push({ index, moves: [] });
+    groups[groups.length - 1].moves.push({ san, side, prefix });
+    return groups;
+  }, []) ?? [];
   const ribbonRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const ribbon = ribbonRef.current;
@@ -253,7 +263,10 @@ function ComputerPlayCard({ panel, v2, thinking }: { panel: MultiversePanelProps
   return <section className="computer-v2" data-testid="multiverse-play"
     data-computer-v2={computerBranch ? 'during' : 'before'} aria-label={words.title + titleSuffix}>
     <header className="computer-v2-header">
-      <h2 className="computer-v2-title">{words.title}{titleSuffix && <span className="computer-v2-legacy-title">{titleSuffix}</span>}</h2>
+      <h2 className="computer-v2-title">
+        <span className="computer-v2-card-title">{words.title}{titleSuffix && <span className="computer-v2-legacy-title">{titleSuffix}</span>}</span>
+        <span className="computer-v2-training-title"><span className="computer-v2-launcher-tile" aria-hidden="true"><Cpu size={17} /></span>{words.launcher}</span>
+      </h2>
       {computerBranch && <button type="button" className="computer-v2-icon" onClick={panel.onReturn} aria-label={mw.stop} title={mw.stop}><ArrowLeft size={18} aria-hidden="true" /></button>}
     </header>
 
@@ -264,12 +277,11 @@ function ComputerPlayCard({ panel, v2, thinking }: { panel: MultiversePanelProps
         {v2.actualElo !== undefined && v2.actualElo !== v2.strength && <span className="computer-v2-rating">≈{v2.actualElo} Elo</span>}
       </div>
       <div ref={ribbonRef} className="computer-v2-moves" data-empty={moveCount === 0 || undefined} role="region" aria-label={words.moves} tabIndex={0} data-testid="multiverse-moves">
-        {moves?.length ? moves.map((san, index) => {
-          const [, active, , , , turn] = computerBranch.positions[index].split(' ');
-          const side = active === 'b' ? 'b' : 'w';
-          const prefix = side === 'w' ? `${turn}. ` : index === 0 ? `${turn}… ` : '';
-          return <FigurineSan key={index} san={san} side={side} prefix={prefix} />;
-        }) : <p className={playerTurn ? "computer-v2-note" : "computer-v2-note computer-v2-legacy-action"}>{words.firstMove}</p>}
+        {numberedMoves.length ? numberedMoves.map(group =>
+          <span key={group.index} className="computer-v2-numbered-turn">
+            {group.moves.map(move => <FigurineSan key={move.side} {...move} />)}
+          </span>
+        ) : <p className={playerTurn ? "computer-v2-note" : "computer-v2-note computer-v2-legacy-action"}>{words.firstMove}</p>}
       </div>
       <div className="computer-v2-actions">
         <button type="button" aria-label={words.takeback} disabled={!v2.canTakeback || thinking} onClick={v2.onTakeback}>
@@ -301,7 +313,7 @@ function ComputerPlayCard({ panel, v2, thinking }: { panel: MultiversePanelProps
       <fieldset>
         <legend>{words.strength}</legend>
         <div className="computer-v2-strength">
-          {PRESETS.map(([value, name]) =>
+          {PRACTICE_LEVELS.map(([value, name]) =>
             <button type="button" key={value} aria-pressed={v2.strength === value} onClick={() => v2.onStrengthChange(value)}>
               {value !== 'max' && <b>{value}</b>}<span>{words[name]}</span>
             </button>)}

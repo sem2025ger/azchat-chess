@@ -38,12 +38,12 @@ function harness(t) {
     if (previous === undefined) delete globalThis.Worker;
     else globalThis.Worker = previous;
   });
-  function start(elo, { human = 'w', fen = standardFen, depth = 11 } = {}) {
+  function start(elo, { human = 'w', fen = standardFen, depth = 11, legacyTiming } = {}) {
     const ratings = [], states = [], branches = [];
     let failures = 0;
     const session = new MultiverseComputerSession(fen, human, depth, branch => branches.push(branch),
       () => failures++, elo === undefined ? undefined : {
-        elo, onRating: (elo, range) => ratings.push({ elo, ...range }), onThinking: value => states.push(value),
+        elo, legacyTiming, onRating: (elo, range) => ratings.push({ elo, ...range }), onThinking: value => states.push(value),
       });
     sessions.push(session);
     return { session, ratings, states, branches, failures: () => failures };
@@ -79,7 +79,7 @@ test('legacy practice and ordinary analysis never negotiate rated mode; the sepa
   assert.deepEqual(workers[2].commands.slice(1, 5), [
     'setoption name MultiPV value 1', 'setoption name UCI_LimitStrength value true', 'setoption name UCI_Elo value 1700', 'isready',
   ]);
-  assert.equal(workers[2].commands.at(-1), 'go movetime 800');
+  assert.equal(workers[2].commands.at(-1), 'go movetime 1000');
 });
 
 test('each rated preset uses the reported Elo range, with both-end clamping, and Maximum turns UCI limiting off', t => {
@@ -95,7 +95,59 @@ test('each rated preset uses the reported Elo range, with both-end clamping, and
     assert.ok(worker.commands.includes(`setoption name UCI_LimitStrength value ${level !== 'max'}`));
     assert.equal(worker.commands.find(command => command.includes('UCI_Elo')),
       level === 'max' ? undefined : `setoption name UCI_Elo value ${effective}`);
-    assert.equal(worker.commands.at(-1), level === 'max' ? 'go depth 16' : 'go movetime 800');
+    assert.equal(worker.commands.at(-1), level === 'max' ? 'go movetime 1500' : 'go movetime 1000');
+  }
+});
+
+test('each new rated game sends its full option sequence and does not search until readyok', t => {
+  const { workers, start } = harness(t);
+  for (const [level, budget] of [[1400,1000],[1700,1000],[2000,1000],[2400,1000],['max',1500]]) {
+    const { session } = start(level, { human: 'b' });
+    const worker = workers.at(-1);
+    const setup = [
+      'uci', 'setoption name MultiPV value 1', `setoption name UCI_LimitStrength value ${level !== 'max'}`,
+      ...(level === 'max' ? [] : [`setoption name UCI_Elo value ${level}`]), 'isready',
+    ];
+    worker.emit('option name UCI_LimitStrength type check default false');
+    worker.emit('option name UCI_Elo type spin default 1320 min 1320 max 3190');
+    worker.emit('uciok');
+    assert.deepEqual(worker.commands,setup);
+    assert.equal(session.isComputerThinking(),true);
+    worker.emit('readyok');
+    assert.deepEqual(worker.commands,[...setup,`position fen ${standardFen}`,`go movetime ${budget}`]);
+    session.stop();
+  }
+});
+
+test('changing level mid-session renegotiates before the next search and ignores the former reply', t => {
+  const { workers, start } = harness(t);
+  const { session } = start(1400);
+  const first = workers[0];
+  first.ready();
+  assert.ok(session.move('e2e4'));
+  const currentFen = session.getBranch().positions.at(-1);
+  session.setLevel(2400);
+  const second = workers[1];
+  assert.ok(first.closed);
+  assert.deepEqual(second.commands,['uci']);
+  first.emit('bestmove e7e5');
+  assert.deepEqual(session.getBranch().moves,['e4']);
+  second.ready();
+  assert.deepEqual(second.commands,[
+    'uci', 'setoption name MultiPV value 1', 'setoption name UCI_LimitStrength value true',
+    'setoption name UCI_Elo value 2400', 'isready', `position fen ${currentFen}`, 'go movetime 1000',
+  ]);
+  second.emit('bestmove c7c5');
+  assert.deepEqual(session.getBranch().moves,['e4','c5']);
+});
+
+test('practice from a finished online game retains its existing timing', t => {
+  const { workers, start } = harness(t);
+  for (const [level, go] of [[1400,'go movetime 800'],['max','go depth 16']]) {
+    const { session } = start(level,{ human:'b', legacyTiming:true });
+    workers.at(-1).ready();
+    assert.equal(workers.at(-1).commands.at(-1),go);
+    session.stop();
   }
 });
 
@@ -286,7 +338,11 @@ test('the bundled real Stockfish 19 negotiates all five settings and returns leg
       createInterface({ input: this.child.stdout }).on('line', data => this.onmessage?.({ data }));
       workers.push(this);
     }
-    postMessage(command) { this.commands.push(command); this.child.stdin.write(command + '\n'); }
+    postMessage(command) {
+      this.commands.push(command);
+      if (command.startsWith('go ')) this.searchStarted = performance.now();
+      this.child.stdin.write(command + '\n');
+    }
     terminate() { this.closed = true; this.child.kill(); }
   }
   globalThis.Worker = LocalUciWorker;
@@ -313,7 +369,10 @@ test('the bundled real Stockfish 19 negotiates all five settings and returns leg
     assert.ok(worker.commands.includes(`setoption name UCI_LimitStrength value ${elo !== 'max'}`));
     assert.equal(worker.commands.find(command => command.includes('UCI_Elo')),
       elo === 'max' ? undefined : `setoption name UCI_Elo value ${elo}`);
-    assert.equal(worker.commands.at(-1), elo === 'max' ? 'go depth 16' : 'go movetime 800');
+    assert.equal(worker.commands.at(-1), elo === 'max' ? 'go movetime 1500' : 'go movetime 1000');
+    const elapsed = performance.now() - worker.searchStarted;
+    const budget = elo === 'max' ? 1500 : 1000;
+    assert.ok(elapsed <= budget + 1000,`Stockfish ${elo} returned its legal move after ${Math.round(elapsed)}ms`);
     session.stop();
   }
 });
