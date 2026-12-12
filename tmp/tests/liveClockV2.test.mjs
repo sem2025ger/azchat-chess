@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '../../server/node_modules/playwright/index.mjs';
 import { build, preview } from 'vite';
-import { verifyGameResult } from './gameResult.browser.mjs';
+import { verifyActiveClockMilliseconds, verifyGameResult } from './gameResult.browser.mjs';
 import vm from 'node:vm';
 import ts from 'typescript';
 import { Chess } from 'chess.js';
@@ -218,28 +218,43 @@ for (const flag of [false, true]) {
   }
 }
 
-test('mobile timeout paints 0:00 with the result on both clock modes; 3 widths × 6 locales', {timeout: 180_000}, async () => {
-  const root = fileURLToPath(new URL('..', import.meta.url));
+function launchClockBrowser() {
   const executablePath = process.env.CHROME_BIN || ['/usr/bin/google-chrome', '/usr/bin/chromium'].find(existsSync);
-  const browser = await chromium.launch({executablePath, args:['--no-sandbox','--disable-gpu']});
+  return chromium.launch({executablePath, args:['--no-sandbox','--disable-gpu']});
+}
+
+async function withClockPreview(clockV2, verify) {
+  const root = fileURLToPath(new URL('..', import.meta.url));
+  const outDir = await mkdtemp(join(tmpdir(), 'chessaz-timeout-'));
+  let server;
+  try {
+    await build({root, logLevel:'error', define:{
+      'import.meta.env.VITE_LIVE_CLOCK_V2': JSON.stringify(String(clockV2)),
+      'import.meta.env.VITE_MAINTENANCE_MODE': JSON.stringify('false'),
+      'import.meta.env.VITE_SERVER_URL': JSON.stringify('http://127.0.0.1:6129'),
+      'import.meta.env.VITE_SUPABASE_URL': JSON.stringify('https://fixture.supabase.co'),
+      'import.meta.env.VITE_SUPABASE_ANON_KEY': JSON.stringify('fixture-only'),
+    }, build:{outDir}});
+    server = await preview({root, build:{outDir}, preview:{host:'127.0.0.1', port:0}});
+    await verify(server.resolvedUrls.local[0]);
+  } finally {
+    await server?.close();
+    await rm(outDir, {recursive:true, force:true});
+  }
+}
+
+test('mobile timeout paints 0:00 with the result on both clock modes; 3 widths × 6 locales', {timeout: 180_000}, async () => {
+  const browser = await launchClockBrowser();
   try {
     for (const clockV2 of [false, true]) {
-      const outDir = await mkdtemp(join(tmpdir(), 'chessaz-timeout-'));
-      let server;
-      try {
-        await build({root, logLevel:'error', define:{
-          'import.meta.env.VITE_LIVE_CLOCK_V2': JSON.stringify(String(clockV2)),
-          'import.meta.env.VITE_MAINTENANCE_MODE': JSON.stringify('false'),
-          'import.meta.env.VITE_SERVER_URL': JSON.stringify('http://127.0.0.1:6129'),
-          'import.meta.env.VITE_SUPABASE_URL': JSON.stringify('https://fixture.supabase.co'),
-          'import.meta.env.VITE_SUPABASE_ANON_KEY': JSON.stringify('fixture-only'),
-        }, build:{outDir}});
-        server = await preview({root, build:{outDir}, preview:{host:'127.0.0.1', port:0}});
-        await verifyGameResult(browser, server.resolvedUrls.local[0], {timeoutMatrix:true, clockV2});
-      } finally {
-        await server?.close();
-        await rm(outDir, {recursive:true, force:true});
-      }
+      await withClockPreview(clockV2, base => verifyGameResult(browser, base, {timeoutMatrix:true, clockV2}));
     }
+  } finally { await browser.close(); }
+});
+
+test('flag ON: active LiveGameView renders server milliseconds for both player colors at 390x844', {timeout: 90_000}, async () => {
+  const browser = await launchClockBrowser();
+  try {
+    await withClockPreview(true, base => verifyActiveClockMilliseconds(browser, base));
   } finally { await browser.close(); }
 });

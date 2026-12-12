@@ -245,6 +245,35 @@ async function fixture(browser, base, size, lang, color, initial = {}) {
   };
 }
 
+export async function verifyActiveClockMilliseconds(browser, base) {
+  const cases = [
+    { color: 'w', moves: ['e4'] }, // White is stationary with Black to move.
+    { color: 'b', moves: [] },     // Black is stationary with White to move.
+  ];
+  const actual = {};
+  const pages = [];
+  try {
+    for (const { color, moves } of cases) {
+      const f = await fixture(browser, base, [390, 844], 'ru', color, {
+        whiteTime: 51, blackTime: 51, whiteTimeMs: 8_700, blackTimeMs: 8_700,
+      });
+      pages.push(f.page);
+      for (const san of moves) f.game.move(san);
+      await f.start();
+      const clock = f.page.locator('[data-live-game-player="self"] .live-player-clock');
+      // Wait for this snapshot to paint, including the legacy value on a regression.
+      const clockHandle = await clock.elementHandle();
+      await f.page.waitForFunction(el => ['0:08.7', '0:51'].includes(el.textContent.trim()), clockHandle);
+      assert.equal(await f.page.locator(resultSelector).count(), 0, 'Game is still active');
+      actual[color] = (await clock.innerText()).trim();
+    }
+    assert.deepEqual(actual, { w: '0:08.7', b: '0:08.7' },
+      'LiveGameView must render server milliseconds instead of legacy seconds for both player colors');
+  } finally {
+    await Promise.all(pages.map(page => page.close()));
+  }
+}
+
 async function activeGeometry(page, color, size, lang, state) {
   const [width,height]=size;
   const geometry=await page.evaluate(selectors=>{
