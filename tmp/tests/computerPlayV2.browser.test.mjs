@@ -488,6 +488,10 @@ test('Play vs computer V2 mobile layout and behavior; legacy form unchanged with
             assert.deepEqual(await panel.locator('button').allTextContents(), [copy.newGame, copy.openInAnalysis]);
             assert.equal(await panel.getByTestId('multiverse-result-moves').count(), 1);
             for (const action of await panel.locator('.computer-v2-result-actions button').all()) assert.ok((await action.boundingBox()).height >= 44);
+            await assertAboveMobileDock(panel.locator('.computer-v2-result-actions'), { withoutScroll: true });
+            await page.setViewportSize({ width: size.width, height: 717 }); // Android Chrome on the owner's phone
+            await assertAboveMobileDock(panel.locator('.computer-v2-result-actions'), { withoutScroll: true });
+            await page.setViewportSize(size);
             assert.equal(await panel.locator('svg').count(), 0, 'result card has no graph');
             assert.equal(await page.getByTestId('multiverse-variations').count(), 0);
             await page.getByRole('navigation', { name: multiverseCopy.ru.stop, exact: true })

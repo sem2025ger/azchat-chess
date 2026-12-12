@@ -165,7 +165,8 @@ async function checkAnalysisLayout(chrome, base) {
         assert.equal(metrics.width, boardWidth);
         assert.equal(metrics.lines, 2);
         const short = height <= 740;
-        assert.deepEqual(metrics.lineHeights, Array(2).fill(short ? 42 : 44));
+        const compactGap = height >= 680 && short;
+        assert.deepEqual(metrics.lineHeights, Array(2).fill(compactGap ? 40 : short ? 42 : 44));
         assert.deepEqual(metrics.lineFonts, Array(2).fill('19px'));
         assert.equal(metrics.lineStyle, 'normal');
         assert.equal(metrics.lineWrap, 'nowrap');
@@ -176,8 +177,10 @@ async function checkAnalysisLayout(chrome, base) {
         assert.equal(metrics.badgeShadow, 'none');
         assert.equal(metrics.badgeImage, 'none');
         assert.equal(metrics.gap, 6);
-        assert.equal(metrics.headerHeight, short ? 40 : 50);
-        assert.equal(metrics.headerTopPadding, short ? '0px' : '10px');
+        // Owner QA 12.12: visible gap under the browser bar from 680px viewport height (Android Chrome 390x717).
+        const roomy = height >= 680;
+        assert.equal(metrics.headerHeight, compactGap ? 48 : roomy ? 52 : 40);
+        assert.equal(metrics.headerTopPadding, compactGap ? '8px' : roomy ? '12px' : '0px');
         assert.ok(metrics.allLinesAboveBoard && metrics.boardDirectlyAfterDetails && metrics.launcherDirectlyAfterNav, JSON.stringify(metrics));
         assert.equal(metrics.rowHeight, 48);
         assert.equal(metrics.margin, 8);

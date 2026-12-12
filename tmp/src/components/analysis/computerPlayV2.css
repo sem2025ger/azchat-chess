@@ -549,25 +549,34 @@ span.computer-v2-light-figurine { display: none; }
   }
 }
 
-/* Owner QA 12.12: on regular phone heights the header and the practice board get breathing room under
-   the browser bar. Short screens keep the compact values above so nothing is pushed below the dock. */
-@media (max-width: 767.98px) and (min-height: 741px) {
-  [data-computer-analysis-three] > .mobile-analysis-header { padding-block-start: 10px; }
+/* Owner QA 12.12: under the phone's browser bar the Analysis header and the practice board need visible
+   breathing room. Phones with at least 680px of viewport (e.g. 390x717 in Chrome on Android) get it;
+   very short screens keep the compact values above so nothing is pushed below the dock. */
+@media (max-width: 767.98px) and (min-height: 680px) {
+  [data-computer-analysis-three] > .mobile-analysis-header { padding-block-start: 12px; }
   .desktop-analysis-screen:has(> #mobile-computer-practice .computer-v2[data-computer-v2="during"]) > .desktop-analysis-board-column,
   .desktop-analysis-screen:has(> #mobile-computer-practice .computer-v2[data-computer-v2="result"]) > .desktop-analysis-board-column,
   #mobile-computer-practice:has(.computer-v2[data-computer-v2="during"]) {
-    margin-block-start: 16px;
+    margin-block-start: 12px;
   }
 }
+/* 680–740px tall phones: a smaller gap, paid for by 2px less per engine line, so the
+   "Play the computer" row keeps its place above the dock. */
+@media (max-width: 767.98px) and (min-height: 680px) and (max-height: 740px) {
+  [data-computer-analysis-three] > .mobile-analysis-header { padding-block-start: 8px; }
+  [data-computer-analysis-three] > .mobile-analysis-details:has(#mobile-engine-lines) { --practice-pv-height: 40px; }
+}
 
-/* Finished practice game: the moves (two scrollable lines) and the two next steps, like the result
-   screens of other chess sites. Nothing is shown while accuracy is still loading. */
-.computer-v2[data-computer-v2="result"] .computer-v2-result-moves { margin-block-start: 10px; }
+/* Finished practice game: the moves and the two next steps. The card uses its own grid gap, the moves
+   take only the rows they need (at most two, then scroll), so the buttons stay above the dock. */
+.computer-v2[data-computer-v2="result"] .computer-v2-result-moves {
+  block-size: auto;
+  max-block-size: calc(2 * var(--computer-v2-move-row) + var(--computer-v2-move-gap));
+}
 .computer-v2-result-actions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
-  margin-block-start: 10px;
 }
 .computer-v2-result-actions button {
   min-block-size: 44px;
@@ -579,4 +588,21 @@ span.computer-v2-light-figurine { display: none; }
   border-color: rgba(212,163,115,.55);
   background: rgba(212,163,115,.14);
   color: #f0d7b4;
+}
+@media (max-width: 767.98px) {
+  /* One line per accuracy box ("Your accuracy  92.3%") instead of two stacked lines. */
+  #mobile-computer-practice .computer-v2[data-computer-v2="result"] .computer-v2-split > div {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 8px 10px;
+  }
+  #mobile-computer-practice .computer-v2[data-computer-v2="result"] .computer-v2-split dt {
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  #mobile-computer-practice .computer-v2-result-nav { margin-block-end: -2px; }
 }

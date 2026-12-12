@@ -51,17 +51,20 @@ test('mobile challenge card: Accept / Cancel are real 44px buttons, not plain te
   assert.match(mobileBlock, /^@media ?\(max-width: ?1023(\.98)?px\)/);
 });
 
-test('mobile Analysis and computer practice keep a top gap on regular phone heights only', () => {
+test('mobile Analysis and computer practice keep a visible top gap on phones from 680px tall', () => {
   const css = read('../src/components/analysis/computerPlayV2.css');
-  const block = css.slice(css.indexOf('@media (max-width: 767.98px) and (min-height: 741px)'));
-  assert.ok(block.startsWith('@media'), 'regular-height block exists');
-  assert.match(block, /\[data-computer-analysis-three\] > \.mobile-analysis-header \{ padding-block-start: 10px; \}/);
-  assert.match(block, /data-computer-v2="during"\]\) > \.desktop-analysis-board-column,/);
-  assert.match(block, /data-computer-v2="result"\]\) > \.desktop-analysis-board-column,/);
-  assert.match(block, /margin-block-start: 16px;/);
-  // It comes after the compact rule, so it wins by source order; short screens keep the compact values.
-  assert.ok(css.indexOf('padding-block-start: 0;') < css.indexOf('padding-block-start: 10px;'));
-  assert.match(css, /\[data-computer-analysis-three\] > \.mobile-analysis-header \{ padding-block-start: 0; \}/);
+  const roomy = css.slice(css.indexOf('@media (max-width: 767.98px) and (min-height: 680px) {'));
+  assert.ok(roomy.startsWith('@media'), 'gap block exists (covers Android Chrome 390x717)');
+  assert.match(roomy, /\[data-computer-analysis-three\] > \.mobile-analysis-header \{ padding-block-start: 12px; \}/);
+  assert.match(roomy, /data-computer-v2="during"\]\) > \.desktop-analysis-board-column,/);
+  assert.match(roomy, /data-computer-v2="result"\]\) > \.desktop-analysis-board-column,/);
+  assert.match(roomy, /margin-block-start: 12px;/);
+  const compact = css.slice(css.indexOf('@media (max-width: 767.98px) and (min-height: 680px) and (max-height: 740px) {'));
+  assert.match(compact, /^@media[^{]+\{\n\s+\[data-computer-analysis-three\] > \.mobile-analysis-header \{ padding-block-start: 8px; \}/);
+  assert.match(compact, /--practice-pv-height: 40px;/);
+  // Both come after the compact 0px rule, so they win by source order; screens under 680px keep it.
+  assert.ok(css.indexOf('padding-block-start: 0;') < css.indexOf('padding-block-start: 12px;'));
+  assert.ok(css.indexOf('padding-block-start: 12px;') < css.indexOf('padding-block-start: 8px;'));
 });
 
 test('closing the mobile ⋯ analysis menu restores the scroll position it was opened at', () => {
@@ -109,5 +112,8 @@ test('finished practice game shows its moves and the next steps instead of an em
   assert.match(screen, /onOpenInAnalysis: practiceFinishedLine \? \(\) => \{\n\s+if \(compactPractice\) setPracticeSetupOpen\(false\);\n\s+openSavedBranch\(practiceFinishedLine\);/);
   const css = read('../src/components/analysis/computerPlayV2.css');
   assert.match(css, /\.computer-v2-result-actions \{\n\s+display: grid;\n\s+grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/);
+  // Moves take only the rows they need (max two), so short games leave no gap above the buttons.
+  assert.match(css, /\.computer-v2\[data-computer-v2="result"\] \.computer-v2-result-moves \{\n\s+block-size: auto;\n\s+max-block-size: calc\(2 \* var\(--computer-v2-move-row\) \+ var\(--computer-v2-move-gap\)\);/);
+  assert.match(css, /\.computer-v2\[data-computer-v2="result"\] \.computer-v2-split > div \{\n\s+display: flex;/);
   assert.match(css, /\.computer-v2-result-actions button \{\n\s+min-block-size: 44px;/);
 });
