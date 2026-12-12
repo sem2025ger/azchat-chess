@@ -24,6 +24,25 @@ interface Props {
 }
 
 /** Presentation-only controls on top of the real analysis state. */
+type ScrollSnapshot = { window: number; containers: Array<[Element, number]> };
+
+/** Records the page and every scrolled container so closing the menu cannot move the board. */
+function captureScroll(root: ParentNode = document): ScrollSnapshot {
+  const containers = [...root.querySelectorAll('[data-route-scroll], .desktop-analysis-screen')]
+    .map(element => [element, element.scrollTop] as [Element, number]);
+  return { window: window.scrollY, containers };
+}
+
+function restoreScroll(snapshot: ScrollSnapshot | null) {
+  if (!snapshot) return;
+  const apply = () => {
+    for (const [element, top] of snapshot.containers) if (element.isConnected && element.scrollTop !== top) element.scrollTop = top;
+    if (window.scrollY !== snapshot.window) window.scrollTo({ top: snapshot.window, behavior: 'instant' as ScrollBehavior });
+  };
+  apply();
+  requestAnimationFrame(apply);
+}
+
 export default function AnalysisWorkspaceHeader({
   title, initialFen, moveHistory,
   currentFen, onNew, onEdit, editing, evaluations, mobile = false, onMobileTool, mobileDepth, onMobileDepth, currentResult,
@@ -31,6 +50,8 @@ export default function AnalysisWorkspaceHeader({
   const { language, t } = useLanguage();
   const words = mobileAnalysisCopy[language];
   const dialogRef = useRef<HTMLDialogElement>(null);
+  // Closing a modal dialog returns focus to the ⋯ button; mobile browsers may scroll while doing so.
+  const scrollBeforeMenu = useRef<ScrollSnapshot | null>(null);
   const desktopMoreRef = useRef<HTMLDetailsElement>(null);
   const copyTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
@@ -85,10 +106,11 @@ export default function AnalysisWorkspaceHeader({
   };
   if (mobile) return <>
     <button type="button" className="mobile-analysis-more" aria-label={words.more}
-      aria-haspopup="dialog" onClick={() => { setCopyError(false); setCopied(null); dialogRef.current?.showModal(); }}>
+      aria-haspopup="dialog" onClick={() => { setCopyError(false); setCopied(null); scrollBeforeMenu.current = captureScroll(); dialogRef.current?.showModal(); }}>
       <MoreHorizontal size={22} aria-hidden="true"/>
     </button>
     <dialog ref={dialogRef} className="mobile-analysis-actions-dialog" aria-label={words.more}
+      onClose={() => { restoreScroll(scrollBeforeMenu.current); scrollBeforeMenu.current = null; }}
       onClick={event => { if (event.target === event.currentTarget) dialogRef.current?.close(); }}>
       <header><h2>{words.more}</h2><button type="button" aria-label={words.close} onClick={() => dialogRef.current?.close()}><X size={20}/></button></header>
       {onMobileTool && <div className="mobile-analysis-action-list mobile-analysis-tool-actions">

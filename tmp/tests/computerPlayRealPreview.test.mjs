@@ -176,8 +176,8 @@ async function checkAnalysisLayout(chrome, base) {
         assert.equal(metrics.badgeShadow, 'none');
         assert.equal(metrics.badgeImage, 'none');
         assert.equal(metrics.gap, 6);
-        assert.equal(metrics.headerHeight, 40);
-        assert.equal(metrics.headerTopPadding, '0px');
+        assert.equal(metrics.headerHeight, short ? 40 : 50);
+        assert.equal(metrics.headerTopPadding, short ? '0px' : '10px');
         assert.ok(metrics.allLinesAboveBoard && metrics.boardDirectlyAfterDetails && metrics.launcherDirectlyAfterNav, JSON.stringify(metrics));
         assert.equal(metrics.rowHeight, 48);
         assert.equal(metrics.margin, 8);

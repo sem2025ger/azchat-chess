@@ -5,7 +5,7 @@ import { useAuth } from '../../../context/AuthContext';
 import { useChallengeControls } from '../Challenges';
 import { useSchachTreffCopy } from '../copy';
 import { useV2Copy } from './copy';
-import { useV2Copy2 } from './copy2';
+import { positionBody, useV2Copy2 } from './copy2';
 import { fitPositionTailBoard, positionScrollTop, positionWithTailScrollTop, threadBoardAtCenter, threadBoardJumpDirection, centerThreadBoard } from './positionScroll';
 import {
   REACTIONS, SEEK_CONTROLS, isMissingSchema, nameColor, readLastSeek, recentlyActive, writeLastSeek,
@@ -178,6 +178,7 @@ export function ThreadPanel({ clubId, root, people, onClose, onChanged, revision
   scrollToEnd?: boolean; onScrolled?: () => void; mobile?: boolean;
 }) {
   const copy = useV2Copy();
+  const copy2 = useV2Copy2();
   const t = useSchachTreffCopy();
   const { user } = useAuth();
   const [replies, setReplies] = useState<Reply[]>([]);
@@ -381,7 +382,7 @@ export function ThreadPanel({ clubId, root, people, onClose, onChanged, revision
     <div ref={content} className="st2-thread-content">
       <blockquote className="st2-thread-root" style={nameStyle(root.author_id)}
         data-st-position-before-text={hasTextTail && !positionBeforeText && rootFen ? '' : undefined}>
-        <strong>{name(root.author_id)}</strong><p>{root.body ?? t.deleted}</p>
+        <strong>{name(root.author_id)}</strong><p>{positionBody(root.body, Boolean(rootFen), copy2) ?? t.deleted}</p>
         {rootFen && renderPosition?.(rootFen)}
       </blockquote>
       {!mobile && replyCount}
@@ -389,7 +390,7 @@ export function ThreadPanel({ clubId, root, people, onClose, onChanged, revision
         data-st-position-before-text={reply.id === positionBeforeText ? '' : undefined}>
         <span className="st2-thread-author">{name(reply.author_id)}</span>
         <time dateTime={reply.created_at}>{new Date(reply.created_at).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}</time>
-        <p>{reply.deleted_at ? t.deleted : reply.body}</p>
+        <p>{reply.deleted_at ? t.deleted : positionBody(reply.body, Boolean(reply.fen), copy2)}</p>
         {!reply.deleted_at && reply.fen && renderPosition && <div className="st2-thread-position">{renderPosition(reply.fen)}</div>}
       </li>)}</ol>
       {error && <p role="alert">{error}</p>}

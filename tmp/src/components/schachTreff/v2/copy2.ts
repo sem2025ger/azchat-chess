@@ -134,6 +134,14 @@ export const v2Copy2: Record<Language, Copy2> = {
   },
 };
 
+// A position sent without a comment stores the sender's default label as its body.
+const DEFAULT_POSITION_BODIES = new Set(Object.values(v2Copy2).map(copy => copy.position));
+
+/** Shows the reader's own label for a position message whose body is only a stored default label. */
+export function positionBody<T extends string | null | undefined>(body: T, hasPosition: boolean, copy: Copy2): T | string {
+  return hasPosition && typeof body === 'string' && DEFAULT_POSITION_BODIES.has(body.trim()) ? copy.position : body;
+}
+
 export function useV2Copy2(): Copy2 {
   const language = useOptionalLanguage()?.language || 'de';
   return v2Copy2[language as Language] ?? v2Copy2.de;

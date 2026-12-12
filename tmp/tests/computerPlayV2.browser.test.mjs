@@ -484,7 +484,10 @@ test('Play vs computer V2 mobile layout and behavior; legacy form unchanged with
             await assertGeometry(panel, false);
             assert.deepEqual(await panel.locator('dt').allTextContents(), [copy.accuracy, copy.computer]);
             for (const percent of await panel.locator('dd').allTextContents()) assert.match(percent, /^\d{1,3},\d%$/);
-            assert.equal(await panel.locator('button').count(), 0, 'result card has no actions');
+            // Owner 12.12.2026: the result card shows the game moves and two next steps instead of empty space.
+            assert.deepEqual(await panel.locator('button').allTextContents(), [copy.newGame, copy.openInAnalysis]);
+            assert.equal(await panel.getByTestId('multiverse-result-moves').count(), 1);
+            for (const action of await panel.locator('.computer-v2-result-actions button').all()) assert.ok((await action.boundingBox()).height >= 44);
             assert.equal(await panel.locator('svg').count(), 0, 'result card has no graph');
             assert.equal(await page.getByTestId('multiverse-variations').count(), 0);
             await page.getByRole('navigation', { name: multiverseCopy.ru.stop, exact: true })

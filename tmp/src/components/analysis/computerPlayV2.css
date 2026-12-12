@@ -548,3 +548,35 @@ span.computer-v2-light-figurine { display: none; }
     font-size: .8125rem;
   }
 }
+
+/* Owner QA 12.12: on regular phone heights the header and the practice board get breathing room under
+   the browser bar. Short screens keep the compact values above so nothing is pushed below the dock. */
+@media (max-width: 767.98px) and (min-height: 741px) {
+  [data-computer-analysis-three] > .mobile-analysis-header { padding-block-start: 10px; }
+  .desktop-analysis-screen:has(> #mobile-computer-practice .computer-v2[data-computer-v2="during"]) > .desktop-analysis-board-column,
+  .desktop-analysis-screen:has(> #mobile-computer-practice .computer-v2[data-computer-v2="result"]) > .desktop-analysis-board-column,
+  #mobile-computer-practice:has(.computer-v2[data-computer-v2="during"]) {
+    margin-block-start: 16px;
+  }
+}
+
+/* Finished practice game: the moves (two scrollable lines) and the two next steps, like the result
+   screens of other chess sites. Nothing is shown while accuracy is still loading. */
+.computer-v2[data-computer-v2="result"] .computer-v2-result-moves { margin-block-start: 10px; }
+.computer-v2-result-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-block-start: 10px;
+}
+.computer-v2-result-actions button {
+  min-block-size: 44px;
+  padding-inline: 10px;
+  white-space: normal;
+  line-height: 1.2;
+}
+.computer-v2 .computer-v2-result-actions .computer-v2-result-primary {
+  border-color: rgba(212,163,115,.55);
+  background: rgba(212,163,115,.14);
+  color: #f0d7b4;
+}
