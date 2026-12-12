@@ -371,3 +371,89 @@ test('M3 organizer form and board results use six existing locale translations w
     }
   } finally { await vite.close(); }
 });
+
+test('M3 arbiter drafts are independent across boards and matches', async t => {
+  const other = '33333333-3333-4333-8333-333333333333';
+  const calls = [];
+  const api = {
+    event: async () => ({
+      id: event, status: 'published', roles: [{ role: 'arbiter' }], teams: [], board_count: 2,
+    }),
+    workspace: async () => ({
+      rounds: [], matches: [
+        { id: match, boards: [{ board_no: 1 }, { board_no: 2 }] },
+        { id: other, boards: [{ board_no: 1, confirmed: true }] },
+      ],
+    }),
+    boardAction: async (...args) => {
+      calls.push(args);
+      if (args[2] === 2) throw new Error('idempotency_conflict');
+    },
+  };
+  await withM3Component('TeamTournamentsM3Panel', api, async ({ M3EventPanel }, hooks) => {
+    const { tournamentCopy } = await import('../src/components/teamTournaments/copy.ts');
+    const tr = tournamentCopy('en');
+    const render = () => hooks.render(() => M3EventPanel({
+      tr, id: event, token: 'fixture-token', userId: event,
+    }));
+    render();
+    hooks.runEffects();
+    await new Promise(setImmediate);
+
+    function form(id, number) {
+      const section = findElement(render(), el => el.type === 'section' && el.key === id);
+      const board = findElement(section, el => el.type === 'div' && el.key === String(number));
+      const control = type => findElement(board, el => el.type === type).props;
+      return { result: control('select'), reason: control('input'), button: control('button') };
+    }
+    const first = () => form(match, 1);
+    const second = () => form(match, 2);
+    const confirmed = () => form(other, 1);
+    const values = board => [board.result.value, board.reason.value];
+    function edit(board, result, reason) {
+      board().result.onChange({ target: { value: result } });
+      board().reason.onChange({ target: { value: reason } });
+    }
+    async function submit(board) {
+      board().button.onClick();
+      await new Promise(setImmediate);
+      render();
+      hooks.runEffects();
+      await new Promise(setImmediate);
+    }
+
+    edit(first, '0-1', ' first ');
+    await t.test('only the edited board changes and enables submission', () => {
+      assert.equal(first().button.disabled, false);
+      assert.deepEqual([values(second()), values(confirmed()), second().button.disabled],
+        [['1-0', ''], ['1-0', ''], true]);
+    });
+
+    edit(second, '1/2-1/2', 'second');
+    await submit(first);
+    await t.test('decide sends and clears only the first draft', () => {
+      assert.equal(calls.length, 1);
+      assert.deepEqual(calls[0].slice(0, 6), [event, match, 1, 'decide', '0-1', 'first']);
+      assert.deepEqual(values(first()), ['1-0', '']);
+      assert.deepEqual(values(second()), ['1/2-1/2', 'second']);
+    });
+
+    edit(first, '0-1', 'new draft');
+    await submit(second);
+    await t.test('failed decision shows the error and retains both drafts', () => {
+      assert.deepEqual(calls[1].slice(0, 6), [event, match, 2, 'decide', '1/2-1/2', 'second']);
+      assert.equal(findElement(render(), el => el.props.role === 'alert').props.children, tr('m3RequestConflict'));
+      assert.deepEqual(values(first()), ['0-1', 'new draft']);
+      assert.deepEqual(values(second()), ['1/2-1/2', 'second']);
+    });
+
+    edit(confirmed, '0-1', 'correction');
+    await submit(confirmed);
+    await t.test('correct uses only the confirmed board in the other match', () => {
+      assert.deepEqual(calls[2].slice(0, 6), [event, other, 1, 'correct', '0-1', 'correction']);
+      assert.deepEqual(values(confirmed()), ['1-0', '']);
+      assert.deepEqual(values(first()), ['0-1', 'new draft']);
+      assert.deepEqual(values(second()), ['1/2-1/2', 'second']);
+    });
+  });
+});

@@ -336,8 +336,7 @@ export function M3EventPanel({ tr, id, token, userId, ownUsername, onUpdated }: 
   const [draft, setDraft] = useState<string[]>([]);
   const [club, setClub] = useState('');
   const [invite, setInvite] = useState<{ id: string; token: string } | null>(null);
-  const [reason, setReason] = useState('');
-  const [decision, setDecision] = useState<BoardResult>('1-0');
+  const [boardDrafts, setBoardDrafts] = useState<Record<string, { decision: BoardResult; reason: string }>>({});
 
   useEffect(() => {
     const controller = new AbortController();
@@ -410,13 +409,13 @@ export function M3EventPanel({ tr, id, token, userId, ownUsername, onUpdated }: 
 
   const api = token ? createTournamentM3Api(import.meta.env.VITE_SERVER_URL, token) : null;
   function reload() { setVersion(v => v + 1); onUpdated?.(); }
-  async function mutate(action: (signal: AbortSignal) => Promise<unknown>) {
-    if (!api || busy) return;
+  async function mutate(action: (signal: AbortSignal) => Promise<unknown>): Promise<boolean> {
+    if (!api || busy) return false;
     setBusy(true);
     setError('');
     const controller = new AbortController();
-    try { await action(controller.signal); reload(); }
-    catch (failure) { setError(m3Error(failure, tr)); }
+    try { await action(controller.signal); reload(); return true; }
+    catch (failure) { setError(m3Error(failure, tr)); return false; }
     finally { setBusy(false); }
   }
   async function searchPlayers() {
@@ -599,6 +598,8 @@ export function M3EventPanel({ tr, id, token, userId, ownUsername, onUpdated }: 
         <h4>{tr('round')} {match.round_no}: {event.teams.find(team=>team.id===match.home_team_id)?.name} – {event.teams.find(team=>team.id===match.away_team_id)?.name}</h4>
         <RoundStartTime startsAt={published.rounds.find(round => round.round_no === match.round_no)?.starts_at} tr={tr} />
         {match.boards.map(board => {
+          const key = `${match.id}:${board.board_no}`;
+          const { decision, reason } = boardDrafts[key] ?? { decision: '1-0', reason: '' };
           const state=event.states?.find(row=>row.match_id===match.id && row.board_no===board.board_no);
           const onlineBoard = onlineEvent && event.online_boards?.find(row =>
             row.match_id === match.id && row.board_no === board.board_no);
@@ -632,14 +633,27 @@ export function M3EventPanel({ tr, id, token, userId, ownUsername, onUpdated }: 
             </div>}
             {staff && <div className="grid gap-2 mt-2">
               <select className="min-h-11" value={decision}
-                onChange={e=>setDecision(e.target.value as BoardResult)}>
+                onChange={e => {
+                  const value = e.target.value as BoardResult;
+                  setBoardDrafts(prev => ({ ...prev, [key]: { decision: value, reason: prev[key]?.reason ?? '' } }));
+                }}>
                 {outcomes.map(item=><option value={item.result} key={item.result}>{item.text}</option>)}
               </select>
               <input className="min-h-11 w-full" value={reason} maxLength={500}
-                onChange={e=>setReason(e.target.value)} placeholder={tr('reason')} />
+                onChange={e => {
+                  const value = e.target.value;
+                  setBoardDrafts(prev => ({ ...prev, [key]: { decision: prev[key]?.decision ?? '1-0', reason: value } }));
+                }} placeholder={tr('reason')} />
               <button type="button" className="min-h-11" disabled={busy||!reason.trim()}
-                onClick={()=>void mutate(signal=>api.boardAction(id,match.id,board.board_no,
-                  board.confirmed?'correct':'decide',decision,reason.trim(),signal))}>
+                onClick={async () => {
+                  const saved = await mutate(signal=>api.boardAction(id,match.id,board.board_no,
+                    board.confirmed?'correct':'decide',decision,reason.trim(),signal));
+                  if (saved) setBoardDrafts(prev => {
+                    const next = { ...prev };
+                    delete next[key];
+                    return next;
+                  });
+                }}>
                 {board.confirmed?tr('m3Correction'):tr('m3Decide')}
               </button>
             </div>}
