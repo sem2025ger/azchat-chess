@@ -155,6 +155,7 @@ async function checkAnalysisLayout(chrome, base) {
             tileWidth: box(tile).width, tileHeight: box(tile).height, tileIconWidth: box(tile.querySelector('svg')).width,
             hasSubtitle: !!button.querySelector('#mobile-practice-launcher-subtitle') || button.hasAttribute('aria-describedby'),
             initialScroll: button.closest('[data-route-scroll]').scrollTop,
+            routeOverflow: button.closest('[data-route-scroll]').scrollHeight - button.closest('[data-route-scroll]').clientHeight,
             headerHeight:box(header).height, headerTopPadding:getComputedStyle(header).paddingTop,
             lineFonts: lines.map(el => getComputedStyle(el.querySelector('p')).fontSize), lineStyle: lineText.fontStyle, mask: lineText.maskImage,
             lineWrap: lineText.whiteSpace, badgeHeight: box(score).height, badgeWidth: box(score).width,
@@ -201,6 +202,8 @@ async function checkAnalysisLayout(chrome, base) {
         assert.deepEqual([metrics.tileWidth, metrics.tileHeight, metrics.tileIconWidth], [30, 30, 17]);
         const scrollAllowed = width === 360 || (width === 393 && height === 700) || (width === 412 && height === 730);
         if (!scrollAllowed) assert.ok(metrics.rowBottom <= metrics.dock, JSON.stringify(metrics));
+        // Owner QA 13.12: when everything fits, the page must not have a few pixels of scroll that feel stuck.
+        if (!scrollAllowed) assert.equal(metrics.routeOverflow, 0, JSON.stringify({ width, height, routeOverflow: metrics.routeOverflow }));
         const shortfall = Math.max(0, metrics.rowBottom - metrics.dock);
         if (scrollAllowed) assert.ok(shortfall <= 16, JSON.stringify({ width, height, shortfall }));
         console.log(`Practice launcher geometry ${language} ${width}×${height}: board ${metrics.width}px; launcher ${metrics.rowBottom}px; dock ${metrics.dock}px; shortfall ${shortfall}px`);

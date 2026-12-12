@@ -117,3 +117,11 @@ test('finished practice game shows its moves and the next steps instead of an em
   assert.match(css, /\.computer-v2\[data-computer-v2="result"\] \.computer-v2-split > div \{\n\s+display: flex;/);
   assert.match(css, /\.computer-v2-result-actions button \{\n\s+min-block-size: 44px;/);
 });
+
+test('plain mobile Analysis gets no extra bottom padding, so a page that fits does not scroll a few pixels', () => {
+  const css = read('../src/components/analysis/computerPlayV2.css');
+  assert.match(css, /\.desktop-analysis-screen:has\(> #mobile-computer-practice \.computer-v2\[data-computer-v2="during"\]\) \{\n\s+padding-block-end: 12px !important;/);
+  assert.match(css, /\[data-route-scroll\]:has\(\.desktop-analysis-screen #mobile-computer-practice \.computer-v2\[data-computer-v2="during"\]\) \{\n\s+scroll-padding-block-end: 12px;/);
+  assert.doesNotMatch(css, /\.desktop-analysis-screen:has\(> #mobile-computer-practice\) \{/);
+});
+

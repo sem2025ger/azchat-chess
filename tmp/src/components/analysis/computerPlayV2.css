@@ -234,10 +234,12 @@
   }
 
   /* Keep the same board geometry; reserve space inside the route, above the fixed dock. */
-  [data-analysis-route] [data-route-scroll]:has(.desktop-analysis-screen #mobile-computer-practice) {
+  /* Only during a practice game: in plain Analysis and on the result card the extra 12px made the page a few pixels
+     taller than the screen, so it moved slightly and felt stuck (owner QA 13.12, Android 390x717). */
+  [data-analysis-route] [data-route-scroll]:has(.desktop-analysis-screen #mobile-computer-practice .computer-v2[data-computer-v2="during"]) {
     scroll-padding-block-end: 12px;
   }
-  .desktop-analysis-screen:has(> #mobile-computer-practice) {
+  .desktop-analysis-screen:has(> #mobile-computer-practice .computer-v2[data-computer-v2="during"]) {
     padding-block-end: 12px !important;
   }
 }
