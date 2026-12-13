@@ -179,3 +179,24 @@ test('phone result card, status line and setup sentence (owner QA 13.12.2026)', 
   assert.match(css, /:has\(> \.computer-v2-finish\) > \.computer-v2-status \.computer-v2-status-text \{\n\s+flex: 1 1 0;/);
   assert.match(css, /#mobile-computer-practice:has\(\.computer-v2:is\(\[data-computer-v2="during"\], \[data-computer-v2="result"\]\)\) \{\n\s+margin-block-start: 12px;/);
 });
+
+test('practice scroll chains to Analysis and its scrollbar stays hidden only below 768px', async () => {
+  const { parse } = await import('postcss');
+  function onlyMobile(path, selector, prop, value) {
+    const matches = [];
+    parse(read(path)).walkRules(rule => {
+      if (!rule.selectors.includes(selector)) return;
+      rule.walkDecls(prop, decl => {
+        if (decl.value === value) matches.push(rule.parent);
+      });
+    });
+    assert.equal(matches.length, 1, selector + ' ' + prop);
+    assert.equal(matches[0].type, 'atrule', selector);
+    assert.equal(matches[0].name, 'media', selector);
+    assert.match(matches[0].params, /^\(max-width:\s*767\.98px\)$/, selector);
+  }
+  onlyMobile('../src/components/analysis/computerPlayV2.css', '#mobile-computer-practice .computer-v2-moves', 'overscroll-behavior-y', 'auto');
+  const route = '[data-analysis-route] [data-route-scroll]';
+  onlyMobile('../src/index.css', route, 'scrollbar-width', 'none');
+  onlyMobile('../src/index.css', route + '::-webkit-scrollbar', 'display', 'none');
+});

@@ -612,3 +612,114 @@ test('Play vs computer V2 mobile layout and behavior; legacy form unchanged with
     }
   } finally { await browser.close(); await rm(outDir, { recursive: true, force: true }); }
 });
+
+test('mobile 390x717: real touch scroll chains from practice ribbons; the Analysis board keeps its width', { timeout: 65_000 }, async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'chessaz-practice-scroll-'));
+  const executablePath = process.env.CHROME_BIN || ['/usr/bin/google-chrome', '/usr/bin/chromium'].find(existsSync);
+  const browser = await chromium.launch({ executablePath, args: ['--no-sandbox', '--disable-gpu'], timeout: 12_000 });
+  let server;
+  try {
+    await build({ root, logLevel: 'error', define: {
+      'import.meta.env.VITE_CHESSAZ_MULTIVERSE': JSON.stringify('true'),
+      'import.meta.env.VITE_COMPUTER_PLAY_V2': JSON.stringify('true'),
+      'import.meta.env.VITE_SERVER_URL': JSON.stringify('http://127.0.0.1:6129'),
+      'import.meta.env.VITE_SUPABASE_URL': JSON.stringify('https://fixture.supabase.co'),
+      'import.meta.env.VITE_SUPABASE_ANON_KEY': JSON.stringify('fixture'),
+    }, build: { outDir } });
+    server = await preview({ root, build: { outDir }, preview: { host: '127.0.0.1', port: 0 } });
+    const base = server.resolvedUrls.local[0];
+    const page = await startFixture(browser, base, { width: 390, height: 717 }, 'ru');
+    const cdp = await page.context().newCDPSession(page);
+    const route = page.locator('[data-analysis-route] [data-route-scroll]');
+    const board = page.locator('.desktop-analysis-board-frame');
+    const pos = () => route.evaluate(el => ({ top: el.scrollTop, max: el.scrollHeight - el.clientHeight }));
+    const setTop = top => route.evaluate((el, y) => { el.scrollTop = y; }, top);
+    async function swipe(target, direction) {
+      const centre = await target.evaluate(el => {
+        const rect = el.getBoundingClientRect();
+        const x = Math.round(rect.left + rect.width / 2);
+        const y = Math.round(rect.top + rect.height / 2);
+        return { x, y, hit: el.contains(document.elementFromPoint(x, y)) };
+      });
+      assert.ok(centre.hit, 'Swipe must hit target center: ' + JSON.stringify(centre));
+      let { x, y } = centre;
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{x, y}] });
+      for (let i = 0; i < 12; i++) {
+        y += direction * 20;
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{x, y}] });
+        await page.waitForTimeout(16);
+      }
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await page.waitForFunction(() => new Promise(resolve => {
+        const el = document.querySelector('[data-analysis-route] [data-route-scroll]');
+        const y = el.scrollTop;
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve(el.scrollTop === y)));
+      }));
+    }
+    const panel = await openMobilePractice(page, 'ru');
+    const copy = computerPlayCopy.ru;
+    await panel.getByRole('button', { name: copy.start, exact: true }).tap();
+    const ribbon = panel.getByTestId('multiverse-moves');
+    for (const [i,[from,to]] of [['e2','e4'],['g1','f3'],['f1','b5'],['b5','a4'],['e1','g1'],['f1','e1'],['a4','b3'],['c2','c3'],['h2','h3'],['d2','d4']].entries()) {
+      await play(page,from,to);
+      await page.waitForFunction(n => document.querySelectorAll('.computer-v2-san').length === n, (i+1)*2);
+    }
+    const activeWidth = (await board.boundingBox()).width;
+    const max = (await pos()).max;
+    assert.ok(max >= 20, 'Route must really overflow: ' + max);
+    assert.ok(await ribbon.evaluate(el => el.scrollHeight > el.clientHeight), 'Ribbon must really overflow');
+
+    const variations = page.getByTestId('multiverse-variations');
+    await setTop(max);
+    await swipe(variations, 1);
+    const control = await pos();
+    assert.ok(max - control.top >= 20, 'Control swipe from variations must work: ' + JSON.stringify({max, ...control}));
+
+    const upwardFromBottom = async strip => {
+      await setTop(0);
+      assert.equal((await pos()).top, 0);
+      await strip.evaluate(el => { el.scrollTop = el.scrollHeight; });
+      await swipe(strip, -1);
+      return (await pos()).top;
+    };
+    const up = await upwardFromBottom(ribbon);
+    await setTop(max);
+    await ribbon.evaluate(el => { el.scrollTop = el.scrollHeight; });
+    const historyBottom = await ribbon.evaluate(el => el.scrollTop);
+    await swipe(ribbon, 1);
+    const firstDown = await pos();
+    const historyAfter = await ribbon.evaluate(el => el.scrollTop);
+    assert.ok(historyAfter < historyBottom, 'Earlier turns must still be reachable by touch');
+    if (firstDown.top > 0) await swipe(ribbon, 1);
+    const down = await pos();
+    const mobileScrollbar = await route.evaluate(el => getComputedStyle(el).scrollbarWidth);
+
+    await panel.getByRole('button', { name: copy.finish, exact: true }).tap();
+    const result = panel.getByTestId('multiverse-result-moves');
+    await result.waitFor();
+    const resultWidth = (await board.boundingBox()).width;
+    const resultScrolls = (await pos()).max >= 20 && await result.evaluate(el => el.scrollHeight > el.clientHeight);
+    const resultCheck = resultScrolls
+      ? await upwardFromBottom(result)
+      : await result.evaluate(el => getComputedStyle(el).overscrollBehaviorY);
+
+    const desktop = await browser.newPage({ viewport: { width:1280, height:900 } });
+    await desktop.route('**/*', req => req.request().url().startsWith(base) ? req.continue() : req.abort());
+    await desktop.routeWebSocket('**/*', ws => ws.close());
+    await desktop.goto(base + 'game', { waitUntil: 'domcontentloaded' });
+    const desktopScrollbar = await desktop.locator('[data-analysis-route] [data-route-scroll]').evaluate(el => getComputedStyle(el).scrollbarWidth);
+    const measurements = {control: max - control.top, up, firstDown: firstDown.top, down:down.top,
+      mobileScrollbar, desktopScrollbar, activeWidth, resultWidth, resultScrolls, resultCheck};
+    console.log('Practice touch 390x717:', JSON.stringify(measurements));
+    assert.ok(up >= 20 && down.top === 0, 'Practice ribbon trapped route scroll: ' + JSON.stringify(measurements));
+    if (resultScrolls) assert.ok(resultCheck >= 20, 'Result ribbon trapped route scroll: ' + JSON.stringify(measurements));
+    else assert.equal(resultCheck, 'auto', 'Result ribbon must allow scroll chaining');
+    assert.equal(mobileScrollbar, 'none');
+    assert.notEqual(desktopScrollbar, 'none');
+    assert.ok(Math.abs(activeWidth - resultWidth) < 1, 'Board width jump: ' + JSON.stringify(measurements));
+  } finally {
+    await browser.close();
+    await server?.close();
+    await rm(outDir, { recursive: true, force: true });
+  }
+});
