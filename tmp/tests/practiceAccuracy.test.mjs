@@ -42,8 +42,8 @@ test('accuracy means are per side and switch with the selected player color', ()
   const [a, b, c, d, e] = history.positions;
   const scores = { [a]: cp(100), [b]: cp(0), [c]: cp(250), [d]: cp(75), [e]: cp(50) };
   const summary = summarizePracticeAnalysis(history, scores, 'w');
-  assert.equal(summary.playerAccuracy, 58.8);
-  assert.equal(summary.computerAccuracy, 68.6);
+  assert.equal(summary.playerAccuracy, 57.4);
+  assert.equal(summary.computerAccuracy, 48.8);
   assert.equal(summary.playerScoredMoves, 2);
   assert.equal(summary.computerScoredMoves, 2);
   const playingBlack = summarizePracticeAnalysis(history, scores, 'b');
@@ -61,3 +61,28 @@ test('missing scores are not reported as full accuracy', () => {
   assert.equal(partial.computerScoredMoves, 0);
   assert.equal(summarizePracticeAnalysis(line(), {}, 'w').playerAccuracy, null);
 });
+
+function syntheticLine(values) {
+  const positions = values.map((_, ply) =>
+    `rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR ${ply % 2 ? 'b' : 'w'} KQkq - 0 ${Math.floor(ply / 2) + 1}`);
+  const scores = Object.fromEntries(positions.map((fen, i) => [fen, cp(values[i])]));
+  return { history: { moves: positions.slice(1).map(() => 'synthetic'), positions }, scores };
+}
+
+for (const [name, values, white, black] of [
+  ['all_equal', Array(13).fill(30), 100, 100],
+  ['owner_game', [30, 30, 30, 30, 30, -300, -300, -600, -600, -600, -600, -1500, -1500], 52.2, 100],
+  ['one_blunder', [...Array(11).fill(20), ...Array(10).fill(-1000)], 41.5, 100],
+  ['three_position_windows', [40, -180, ...Array(27).fill(90), -450, -230], 61.8, 69.9],
+]) {
+  test(`practice aggregation reference: ${name}`, () => {
+    const { history, scores } = syntheticLine(values);
+    const result = summarizePracticeAnalysis(history, scores, 'w');
+    console.log(`Accuracy ${name}: White=${result.playerAccuracy}, Black=${result.computerAccuracy}`);
+    if (name === 'owner_game') assert.ok(result.playerAccuracy <= 55, `White: ${result.playerAccuracy} > 55`);
+    for (const [actual, expected] of [[result.playerAccuracy, white], [result.computerAccuracy, black]]) {
+      assert.ok(Number.isFinite(actual) && Math.abs(actual - expected) <= 0.1 + Number.EPSILON * 100,
+        `${actual} is not within 0.1 of ${expected}`);
+    }
+  });
+}
