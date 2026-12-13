@@ -200,3 +200,11 @@ test('practice scroll chains to Analysis and its scrollbar stays hidden only bel
   onlyMobile('../src/index.css', route, 'scrollbar-width', 'none');
   onlyMobile('../src/index.css', route + '::-webkit-scrollbar', 'display', 'none');
 });
+
+test('orientation: practice side updates Analysis orientation only in review mode', () => {
+  const source = read('../src/screens/GameScreen.tsx');
+  const handler = source.match(/const changePracticeSide = \(side: 'w' \| 'b'\) => \{([\s\S]*?)\n  \};/)?.[1];
+  assert.ok(handler, 'named practice-side handler');
+  assert.match(handler.trim(), /^setComputerSide\(side\);\s+if \(mode === 'review'\) \{\s+setMobileOrientation\(side\);\s+setDesktopOrientation\(side\);\s+\}$/);
+  assert.match(source, /onSideChange=\{changePracticeSide\}/);
+});

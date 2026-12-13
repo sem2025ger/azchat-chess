@@ -27,8 +27,8 @@ const otherLine = new Chess();
 otherLine.move('d4');
 fixtureSearches[otherLine.fen()] = { reply: 'd7d5', cp: 0 };
 
-async function startFixture(browser, base, size, language, { evaluationFails = false } = {}) {
-  const page = await browser.newPage({ viewport: size, isMobile: true, hasTouch: true, reducedMotion: 'reduce' });
+async function startFixture(browser, base, size, language, { evaluationFails = false, isMobile = true, reducedMotion = 'reduce' } = {}) {
+  const page = await browser.newPage({ viewport: size, isMobile, hasTouch: isMobile, reducedMotion });
   await page.route('**/*', route => route.request().url().startsWith(base) ? route.continue() : route.abort());
   await page.routeWebSocket('**/*', route => route.close());
   await page.addInitScript(({ language, fixtureSearches, evaluationFails }) => {
@@ -800,5 +800,215 @@ test('mobile 390x717: Open in analysis keeps Black at the bottom and Flip still 
     assert.equal(orientation, 'h1', 'Analysis must open with Black at the bottom');
     await page.locator('[data-mobile-board-flip]').tap();
     assert.equal(await firstSquare(), 'a8', 'Flip must put White at the bottom');
+  });
+});
+
+async function withOrientationFixture(run) {
+  const outDir = await mkdtemp(join(tmpdir(), 'chessaz-orientation-'));
+  const executablePath = process.env.CHROME_BIN || ['/usr/bin/google-chrome', '/usr/bin/chromium'].find(existsSync);
+  let browser, server;
+  try {
+    await build({ root, logLevel: 'error', define: {
+      'import.meta.env.VITE_CHESSAZ_MULTIVERSE': JSON.stringify('true'),
+      'import.meta.env.VITE_COMPUTER_PLAY_V2': JSON.stringify('true'),
+      'import.meta.env.VITE_SERVER_URL': JSON.stringify('http://127.0.0.1:6129'),
+      'import.meta.env.VITE_SUPABASE_URL': JSON.stringify('https://fixture.supabase.co'),
+      'import.meta.env.VITE_SUPABASE_ANON_KEY': JSON.stringify('fixture'),
+    }, build: { outDir } });
+    server = await preview({ root, build: { outDir }, preview: { host: '127.0.0.1', port: 0 } });
+    browser = await chromium.launch({ executablePath, args: ['--no-sandbox', '--disable-gpu'], timeout: 12_000 });
+    await run(({ isMobile = true, reducedMotion = 'reduce' } = {}) =>
+      startFixture(browser, server.resolvedUrls.local[0], isMobile ? { width: 390, height: 717 } : { width: 1280, height: 900 }, 'ru', { isMobile, reducedMotion }));
+  } finally {
+    await browser?.close();
+    await server?.close();
+    await rm(outDir, { recursive: true, force: true });
+  }
+}
+
+const analysisBoard = '.desktop-analysis-main-board';
+const firstAnalysisSquare = page => page.locator(analysisBoard + ' [data-square]:not([data-piece-square])').first().getAttribute('data-square');
+const sideControl = (panel, side) => panel.getByRole('button', { name: computerPlayCopy.ru[side], exact: true });
+const evaluationBar = page => page.locator('.desktop-analysis-evaluation > div');
+
+test('orientation: mobile practice side previews immediately and survives closing or starting', { timeout: 65_000 }, async () => {
+  await withOrientationFixture(async open => {
+    const page = await open();
+    const panel = await openMobilePractice(page, 'ru');
+    const launcher = page.getByRole('button', { name: computerPlayCopy.ru.launcher, exact: true });
+    await sideControl(panel, 'asBlack').tap();
+    assert.equal(await firstAnalysisSquare(page), 'h1', 'Black before start');
+    await sideControl(panel, 'asWhite').tap();
+    assert.equal(await firstAnalysisSquare(page), 'a8', 'White before start');
+    await sideControl(panel, 'asBlack').tap();
+    await launcher.tap();
+    assert.equal(await launcher.getAttribute('aria-expanded'), 'false');
+    assert.equal(await firstAnalysisSquare(page), 'h1', 'Closing setup keeps the chosen orientation');
+    await page.locator('[data-mobile-board-flip]').tap();
+    assert.equal(await firstAnalysisSquare(page), 'a8', 'Flip still toggles independently of practice side');
+    await launcher.tap();
+    await sideControl(panel, 'asBlack').tap();
+    await sideControl(panel, 'start').tap();
+    await panel.getByTestId('multiverse-moves').waitFor();
+    assert.equal(await firstAnalysisSquare(page), 'h1', 'Practice keeps the chosen side');
+  });
+});
+
+test('orientation: desktop Training immediately flips the board and evaluation bar', { timeout: 65_000 }, async () => {
+  await withOrientationFixture(async open => {
+    const page = await open({ isMobile: false });
+    await page.locator('.desktop-analysis-workspace-tabs').getByRole('button', { name: multiverseCopy.ru.tab, exact: true }).click();
+    const panel = page.getByTestId('multiverse-play').filter({ visible: true });
+    await sideControl(panel, 'asBlack').click();
+    assert.deepEqual({
+      square: await firstAnalysisSquare(page),
+      direction: await evaluationBar(page).evaluate(el => getComputedStyle(el).flexDirection),
+    }, { square: 'h1', direction: 'column' });
+  });
+});
+
+async function flipFrame(page, control) {
+  return control.evaluate((button, selector) => {
+    const board = document.querySelector(selector);
+    const route = document.querySelector('[data-analysis-route] [data-route-scroll]');
+    const measure = () => ({ width: board.getBoundingClientRect().width, route: route.scrollTop, page: window.scrollY });
+    const before = measure();
+    for (const piece of board.querySelectorAll('[data-piece-square]')) void getComputedStyle(piece).left;
+    return new Promise(resolve => {
+      requestAnimationFrame(() => {
+        const pieces = [...board.querySelectorAll('[data-piece-square]')];
+        const maxError = Math.max(...pieces.map(piece => {
+          const style = getComputedStyle(piece);
+          return Math.max(
+            Math.abs(parseFloat(style.left) - parseFloat(piece.style.left) * piece.offsetParent.clientWidth / 100),
+            Math.abs(parseFloat(style.top) - parseFloat(piece.style.top) * piece.offsetParent.clientHeight / 100),
+          );
+        }));
+        const fade = board.getAnimations().find(animation => animation.effect.getKeyframes().some(frame => Number(frame.opacity) === 0.4));
+        const latest = window.__qaBoardFade;
+        window.__qaBoardFade = fade;
+        resolve({
+          firstSquare: board.querySelector('[data-square]:not([data-piece-square])').dataset.square,
+          count: pieces.length, maxError, before, after: measure(),
+          fade: fade?.effect.getTiming().duration ?? 0, freshFade: Boolean(fade && fade !== latest),
+        });
+      });
+      button.click();
+    });
+  }, analysisBoard);
+}
+
+function assertSnapped(frame, firstSquare) {
+  assert.equal(frame.firstSquare, firstSquare);
+  assert.equal(frame.count, 32);
+  assert.ok(frame.maxError <= 0.6, 'every piece must be at its final pixel position: ' + JSON.stringify(frame));
+  assert.deepEqual(frame.after, frame.before, 'flip does not change board width or page scroll');
+}
+
+async function playTwoAnalysisMoves(page) {
+  await page.locator(analysisBoard + ' [data-square="e2"]:not([data-piece-square])').waitFor();
+  await play(page, 'e2', 'e4');
+  await play(page, 'e7', 'e5');
+  await page.locator(analysisBoard + ' [data-piece-square="e5"]').waitFor();
+}
+
+test('orientation: mobile flip snaps pieces, fades once and retains ordinary move timing', { timeout: 65_000 }, async () => {
+  await withOrientationFixture(async open => {
+    const page = await open({ reducedMotion: 'no-preference' });
+    await playTwoAnalysisMoves(page);
+    const frame = await flipFrame(page, page.locator('[data-mobile-board-flip]'));
+    console.log('Orientation mobile flip:', JSON.stringify(frame));
+    assertSnapped(frame, 'h1');
+    assert.ok(frame.freshFade && frame.fade >= 140 && frame.fade <= 180, 'one short board fade');
+    const duration = await page.evaluate(async () => {
+      const fade = window.__qaBoardFade;
+      const remaining = await Promise.race([
+        fade.finished.then(() => fade.currentTime),
+        new Promise(resolve => setTimeout(() => resolve(Infinity), 250)),
+      ]);
+      return remaining;
+    });
+    assert.ok(duration >= 140 && duration <= 250, 'fade completes within 250ms');
+    await play(page, 'g1', 'f3');
+    const moved = page.locator(analysisBoard + ' [data-piece-square="f3"]');
+    assert.deepEqual(await moved.evaluate(piece => {
+      const style = getComputedStyle(piece);
+      return [style.transitionProperty, style.transitionDuration];
+    }), ['all', '0.15s']);
+  });
+});
+
+test('orientation: reduced motion snaps pieces with no board fade', { timeout: 65_000 }, async () => {
+  await withOrientationFixture(async open => {
+    const page = await open();
+    await playTwoAnalysisMoves(page);
+    const frame = await flipFrame(page, page.locator('[data-mobile-board-flip]'));
+    console.log('Orientation reduced motion:', JSON.stringify(frame));
+    assertSnapped(frame, 'h1');
+    assert.equal(frame.fade, 0);
+  });
+});
+
+test('orientation: three rapid flips each restart the fade and finish on the correct squares', { timeout: 65_000 }, async () => {
+  await withOrientationFixture(async open => {
+    const page = await open({ reducedMotion: 'no-preference' });
+    await playTwoAnalysisMoves(page);
+    const button = page.locator('[data-mobile-board-flip]');
+    const frames = [];
+    for (let n = 0; n < 3; n++) frames.push(await flipFrame(page, button));
+    console.log('Orientation rapid flips:', JSON.stringify(frames));
+    for (const [i, frame] of frames.entries()) {
+      assertSnapped(frame, i === 1 ? 'a8' : 'h1');
+      assert.ok(frame.freshFade, 'every flip restarts the board fade');
+    }
+  });
+});
+
+test('orientation: choosing Black in practice setup snaps pieces in the first frame', { timeout: 65_000 }, async () => {
+  await withOrientationFixture(async open => {
+    const page = await open({ reducedMotion: 'no-preference' });
+    const panel = await openMobilePractice(page, 'ru');
+    const frame = await flipFrame(page, sideControl(panel, 'asBlack'));
+    console.log('Orientation side choice:', JSON.stringify(frame));
+    assertSnapped(frame, 'h1');
+    assert.ok(frame.freshFade);
+  });
+});
+
+test('orientation: desktop flip snaps the evaluation fill and label in the first frame', { timeout: 65_000 }, async () => {
+  await withOrientationFixture(async open => {
+    const page = await open({ isMobile: false, reducedMotion: 'no-preference' });
+    await evaluationBar(page).waitFor();
+    const frame = await page.locator('[data-desktop-board-flip]').evaluate(button => {
+      const bar = document.querySelector('.desktop-analysis-evaluation > div');
+      const [fill, label] = bar.children;
+      const measure = () => {
+        const box = bar.getBoundingClientRect();
+        const fillBox = fill.getBoundingClientRect();
+        const labelBox = label.getBoundingClientRect();
+        return {
+          direction: getComputedStyle(bar).flexDirection,
+          fillTop: fillBox.top - box.top, fillBottom: box.bottom - fillBox.bottom,
+          labelTop: labelBox.top - box.top, labelBottom: box.bottom - labelBox.bottom,
+          transitions: [getComputedStyle(fill).transitionProperty, getComputedStyle(label).transitionProperty],
+        };
+      };
+      const before = measure();
+      return new Promise(resolve => {
+        requestAnimationFrame(() => resolve({ before, after: measure() }));
+        button.click();
+      });
+    });
+    console.log('Orientation desktop eval:', JSON.stringify(frame));
+    assert.equal(frame.before.direction, 'column-reverse');
+    assert.equal(frame.after.direction, 'column');
+    assert.ok(Math.abs(frame.before.fillBottom - frame.after.fillTop) <= 1);
+    assert.ok(Math.abs(frame.before.labelTop - frame.after.labelBottom) <= 1);
+    assert.deepEqual(frame.after.transitions, ['none', 'none'], 'neither element may interpolate on the flip frame');
+    await page.waitForFunction(() => [...document.querySelector('.desktop-analysis-evaluation > div').children]
+      .slice(0, 2).every(el => {
+        const style = getComputedStyle(el);
+        return style.transitionProperty === 'all' && style.transitionDuration === '1s';
+      }));
   });
 });

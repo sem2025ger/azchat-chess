@@ -1277,6 +1277,13 @@ export default function GameScreen({ mode }: GameScreenProps) {
   const practicePositionLabel = compactPractice && practiceLastMove && practiceMoveNumber
     ? `${practiceMoveNumber}${practiceMoveSide === 'b' ? '…' : '. '}${practiceLastMove}`
     : practiceLastMove;
+  const changePracticeSide = (side: 'w' | 'b') => {
+    setComputerSide(side);
+    if (mode === 'review') {
+      setMobileOrientation(side);
+      setDesktopOrientation(side);
+    }
+  };
   const multiversePanel = multiverseEnabled ? <MultiversePanel
     mw={mw}
     playable={!computerBranch && !displayedGame.isGameOver()}
@@ -1285,7 +1292,7 @@ export default function GameScreen({ mode }: GameScreenProps) {
     computerError={computerError}
     computerSide={computerSide}
     computerDepth={computerDepth}
-    onSideChange={setComputerSide}
+    onSideChange={changePracticeSide}
     onDepthChange={setComputerDepth}
     onPlayFromHere={() => beginComputer(displayedGame.fen())}
     onRetry={() => computerRoot && beginComputer(computerRoot)}
