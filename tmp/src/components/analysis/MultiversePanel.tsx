@@ -221,6 +221,10 @@ function FigurineSan({ san, side, prefix, preview = false }: { san: string; side
   </span>;
 }
 
+function scrollResultRibbonToEnd(ribbon: HTMLDivElement | null) {
+  if (ribbon) ribbon.scrollTop = ribbon.scrollHeight;
+}
+
 function ComputerPlayCard({ panel, v2, thinking }: { panel: MultiversePanelProps; v2: ComputerPlayV2Props; thinking: boolean }) {
   const { mw, computerBranch, computerGame, computerSide, computerError, playable } = panel;
   const words = computerPlayCopy[v2.language ?? 'en'];
@@ -272,7 +276,7 @@ function ComputerPlayCard({ panel, v2, thinking }: { panel: MultiversePanelProps
       </div>
       {result.state === 'ready' && v2.takebackCount > 0 && <p className="computer-v2-note">{words.takebackCount.replace('{count}', String(v2.takebackCount))}</p>}
       {!loading && numberedMoves.length > 0 &&
-        <div className="computer-v2-moves computer-v2-result-moves" role="region" aria-label={words.resultMoves} tabIndex={0} data-testid="multiverse-result-moves">
+        <div ref={scrollResultRibbonToEnd} className="computer-v2-moves computer-v2-result-moves" role="region" aria-label={words.resultMoves} tabIndex={0} data-testid="multiverse-result-moves">
           {numberedMoves.map(group => <span key={group.index} className="computer-v2-numbered-turn">
             {group.moves.map(move => <FigurineSan key={move.side} {...move} />)}
           </span>)}

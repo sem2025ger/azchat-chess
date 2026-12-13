@@ -1309,6 +1309,10 @@ export default function GameScreen({ mode }: GameScreenProps) {
         if (compactPractice) setPracticeSetupOpen(false);
         openSavedBranch(practiceFinishedLine);
         setWorkspaceTab('analysis');
+        if (mode === 'review') {
+          setMobileOrientation(computerSide);
+          setDesktopOrientation(computerSide);
+        }
       } : undefined,
       result: !practiceFinishedLine ? undefined : !practiceSummary
         ? { state: practiceReview?.branch === practiceFinishedLine ? 'error' : 'loading' }

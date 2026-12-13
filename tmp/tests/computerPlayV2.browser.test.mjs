@@ -723,3 +723,82 @@ test('mobile 390x717: real touch scroll chains from practice ribbons; the Analys
     await rm(outDir, { recursive: true, force: true });
   }
 });
+
+async function withMobilePracticeResult(run) {
+  const outDir = await mkdtemp(join(tmpdir(), 'chessaz-practice-result-'));
+  const executablePath = process.env.CHROME_BIN || ['/usr/bin/google-chrome', '/usr/bin/chromium'].find(existsSync);
+  let browser, server;
+  try {
+    await build({ root, logLevel: 'error', define: {
+      'import.meta.env.VITE_CHESSAZ_MULTIVERSE': JSON.stringify('true'),
+      'import.meta.env.VITE_COMPUTER_PLAY_V2': JSON.stringify('true'),
+      'import.meta.env.VITE_SERVER_URL': JSON.stringify('http://127.0.0.1:6129'),
+      'import.meta.env.VITE_SUPABASE_URL': JSON.stringify('https://fixture.supabase.co'),
+      'import.meta.env.VITE_SUPABASE_ANON_KEY': JSON.stringify('fixture'),
+    }, build: { outDir } });
+    server = await preview({ root, build: { outDir }, preview: { host: '127.0.0.1', port: 0 } });
+    browser = await chromium.launch({ executablePath, args: ['--no-sandbox', '--disable-gpu'], timeout: 12_000 });
+    const page = await startFixture(browser, server.resolvedUrls.local[0], { width: 390, height: 717 }, 'ru');
+    await run(page, await openMobilePractice(page, 'ru'), computerPlayCopy.ru);
+  } finally {
+    await browser?.close();
+    await server?.close();
+    await rm(outDir, { recursive: true, force: true });
+  }
+}
+
+test('mobile 390x717: finished practice reveals the last move without moving the route', { timeout: 65_000 }, async () => {
+  await withMobilePracticeResult(async (page, panel, copy) => {
+    await panel.getByRole('button', { name: copy.start, exact: true }).tap();
+    const line = [['e2','e4'],['g1','f3'],['f1','b5'],['b5','a4'],['e1','g1'],['f1','e1'],['a4','b3'],['c2','c3'],['h2','h3'],['d2','d4']];
+    for (const [i, [from, to]] of line.entries()) {
+      await play(page, from, to);
+      await page.waitForFunction(count => document.querySelectorAll('[data-testid="multiverse-moves"] .computer-v2-san').length === count, (i + 1) * 2);
+    }
+    const route = page.locator('[data-analysis-route] [data-route-scroll]');
+    const before = await route.evaluate(el => { el.scrollTop = 0; return el.scrollTop; });
+    // Dispatch the same button event without Playwright scrolling or focusing the button.
+    await panel.getByRole('button', { name: copy.finish, exact: true }).dispatchEvent('click');
+    const ribbon = panel.getByTestId('multiverse-result-moves');
+    await ribbon.waitFor();
+    const result = await ribbon.evaluate(el => {
+      const strip = el.getBoundingClientRect();
+      const last = el.querySelector('.computer-v2-numbered-turn:last-child .computer-v2-san:last-child');
+      const chip = last.getBoundingClientRect();
+      const top = strip.top + el.clientTop;
+      const left = strip.left + el.clientLeft;
+      return {
+        label: last.getAttribute('aria-label'), top: el.scrollTop, height: el.clientHeight, total: el.scrollHeight,
+        visible: chip.top >= top - 1 && chip.bottom <= top + el.clientHeight + 1
+          && chip.left >= left - 1 && chip.right <= left + el.clientWidth + 1,
+      };
+    });
+    const after = await route.evaluate(el => el.scrollTop);
+    console.log('Practice result ribbon:', JSON.stringify({ ...result, routeBefore: before, routeAfter: after }));
+    assert.equal(result.label, 'Nbd7');
+    assert.ok(result.total > result.height, 'the result ribbon must really overflow');
+    assert.equal(after, before, 'finishing must not scroll the Analysis route');
+    assert.ok(result.top + result.height >= result.total - 1, 'result must open at the end of the move history');
+    assert.equal(result.visible, true, 'the final move chip must be fully visible inside the ribbon');
+  });
+});
+
+test('mobile 390x717: Open in analysis keeps Black at the bottom and Flip still works', { timeout: 65_000 }, async () => {
+  await withMobilePracticeResult(async (page, panel, copy) => {
+    await panel.getByRole('button', { name: copy.asBlack, exact: true }).tap();
+    await panel.getByRole('button', { name: copy.start, exact: true }).tap();
+    const moves = page.getByTestId('multiverse-moves').locator('.computer-v2-san');
+    await moves.first().waitFor();
+    await play(page, 'd7', 'd5');
+    await moves.nth(1).waitFor();
+    const firstSquare = () => page.locator('.desktop-analysis-main-board [data-square]:not([data-piece-square])').first().getAttribute('data-square');
+    assert.equal(await firstSquare(), 'h1', 'practice is played as Black');
+    await panel.getByRole('button', { name: copy.finish, exact: true }).tap();
+    await panel.getByRole('button', { name: copy.openInAnalysis, exact: true }).tap();
+    const orientation = await firstSquare();
+    console.log('Practice to Analysis first square:', orientation);
+    assert.equal(orientation, 'h1', 'Analysis must open with Black at the bottom');
+    await page.locator('[data-mobile-board-flip]').tap();
+    assert.equal(await firstSquare(), 'a8', 'Flip must put White at the bottom');
+  });
+});
