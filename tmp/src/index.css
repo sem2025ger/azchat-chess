@@ -2296,6 +2296,11 @@ aside nav{padding-top:12px!important}
   [data-home-route] [data-route-scroll], .home-screen-root [data-mobile-home-stack]{scrollbar-width:none;}
   [data-home-route] [data-route-scroll]::-webkit-scrollbar, .home-screen-root [data-mobile-home-stack]::-webkit-scrollbar{display:none;}
 }
+@media (max-width: 767.98px) {
+  /* Keep the same board width with and without route overflow. */
+  [data-analysis-route] [data-route-scroll] { scrollbar-width: none; }
+  [data-analysis-route] [data-route-scroll]::-webkit-scrollbar { display: none; }
+}
 @media (min-width:430px) and (max-width:767px) {
   /* Keep the Ukrainian Settings label inside its tile without shifting its center. */
   :root[lang="uk"] [data-mobile-app-nav] .site-nav-link[href="/settings"] { flex-basis:6px; margin-inline:-2px; }

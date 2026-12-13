@@ -22,7 +22,7 @@ import { inviteCacheKey, MessageActions, ModerationDialog, type ClubMessage, typ
 import { moderationEnabled, useMarkClubRead } from '../components/schachTreff/unread';
 import { SEEK_CONTROLS, recentlyActive, isMissingSchema, mergeTimeline, resultMessageId, summarizeReactions, v2Enabled, type ChatGameResult, type Reaction, type ReactionSummary } from '../components/schachTreff/v2/core';
 import { useV2Copy } from '../components/schachTreff/v2/copy';
-import { useV2Copy2 } from '../components/schachTreff/v2/copy2';
+import { positionBody, useV2Copy2 } from '../components/schachTreff/v2/copy2';
 import { DirectList, GameResultCard, GameViewer, PositionDialog, PositionMessage, refusalMessage, useBlock, useDirectChats, useOpenDirectChat } from '../components/schachTreff/v2/Stage2';
 import { DEFAULT_POSITION } from 'chess.js';
 import { loadV2Extras, type V2Extras } from '../components/schachTreff/v2/data';
@@ -688,6 +688,7 @@ function MessageItems({ messages, profiles, me, onPlayer, stamp, moderator, open
   const challengeIds = useChallengeMessageIds();
   const t = useSchachTreffCopy();
   const copy = useV2Copy();
+  const copy2 = useV2Copy2();
   const [activeTools, setActiveTools] = useState<string | null>(null);
   const latest = messages.at(-1);
   const selected = mobileV2 ? messages.find(message => message.id === activeTools && !message.deleted_at) : undefined;
@@ -722,6 +723,7 @@ function MessageItems({ messages, profiles, me, onPlayer, stamp, moderator, open
         const exactTime = date.toLocaleString('de-DE', { dateStyle: 'full', timeStyle: 'medium' });
         const social = isSocial(message);
         const challengeCard = challengeIds.has(message.id) || message.kind === 'challenge';
+        const shownBody = positionBody(message.body, Boolean(v2?.fens.has(message.id)), copy2);
         const summary = v2?.summary.get(message.id) ?? [];
         const messageActions = moderationEnabled && <MessageActions message={message} own={own} moderator={moderator}
           challenge={challengeIds.has(message.id)} open={openModeration} t={t} compact={mobileV2} />;
@@ -739,12 +741,12 @@ function MessageItems({ messages, profiles, me, onPlayer, stamp, moderator, open
               {moderationEnabled && message.deleted_at ? <p className="st-moderation-status">{t.deleted}</p>
                 : challengeCard ? <div className="st-mobile-card-target" tabIndex={0} aria-label={t.messageActions} aria-haspopup="dialog"
                   onClick={event => { if (!(event.target as Element).closest('button,a,input,textarea,select,summary')) openActions(message); }}
-                  onKeyDown={event => { if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); openActions(message); } }}><ChallengeMessage messageId={message.id} body={message.body ?? ''} /></div>
+                  onKeyDown={event => { if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); openActions(message); } }}><ChallengeMessage messageId={message.id} body={shownBody ?? ''} /></div>
                 : <p className="st-mobile-reaction-trigger" role="button" tabIndex={0} aria-haspopup="dialog" aria-expanded={activeTools === message.id}
-                  aria-label={message.body || t.messageActions} onClick={() => openActions(message)}
-                  onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openActions(message); } }}>{message.body || (v2?.fens.has(message.id) ? t.messageActions : '')}</p>}
+                  aria-label={shownBody || t.messageActions} onClick={() => openActions(message)}
+                  onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openActions(message); } }}>{shownBody || (v2?.fens.has(message.id) ? t.messageActions : '')}</p>}
               {!first && <time className="st-mobile-grouped-time" dateTime={message.created_at}>{stamp(message.created_at)}</time>}
-            </div> : moderationEnabled && message.deleted_at ? <p className="st-moderation-status">{t.deleted}</p> : <ChallengeMessage messageId={message.id} body={message.body ?? ''} />}
+            </div> : moderationEnabled && message.deleted_at ? <p className="st-moderation-status">{t.deleted}</p> : <ChallengeMessage messageId={message.id} body={shownBody ?? ''} />}
             {moderationEnabled && message.hidden_at && <p className="st-moderation-status">{t.hiddenMessage}</p>}
             {v2 && !message.deleted_at && v2.fens.get(message.id) && <PositionMessage fen={v2.fens.get(message.id)!} onReply={(fen, flipped) => v2.replyPosition(message, fen, flipped)} />}
             {v2 && social && <>

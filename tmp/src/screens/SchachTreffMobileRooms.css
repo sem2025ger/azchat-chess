@@ -175,6 +175,10 @@
   .st-mobile-v2 .schach-treff.st-v2 .st-message-heading .st-message-actions>summary,.st-mobile-v2 .schach-treff.st-v2 .st-chat .st-message-heading .st-challenge-icon{box-sizing:border-box;display:grid;place-items:center;flex:none;width:44px;height:44px;min-width:44px;min-height:44px;padding:0;border:1px solid #2C3337;border-radius:10px;background:#1B2023;color:#E3D3B4}
   .st-mobile-v2 .schach-treff.st-v2 .st-message-heading .st-message-actions[open] .st-message-action-buttons{position:absolute;top:0;right:calc(100% + 6px);z-index:5;max-width:min(260px,70vw)}
   .st-mobile-v2 .schach-treff.st-v2 .st-message-action-buttons button{min-height:44px;white-space:normal;overflow-wrap:normal;text-overflow:clip;line-height:1.3}
+  /* Accept / Cancel on a challenge card are real buttons, styled like "Open game". */
+  .st-mobile-v2 .schach-treff.st-v2 .st-challenge-card>button{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:44px;padding:0 14px;border:1px solid #D4A373;border-radius:9px;background:rgba(212,163,115,.12);color:#F0D7B4;font-size:13px;font-weight:600;line-height:1.2;white-space:nowrap}
+  .st-mobile-v2 .schach-treff.st-v2 .st-challenge-card>button:focus-visible{outline:2px solid #F0D7B4;outline-offset:2px}
+  .st-mobile-v2 .schach-treff.st-v2 .st-challenge-card>button:disabled{opacity:.55}
 }
 
 @media(max-width:1023px){
