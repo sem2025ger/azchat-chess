@@ -358,7 +358,7 @@ async function checkMobileVariations(browser, base) {
     await panel.getByRole('button',{name:computerPlayCopy.ru.asBlack,exact:true}).tap();
     await page.evaluate(() => { window.__holdPracticeReply = true; });
     await panel.getByRole('button',{name:computerPlayCopy.ru.start,exact:true}).tap();
-    await panel.getByRole('status').getByText(multiverseCopy.ru.thinking,{exact:true}).waitFor();
+    await panel.getByRole('status').getByText(computerPlayCopy.ru.thinkingShort,{exact:true}).waitFor();
     assert.equal(await panel.locator('.computer-v2-san').count(),0);
     assert.equal(await panel.getByText(computerPlayCopy.ru.firstMove, { exact:true }).isVisible(),false);
   } finally { await page.close(); }
@@ -485,14 +485,20 @@ test('Play vs computer V2 mobile layout and behavior; legacy form unchanged with
             assert.deepEqual(await panel.locator('dt').allTextContents(), [copy.accuracy, copy.computer]);
             for (const percent of await panel.locator('dd').allTextContents()) assert.match(percent, /^\d{1,3},\d%$/);
             // Owner 12.12.2026: the result card shows the game moves and two next steps instead of empty space.
-            assert.deepEqual(await panel.locator('button').allTextContents(), [copy.newGame, copy.openInAnalysis]);
+            assert.deepEqual(await panel.locator('.computer-v2-result-actions button').allTextContents(), [copy.newGame, copy.openInAnalysis]);
+            // Owner 13.12.2026: the back arrow is inside the card, top-right, not on its own row above it.
+            const back = panel.locator('.computer-v2-result-top > nav').getByRole('button', { name: multiverseCopy.ru.stop, exact: true });
+            const [backBox, cardBox] = [await back.boundingBox(), await panel.boundingBox()];
+            assert.ok(backBox.y > cardBox.y && backBox.x + backBox.width < cardBox.x + cardBox.width, JSON.stringify({backBox, cardBox}));
+            assert.equal(await panel.locator('button').count(), 3);
             assert.equal(await panel.getByTestId('multiverse-result-moves').count(), 1);
             for (const action of await panel.locator('.computer-v2-result-actions button').all()) assert.ok((await action.boundingBox()).height >= 44);
             await assertAboveMobileDock(panel.locator('.computer-v2-result-actions'), { withoutScroll: true });
             await page.setViewportSize({ width: size.width, height: 717 }); // Android Chrome on the owner's phone
             await assertAboveMobileDock(panel.locator('.computer-v2-result-actions'), { withoutScroll: true });
             await page.setViewportSize(size);
-            assert.equal(await panel.locator('svg').count(), 0, 'result card has no graph');
+            assert.equal(await panel.locator('svg').count(), await panel.locator('.computer-v2-result-nav svg').count(), 'result card has no graph, only the back arrow');
+            assert.equal(await panel.locator('.computer-v2-result-nav svg').count(), 1);
             assert.equal(await page.getByTestId('multiverse-variations').count(), 0);
             await page.getByRole('navigation', { name: multiverseCopy.ru.stop, exact: true })
               .getByRole('button', { name: multiverseCopy.ru.stop, exact: true }).tap();

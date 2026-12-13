@@ -198,6 +198,15 @@ export default function MultiversePanel(props: MultiversePanelProps) {
   );
 }
 
+/** "2…Nc6" in a sentence, drawn with the same piece figurines as the move ribbon. */
+function PositionAfter({ template, move }: { template: string; move: string }) {
+  const [before, after = ''] = template.split('{move}');
+  const numbered = move.match(/^(\d+)(…|\. )(\S+)$/);
+  return <>{before}{numbered
+    ? <FigurineSan san={numbered[3]} side={numbered[2] === '…' ? 'b' : 'w'} prefix={numbered[1] + numbered[2]} preview />
+    : move}{after}</>;
+}
+
 function FigurineSan({ san, side, prefix, preview = false }: { san: string; side: 'w' | 'b'; prefix: string; preview?: boolean }) {
   return <span aria-label={prefix + san} className={preview ? "computer-v2-preview-san" : "computer-v2-san"}>
     {prefix && <b className="computer-v2-number" aria-hidden="true">{prefix}</b>}
@@ -245,32 +254,35 @@ function ComputerPlayCard({ panel, v2, thinking }: { panel: MultiversePanelProps
   const accuracy = (value: number | null) => value === null || !Number.isFinite(value) ? '—' :
     `${value.toFixed(1).replace('.', !v2.language || v2.language === 'en' ? '.' : ',').replace('-', '−')}%`;
 
-  if (result) return <>
-    <nav className="computer-v2-result-nav" aria-label={mw.stop}>
-      <button type="button" className="computer-v2-icon" onClick={panel.onReturn} aria-label={mw.stop} title={mw.stop}><ArrowLeft size={18} aria-hidden="true" /></button>
-    </nav>
-    <section className="computer-v2" data-testid="multiverse-play" data-computer-v2="result" aria-label={words.accuracy} aria-live="polite">
-      {result.state === 'loading' && <p className="computer-v2-status" role="status" data-thinking="true">{mw.evaluating}</p>}
-      {result.state === 'error' && <p className="computer-v2-note" role="alert">{words.accuracyUnavailable}</p>}
-      {result.state === 'ready' && <>
-        <dl className="computer-v2-split">
+  if (result) {
+    const loading = result.state === 'loading';
+    // Owner QA 13.12.2026: the back arrow sits in the card's top-right corner, as during the game,
+    // instead of on its own row above the card.
+    return <section className="computer-v2" data-testid="multiverse-play" data-computer-v2="result" aria-label={words.accuracy} aria-live="polite">
+      <div className="computer-v2-result-top">
+        {loading && <p className="computer-v2-status" role="status" data-thinking="true">{mw.evaluating}</p>}
+        {result.state === 'error' && <p className="computer-v2-note" role="alert">{words.accuracyUnavailable}</p>}
+        {result.state === 'ready' && <dl className="computer-v2-split">
           <div><dt>{words.accuracy}</dt><dd>{accuracy(result.playerAccuracy)}</dd></div>
           <div><dt>{words.computer}</dt><dd>{accuracy(result.computerAccuracy)}</dd></div>
-        </dl>
-        {v2.takebackCount > 0 && <p className="computer-v2-note">{words.takebackCount.replace('{count}', String(v2.takebackCount))}</p>}
-      </>}
-      {result.state !== 'loading' && numberedMoves.length > 0 &&
+        </dl>}
+        <nav className="computer-v2-result-nav" aria-label={mw.stop}>
+          <button type="button" className="computer-v2-icon" onClick={panel.onReturn} aria-label={mw.stop} title={mw.stop}><ArrowLeft size={18} aria-hidden="true" /></button>
+        </nav>
+      </div>
+      {result.state === 'ready' && v2.takebackCount > 0 && <p className="computer-v2-note">{words.takebackCount.replace('{count}', String(v2.takebackCount))}</p>}
+      {!loading && numberedMoves.length > 0 &&
         <div className="computer-v2-moves computer-v2-result-moves" role="region" aria-label={words.resultMoves} tabIndex={0} data-testid="multiverse-result-moves">
           {numberedMoves.map(group => <span key={group.index} className="computer-v2-numbered-turn">
             {group.moves.map(move => <FigurineSan key={move.side} {...move} />)}
           </span>)}
         </div>}
-      {result.state !== 'loading' && <div className="computer-v2-result-actions">
+      {!loading && <div className="computer-v2-result-actions">
         <button type="button" onClick={panel.onRetry}>{words.newGame}</button>
         {v2.onOpenInAnalysis && <button type="button" className="computer-v2-result-primary" onClick={v2.onOpenInAnalysis}>{words.openInAnalysis}</button>}
       </div>}
-    </section>
-  </>;
+    </section>;
+  }
 
   return <section className="computer-v2" data-testid="multiverse-play"
     data-computer-v2={computerBranch ? 'during' : 'before'} aria-label={words.title + titleSuffix}>
@@ -285,7 +297,11 @@ function ComputerPlayCard({ panel, v2, thinking }: { panel: MultiversePanelProps
     {computerBranch ? <>
       <div className="computer-v2-status" role="status" data-thinking={thinking || undefined} data-player-turn={playerTurn || undefined}>
         <span className="computer-v2-dot" data-active={playerTurn || undefined} aria-hidden="true" />
-        <span className="computer-v2-status-text">{computerError ? mw.error : status}</span>
+        <span className="computer-v2-status-text">{computerError ? mw.error : !ended && thinking ? <>
+          <span className="computer-v2-legacy-action">{mw.thinking}</span>
+          {/* Owner QA 13.12.2026: the phone status cell is half width; the full phrase wrapped below the dot. */}
+          <span className="computer-v2-mobile-action">{words.thinkingShort}</span>
+        </> : status}</span>
         {v2.actualElo !== undefined && v2.actualElo !== v2.strength && <span className="computer-v2-rating">≈{v2.actualElo} Elo</span>}
       </div>
       <div ref={ribbonRef} className="computer-v2-moves" data-empty={moveCount === 0 || undefined} role="region" aria-label={words.moves} tabIndex={0} data-testid="multiverse-moves">
@@ -312,7 +328,7 @@ function ComputerPlayCard({ panel, v2, thinking }: { panel: MultiversePanelProps
         <span className="computer-v2-legacy-action">{words.finish}</span><span className="computer-v2-mobile-action">{words.finishShort}</span>
       </button>}
     </> : <>
-      <p className="computer-v2-note">{v2.lastMove ? words.fromPosition.replace('{move}', v2.lastMove) : words.fromStart}</p>
+      <p className="computer-v2-note">{v2.lastMove ? <PositionAfter template={words.fromPosition} move={v2.lastMove} /> : words.fromStart}</p>
       <fieldset>
         <legend>{mw.side}</legend>
         <div className="computer-v2-split">

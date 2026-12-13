@@ -114,7 +114,7 @@ test('finished practice game shows its moves and the next steps instead of an em
   assert.match(css, /\.computer-v2-result-actions \{\n\s+display: grid;\n\s+grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/);
   // Moves take only the rows they need (max two), so short games leave no gap above the buttons.
   assert.match(css, /\.computer-v2\[data-computer-v2="result"\] \.computer-v2-result-moves \{\n\s+block-size: auto;\n\s+max-block-size: calc\(2 \* var\(--computer-v2-move-row\) \+ var\(--computer-v2-move-gap\)\);/);
-  assert.match(css, /\.computer-v2\[data-computer-v2="result"\] \.computer-v2-split > div \{\n\s+display: flex;/);
+  assert.match(css, /\.computer-v2\[data-computer-v2="result"\] \.computer-v2-split > div \{\n\s+display: grid;/);
   assert.match(css, /\.computer-v2-result-actions button \{\n\s+min-block-size: 44px;/);
 });
 
@@ -125,3 +125,57 @@ test('plain mobile Analysis gets no extra bottom padding, so a page that fits do
   assert.doesNotMatch(css, /\.desktop-analysis-screen:has\(> #mobile-computer-practice\) \{/);
 });
 
+
+// Owner QA 13.12.2026 (Android, 390x717): "Ваша то…" cut short, the back arrow alone above the result card,
+// "Компьютер думает…" wrapped below its dot, and "после 2...Nc6" in letters instead of figurines.
+test('phone result card, status line and setup sentence (owner QA 13.12.2026)', async () => {
+  await withVite(async server => {
+    const { createElement } = await import('react');
+    const { renderToStaticMarkup } = await import('react-dom/server');
+    const { default: MultiversePanel } = await server.ssrLoadModule('/src/components/analysis/MultiversePanel.tsx');
+    const { multiverseCopy, computerPlayCopy } = await server.ssrLoadModule('/src/utils/multiverseCopy.ts');
+    const { Chess } = await import('chess.js');
+    const props = (language, extra) => ({
+      mw: multiverseCopy[language], playable: true, computerError: false, computerSide: 'w', computerDepth: 12,
+      onSideChange() {}, onDepthChange() {}, onPlayFromHere() {}, onRetry() {}, onReturn() {}, onSave() {}, savedBranches: [],
+      onOpen() {}, onDelete() {}, notice: null, ...extra,
+      v2: { language, strength: 'max', onStrengthChange() {}, canTakeback: false, canRedo: false, onRedo() {}, takebackCount: 0,
+        onTakeback() {}, alreadySaved: false, onAnalyze() {}, onOpenInAnalysis() {}, ...extra.v2 },
+    });
+    const chess = new Chess(); const positions = [];
+    for (const san of ['e4', 'c5']) { positions.push(chess.fen()); chess.move(san); }
+    const branch = { id: 'b', rootFen: positions[0], moves: ['e4', 'c5'], positions, label: 'x' };
+    for (const language of ['de', 'en', 'ru', 'ua', 'az', 'tr']) {
+      const words = computerPlayCopy[language];
+      assert.ok(words.thinkingShort?.trim() && words.thinkingShort.length < multiverseCopy[language].thinking.length, `${language}.thinkingShort`);
+      // The back arrow is inside the card, next to the accuracy boxes; the action row keeps its two buttons.
+      for (const result of [{ state: 'ready', playerAccuracy: 90, computerAccuracy: 95 }, { state: 'loading' }, { state: 'error' }]) {
+        const html = renderToStaticMarkup(createElement(MultiversePanel, props(language, { computerBranch: branch, computerGame: chess, v2: { result } })));
+        assert.ok(html.indexOf('data-computer-v2="result"') < html.indexOf('computer-v2-result-nav'), `${language} ${result.state}: arrow inside the card`);
+        assert.match(html, new RegExp(`<div class="computer-v2-result-top">.*<nav class="computer-v2-result-nav" aria-label="${multiverseCopy[language].stop}">`));
+        assert.doesNotMatch(html, /computer-v2-result-actions"><nav/);
+      }
+      // While the computer thinks, phones show the short word; wide screens keep the full phrase.
+      const thinking = renderToStaticMarkup(createElement(MultiversePanel, props(language, { computerBranch: branch, computerGame: chess, v2: { thinking: true } })));
+      assert.match(thinking, /data-thinking="true"/);
+      {
+        assert.ok(thinking.includes(`<span class="computer-v2-mobile-action">${words.thinkingShort}</span>`), `${language} short thinking`);
+        assert.ok(thinking.includes(`<span class="computer-v2-legacy-action">${multiverseCopy[language].thinking}</span>`), `${language} full thinking`);
+      }
+      // "after 2…Nc6" uses the same figurine as the move ribbon; plain text stays for an unnumbered move.
+      const setup = renderToStaticMarkup(createElement(MultiversePanel, props(language, { v2: { lastMove: '2…Nc6' } })));
+      const [before, after] = words.fromPosition.split('{move}');
+      assert.ok(setup.includes(`<p class="computer-v2-note">${before.replace(/'/g, '&#x27;')}<span aria-label="2…Nc6" class="computer-v2-preview-san"><b class="computer-v2-number" aria-hidden="true">2…</b>`), `${language} figurine sentence`);
+      assert.ok(setup.includes('src="/pieces/classic/bN.svg"'), `${language} black knight`);
+      assert.ok(setup.includes(`c6</span>${after.replace(/'/g, '&#x27;')}</p>`), `${language} sentence end`);
+      const plain = renderToStaticMarkup(createElement(MultiversePanel, props(language, { v2: { lastMove: 'Nc6' } })));
+      assert.ok(plain.includes(words.fromPosition.replace('{move}', 'Nc6').replace(/'/g, '&#x27;')), `${language} plain`);
+    }
+  });
+  const css = read('../src/components/analysis/computerPlayV2.css');
+  assert.match(css, /\.computer-v2-result-top \{\n\s+display: grid;\n\s+grid-template-columns: minmax\(0, 1fr\) 44px;/);
+  // Two short lines per accuracy box instead of one ellipsized line.
+  assert.doesNotMatch(css, /\.computer-v2-split dt \{[^}]*text-overflow: ellipsis/);
+  assert.match(css, /:has\(> \.computer-v2-finish\) > \.computer-v2-status \.computer-v2-status-text \{\n\s+flex: 1 1 0;/);
+  assert.match(css, /#mobile-computer-practice:has\(\.computer-v2:is\(\[data-computer-v2="during"\], \[data-computer-v2="result"\]\)\) \{\n\s+margin-block-start: 12px;/);
+});
