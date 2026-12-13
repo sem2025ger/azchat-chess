@@ -27,8 +27,8 @@ const otherLine = new Chess();
 otherLine.move('d4');
 fixtureSearches[otherLine.fen()] = { reply: 'd7d5', cp: 0 };
 
-async function startFixture(browser, base, size, language, { evaluationFails = false } = {}) {
-  const page = await browser.newPage({ viewport: size, isMobile: true, hasTouch: true, reducedMotion: 'reduce' });
+async function startFixture(browser, base, size, language, { evaluationFails = false, isMobile = true, reducedMotion = 'reduce' } = {}) {
+  const page = await browser.newPage({ viewport: size, isMobile, hasTouch: isMobile, reducedMotion });
   await page.route('**/*', route => route.request().url().startsWith(base) ? route.continue() : route.abort());
   await page.routeWebSocket('**/*', route => route.close());
   await page.addInitScript(({ language, fixtureSearches, evaluationFails }) => {
@@ -800,5 +800,69 @@ test('mobile 390x717: Open in analysis keeps Black at the bottom and Flip still 
     assert.equal(orientation, 'h1', 'Analysis must open with Black at the bottom');
     await page.locator('[data-mobile-board-flip]').tap();
     assert.equal(await firstSquare(), 'a8', 'Flip must put White at the bottom');
+  });
+});
+
+async function withOrientationFixture(run) {
+  const outDir = await mkdtemp(join(tmpdir(), 'chessaz-orientation-'));
+  const executablePath = process.env.CHROME_BIN || ['/usr/bin/google-chrome', '/usr/bin/chromium'].find(existsSync);
+  let browser, server;
+  try {
+    await build({ root, logLevel: 'error', define: {
+      'import.meta.env.VITE_CHESSAZ_MULTIVERSE': JSON.stringify('true'),
+      'import.meta.env.VITE_COMPUTER_PLAY_V2': JSON.stringify('true'),
+      'import.meta.env.VITE_SERVER_URL': JSON.stringify('http://127.0.0.1:6129'),
+      'import.meta.env.VITE_SUPABASE_URL': JSON.stringify('https://fixture.supabase.co'),
+      'import.meta.env.VITE_SUPABASE_ANON_KEY': JSON.stringify('fixture'),
+    }, build: { outDir } });
+    server = await preview({ root, build: { outDir }, preview: { host: '127.0.0.1', port: 0 } });
+    browser = await chromium.launch({ executablePath, args: ['--no-sandbox', '--disable-gpu'], timeout: 12_000 });
+    await run(({ isMobile = true, reducedMotion = 'reduce' } = {}) =>
+      startFixture(browser, server.resolvedUrls.local[0], isMobile ? { width: 390, height: 717 } : { width: 1280, height: 900 }, 'ru', { isMobile, reducedMotion }));
+  } finally {
+    await browser?.close();
+    await server?.close();
+    await rm(outDir, { recursive: true, force: true });
+  }
+}
+
+const analysisBoard = '.desktop-analysis-main-board';
+const firstAnalysisSquare = page => page.locator(analysisBoard + ' [data-square]:not([data-piece-square])').first().getAttribute('data-square');
+const sideControl = (panel, side) => panel.getByRole('button', { name: computerPlayCopy.ru[side], exact: true });
+const evaluationBar = page => page.locator('.desktop-analysis-evaluation > div');
+
+test('orientation: mobile practice side previews immediately and survives closing or starting', { timeout: 65_000 }, async () => {
+  await withOrientationFixture(async open => {
+    const page = await open();
+    const panel = await openMobilePractice(page, 'ru');
+    const launcher = page.getByRole('button', { name: computerPlayCopy.ru.launcher, exact: true });
+    await sideControl(panel, 'asBlack').tap();
+    assert.equal(await firstAnalysisSquare(page), 'h1', 'Black before start');
+    await sideControl(panel, 'asWhite').tap();
+    assert.equal(await firstAnalysisSquare(page), 'a8', 'White before start');
+    await sideControl(panel, 'asBlack').tap();
+    await launcher.tap();
+    assert.equal(await launcher.getAttribute('aria-expanded'), 'false');
+    assert.equal(await firstAnalysisSquare(page), 'h1', 'Closing setup keeps the chosen orientation');
+    await page.locator('[data-mobile-board-flip]').tap();
+    assert.equal(await firstAnalysisSquare(page), 'a8', 'Flip still toggles independently of practice side');
+    await launcher.tap();
+    await sideControl(panel, 'asBlack').tap();
+    await sideControl(panel, 'start').tap();
+    await panel.getByTestId('multiverse-moves').waitFor();
+    assert.equal(await firstAnalysisSquare(page), 'h1', 'Practice keeps the chosen side');
+  });
+});
+
+test('orientation: desktop Training immediately flips the board and evaluation bar', { timeout: 65_000 }, async () => {
+  await withOrientationFixture(async open => {
+    const page = await open({ isMobile: false });
+    await page.locator('.desktop-analysis-workspace-tabs').getByRole('button', { name: multiverseCopy.ru.tab, exact: true }).click();
+    const panel = page.getByTestId('multiverse-play').filter({ visible: true });
+    await sideControl(panel, 'asBlack').click();
+    assert.deepEqual({
+      square: await firstAnalysisSquare(page),
+      direction: await evaluationBar(page).evaluate(el => getComputedStyle(el).flexDirection),
+    }, { square: 'h1', direction: 'column' });
   });
 });
