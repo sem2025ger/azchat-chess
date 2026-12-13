@@ -866,3 +866,149 @@ test('orientation: desktop Training immediately flips the board and evaluation b
     }, { square: 'h1', direction: 'column' });
   });
 });
+
+async function flipFrame(page, control) {
+  return control.evaluate((button, selector) => {
+    const board = document.querySelector(selector);
+    const route = document.querySelector('[data-analysis-route] [data-route-scroll]');
+    const measure = () => ({ width: board.getBoundingClientRect().width, route: route.scrollTop, page: window.scrollY });
+    const before = measure();
+    for (const piece of board.querySelectorAll('[data-piece-square]')) void getComputedStyle(piece).left;
+    return new Promise(resolve => {
+      requestAnimationFrame(() => {
+        const pieces = [...board.querySelectorAll('[data-piece-square]')];
+        const maxError = Math.max(...pieces.map(piece => {
+          const style = getComputedStyle(piece);
+          return Math.max(
+            Math.abs(parseFloat(style.left) - parseFloat(piece.style.left) * piece.offsetParent.clientWidth / 100),
+            Math.abs(parseFloat(style.top) - parseFloat(piece.style.top) * piece.offsetParent.clientHeight / 100),
+          );
+        }));
+        const fade = board.getAnimations().find(animation => animation.effect.getKeyframes().some(frame => Number(frame.opacity) === 0.4));
+        const latest = window.__qaBoardFade;
+        window.__qaBoardFade = fade;
+        resolve({
+          firstSquare: board.querySelector('[data-square]:not([data-piece-square])').dataset.square,
+          count: pieces.length, maxError, before, after: measure(),
+          fade: fade?.effect.getTiming().duration ?? 0, freshFade: Boolean(fade && fade !== latest),
+        });
+      });
+      button.click();
+    });
+  }, analysisBoard);
+}
+
+function assertSnapped(frame, firstSquare) {
+  assert.equal(frame.firstSquare, firstSquare);
+  assert.equal(frame.count, 32);
+  assert.ok(frame.maxError <= 0.6, 'every piece must be at its final pixel position: ' + JSON.stringify(frame));
+  assert.deepEqual(frame.after, frame.before, 'flip does not change board width or page scroll');
+}
+
+async function playTwoAnalysisMoves(page) {
+  await page.locator(analysisBoard + ' [data-square="e2"]:not([data-piece-square])').waitFor();
+  await play(page, 'e2', 'e4');
+  await play(page, 'e7', 'e5');
+  await page.locator(analysisBoard + ' [data-piece-square="e5"]').waitFor();
+}
+
+test('orientation: mobile flip snaps pieces, fades once and retains ordinary move timing', { timeout: 65_000 }, async () => {
+  await withOrientationFixture(async open => {
+    const page = await open({ reducedMotion: 'no-preference' });
+    await playTwoAnalysisMoves(page);
+    const frame = await flipFrame(page, page.locator('[data-mobile-board-flip]'));
+    console.log('Orientation mobile flip:', JSON.stringify(frame));
+    assertSnapped(frame, 'h1');
+    assert.ok(frame.freshFade && frame.fade >= 140 && frame.fade <= 180, 'one short board fade');
+    const duration = await page.evaluate(async () => {
+      const fade = window.__qaBoardFade;
+      const remaining = await Promise.race([
+        fade.finished.then(() => fade.currentTime),
+        new Promise(resolve => setTimeout(() => resolve(Infinity), 250)),
+      ]);
+      return remaining;
+    });
+    assert.ok(duration >= 140 && duration <= 250, 'fade completes within 250ms');
+    await play(page, 'g1', 'f3');
+    const moved = page.locator(analysisBoard + ' [data-piece-square="f3"]');
+    assert.deepEqual(await moved.evaluate(piece => {
+      const style = getComputedStyle(piece);
+      return [style.transitionProperty, style.transitionDuration];
+    }), ['all', '0.15s']);
+  });
+});
+
+test('orientation: reduced motion snaps pieces with no board fade', { timeout: 65_000 }, async () => {
+  await withOrientationFixture(async open => {
+    const page = await open();
+    await playTwoAnalysisMoves(page);
+    const frame = await flipFrame(page, page.locator('[data-mobile-board-flip]'));
+    console.log('Orientation reduced motion:', JSON.stringify(frame));
+    assertSnapped(frame, 'h1');
+    assert.equal(frame.fade, 0);
+  });
+});
+
+test('orientation: three rapid flips each restart the fade and finish on the correct squares', { timeout: 65_000 }, async () => {
+  await withOrientationFixture(async open => {
+    const page = await open({ reducedMotion: 'no-preference' });
+    await playTwoAnalysisMoves(page);
+    const button = page.locator('[data-mobile-board-flip]');
+    const frames = [];
+    for (let n = 0; n < 3; n++) frames.push(await flipFrame(page, button));
+    console.log('Orientation rapid flips:', JSON.stringify(frames));
+    for (const [i, frame] of frames.entries()) {
+      assertSnapped(frame, i === 1 ? 'a8' : 'h1');
+      assert.ok(frame.freshFade, 'every flip restarts the board fade');
+    }
+  });
+});
+
+test('orientation: choosing Black in practice setup snaps pieces in the first frame', { timeout: 65_000 }, async () => {
+  await withOrientationFixture(async open => {
+    const page = await open({ reducedMotion: 'no-preference' });
+    const panel = await openMobilePractice(page, 'ru');
+    const frame = await flipFrame(page, sideControl(panel, 'asBlack'));
+    console.log('Orientation side choice:', JSON.stringify(frame));
+    assertSnapped(frame, 'h1');
+    assert.ok(frame.freshFade);
+  });
+});
+
+test('orientation: desktop flip snaps the evaluation fill and label in the first frame', { timeout: 65_000 }, async () => {
+  await withOrientationFixture(async open => {
+    const page = await open({ isMobile: false, reducedMotion: 'no-preference' });
+    await evaluationBar(page).waitFor();
+    const frame = await page.locator('[data-desktop-board-flip]').evaluate(button => {
+      const bar = document.querySelector('.desktop-analysis-evaluation > div');
+      const [fill, label] = bar.children;
+      const measure = () => {
+        const box = bar.getBoundingClientRect();
+        const fillBox = fill.getBoundingClientRect();
+        const labelBox = label.getBoundingClientRect();
+        return {
+          direction: getComputedStyle(bar).flexDirection,
+          fillTop: fillBox.top - box.top, fillBottom: box.bottom - fillBox.bottom,
+          labelTop: labelBox.top - box.top, labelBottom: box.bottom - labelBox.bottom,
+          transitions: [getComputedStyle(fill).transitionProperty, getComputedStyle(label).transitionProperty],
+        };
+      };
+      const before = measure();
+      return new Promise(resolve => {
+        requestAnimationFrame(() => resolve({ before, after: measure() }));
+        button.click();
+      });
+    });
+    console.log('Orientation desktop eval:', JSON.stringify(frame));
+    assert.equal(frame.before.direction, 'column-reverse');
+    assert.equal(frame.after.direction, 'column');
+    assert.ok(Math.abs(frame.before.fillBottom - frame.after.fillTop) <= 1);
+    assert.ok(Math.abs(frame.before.labelTop - frame.after.labelBottom) <= 1);
+    assert.deepEqual(frame.after.transitions, ['none', 'none'], 'neither element may interpolate on the flip frame');
+    await page.waitForFunction(() => [...document.querySelector('.desktop-analysis-evaluation > div').children]
+      .slice(0, 2).every(el => {
+        const style = getComputedStyle(el);
+        return style.transitionProperty === 'all' && style.transitionDuration === '1s';
+      }));
+  });
+});
