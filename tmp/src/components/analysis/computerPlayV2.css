@@ -389,6 +389,7 @@ span.computer-v2-light-figurine { display: none; }
     filter: drop-shadow(.37px 0 #f0f3f6) drop-shadow(-.37px 0 #f0f3f6) drop-shadow(0 .37px #f0f3f6) drop-shadow(0 -.37px #f0f3f6);
   }
   #mobile-computer-practice .computer-v2-moves {
+    overscroll-behavior-y: auto;
     scrollbar-width: none;
     scrollbar-gutter: auto;
   }

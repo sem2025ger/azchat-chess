@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from 'react';
 import { clsx } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 
@@ -28,6 +29,22 @@ export default function EvaluationBar({ score, isMate, mateIn, className, flippe
 
   const whiteBarHeight = getPercentage();
 
+  const fill = useRef<HTMLDivElement>(null);
+  const label = useRef<HTMLDivElement>(null);
+  const previousFlipped = useRef(flipped);
+  useLayoutEffect(() => {
+    if (previousFlipped.current === flipped) return;
+    previousFlipped.current = flipped;
+    const parts = [fill.current, label.current];
+    for (const part of parts) if (part) part.style.transitionProperty = 'none';
+    void fill.current?.offsetWidth;
+    const restore = () => {
+      for (const part of parts) part?.style.removeProperty('transition-property');
+    };
+    const frame = requestAnimationFrame(restore);
+    return () => { cancelAnimationFrame(frame); restore(); };
+  }, [flipped]);
+
   return (
     <div className={cx(
       "w-4 md:w-6 h-full bg-[#1c1b18] rounded-full overflow-hidden flex border border-white/5 relative shadow-inner shadow-black/80",
@@ -35,7 +52,7 @@ export default function EvaluationBar({ score, isMate, mateIn, className, flippe
       className
     )}>
       {/* White Advantage Area (Bottom to Top) */}
-      <div 
+      <div ref={fill}
         className="bg-white/90 shadow-[0_0_15px_rgba(255,255,255,0.4)] transition-all duration-1000 ease-in-out" 
         style={{ height: `${whiteBarHeight}%` }}
       />
@@ -43,7 +60,7 @@ export default function EvaluationBar({ score, isMate, mateIn, className, flippe
       {/* Black Advantage Area (Implicitly everything else) */}
       
       {/* Score Label (Middle) */}
-      <div className={cx(
+      <div ref={label} className={cx(
         "absolute w-full text-center text-[0.5rem] md:text-[0.65rem] font-black z-10 select-none pointer-events-none drop-shadow-md transition-all duration-1000",
         whiteBarHeight > 50 ? (flipped ? "top-2 text-black/60" : "bottom-2 text-black/60") : (flipped ? "bottom-2 text-white/60" : "top-2 text-white/60")
       )}>

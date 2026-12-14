@@ -39,8 +39,16 @@ export function practiceMoveAccuracy(before: MultiverseScore, after: MultiverseS
 
 /** Summarize only scored move pairs; do not report an incomplete side's accuracy as final. */
 export function summarizePracticeAnalysis(history: PracticeHistory, scores: MultiverseScores, playerColor: PracticeColor): PracticeAnalysisSummary {
-  const byColor = { w: { total: 0, scored: 0, sum: 0 }, b: { total: 0, scored: 0, sum: 0 } };
-  for (let i = 0; i < history.moves.length; i++) {
+  const moveCount = history.moves.length;
+  const whiteWin = Array.from({ length: moveCount + 1 }, (_, i) => {
+    const score = scores[history.positions[i]];
+    return score ? practiceWinPercent(practiceScoreCentipawns(score)) : NaN;
+  });
+  const windowSize = Math.max(2, Math.min(8, Math.floor(whiteWin.length / 10)));
+  const emptyTally = () => ({ total: 0, scored: 0, weightedSum: 0, weights: 0, reciprocalSum: 0 });
+  const byColor = { w: emptyTally(), b: emptyTally() };
+
+  for (let i = 0; i < moveCount; i++) {
     const beforeFen = history.positions[i];
     const afterFen = history.positions[i + 1];
     const [, mover] = beforeFen?.split(' ') ?? [];
@@ -52,13 +60,26 @@ export function summarizePracticeAnalysis(history: PracticeHistory, scores: Mult
     if (!before || !after) continue;
     const accuracy = practiceMoveAccuracy(before, after, mover);
     if (!Number.isFinite(accuracy)) continue;
+    // The first window is repeated windowSize - 2 times before sliding.
+    const start = Math.max(0, i - (windowSize - 2));
+    const window = whiteWin.slice(start, start + windowSize);
+    const mean = window.reduce((sum, win) => sum + win, 0) / windowSize;
+    const deviation = Math.sqrt(window.reduce((sum, win) => sum + (win - mean) ** 2, 0) / windowSize);
+    // A missing neighboring position can affect a window without invalidating this move pair.
+    const weight = Number.isFinite(deviation) ? Math.max(0.5, Math.min(12, deviation)) : 0.5;
     tally.scored++;
-    tally.sum += accuracy;
+    tally.weightedSum += accuracy * weight;
+    tally.weights += weight;
+    tally.reciprocalSum += 1 / Math.max(1, accuracy);
   }
   const player = byColor[playerColor];
   const computer = byColor[playerColor === 'w' ? 'b' : 'w'];
-  const finalAccuracy = ({ total, scored, sum }: typeof player): number | null =>
-    total > 0 && scored === total ? Math.round((sum / scored) * 10) / 10 : null;
+  const finalAccuracy = ({ total, scored, weightedSum, weights, reciprocalSum }: typeof player): number | null => {
+    if (total === 0 || scored !== total) return null;
+    const weightedMean = weightedSum / weights;
+    const harmonicMean = scored / reciprocalSum;
+    return Math.round(((weightedMean + harmonicMean) / 2) * 10) / 10;
+  };
   return {
     playerAccuracy: finalAccuracy(player),
     computerAccuracy: finalAccuracy(computer),

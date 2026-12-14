@@ -27,8 +27,8 @@ const otherLine = new Chess();
 otherLine.move('d4');
 fixtureSearches[otherLine.fen()] = { reply: 'd7d5', cp: 0 };
 
-async function startFixture(browser, base, size, language, { evaluationFails = false } = {}) {
-  const page = await browser.newPage({ viewport: size, isMobile: true, hasTouch: true, reducedMotion: 'reduce' });
+async function startFixture(browser, base, size, language, { evaluationFails = false, isMobile = true, reducedMotion = 'reduce' } = {}) {
+  const page = await browser.newPage({ viewport: size, isMobile, hasTouch: isMobile, reducedMotion });
   await page.route('**/*', route => route.request().url().startsWith(base) ? route.continue() : route.abort());
   await page.routeWebSocket('**/*', route => route.close());
   await page.addInitScript(({ language, fixtureSearches, evaluationFails }) => {
@@ -611,4 +611,404 @@ test('Play vs computer V2 mobile layout and behavior; legacy form unchanged with
       } finally { await server.close(); }
     }
   } finally { await browser.close(); await rm(outDir, { recursive: true, force: true }); }
+});
+
+test('mobile 390x717: real touch scroll chains from practice ribbons; the Analysis board keeps its width', { timeout: 65_000 }, async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'chessaz-practice-scroll-'));
+  const executablePath = process.env.CHROME_BIN || ['/usr/bin/google-chrome', '/usr/bin/chromium'].find(existsSync);
+  const browser = await chromium.launch({ executablePath, args: ['--no-sandbox', '--disable-gpu'], timeout: 12_000 });
+  let server;
+  try {
+    await build({ root, logLevel: 'error', define: {
+      'import.meta.env.VITE_CHESSAZ_MULTIVERSE': JSON.stringify('true'),
+      'import.meta.env.VITE_COMPUTER_PLAY_V2': JSON.stringify('true'),
+      'import.meta.env.VITE_SERVER_URL': JSON.stringify('http://127.0.0.1:6129'),
+      'import.meta.env.VITE_SUPABASE_URL': JSON.stringify('https://fixture.supabase.co'),
+      'import.meta.env.VITE_SUPABASE_ANON_KEY': JSON.stringify('fixture'),
+    }, build: { outDir } });
+    server = await preview({ root, build: { outDir }, preview: { host: '127.0.0.1', port: 0 } });
+    const base = server.resolvedUrls.local[0];
+    const page = await startFixture(browser, base, { width: 390, height: 717 }, 'ru');
+    const cdp = await page.context().newCDPSession(page);
+    const route = page.locator('[data-analysis-route] [data-route-scroll]');
+    const board = page.locator('.desktop-analysis-board-frame');
+    const pos = () => route.evaluate(el => ({ top: el.scrollTop, max: el.scrollHeight - el.clientHeight }));
+    const setTop = top => route.evaluate((el, y) => { el.scrollTop = y; }, top);
+    async function swipe(target, direction) {
+      const centre = await target.evaluate(el => {
+        const rect = el.getBoundingClientRect();
+        const x = Math.round(rect.left + rect.width / 2);
+        const y = Math.round(rect.top + rect.height / 2);
+        return { x, y, hit: el.contains(document.elementFromPoint(x, y)) };
+      });
+      assert.ok(centre.hit, 'Swipe must hit target center: ' + JSON.stringify(centre));
+      let { x, y } = centre;
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{x, y}] });
+      for (let i = 0; i < 12; i++) {
+        y += direction * 20;
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{x, y}] });
+        await page.waitForTimeout(16);
+      }
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await page.waitForFunction(() => new Promise(resolve => {
+        const el = document.querySelector('[data-analysis-route] [data-route-scroll]');
+        const y = el.scrollTop;
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve(el.scrollTop === y)));
+      }));
+    }
+    const panel = await openMobilePractice(page, 'ru');
+    const copy = computerPlayCopy.ru;
+    await panel.getByRole('button', { name: copy.start, exact: true }).tap();
+    const ribbon = panel.getByTestId('multiverse-moves');
+    for (const [i,[from,to]] of [['e2','e4'],['g1','f3'],['f1','b5'],['b5','a4'],['e1','g1'],['f1','e1'],['a4','b3'],['c2','c3'],['h2','h3'],['d2','d4']].entries()) {
+      await play(page,from,to);
+      await page.waitForFunction(n => document.querySelectorAll('.computer-v2-san').length === n, (i+1)*2);
+    }
+    const activeWidth = (await board.boundingBox()).width;
+    const max = (await pos()).max;
+    assert.ok(max >= 20, 'Route must really overflow: ' + max);
+    assert.ok(await ribbon.evaluate(el => el.scrollHeight > el.clientHeight), 'Ribbon must really overflow');
+
+    const variations = page.getByTestId('multiverse-variations');
+    await setTop(max);
+    await swipe(variations, 1);
+    const control = await pos();
+    assert.ok(max - control.top >= 20, 'Control swipe from variations must work: ' + JSON.stringify({max, ...control}));
+
+    const upwardFromBottom = async strip => {
+      await setTop(0);
+      assert.equal((await pos()).top, 0);
+      await strip.evaluate(el => { el.scrollTop = el.scrollHeight; });
+      await swipe(strip, -1);
+      return (await pos()).top;
+    };
+    const up = await upwardFromBottom(ribbon);
+    await setTop(max);
+    await ribbon.evaluate(el => { el.scrollTop = el.scrollHeight; });
+    const historyBottom = await ribbon.evaluate(el => el.scrollTop);
+    await swipe(ribbon, 1);
+    const firstDown = await pos();
+    const historyAfter = await ribbon.evaluate(el => el.scrollTop);
+    assert.ok(historyAfter < historyBottom, 'Earlier turns must still be reachable by touch');
+    if (firstDown.top > 0) await swipe(ribbon, 1);
+    const down = await pos();
+    const mobileScrollbar = await route.evaluate(el => getComputedStyle(el).scrollbarWidth);
+
+    await panel.getByRole('button', { name: copy.finish, exact: true }).tap();
+    const result = panel.getByTestId('multiverse-result-moves');
+    await result.waitFor();
+    const resultWidth = (await board.boundingBox()).width;
+    const resultScrolls = (await pos()).max >= 20 && await result.evaluate(el => el.scrollHeight > el.clientHeight);
+    const resultCheck = resultScrolls
+      ? await upwardFromBottom(result)
+      : await result.evaluate(el => getComputedStyle(el).overscrollBehaviorY);
+
+    const desktop = await browser.newPage({ viewport: { width:1280, height:900 } });
+    await desktop.route('**/*', req => req.request().url().startsWith(base) ? req.continue() : req.abort());
+    await desktop.routeWebSocket('**/*', ws => ws.close());
+    await desktop.goto(base + 'game', { waitUntil: 'domcontentloaded' });
+    const desktopScrollbar = await desktop.locator('[data-analysis-route] [data-route-scroll]').evaluate(el => getComputedStyle(el).scrollbarWidth);
+    const measurements = {control: max - control.top, up, firstDown: firstDown.top, down:down.top,
+      mobileScrollbar, desktopScrollbar, activeWidth, resultWidth, resultScrolls, resultCheck};
+    console.log('Practice touch 390x717:', JSON.stringify(measurements));
+    assert.ok(up >= 20 && down.top === 0, 'Practice ribbon trapped route scroll: ' + JSON.stringify(measurements));
+    if (resultScrolls) assert.ok(resultCheck >= 20, 'Result ribbon trapped route scroll: ' + JSON.stringify(measurements));
+    else assert.equal(resultCheck, 'auto', 'Result ribbon must allow scroll chaining');
+    assert.equal(mobileScrollbar, 'none');
+    assert.notEqual(desktopScrollbar, 'none');
+    assert.ok(Math.abs(activeWidth - resultWidth) < 1, 'Board width jump: ' + JSON.stringify(measurements));
+  } finally {
+    await browser.close();
+    await server?.close();
+    await rm(outDir, { recursive: true, force: true });
+  }
+});
+
+async function withMobilePracticeResult(run) {
+  const outDir = await mkdtemp(join(tmpdir(), 'chessaz-practice-result-'));
+  const executablePath = process.env.CHROME_BIN || ['/usr/bin/google-chrome', '/usr/bin/chromium'].find(existsSync);
+  let browser, server;
+  try {
+    await build({ root, logLevel: 'error', define: {
+      'import.meta.env.VITE_CHESSAZ_MULTIVERSE': JSON.stringify('true'),
+      'import.meta.env.VITE_COMPUTER_PLAY_V2': JSON.stringify('true'),
+      'import.meta.env.VITE_SERVER_URL': JSON.stringify('http://127.0.0.1:6129'),
+      'import.meta.env.VITE_SUPABASE_URL': JSON.stringify('https://fixture.supabase.co'),
+      'import.meta.env.VITE_SUPABASE_ANON_KEY': JSON.stringify('fixture'),
+    }, build: { outDir } });
+    server = await preview({ root, build: { outDir }, preview: { host: '127.0.0.1', port: 0 } });
+    browser = await chromium.launch({ executablePath, args: ['--no-sandbox', '--disable-gpu'], timeout: 12_000 });
+    const page = await startFixture(browser, server.resolvedUrls.local[0], { width: 390, height: 717 }, 'ru');
+    await run(page, await openMobilePractice(page, 'ru'), computerPlayCopy.ru);
+  } finally {
+    await browser?.close();
+    await server?.close();
+    await rm(outDir, { recursive: true, force: true });
+  }
+}
+
+test('mobile 390x717: finished practice reveals the last move without moving the route', { timeout: 65_000 }, async () => {
+  await withMobilePracticeResult(async (page, panel, copy) => {
+    await panel.getByRole('button', { name: copy.start, exact: true }).tap();
+    const line = [['e2','e4'],['g1','f3'],['f1','b5'],['b5','a4'],['e1','g1'],['f1','e1'],['a4','b3'],['c2','c3'],['h2','h3'],['d2','d4']];
+    for (const [i, [from, to]] of line.entries()) {
+      await play(page, from, to);
+      await page.waitForFunction(count => document.querySelectorAll('[data-testid="multiverse-moves"] .computer-v2-san').length === count, (i + 1) * 2);
+    }
+    const route = page.locator('[data-analysis-route] [data-route-scroll]');
+    const before = await route.evaluate(el => { el.scrollTop = 0; return el.scrollTop; });
+    // Dispatch the same button event without Playwright scrolling or focusing the button.
+    await panel.getByRole('button', { name: copy.finish, exact: true }).dispatchEvent('click');
+    const ribbon = panel.getByTestId('multiverse-result-moves');
+    await ribbon.waitFor();
+    const result = await ribbon.evaluate(el => {
+      const strip = el.getBoundingClientRect();
+      const last = el.querySelector('.computer-v2-numbered-turn:last-child .computer-v2-san:last-child');
+      const chip = last.getBoundingClientRect();
+      const top = strip.top + el.clientTop;
+      const left = strip.left + el.clientLeft;
+      return {
+        label: last.getAttribute('aria-label'), top: el.scrollTop, height: el.clientHeight, total: el.scrollHeight,
+        visible: chip.top >= top - 1 && chip.bottom <= top + el.clientHeight + 1
+          && chip.left >= left - 1 && chip.right <= left + el.clientWidth + 1,
+      };
+    });
+    const after = await route.evaluate(el => el.scrollTop);
+    console.log('Practice result ribbon:', JSON.stringify({ ...result, routeBefore: before, routeAfter: after }));
+    assert.equal(result.label, 'Nbd7');
+    assert.ok(result.total > result.height, 'the result ribbon must really overflow');
+    assert.equal(after, before, 'finishing must not scroll the Analysis route');
+    assert.ok(result.top + result.height >= result.total - 1, 'result must open at the end of the move history');
+    assert.equal(result.visible, true, 'the final move chip must be fully visible inside the ribbon');
+  });
+});
+
+test('mobile 390x717: Open in analysis keeps Black at the bottom and Flip still works', { timeout: 65_000 }, async () => {
+  await withMobilePracticeResult(async (page, panel, copy) => {
+    await panel.getByRole('button', { name: copy.asBlack, exact: true }).tap();
+    await panel.getByRole('button', { name: copy.start, exact: true }).tap();
+    const moves = page.getByTestId('multiverse-moves').locator('.computer-v2-san');
+    await moves.first().waitFor();
+    await play(page, 'd7', 'd5');
+    await moves.nth(1).waitFor();
+    const firstSquare = () => page.locator('.desktop-analysis-main-board [data-square]:not([data-piece-square])').first().getAttribute('data-square');
+    assert.equal(await firstSquare(), 'h1', 'practice is played as Black');
+    await panel.getByRole('button', { name: copy.finish, exact: true }).tap();
+    await panel.getByRole('button', { name: copy.openInAnalysis, exact: true }).tap();
+    const orientation = await firstSquare();
+    console.log('Practice to Analysis first square:', orientation);
+    assert.equal(orientation, 'h1', 'Analysis must open with Black at the bottom');
+    await page.locator('[data-mobile-board-flip]').tap();
+    assert.equal(await firstSquare(), 'a8', 'Flip must put White at the bottom');
+  });
+});
+
+async function withOrientationFixture(run) {
+  const outDir = await mkdtemp(join(tmpdir(), 'chessaz-orientation-'));
+  const executablePath = process.env.CHROME_BIN || ['/usr/bin/google-chrome', '/usr/bin/chromium'].find(existsSync);
+  let browser, server;
+  try {
+    await build({ root, logLevel: 'error', define: {
+      'import.meta.env.VITE_CHESSAZ_MULTIVERSE': JSON.stringify('true'),
+      'import.meta.env.VITE_COMPUTER_PLAY_V2': JSON.stringify('true'),
+      'import.meta.env.VITE_SERVER_URL': JSON.stringify('http://127.0.0.1:6129'),
+      'import.meta.env.VITE_SUPABASE_URL': JSON.stringify('https://fixture.supabase.co'),
+      'import.meta.env.VITE_SUPABASE_ANON_KEY': JSON.stringify('fixture'),
+    }, build: { outDir } });
+    server = await preview({ root, build: { outDir }, preview: { host: '127.0.0.1', port: 0 } });
+    browser = await chromium.launch({ executablePath, args: ['--no-sandbox', '--disable-gpu'], timeout: 12_000 });
+    await run(({ isMobile = true, reducedMotion = 'reduce' } = {}) =>
+      startFixture(browser, server.resolvedUrls.local[0], isMobile ? { width: 390, height: 717 } : { width: 1280, height: 900 }, 'ru', { isMobile, reducedMotion }));
+  } finally {
+    await browser?.close();
+    await server?.close();
+    await rm(outDir, { recursive: true, force: true });
+  }
+}
+
+const analysisBoard = '.desktop-analysis-main-board';
+const firstAnalysisSquare = page => page.locator(analysisBoard + ' [data-square]:not([data-piece-square])').first().getAttribute('data-square');
+const sideControl = (panel, side) => panel.getByRole('button', { name: computerPlayCopy.ru[side], exact: true });
+const evaluationBar = page => page.locator('.desktop-analysis-evaluation > div');
+
+test('orientation: mobile practice side previews immediately and survives closing or starting', { timeout: 65_000 }, async () => {
+  await withOrientationFixture(async open => {
+    const page = await open();
+    const panel = await openMobilePractice(page, 'ru');
+    const launcher = page.getByRole('button', { name: computerPlayCopy.ru.launcher, exact: true });
+    await sideControl(panel, 'asBlack').tap();
+    assert.equal(await firstAnalysisSquare(page), 'h1', 'Black before start');
+    await sideControl(panel, 'asWhite').tap();
+    assert.equal(await firstAnalysisSquare(page), 'a8', 'White before start');
+    await sideControl(panel, 'asBlack').tap();
+    await launcher.tap();
+    assert.equal(await launcher.getAttribute('aria-expanded'), 'false');
+    assert.equal(await firstAnalysisSquare(page), 'h1', 'Closing setup keeps the chosen orientation');
+    await page.locator('[data-mobile-board-flip]').tap();
+    assert.equal(await firstAnalysisSquare(page), 'a8', 'Flip still toggles independently of practice side');
+    await launcher.tap();
+    await sideControl(panel, 'asBlack').tap();
+    await sideControl(panel, 'start').tap();
+    await panel.getByTestId('multiverse-moves').waitFor();
+    assert.equal(await firstAnalysisSquare(page), 'h1', 'Practice keeps the chosen side');
+  });
+});
+
+test('orientation: desktop Training immediately flips the board and evaluation bar', { timeout: 65_000 }, async () => {
+  await withOrientationFixture(async open => {
+    const page = await open({ isMobile: false });
+    await page.locator('.desktop-analysis-workspace-tabs').getByRole('button', { name: multiverseCopy.ru.tab, exact: true }).click();
+    const panel = page.getByTestId('multiverse-play').filter({ visible: true });
+    await sideControl(panel, 'asBlack').click();
+    assert.deepEqual({
+      square: await firstAnalysisSquare(page),
+      direction: await evaluationBar(page).evaluate(el => getComputedStyle(el).flexDirection),
+    }, { square: 'h1', direction: 'column' });
+  });
+});
+
+async function flipFrame(page, control) {
+  return control.evaluate((button, selector) => {
+    const board = document.querySelector(selector);
+    const route = document.querySelector('[data-analysis-route] [data-route-scroll]');
+    const measure = () => ({ width: board.getBoundingClientRect().width, route: route.scrollTop, page: window.scrollY });
+    const before = measure();
+    for (const piece of board.querySelectorAll('[data-piece-square]')) void getComputedStyle(piece).left;
+    return new Promise(resolve => {
+      requestAnimationFrame(() => {
+        const pieces = [...board.querySelectorAll('[data-piece-square]')];
+        const maxError = Math.max(...pieces.map(piece => {
+          const style = getComputedStyle(piece);
+          return Math.max(
+            Math.abs(parseFloat(style.left) - parseFloat(piece.style.left) * piece.offsetParent.clientWidth / 100),
+            Math.abs(parseFloat(style.top) - parseFloat(piece.style.top) * piece.offsetParent.clientHeight / 100),
+          );
+        }));
+        const fade = board.getAnimations().find(animation => animation.effect.getKeyframes().some(frame => Number(frame.opacity) === 0.4));
+        const latest = window.__qaBoardFade;
+        window.__qaBoardFade = fade;
+        resolve({
+          firstSquare: board.querySelector('[data-square]:not([data-piece-square])').dataset.square,
+          count: pieces.length, maxError, before, after: measure(),
+          fade: fade?.effect.getTiming().duration ?? 0, freshFade: Boolean(fade && fade !== latest),
+        });
+      });
+      button.click();
+    });
+  }, analysisBoard);
+}
+
+function assertSnapped(frame, firstSquare) {
+  assert.equal(frame.firstSquare, firstSquare);
+  assert.equal(frame.count, 32);
+  assert.ok(frame.maxError <= 0.6, 'every piece must be at its final pixel position: ' + JSON.stringify(frame));
+  assert.deepEqual(frame.after, frame.before, 'flip does not change board width or page scroll');
+}
+
+async function playTwoAnalysisMoves(page) {
+  await page.locator(analysisBoard + ' [data-square="e2"]:not([data-piece-square])').waitFor();
+  await play(page, 'e2', 'e4');
+  await play(page, 'e7', 'e5');
+  await page.locator(analysisBoard + ' [data-piece-square="e5"]').waitFor();
+}
+
+test('orientation: mobile flip snaps pieces, fades once and retains ordinary move timing', { timeout: 65_000 }, async () => {
+  await withOrientationFixture(async open => {
+    const page = await open({ reducedMotion: 'no-preference' });
+    await playTwoAnalysisMoves(page);
+    const frame = await flipFrame(page, page.locator('[data-mobile-board-flip]'));
+    console.log('Orientation mobile flip:', JSON.stringify(frame));
+    assertSnapped(frame, 'h1');
+    assert.ok(frame.freshFade && frame.fade >= 140 && frame.fade <= 180, 'one short board fade');
+    const duration = await page.evaluate(async () => {
+      const fade = window.__qaBoardFade;
+      const remaining = await Promise.race([
+        fade.finished.then(() => fade.currentTime),
+        new Promise(resolve => setTimeout(() => resolve(Infinity), 250)),
+      ]);
+      return remaining;
+    });
+    assert.ok(duration >= 140 && duration <= 250, 'fade completes within 250ms');
+    await play(page, 'g1', 'f3');
+    const moved = page.locator(analysisBoard + ' [data-piece-square="f3"]');
+    assert.deepEqual(await moved.evaluate(piece => {
+      const style = getComputedStyle(piece);
+      return [style.transitionProperty, style.transitionDuration];
+    }), ['all', '0.15s']);
+  });
+});
+
+test('orientation: reduced motion snaps pieces with no board fade', { timeout: 65_000 }, async () => {
+  await withOrientationFixture(async open => {
+    const page = await open();
+    await playTwoAnalysisMoves(page);
+    const frame = await flipFrame(page, page.locator('[data-mobile-board-flip]'));
+    console.log('Orientation reduced motion:', JSON.stringify(frame));
+    assertSnapped(frame, 'h1');
+    assert.equal(frame.fade, 0);
+  });
+});
+
+test('orientation: three rapid flips each restart the fade and finish on the correct squares', { timeout: 65_000 }, async () => {
+  await withOrientationFixture(async open => {
+    const page = await open({ reducedMotion: 'no-preference' });
+    await playTwoAnalysisMoves(page);
+    const button = page.locator('[data-mobile-board-flip]');
+    const frames = [];
+    for (let n = 0; n < 3; n++) frames.push(await flipFrame(page, button));
+    console.log('Orientation rapid flips:', JSON.stringify(frames));
+    for (const [i, frame] of frames.entries()) {
+      assertSnapped(frame, i === 1 ? 'a8' : 'h1');
+      assert.ok(frame.freshFade, 'every flip restarts the board fade');
+    }
+  });
+});
+
+test('orientation: choosing Black in practice setup snaps pieces in the first frame', { timeout: 65_000 }, async () => {
+  await withOrientationFixture(async open => {
+    const page = await open({ reducedMotion: 'no-preference' });
+    const panel = await openMobilePractice(page, 'ru');
+    const frame = await flipFrame(page, sideControl(panel, 'asBlack'));
+    console.log('Orientation side choice:', JSON.stringify(frame));
+    assertSnapped(frame, 'h1');
+    assert.ok(frame.freshFade);
+  });
+});
+
+test('orientation: desktop flip snaps the evaluation fill and label in the first frame', { timeout: 65_000 }, async () => {
+  await withOrientationFixture(async open => {
+    const page = await open({ isMobile: false, reducedMotion: 'no-preference' });
+    await evaluationBar(page).waitFor();
+    const frame = await page.locator('[data-desktop-board-flip]').evaluate(button => {
+      const bar = document.querySelector('.desktop-analysis-evaluation > div');
+      const [fill, label] = bar.children;
+      const measure = () => {
+        const box = bar.getBoundingClientRect();
+        const fillBox = fill.getBoundingClientRect();
+        const labelBox = label.getBoundingClientRect();
+        return {
+          direction: getComputedStyle(bar).flexDirection,
+          fillTop: fillBox.top - box.top, fillBottom: box.bottom - fillBox.bottom,
+          labelTop: labelBox.top - box.top, labelBottom: box.bottom - labelBox.bottom,
+          transitions: [getComputedStyle(fill).transitionProperty, getComputedStyle(label).transitionProperty],
+        };
+      };
+      const before = measure();
+      return new Promise(resolve => {
+        requestAnimationFrame(() => resolve({ before, after: measure() }));
+        button.click();
+      });
+    });
+    console.log('Orientation desktop eval:', JSON.stringify(frame));
+    assert.equal(frame.before.direction, 'column-reverse');
+    assert.equal(frame.after.direction, 'column');
+    assert.ok(Math.abs(frame.before.fillBottom - frame.after.fillTop) <= 1);
+    assert.ok(Math.abs(frame.before.labelTop - frame.after.labelBottom) <= 1);
+    assert.deepEqual(frame.after.transitions, ['none', 'none'], 'neither element may interpolate on the flip frame');
+    await page.waitForFunction(() => [...document.querySelector('.desktop-analysis-evaluation > div').children]
+      .slice(0, 2).every(el => {
+        const style = getComputedStyle(el);
+        return style.transitionProperty === 'all' && style.transitionDuration === '1s';
+      }));
+  });
 });

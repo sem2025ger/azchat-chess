@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef, useCallback, memo } from 'react';
+import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback, memo } from 'react';
 import { clsx } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import { useOptionalLanguage } from '../context/LanguageContext';
@@ -112,6 +112,26 @@ function ChessBoard({
   const [guardedOrigin, setGuardedOrigin] = useState<GuardedOrigin | null>(null);
   const pointerDrag = useRef<PointerDrag | null>(null);
   const dragFrame = useRef<number | null>(null);
+
+  const boardFrame = useRef<HTMLDivElement>(null);
+  const previousOrientation = useRef(orientation);
+  useLayoutEffect(() => {
+    if (previousOrientation.current === orientation) return;
+    previousOrientation.current = orientation;
+    const board = boardFrame.current;
+    if (!board) return;
+
+    const pieces = Array.from(board.querySelectorAll<HTMLElement>('[data-piece-square]'), piece =>
+      [piece, piece.style.transitionProperty] as const);
+    for (const [piece] of pieces) piece.style.transitionProperty = 'none';
+    // Commit the mirrored positions before restoring ordinary move transitions.
+    void board.offsetWidth;
+    for (const [piece, transition] of pieces) piece.style.transitionProperty = transition;
+
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const fade = board.animate([{ opacity: 0.4 }, { opacity: 1 }], { duration: 160, easing: 'ease-out' });
+    return () => fade.cancel();
+  }, [orientation]);
 
   const [pendingPromotion, setPendingPromotion] = useState<{ source: string; target: string; color: Color } | null>(null);
   const [pendingConfirmation, setPendingConfirmation] = useState<{ source: string; target: string; promotion: string } | null>(null);
@@ -393,6 +413,7 @@ function ChessBoard({
 
   return (
     <div
+      ref={boardFrame}
       className={cx(
         'w-full rounded-lg relative overflow-hidden transition-all duration-500 touch-manipulation',
         'p-2 md:p-3 bg-[#262421] border-[6px] border-[#312e2b] shadow-[0_16px_38px_-18px_rgba(0,0,0,0.72),inset_0_0_10px_rgba(0,0,0,0.28)]',
