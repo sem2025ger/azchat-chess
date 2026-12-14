@@ -545,3 +545,15 @@ test('challenge headings follow the lifecycle in six languages, including elapse
     }
   });
 });
+
+test('owner 14 Dec: DACH line under the desktop General chat motto, inline SVG flags, desktop only', () => {
+  const source = readFileSync(new URL('../src/screens/SchachTreffDesktop.tsx', import.meta.url), 'utf8');
+  const line = readFileSync(new URL('../src/components/schachTreff/v2/DachLine.tsx', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../src/components/schachTreff/v2/v2.css', import.meta.url), 'utf8');
+  assert.match(source, /<div className="st2-motto-block">\s*<h2 className="st2-general-title st2-general-motto">[\s\S]*?<\/h2>\s*<DachLine \/>\s*<\/div>/, 'the country line sits directly under the motto');
+  assert.deepEqual([...line.matchAll(/name: '([^']+)'/g)].map(m => m[1]), ['Deutschland', 'Österreich', 'Schweiz'], 'always German, DE · AT · CH order');
+  assert.match(line, /<ul className="st2-dach" lang="de">/);
+  assert.match(line, /<svg className="st2-dach-flag"[^>]*aria-hidden="true"/, 'flags are decorative inline SVG');
+  assert.doesNotMatch(line, /\u{1F1E9}|\u{1F1E6}|\u{1F1E8}/u, 'no emoji flags (Windows renders them as letters)');
+  assert.match(css, /@media\(max-width:1023px\)\{\.schach-treff\.st-v2 \.st2-dach\{display:none\}\}/, 'hidden below desktop');
+});
