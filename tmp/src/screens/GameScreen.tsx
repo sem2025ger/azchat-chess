@@ -19,10 +19,11 @@ import { PRACTICE_LEVELS, type PracticeStrength, type StockfishEngine, type Engi
 import { acquireAnalysisEngine, releaseAnalysisEngine } from '../utils/analysisEngineSession';
 import { Chess, DEFAULT_POSITION, type Square } from 'chess.js';
 import { MultiverseComputerSession } from '../utils/multiverseComputer';
-import { type MultiverseBranch, replayMultiverseBranch } from '../utils/multiverse';
+import { type MultiverseBranch, multiverseUciMove, replayMultiverseBranch } from '../utils/multiverse';
 import { computerPlayCopy, multiverseCopy } from '../utils/multiverseCopy';
 import { MultiverseEvaluator, type MultiverseScores } from '../utils/multiverseEvaluation';
 import { summarizePracticeAnalysis } from '../utils/practiceAccuracy';
+import { findPracticeMistakes, judgePracticeAttempt } from '../utils/practiceMistakes';
 import { loadMultiverseBranches, saveMultiverseBranches } from '../utils/multiverseStorage';
 import { MULTIVERSE_SHARE_PARAM, decodeMultiverseShare } from '../utils/multiverseShare';
 import MultiversePanel from '../components/analysis/MultiversePanel';
@@ -218,6 +219,14 @@ export default function GameScreen({ mode }: GameScreenProps) {
   const [practiceReview, setPracticeReview] = useState<{
     branch: MultiverseBranch; scores: MultiverseScores | null;
   } | null>(null);
+  const [practiceDrill, setPracticeDrill] = useState<{
+    branch: MultiverseBranch;
+    index: number;
+    solved: number;
+    status: 'waiting' | 'checking' | 'correct' | 'wrong' | 'revealed' | 'error';
+    candidate?: { fen: string; uci: string };
+    fen?: string;
+  } | null>(null);
   const changePracticeStrength = (preset: PracticeStrength) => {
     setPracticeStrength(preset);
     setPracticeActualElo(undefined);
@@ -253,6 +262,7 @@ export default function GameScreen({ mode }: GameScreenProps) {
       setPracticeSaveFeedback(null);
       setPracticeReviewLine(null);
       setPracticeReview(null);
+      setPracticeDrill(null);
       setMultiverseNotice(null);
     }
   };
@@ -1229,6 +1239,63 @@ export default function GameScreen({ mode }: GameScreenProps) {
   const practiceSummary = practiceFinishedLine && reviewScores
     ? summarizePracticeAnalysis(practiceFinishedLine, reviewScores, computerSide)
     : null;
+  const practiceMistakes = useMemo(() => mode === 'review' && practiceFinishedLine && reviewScores
+    ? findPracticeMistakes(practiceFinishedLine, reviewScores, computerSide) : [],
+  [mode, practiceFinishedLine, reviewScores, computerSide]);
+  const activeDrill = practiceV2 && practiceSummary && practiceDrill?.branch === practiceFinishedLine ? practiceDrill : null;
+  const drillItem = activeDrill ? practiceMistakes[activeDrill.index] : undefined;
+  const drillFen = drillItem ? (activeDrill?.fen ?? activeDrill?.candidate?.fen ?? drillItem.fenBefore) : undefined;
+  const drillGame = useMemo(() => drillFen ? new Chess(drillFen) : null, [drillFen]);
+  const drillReadOnly = activeDrill?.status === 'checking' || activeDrill?.status === 'correct'
+    || activeDrill?.status === 'revealed' || drillGame?.turn() !== computerSide;
+  useEffect(() => {
+    if (!activeDrill?.candidate || !drillItem || !reviewScores) return;
+    const candidate = activeDrill.candidate;
+    const before = reviewScores[drillItem.fenBefore];
+    let settled = false;
+    const finish = (status: 'correct' | 'wrong' | 'error') => {
+      if (settled) return;
+      settled = true;
+      setPracticeDrill(current => current === activeDrill
+        ? { ...current, status, candidate: undefined, fen: status === 'correct' ? candidate.fen : undefined,
+          solved: current.solved + Number(status === 'correct') }
+        : current);
+    };
+    const evaluator = new MultiverseEvaluator(12,
+      (fen, score) => {
+        if (fen === candidate.fen) finish(judgePracticeAttempt(before, score, computerSide, candidate.uci, drillItem.bestMove));
+      },
+      () => finish('error'), () => finish('error'));
+    try { evaluator.enqueue([candidate.fen]); } catch { finish('error'); }
+    return () => { settled = true; evaluator.destroy(); };
+  }, [activeDrill, drillItem, reviewScores, computerSide]);
+
+  const attemptPracticeDrill = (from: string, to: string, promotion?: string) => {
+    if (!activeDrill || !drillItem || drillReadOnly) return false;
+    try {
+      const game = new Chess(drillItem.fenBefore);
+      const move = game.move({ from, to, promotion });
+      const uci = move.from + move.to + (move.promotion ?? '');
+      const fen = game.fen();
+      setPracticeDrill(current => current !== activeDrill ? current : uci === drillItem.bestMove
+        ? { ...current, status: 'correct', solved: current.solved + 1, fen }
+        : { ...current, status: 'checking', candidate: { fen, uci } });
+      return true;
+    } catch { return false; }
+  };
+  const revealPracticeDrill = () => {
+    if (!activeDrill || !drillItem || activeDrill.status === 'correct' || activeDrill.status === 'revealed') return;
+    let fen: string | undefined;
+    try { fen = multiverseUciMove(drillItem.fenBefore, drillItem.bestMove); } catch { /* Invalid engine move: keep Skip available. */ }
+    setPracticeDrill(current => current === activeDrill
+      ? { ...current, status: fen ? 'revealed' : 'error', candidate: undefined, fen } : current);
+  };
+  const advancePracticeDrill = () => {
+    if (!activeDrill || !drillItem) return;
+    setPracticeDrill(current => current === activeDrill
+      ? { branch: current.branch, index: current.index + 1, solved: current.solved, status: 'waiting' }
+      : current);
+  };
   const finishPractice = () => {
     if (!practiceV2 || !computerBranch?.moves.length || computerSession.current?.isComputerThinking()) return;
     computerSession.current?.stop();
@@ -1312,6 +1379,16 @@ export default function GameScreen({ mode }: GameScreenProps) {
       onRedo: redoPractice,
       alreadySaved: computerBranch !== null && practiceSavedAttempt === computerBranch,
       onAnalyze: finishPractice,
+      onDrill: practiceFinishedLine && practiceMistakes.length > 0
+        ? () => {
+          setWorkspaceTab('multiverse');
+          setPracticeDrill({ branch: practiceFinishedLine, index: 0, solved: 0, status: 'waiting' });
+        } : undefined,
+      mistakeCount: practiceMistakes.length,
+      drill: activeDrill ? {
+        item: drillItem, side: computerSide, index: activeDrill.index, total: practiceMistakes.length, solved: activeDrill.solved,
+        status: activeDrill.status, onReveal: revealPracticeDrill, onAdvance: advancePracticeDrill, onBack: () => setPracticeDrill(null),
+      } : undefined,
       onOpenInAnalysis: practiceFinishedLine ? () => {
         if (compactPractice) setPracticeSetupOpen(false);
         openSavedBranch(practiceFinishedLine);
@@ -1910,16 +1987,18 @@ export default function GameScreen({ mode }: GameScreenProps) {
                 className={isMultiplayer ? 'live-game-chessboard' : `p-0 border-0 rounded-none md:p-3 md:border-[6px] md:rounded-lg max-md:[&_[draggable]_img]:scale-110 max-md:[&_.aspect-square]:!aspect-[50/51] ${mode === 'review' ? 'desktop-analysis-main-board transition-none duration-0' : ''}`}
                 externalCoordinates={isMultiplayer}
                 externalCoordinatesOnDesktop={mode === 'review'}
-                highlightedSquares={mode === 'review' && workspaceTab === 'map' && planHighlight?.fen === displayedGame.fen() ? planHighlight.squares : undefined}
+                highlightedSquares={drillItem && activeDrill?.status === 'revealed'
+                  ? [drillItem.bestMove.slice(0, 2) as Square, drillItem.bestMove.slice(2, 4) as Square]
+                  : mode === 'review' && workspaceTab === 'map' && planHighlight?.fen === displayedGame.fen() ? planHighlight.squares : undefined}
                 overrideBoardTheme={boardTheme}
                 confirmMovesMobile={mode === 'live' && !isPostGameAnalysis && confirmMobileMoves}
-                game={computerGame || displayedGame}
-                onMove={handleGameMove}
+                game={drillGame || computerGame || displayedGame}
+                onMove={drillGame ? attemptPracticeDrill : handleGameMove}
                 beforeMove={liveMoveGuard ? () => checkLiveMove() === true : undefined}
                 onReadOnlyTap={liveMoveGuard ? checkLiveMove : undefined}
                 preserveSelectionOnRefusal={liveMoveGuard}
                 orientation={computerBranch ? computerSide : mode === 'review' ? (isDesktop ? desktopOrientation : mobileOrientation) : playerColor}
-                readOnly={computerBranch
+                readOnly={drillGame ? drillReadOnly : computerBranch
                   ? (computerGame?.turn() !== computerSide || computerError || (practiceV2 && (practiceThinking || !!practiceFinishedLine)))
                   : !isPostGameAnalysis && ((mode !== 'review' && !!gameOverMessage)
                     || (!(liveMoveGuard && viewMoveIndex !== -1)
@@ -2091,6 +2170,7 @@ export default function GameScreen({ mode }: GameScreenProps) {
             <nav aria-label={words.analysis} className="desktop-analysis-workspace-tabs hidden lg:flex shrink-0 items-center gap-1 border-b border-white/[0.06] bg-black/15 p-2">
               {([...(['analysis', 'map', 'games'] as const), ...(multiverseReview ? (['multiverse'] as const) : [])]).map(tab => (
                 <button key={tab} type="button" aria-pressed={workspaceTab === tab} onClick={() => {
+                  if (activeDrill && tab !== 'multiverse') setPracticeDrill(null);
                   setEditingPosition(false);
                   setPlanHighlight(null);
                   if (tab === 'map') openPositionMap();
