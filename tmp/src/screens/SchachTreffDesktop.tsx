@@ -15,6 +15,7 @@ import { ChallengeProvider, ChallengeButton, ChallengeMessage, useChallengeMessa
 import PlayerSummary from '../components/schachTreff/PlayerSummary';
 import ClubRooms, { RoomTitle } from '../components/schachTreff/ClubRooms';
 import GeneralRoomLink from '../components/schachTreff/GeneralRoomLink';
+import DachLine from '../components/schachTreff/v2/DachLine';
 import { useDesktop } from '../components/schachTreff/useDesktop';
 
 type Profile = { id: string; username: string };
@@ -542,7 +543,10 @@ export default function SchachTreffDesktop({ hideRooms = false }: { hideRooms?: 
         {(mobileV2 ? hasChatActions || Boolean(dmChat) || canInvite : isClub || hasChatActions || v2Enabled) && <div className="st-chat-header">
           {/* The rooms column already says "General chat": the feed headline is the room's motto (owner, 13 Nov). */}
           {!mobileV2 && v2Enabled && !isClub && <div className="st2-general-heading">
+            <div className="st2-motto-block">
             <h2 className="st2-general-title st2-general-motto"><span className="st2-sr-only">{t.general}: </span>{copy1.subtitle.split(' ').flatMap((word, index) => [index ? ' ' : '', word.includes('-') ? <span key={index} className="st2-nowrap">{word}</span> : word])}</h2>
+            <DachLine />
+            </div>
           </div>}
           {!mobileV2 && v2Enabled && !isClub && <div className="st2-chat-meta">
             <span className="st2-online" aria-label={onlineCount === null ? copy1.onlineNow : `${onlineCount} ${copy1.onlineNow}`} aria-live="polite">
