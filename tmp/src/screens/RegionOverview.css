@@ -368,3 +368,73 @@
 @media(prefers-contrast:more){
  .nrw-overview .nrw-header h1{background-image:none;-webkit-text-fill-color:currentColor;color:#EAE2D7}
 }
+
+/* Desktop NRW overview: warm metal belongs to the section titles only. */
+@media (min-width:1024px){
+ .nrw-shell.nrw-overview{
+  --nrw-title-accent:#D9C6AB;
+  --nrw-ink:#E8EAEB;
+  --nrw-subtle:#B9BDC0;
+  --nrw-line:#FFFFFF26;
+  --nrw-focus:#DCE3EA;
+ }
+ .nrw-overview .nrw-header{--nrw-title-accent:#F2EEE3;padding-block-start:8px;margin-bottom:20px}
+ .nrw-overview .nrw-header h1,
+ #root .nrw-overview :is(.nrw-news-heading h2,.nrw-news-heading h2 span,.nrw-bochum h2),
+ .nrw-overview :is(.nrw-card-head h2,.nrw-sources-heading h2){
+  background-image:none;-webkit-text-fill-color:currentColor;color:var(--nrw-bochum-title,var(--nrw-title-accent));
+ }
+ .nrw-overview :is(.nrw-header p,.nrw-kicker,.nrw-region-code,.nrw-items time,.nrw-count,.nrw-card-icon,.nrw-news-heading svg,.nrw-news-featured>svg){color:var(--nrw-subtle)}
+ .nrw-overview .nrw-header p::before,.nrw-overview .nrw-bochum-emblem::before,.nrw-overview .nrw-bochum-emblem::after{background:var(--nrw-line)}
+ .nrw-overview :is(.nrw-region-code,.nrw-count,.nrw-news-featured,.nrw-region-map){border-color:var(--nrw-line)}
+ .nrw-overview :is(.nrw-links a,.nrw-inline,.nrw-more,.nrw-footer a,.nrw-official-links a,.nrw-news-controls :is(a,button),.nrw-bochum-footer a,.nrw-news-disclosure a,.nrw-news-status a,.nrw-sources-heading button,.nrw-bochum-directory :is(a,button),.nrw-news-source-link){color:var(--nrw-ink);border-color:var(--nrw-line)}
+ .nrw-overview :is(a,button):hover{color:#F4F5F6}
+ .nrw-overview :is(a,button):hover:not(.nrw-news-row){border-color:#FFFFFF59}
+ .nrw-overview :is(a,summary,select,button,input):focus-visible{outline-color:var(--nrw-focus)}
+ .nrw-overview :is(.nrw-news-headline strong,.nrw-bochum-directory-copy strong,.nrw-bochum-directory h3,.nrw-news-source-groups h3,.nrw-score){color:var(--nrw-ink)}
+ .nrw-overview .nrw-news-filters{scrollbar-color:#71757B transparent}
+ .nrw-overview .nrw-news-filters button[aria-pressed="true"]{background:#C3C6CA;color:#17181B}
+ .nrw-overview :is(.nrw-news-tag--landesverband,.nrw-bochum .nrw-news-tag){background:#2B2D31;color:var(--nrw-ink);border-color:var(--nrw-line)}
+ .nrw-overview .nrw-bochum{--nrw-bochum-title:#E8D9C3;background:#1F2124;border-color:#FFFFFF14}
+ .nrw-overview :is(.nrw-bochum-badge,.nrw-region-map-bochum-pill){
+  background:#2A2D31;border-color:#FFFFFF33;color:var(--nrw-ink);box-shadow:none;text-shadow:none;animation:none;
+ }
+ .nrw-overview .nrw-bochum-badge{--nrw-badge-silver:#E0E7EE;color:var(--nrw-badge-silver);border-color:rgba(160,180,199,.7);background-color:#232323}
+ .nrw-overview .nrw-region-map-corner{border-color:#A9ADB266}
+ .nrw-overview :is(.nrw-region-map-area path,.nrw-region-map-count){stroke:#A9ADB266}
+ .nrw-overview .nrw-region-map-area[aria-disabled="false"]:is(:hover,:focus-visible,[aria-pressed="true"]) path{fill:#494E54;stroke:var(--nrw-focus);filter:none}
+ /* The selected SVG path otherwise uses an inline warm gradient. */
+ .nrw-overview .nrw-region-map-area[aria-pressed="true"] path{fill:#494E54!important}
+ .nrw-overview :is(.nrw-region-map-name,.nrw-region-map-count-text){fill:var(--nrw-ink)}
+ .nrw-overview .nrw-region-map-area[aria-disabled="true"] .nrw-region-map-name{fill:#A9ADB2}
+ .nrw-overview .nrw-region-map-dot{fill:#DCE3EA}
+ .nrw-overview .nrw-region-map-ring{stroke:#A9ADB299;filter:none}
+ .nrw-overview .nrw-region-map-bochum:is(:hover,:focus-visible,[aria-pressed="true"]) .nrw-region-map-ring{stroke:var(--nrw-focus)}
+ .nrw-overview .nrw-region-map-pulse{display:none;animation:none}
+}
+@media (min-width:1024px) and (prefers-contrast:more){
+ .nrw-shell.nrw-overview{--nrw-title-accent:#F2E9DA;--nrw-line:#FFFFFF80;--nrw-focus:#FFFFFF}
+}
+
+
+/* Only the two city names catch the light; their containers stay matte. */
+@media (min-width:1024px){
+ .nrw-overview .nrw-bochum-badge-copy{color:#C4CBD4;font-family:Inter,system-ui,-apple-system,"Segoe UI",Arial,sans-serif}
+}
+@media (min-width:1024px) and (forced-colors:none) and (prefers-contrast:no-preference){
+ @supports ((background-clip:text) or (-webkit-background-clip:text)){
+  /* Static Chessaz silver with slightly brighter dark stops for the smaller label. */
+  .nrw-overview .nrw-bochum-badge-copy{
+   background-image:linear-gradient(180deg,#ECEFF3 0%,#C9CED7 30%,#949DAA 65%,#D8DCE3 90%,#7F8896 100%);
+   -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+  }
+  .nrw-overview .nrw-bochum-word{
+   background:linear-gradient(108deg,#C5AC8A 36%,#EFE3CC 50%,#C5AC8A 64%) 0% 50%/250% 100% no-repeat;
+   -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+  }
+ }
+}
+@media (min-width:1024px) and (forced-colors:none) and (prefers-contrast:no-preference) and (prefers-reduced-motion:no-preference){
+ .nrw-overview .nrw-bochum-word{animation:nrw-bochum-word-sheen 8s ease-in-out infinite}
+}
+@keyframes nrw-bochum-word-sheen{50%{background-position:100% 50%}}

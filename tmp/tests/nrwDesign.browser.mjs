@@ -155,7 +155,7 @@ export const supabase={from(table){window.nrwDbReads=(window.nrwDbReads||0)+1;le
      const luminance=value=>rgb(value).map(x=>x/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4)
       .reduce((a,x,i)=>a+x*[.2126,.7152,.0722][i],0);
      const colors=style.backgroundImage.match(/(?:rgb|color)\\([^)]*\\)/g)||[];
-     const contrast=Math.min(...colors.map(color=>(luminance(color)+.05)/(luminance(getComputedStyle(root).backgroundColor)+.05)));
+     const contrast=Math.min(...(colors.length?colors:[style.color]).map(color=>(luminance(color)+.05)/(luminance(getComputedStyle(root).backgroundColor)+.05)));
      const feed=root.querySelector('.nrw-news-feed');
      const heading=feed.querySelector('h2');
      const headingCopy=heading.querySelector('span');
@@ -195,7 +195,7 @@ export const supabase={from(table){window.nrwDbReads=(window.nrwDbReads||0)+1;le
       official:links('.nrw-official-links a'),headlines:links('.nrw-news-feed .nrw-news-row'),sources:links('.nrw-news-sources a'),actions:links('.nrw-header a'),
       removed:root.querySelectorAll('.nrw-header-top,.nrw-kicker,.nrw-region-code,.nrw-signin,.section-info,.nrw-count,.nrw-footer,.nrw-chat-rail,select,details,[href="/spieltag"],[href^="/profile"],[href^="/clubs-nrw"],[href="/region/nrw/turniere"],[href="/region/nrw/ligen"],[href="/region/nrw/vereine"],iframe').length,
       newsLinks:links('.nrw-news-links a,.nrw-news-disclosure a').map(a=>a.href),
-      sourceGroups:root.querySelectorAll('.nrw-news-source-groups h3').length,gradient:style.backgroundImage,contrast,
+      sourceGroups:root.querySelectorAll('.nrw-news-source-groups h3').length,gradient:style.backgroundImage,titleColor:style.color,contrast,
       feed:bounds(feed),
       feedHeading:{font:headingStyle.fontFamily,size:headingStyle.fontSize,weight:headingStyle.fontWeight,
        fallback:headingStyle.color,gradient:headingInk.backgroundImage,clip:headingInk.backgroundClip,
@@ -203,7 +203,8 @@ export const supabase={from(table){window.nrwDbReads=(window.nrwDbReads||0)+1;le
        contrast:headingContrast,lines:headingLines,box:bounds(heading),updated:bounds(updated)},
       bochum:bounds(root.querySelector('.nrw-bochum')),
       badge:bounds(root.querySelector('.nrw-bochum-badge')),badgeText:root.querySelector('.nrw-bochum-badge').textContent,
-      badgeMotion:getComputedStyle(root.querySelector('.nrw-bochum-badge')).animationName,
+      badgeMotion:getComputedStyle(badge).animationName,
+      badgeSurface:[getComputedStyle(badge).backgroundColor,getComputedStyle(badge).backgroundImage,getComputedStyle(badge).borderTopColor],
       badgeContrast:Math.min(...['#4E3D2D','#6B5540','#5E4F86','#6A5A92'].map(fill=>(luminance(getComputedStyle(root.querySelector('.nrw-bochum-badge')).color)+.05)/(luminance(fill)+.05))),
       bochumBorder:getComputedStyle(root.querySelector('.nrw-bochum')).borderTopColor,
       bochumFont:getComputedStyle(root.querySelector('.nrw-bochum h2')).fontFamily,
@@ -351,7 +352,9 @@ export const supabase={from(table){window.nrwDbReads=(window.nrwDbReads||0)+1;le
      assert.equal(metric.bochumSubtitle,false);
      assert.equal(metric.badgeMotion,'none');
      assert.ok(metric.badgeContrast>=4.5,JSON.stringify(metric.badgeContrast));
-     assert.equal(metric.bochumBorder,'rgba(184, 145, 106, 0.35)');
+     const desktopPalette=width>=1024;
+     assert.equal(metric.bochumBorder,desktopPalette?'rgba(255, 255, 255, 0.08)':'rgba(184, 145, 106, 0.35)');
+     if(desktopPalette)assert.deepEqual(metric.badgeSurface,['rgb(35, 35, 35)','none','rgba(160, 180, 199, 0.7)']);
      assert.match(metric.bochumFont,/Bodoni Moda/);
      assert.ok(metric.bodoniLoaded,'self-hosted 700 weight loads');
      assert.ok(metric.badge.height>=50);
@@ -363,11 +366,11 @@ export const supabase={from(table){window.nrwDbReads=(window.nrwDbReads||0)+1;le
      assert.match(heading.font,/Bodoni Moda.*Georgia/);
      assert.equal(heading.size,'24px');
      assert.equal(heading.weight,'600');
-     assert.equal(heading.fallback,'rgb(201, 174, 135)');
-     assert.equal(heading.gradient,'linear-gradient(100deg, rgb(217, 195, 162) 0%, rgb(184, 153, 111) 50%, rgb(217, 195, 162) 100%)');
+     assert.equal(heading.fallback,desktopPalette?'rgb(217, 198, 171)':'rgb(201, 174, 135)');
+     assert.equal(heading.gradient,desktopPalette?'none':'linear-gradient(100deg, rgb(217, 195, 162) 0%, rgb(184, 153, 111) 50%, rgb(217, 195, 162) 100%)');
      assert.equal(heading.clip,'text');
-     assert.deepEqual(heading.icon,['rgb(201, 164, 106)',22]);
-     assert.ok(heading.contrast>=4.5,lang+' bronze feed heading contrast '+heading.contrast);
+     assert.deepEqual(heading.icon,[desktopPalette?'rgb(185, 189, 192)':'rgb(201, 164, 106)',22]);
+     assert.ok(heading.contrast>=4.5,lang+' feed heading contrast '+heading.contrast);
      assert.ok(heading.lines.length&&heading.lines.every(line=>line.x>=metric.feed.x&&line.right<=metric.feed.right),
       lang+' feed heading fits at '+width);
      if(width===1440){
@@ -392,12 +395,12 @@ export const supabase={from(table){window.nrwDbReads=(window.nrwDbReads||0)+1;le
        assert.ok(metric.map.aboveFilters&&metric.map.height>=200);
        assert.equal(metric.map.corners,4);
        assert.deepEqual(metric.map.panel,['12px','rgb(26, 28, 31)','12px 12px']);
-       assert.deepEqual(metric.map.stroke,Array.from({length:6},()=>['rgba(184, 145, 106, 0.4)','1px']));
+       assert.deepEqual(metric.map.stroke,Array.from({length:6},()=>[desktopPalette?'rgba(169, 173, 178, 0.4)':'rgba(184, 145, 106, 0.4)','1px']));
        assert.deepEqual(metric.map.count,Array.from({length:6},()=>[24,16]));
        assert.equal(metric.map.countSize,'11px');
        assert.ok(metric.map.dotRadius>=5&&metric.map.ringRadius>=9);
        assert.ok(metric.map.hit.width>=32&&metric.map.hit.height>=24);
-       assert.deepEqual(metric.map.marker,{color:'rgb(240, 223, 196)',sheen:'none',gradientMatches:true});
+       assert.deepEqual(metric.map.marker,{color:desktopPalette?'rgb(232, 234, 235)':'rgb(240, 223, 196)',sheen:'none',gradientMatches:true});
        if(width===1440){
         const overlaps=(a,b)=>a.x<b.right&&b.x<a.right&&a.y<b.bottom&&b.y<a.bottom;
         const boxes=[{id:'Bochum pill',rect:metric.map.pill},{id:'Bochum dot',rect:metric.map.dot}];
@@ -449,12 +452,16 @@ export const supabase={from(table){window.nrwDbReads=(window.nrwDbReads||0)+1;le
      }
      assert.deepEqual(metric.newsLinks,['/region/nrw/news','/region/nrw/live']);
      assert.deepEqual(metric.actions,[],'landing header contains no action links');
-     assert.ok(metric.gradient.startsWith('linear-gradient')&&Number.isFinite(metric.contrast)&&metric.contrast>=4.5,'heading gradient contrast: '+JSON.stringify({gradient:metric.gradient,contrast:metric.contrast}));
-     assert.deepEqual(metric.subtitle.style,['14px','500','0.84px','rgb(191, 174, 150)','10px','center']);
-     assert.deepEqual(metric.subtitle.dash,['24px','1px','rgb(184, 145, 106)']);
+     if(desktopPalette){
+      assert.equal(metric.gradient,'none');
+      assert.equal(metric.titleColor,'rgb(242, 238, 227)');
+     }else assert.ok(metric.gradient.startsWith('linear-gradient'));
+     assert.ok(Number.isFinite(metric.contrast)&&metric.contrast>=4.5,'heading contrast: '+JSON.stringify({gradient:metric.gradient,contrast:metric.contrast}));
+     assert.deepEqual(metric.subtitle.style,['14px','500','0.84px',desktopPalette?'rgb(185, 189, 192)':'rgb(191, 174, 150)','10px','center']);
+     assert.deepEqual(metric.subtitle.dash,['24px','1px',desktopPalette?'rgba(255, 255, 255, 0.15)':'rgb(184, 145, 106)']);
      assert.ok(metric.subtitle.contrast>=4.5);
      assert.ok(Math.abs(metric.subtitle.titleGap-14)<=2);
-     assert.ok(Math.abs(metric.subtitle.newsGap-28)<=2);
+     assert.ok(Math.abs(metric.subtitle.newsGap-(desktopPalette?20:28))<=2);
      if(width>=1280){
       assert.ok(metric.cards.every(card=>Math.abs(card.y-metric.cards[0].y)<1&&Math.abs(card.height-metric.cards[0].height)<1&&Math.abs(card.width-metric.cards[0].width)<1),'equal desktop cards');
      }else{
@@ -519,7 +526,7 @@ export const supabase={from(table){window.nrwDbReads=(window.nrwDbReads||0)+1;le
     await clickMap('bochum','.nrw-region-map-bochum-pill');
     assert.equal(await pressed(filterControl('bochum')),'true');
     assert.equal(await featuredUrl(),'https://example.org/news-1');
-    assert.equal(await evaluate("getComputedStyle(document.querySelector('.nrw-region-map-ring')).stroke"),'rgb(226, 196, 154)');
+    assert.equal(await evaluate("getComputedStyle(document.querySelector('.nrw-region-map-ring')).stroke"),width>=1024?'rgb(220, 227, 234)':'rgb(226, 196, 154)');
     await click(filterControl(''));
     await pressMap('bochum','Enter','Enter');
     assert.equal(await pressed(filterControl('bochum')),'true');
@@ -529,9 +536,15 @@ export const supabase={from(table){window.nrwDbReads=(window.nrwDbReads||0)+1;le
     assert.equal(await pressed(mapControl('owl')),'false');
     assert.equal(await featuredUrl(),'https://example.org/news-0');
     await cdp('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'no-preference'}]});
-    assert.equal(await evaluate("getComputedStyle(document.querySelector('.nrw-region-map-pulse')).animationName"),'nrw-region-map-pulse');
-    assert.deepEqual(await evaluate("['.nrw-bochum-badge','.nrw-region-map-bochum-pill'].map(selector=>{const style=getComputedStyle(document.querySelector(selector));return [style.animationName,style.animationDuration,style.animationTimingFunction]})"),
-     Array.from({length:2},()=>['nrw-bochum-sheen','6s','ease-in-out']));
+    const desktopPalette=width>=1024;
+    assert.equal(await evaluate("getComputedStyle(document.querySelector('.nrw-region-map-pulse')).animationName"),desktopPalette?'none':'nrw-region-map-pulse');
+    const motion=selectors=>evaluate(JSON.stringify(selectors)+".map(selector=>{const style=getComputedStyle(document.querySelector(selector));return [style.animationName,style.animationDuration,style.animationTimingFunction]})");
+    const surfaces=['.nrw-bochum-badge','.nrw-region-map-bochum-pill'];
+    if(desktopPalette){
+     assert.deepEqual((await motion(surfaces)).map(([name])=>name),['none','none']);
+     assert.deepEqual(await motion(['.nrw-bochum h2 .nrw-bochum-word','.nrw-region-map-bochum-pill .nrw-bochum-word']),
+      Array.from({length:2},()=>['nrw-bochum-word-sheen','8s','ease-in-out']));
+    }else assert.deepEqual(await motion(surfaces),Array.from({length:2},()=>['nrw-bochum-sheen','6s','ease-in-out']));
     assert.notEqual(await evaluate("getComputedStyle(document.querySelector('.nrw-bochum-directory-extra')).transitionDuration"),'0s');
     await cdp('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
    }

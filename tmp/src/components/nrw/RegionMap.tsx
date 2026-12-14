@@ -75,7 +75,7 @@ export function RegionMap({ counts, selected, onSelect, tr, number }: Props) {
     <circle cx="155" cy="94" r="9" className="nrw-region-map-pulse" aria-hidden="true"/>
     <circle cx="155" cy="94" r="5" className="nrw-region-map-dot" aria-hidden="true"/>
     <foreignObject x="168" y="84" width="69" height="20" className="nrw-region-map-bochum-label" aria-hidden="true">
-     <span className="nrw-region-map-bochum-pill">{tr('Bochum')}</span>
+     <span className="nrw-region-map-bochum-pill"><span className="nrw-bochum-word">{tr('Bochum')}</span></span>
     </foreignObject>
    </g>
   </svg>

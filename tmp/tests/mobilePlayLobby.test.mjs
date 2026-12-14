@@ -6,7 +6,7 @@ import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import {checkSectionLayouts} from './sectionsLayout.browser.mjs';
 
-test('mobile Play composition, overlays, board width and unchanged tablet/desktop Home pixels',{timeout:180000},async()=>{
+test('mobile Play composition, desktop search parity, board width and unchanged tablet/desktop Home pixels',{timeout:180000},async()=>{
  const temp=await mkdtemp(join(tmpdir(),'chessaz-mobile-play-')),baseline=join(temp,'baseline');
  const captureRoot=join(process.env.SECTIONS_CAPTURE||temp,'mobile-play');
  await mkdir(captureRoot,{recursive:true});

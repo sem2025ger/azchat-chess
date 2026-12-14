@@ -68,8 +68,8 @@ export async function checkSectionLayouts(options={}){
    const key=name+'-'+width+'x'+height;
    const image=await cdp('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});
    await writeFile(join(captureRoot,phase+'-'+key+'.png'),Buffer.from(image.data,'base64'));
-   // The calm-card desktop Play panel changed intentionally. Keep all Home pixel checks.
-   if(width<1280 || name==='play-idle')return;
+   // Desktop search is a newly covered state with no historical screenshot.
+   if(width<1280 || name==='play-desktop-search')return;
    const metrics=await evaluate(`(()=>{
     const brand=document.querySelector('aside [aria-label="Chessaz.de"]');
     const spans=[...brand.children],word=spans.find(e=>e.getClientRects().length&&e.querySelector('.sidebar-brand-silver')),king=spans.find(e=>e.querySelector('img[src="/brand/sidebar-king.svg"]'));
@@ -95,6 +95,8 @@ export async function checkSectionLayouts(options={}){
    };
    const normalizedStyles=styles=>({...styles,sheen:{...styles.sheen,maskImage:normalizedMask(styles.sheen.maskImage)}});
    assert.deepEqual(normalizedStyles(metrics.styles),normalizedStyles(previous.styles),'wordmark and king styling changed outside approved spacing');
+   // Play intentionally has a new calm lobby; keep its wordmark checks and Home's exact pixel check.
+   if(name==='play-idle')return;
    // Allow two tightly bounded rectangles, never the whole sidebar or page.
    // Two pixels of padding cover glyph antialiasing at fractional CSS positions.
    const regions=['word','king'].map(part=>({left:Math.floor(Math.min(previous[part].left,metrics[part].left))-2,top:Math.floor(Math.min(previous[part].top,metrics[part].top))-2,right:Math.ceil(Math.max(previous[part].right,metrics[part].right))+2,bottom:Math.ceil(Math.max(previous[part].bottom,metrics[part].bottom))+2}));
@@ -189,7 +191,18 @@ export async function checkSectionLayouts(options={}){
     await evaluate("window.fixtureNavigate('/play')");
     await wait("document.querySelector('.play-lobby-board [data-square]') && document.querySelector("+(mobile?"'.mobile-arena-panel'":"'.arena-start-game'")+")");
     await settled();await snapshot('play-idle',width,height);
-    if(!mobile)continue;
+    if(!mobile){
+     if(verify){
+      await evaluate("document.querySelector('.arena-start-game').click()");
+      await wait("document.querySelector('.chessaz-search-mobile')?.getClientRects().length");
+      await evaluate("document.querySelector('.chessaz-search-mobile__emblem img').decode()");
+      assert.ok(await evaluate("document.querySelector('.chessaz-search-mobile__emblem img').naturalWidth > 0"));
+      await settled();await snapshot('play-desktop-search',width,height);
+      await evaluate("document.querySelector('.chessaz-search-mobile__cancel').click()");
+      await wait("!document.querySelector('.chessaz-search-mobile')");
+     }
+     continue;
+    }
     const metric={...await measure(),...home};measurements.push({width,height,...metric});
     if(verify){
      assert.ok(metric.gap>=14&&metric.gap<=16,'Board/panel gap '+JSON.stringify(metric));

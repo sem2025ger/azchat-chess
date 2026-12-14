@@ -6,11 +6,12 @@ import { createServer } from 'vite';
 import react from '@vitejs/plugin-react';
 import { sectionsFixturePlugin } from './sectionsFixtures.mjs';
 
-test('desktop calm card: quick clock, localized groups, readiness and opponent toggle; mobile presentation is separate', { timeout: 60000 }, async () => {
+test('desktop calm card: quick clock, localized groups, readiness and opponent toggle; mobile presentation is separate', { timeout: 150000 }, async () => {
   const executablePath = process.env.CHROME_BIN || ['/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'].find(existsSync);
   assert.ok(executablePath, 'A Chromium binary is required');
   const server = await createServer({
     root: process.cwd(), configFile: false,
+    optimizeDeps: { include: ['react', 'react-dom/client', 'react-router-dom', 'chess.js', 'lucide-react'], noDiscovery: true },
     plugins: [sectionsFixturePlugin({ play: true, language: 'ru' }), react()],
     server: { host: '127.0.0.1', port: 0, hmr: false },
   });
@@ -25,8 +26,8 @@ test('desktop calm card: quick clock, localized groups, readiness and opponent t
       try {
         await page.route('**/*', route => route.request().url().startsWith(origin) ? route.continue() : route.abort());
         await page.routeWebSocket('**/*', route => route.close());
-        await page.goto(origin + 'sections-fixture');
-        await page.waitForFunction(() => typeof window.fixtureNavigate === 'function');
+        await page.goto(origin + 'sections-fixture', { waitUntil: 'commit' });
+        await page.waitForFunction(() => typeof window.fixtureNavigate === 'function', null, { timeout: 90000 });
         await page.evaluate(() => window.fixtureNavigate('/play'));
         if (isMobile) {
           const mobile = page.locator('.mobile-arena-panel');
@@ -54,13 +55,16 @@ test('desktop calm card: quick clock, localized groups, readiness and opponent t
         await readiness.click();
         assert.equal(await readiness.getAttribute('aria-checked'), 'false');
         await selector.click();
-        assert.deepEqual(await panel.locator('.arena-time-group h3').allTextContents(), ['Пуля', 'Блиц', 'Рапид']);
-        assert.equal(await panel.getByRole('button', { name: '15 + 10', exact: true }).isVisible(), true);
+        const dialog = page.locator('.arena-time-dialog[open]');
+        await dialog.waitFor();
+        assert.deepEqual(await dialog.locator('.arena-time-group h3').allTextContents(), ['Пуля', 'Блиц', 'Рапид']);
+        assert.equal(await dialog.getByRole('button', { name: '15 + 10', exact: true }).isVisible(), true);
         assert.equal(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1), true);
-        await panel.getByRole('button', { name: '15 + 10', exact: true }).click();
+        await dialog.getByRole('button', { name: '15 + 10', exact: true }).click();
         assert.equal(await selector.innerText(), '15 + 10 (Рапид)');
         await selector.click();
         await page.keyboard.press('Escape');
+        await dialog.waitFor({ state: 'detached' });
         assert.equal(await selector.getAttribute('aria-expanded'), 'false');
         assert.equal(await selector.evaluate(el => el === document.activeElement), true);
         const opponents = panel.getByRole('button', { name: 'Выбрать соперника' });

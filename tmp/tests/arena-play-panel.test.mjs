@@ -14,7 +14,7 @@ test('desktop calm card shows localized time, five quick presets and opt-in read
     const { LanguageProvider } = await server.ssrLoadModule('/src/context/LanguageContext.tsx');
     const html = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(LanguageProvider, null,
       createElement(Panel, { timeControl: '3 min.', onTimeChange() {}, onStart() {}, onFriend() {} }))));
-    assert.match(html, /aria-expanded="false" aria-controls="arena-time-options"/);
+    assert.match(html, /aria-haspopup="dialog" aria-expanded="false"/);
     assert.ok(html.includes('class="arena-time-value">3 мин.</span>'));
     assert.ok(html.includes('<small>(Блиц)</small>'));
     const quick = [...html.matchAll(/<button[^>]*aria-pressed="(true|false)"[^>]*>([^<]*)<\/button>/g)];

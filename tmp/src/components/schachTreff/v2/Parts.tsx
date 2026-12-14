@@ -1,3 +1,4 @@
+import '@fontsource/bodoni-moda/latin-700.css';
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { ArrowDown, ArrowUp, Lightbulb, LocateFixed, Mail, MessageSquare, SendHorizontal, Timer, X } from 'lucide-react';
 import { supabase } from '../../../services/supabase';
@@ -410,6 +411,14 @@ export function ThreadPanel({ clubId, root, people, onClose, onChanged, revision
   </aside>;
 }
 
+function FeedbackBrandText({ template }: { template: string }) {
+  const [before, after] = template.split('{brand}');
+  if (after === undefined) return template;
+  return <>{before}<span className="st2-feedback-wordmark">
+    Chessaz<span className="st2-feedback-domain"><span className="st2-feedback-dot">.</span>de</span>
+  </span>{after}</>;
+}
+
 export function FeedbackButton() {
   const copy = useV2Copy();
   const t = useSchachTreffCopy();
@@ -440,10 +449,10 @@ export function FeedbackButton() {
     </button>
     <dialog ref={dialog} className="st2-feedback-dialog" aria-labelledby="st2-feedback-title" onClose={() => setOpen(false)} onCancel={() => setOpen(false)}>
       <div className="st2-thread-head">
-        <h2 id="st2-feedback-title">{copy.feedbackTitle}</h2>
+        <h2 id="st2-feedback-title"><FeedbackBrandText template={copy.feedbackTitle} /></h2>
         <button type="button" className="st2-icon-button" aria-label={t.close} onClick={() => setOpen(false)}><X size={18} aria-hidden="true" /></button>
       </div>
-      {state === 'sent' ? <p role="status">{copy.feedbackThanks}</p> : <form onSubmit={send}>
+      {state === 'sent' ? <p role="status"><FeedbackBrandText template={copy.feedbackThanks} /></p> : <form onSubmit={send}>
         <textarea aria-label={copy.feedbackButton} placeholder={copy.feedbackPlaceholder} value={body} maxLength={2000}
           onChange={event => setBody(event.target.value)} />
         {error && <p role="alert">{error}</p>}

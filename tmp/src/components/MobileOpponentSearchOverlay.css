@@ -151,3 +151,117 @@
 @media (prefers-reduced-motion:reduce) {
   .chessaz-search-mobile__cancel {transition:none;}
 }
+
+/* Reuse the same artwork on desktop; keep the phone rules above unchanged. */
+@media (min-width:768px) {
+  .chessaz-search-mobile {
+    position:absolute; inset:0; z-index:51;
+    display:flex; align-items:center; justify-content:center;
+    overflow:hidden; border-radius:12px;
+    isolation:isolate;
+    font-family:'ChessAZ Search UI', 'Segoe UI', sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .chessaz-search-mobile__backdrop {
+    position:absolute; inset:0; z-index:-1;
+    background:rgba(8,10,12,.89);
+    backdrop-filter:blur(7px);
+    -webkit-backdrop-filter:blur(7px);
+  }
+  .chessaz-search-mobile__panel {
+    box-sizing:border-box;
+    position:relative; overflow:auto;
+    width:calc(100% - 30px); max-width:370px;
+    max-height:calc(100% - 14px);
+    padding:13px 19px 14px;
+    display:flex; flex-direction:column; align-items:center;
+    text-align:center;
+    border:1px solid rgba(190,198,208,.40);
+    border-radius:23px;
+    background:linear-gradient(155deg,rgba(42,43,45,.98) 0%,rgba(26,28,29,.98) 57%,rgba(18,22,24,.98) 100%);
+    box-shadow:0 24px 65px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,255,255,.1);
+  }
+  .chessaz-search-mobile__panel::before {
+    content:''; position:absolute; inset:0 0 auto; height:2px;
+    background:linear-gradient(90deg,transparent,rgba(208,215,223,.75),transparent);
+  }
+  .chessaz-search-mobile__emblem {
+    position:relative;
+    flex:none;
+    width:clamp(70px, 30vw, 132px);
+    aspect-ratio:1;
+    margin-bottom:7px;
+    overflow:hidden;
+    border:1px solid rgba(223,227,232,.65);
+    border-radius:50%;
+    background:#191a1b;
+  }
+  .chessaz-search-mobile__emblem img {
+    /* Frame the approved chess scene inside the live UI's own circle. */
+    position:absolute;
+    width:188%;
+    max-width:none;
+    height:auto;
+    left:-43.5%;
+    top:-24.5%;
+  }
+  .chessaz-search-mobile__eyebrow {
+    color:color-mix(in srgb, rgb(var(--chessaz-bronze-frame)), #E9E2D0 72%);
+    font-size:1rem;
+    font-weight:650;
+    line-height:1.25;
+    letter-spacing:.015em;
+  }
+  .chessaz-search-mobile__title {
+    max-width:100%; margin:7px 0 0;
+    color:#F2F4F6;
+    font-family:'ChessAZ Search UI', 'Segoe UI',sans-serif;
+    font-size:clamp(1.1875rem,5.4vw,1.4375rem);
+    font-weight:700; font-style:normal; text-transform:none;
+    line-height:1.27; letter-spacing:-.035em;
+    text-wrap:balance;
+    overflow-wrap:break-word;
+  }
+  .chessaz-search-mobile__description {
+    margin:7px 0 13px; color:#DFE3E8;
+    font-size:0.84375rem; font-weight:500; font-style:normal;
+    letter-spacing:.005em; text-transform:none; line-height:1.4;
+  }
+  .chessaz-search-mobile__clock {
+    display:flex; align-items:center; justify-content:center; gap:11px;
+    flex:none; min-height:32px;
+    color:#DFE3E8;
+  }
+  .chessaz-search-mobile__elapsed {
+    color:#F2F4F6; font-family:'ChessAZ Search UI', 'Segoe UI',sans-serif;
+    font-variant-numeric:tabular-nums;
+    font-size:1.8125rem; font-weight:600; letter-spacing:.045em; line-height:1;
+  }
+  .chessaz-search-mobile__cancel {
+    box-sizing:border-box;
+    flex:none; width:min(100%, 180px); min-height:49px; margin-top:8px;
+    display:flex; align-items:center; justify-content:center; gap:10px;
+    border-radius:12px;
+    border:1px solid rgba(190,198,208,.23);
+    background:linear-gradient(180deg,rgba(101,103,106,.23),rgba(61,64,65,.23));
+    color:#DFE3E8;
+    font-family:'ChessAZ Search UI', 'Segoe UI',sans-serif;
+    font-size:0.96875rem; font-weight:650; font-style:normal;
+    letter-spacing:.015em; text-transform:none;
+    cursor:pointer; touch-action:manipulation;
+    transition:background .15s,border-color .15s,transform .15s;
+  }
+  .chessaz-search-mobile__cancel:hover,
+  .chessaz-search-mobile__cancel:focus-visible {
+    background:rgba(190,198,208,.15);
+    border-color:rgba(190,198,208,.68);
+  }
+  .chessaz-search-mobile__cancel:focus-visible { outline:2px solid #C3CBD5; outline-offset:2px; }
+  .chessaz-search-mobile__cancel:active {transform:scale(.98);}
+    .chessaz-search-mobile { width:min(100%, 560px); margin-inline:auto; border-radius:2rem; }
+    .chessaz-search-mobile__panel { max-width:410px; padding:20px 24px; }
+    .chessaz-search-mobile__emblem { width:132px; }
+  @media (min-width:1024px) {
+    .chessaz-search-mobile { width:min(100%, 630px, calc(100dvh - 120px)); }
+  }
+}

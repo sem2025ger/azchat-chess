@@ -164,11 +164,15 @@ export function BochumNews({ state, language, tr, directory }: {
  const sources = Array.from(new Set(items.map(item => item.source)));
  const extra = directory.slice(BOCHUM_DIRECTORY_PREVIEW_COUNT);
 
+ const title = tr('Schach in Bochum');
+ const cityWord = /(?:Bochum|Бохум)(?:['’]?\p{L}+)?/u.exec(title);
  return <section className="nrw-bochum" aria-labelledby="nrw-bochum-title">
   <div className="nrw-bochum-emblem">
-   <div className="nrw-bochum-badge"><Landmark size={19} aria-hidden="true"/>{tr('Unsere Stadt')}</div>
+   <div className="nrw-bochum-badge"><Landmark size={19} aria-hidden="true"/><span className="nrw-bochum-badge-copy">{tr('Unsere Stadt')}</span></div>
   </div>
-  <h2 id="nrw-bochum-title">{tr('Schach in Bochum')}</h2>
+  <h2 id="nrw-bochum-title">{cityWord ? <>
+   {title.slice(0, cityWord.index)}<span className="nrw-bochum-word">{cityWord[0]}</span>{title.slice(cityWord.index + cityWord[0].length)}
+  </> : title}</h2>
   {items.length > 0 && <NewsRows items={items.slice(0, 3)} formats={newsDateFormats(language)} now={state.now}/>}
   <section className="nrw-bochum-directory" aria-labelledby="nrw-bochum-directory-title">
    <h3 id="nrw-bochum-directory-title">{tr('Schachleben in Bochum')}</h3>
