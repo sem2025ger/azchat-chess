@@ -262,6 +262,6 @@
     .chessaz-search-mobile__panel { max-width:410px; padding:20px 24px; }
     .chessaz-search-mobile__emblem { width:132px; }
   @media (min-width:1024px) {
-    .chessaz-search-mobile { width:min(100%, 630px, calc(100dvh - 120px)); }
+    .chessaz-search-mobile { width:var(--play-review-board-size,min(100%, 630px, calc(100dvh - 120px))); }
   }
 }

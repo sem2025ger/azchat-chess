@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { useLanguage } from '../context/LanguageContext';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useSocket } from '../context/SocketContext';
@@ -11,9 +11,35 @@ import ArenaPlayPanel from '../components/ArenaPlayPanel';
 import MobileOpponentSearchOverlay from '../components/MobileOpponentSearchOverlay';
 
 import PlayWaitingContent from '../components/PlayWaitingContent';
+import { reviewLayout } from '../utils/reviewLayout';
 
 export default function PlayScreen() {
   const { t } = useLanguage();
+  const playWorkspace = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const workspace = playWorkspace.current;
+    if (!workspace || typeof ResizeObserver === 'undefined') return;
+    const sizeBoard = () => {
+      if (!window.matchMedia('(min-width:1024px)').matches) {
+        workspace.style.removeProperty('--play-review-board-size');
+        return;
+      }
+      const guide = getComputedStyle(workspace, '::before');
+      const frame = parseFloat(guide.width);
+      const inset = parseFloat(guide.paddingLeft);
+      const { clientWidth: width, clientHeight: height } = workspace;
+      const compact = window.matchMedia('(max-width:1279px)').matches;
+      const top = inset + (compact ? parseFloat(getComputedStyle(document.documentElement).fontSize) / 2 : (height - frame - 63) / 2);
+      const { boardSize } = reviewLayout(width, height, frame - 2 * inset, top, compact);
+      if (boardSize > 0) workspace.style.setProperty('--play-review-board-size', `${boardSize}px`);
+    };
+    const observer = new ResizeObserver(sizeBoard);
+    observer.observe(workspace);
+    window.addEventListener('resize', sizeBoard);
+    sizeBoard();
+    return () => { observer.disconnect(); window.removeEventListener('resize', sizeBoard); };
+  }, []);
+
   const [timeControl, setTimeControl] = useState('3 min.');
   const [isSearching, setIsSearching] = useState(false);
   const [waitingForSocket, setWaitingForSocket] = useState(false);
@@ -182,7 +208,7 @@ export default function PlayScreen() {
   };
 
   return (
-    <div className="play-lobby-screen min-h-full lg:h-full w-full bg-transparent flex flex-col items-center justify-start lg:justify-center p-2 lg:p-3 overflow-y-auto relative pb-6 lg:pb-3 max-md:px-1">
+    <div ref={playWorkspace} className="play-lobby-screen min-h-full lg:h-full w-full bg-transparent flex flex-col items-center justify-start lg:justify-center p-2 lg:p-3 overflow-y-auto relative pb-6 lg:pb-3 max-md:px-1">
       
 
       <div className="play-lobby-grid w-full max-w-[1500px] grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_370px] 2xl:grid-cols-[minmax(0,1fr)_430px] gap-2 lg:gap-4 items-start justify-center flex-1 min-h-0 max-lg:flex-none max-lg:min-h-fit pt-0 lg:pt-4">
@@ -227,10 +253,10 @@ export default function PlayScreen() {
             )}
 
             <div 
-              className="play-lobby-board mobile-home-board-frame w-full aspect-square bg-neutral-900 rounded-[2rem] border-[6px] border-neutral-800/50 shadow-[0_20px_40px_-10px_rgba(0,0,0,0.8)] overflow-hidden ring-1 ring-white/10 relative transition-all duration-700 group-hover/board:border-neutral-800 self-center max-w-[94vw] sm:max-w-[560px] lg:max-w-[min(630px,calc(100dvh-120px))] max-md:max-w-none max-md:border-0 max-md:rounded-lg max-md:ring-0 max-md:bg-transparent"
+              className="play-lobby-board mobile-home-board-frame w-full aspect-square overflow-hidden relative max-md:transition-all max-md:duration-700 self-center max-w-[94vw] sm:max-w-[560px] max-md:max-w-none max-md:border-0 max-md:rounded-lg max-md:ring-0 max-md:bg-transparent"
             >
               <div className="absolute inset-0 bg-gradient-to-br from-white/5 to-transparent pointer-events-none z-10" />
-              <ChessBoard confirmMovesMobile={confirmMobileMoves} overrideBoardTheme={boardTheme} className="border-none p-0 bg-transparent shadow-none" />
+              <ChessBoard confirmMovesMobile={confirmMobileMoves} overrideBoardTheme={boardTheme} externalCoordinatesOnDesktop className="play-analysis-board border-none p-0 bg-transparent shadow-none" />
             </div>
           </div>
 

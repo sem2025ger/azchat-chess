@@ -2,7 +2,7 @@ import { useDesktop } from '../components/schachTreff/useDesktop';
 import { observeEditingViewport } from '../utils/observeEditingViewport';
 import SchachTreffDesktop from './SchachTreffDesktop';
 import { displayPlayerName } from '../utils/displayPlayerName';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Globe, Users, MessageCircle, Trophy, Loader2, BarChart3, Info } from 'lucide-react';
 import { useSchachTreffCopy } from '../components/schachTreff/copy';
@@ -90,7 +90,7 @@ const ru: Words = {
 };
 
 /** Mobile v2 owns its viewport; the feed, not the document, scrolls. */
-function MobileV2Viewport() {
+export function MobileV2Viewport({ children }: { children?: ReactNode }) {
   const page = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const root = document.documentElement;
@@ -138,7 +138,7 @@ function MobileV2Viewport() {
       root.style.removeProperty('--st-visible-height');
     };
   }, []);
-  return <div ref={page} className="st-mobile-page st-mobile-v2"><SchachTreffDesktop hideRooms /></div>;
+  return <div ref={page} className="st-mobile-page st-mobile-v2">{children ?? <SchachTreffDesktop hideRooms />}</div>;
 }
 
 export default function ChessAZCommunityScreen() {

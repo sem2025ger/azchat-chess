@@ -62,7 +62,7 @@ export async function checkSectionLayouts(options={}){
 
   // The mobile-only baselines predate PR #260's approved desktop kerning.
   // Compare REAL, unmodified screenshots. Permit differences only inside the
-  // measured old/new wordmark and king bounds; verify their styles separately.
+  // measured wordmark/king bounds and replaced desktop navigation row.
   const captureMobileMilestone=async(name,width,height)=>{
    if(!captureRoot)return;
    const key=name+'-'+width+'x'+height;
@@ -77,7 +77,8 @@ export async function checkSectionLayouts(options={}){
     const box=e=>{const r=e.getBoundingClientRect();return {left:r.left,top:r.top,right:r.right,bottom:r.bottom,width:r.width,height:r.height}};
     const style=(e,keys)=>Object.fromEntries(keys.map(k=>[k,getComputedStyle(e)[k]]));
     const m=new DOMMatrix(getComputedStyle(king).transform);
-    return {word:box(word),king:box(king),text:word.textContent,visibleWords:spans.filter(e=>e.getClientRects().length&&e.querySelector('.sidebar-brand-silver')).length,dot:dot.textContent,dotRatio:parseFloat(getComputedStyle(dot).fontSize)/parseFloat(getComputedStyle(silver).fontSize),deMargin:getComputedStyle(de).marginLeft,kingX:m.m41,kingY:m.m42,kingTop:king.getBoundingClientRect().top,src:img.getAttribute('src'),styles:{word:style(word,['fontFamily','fontSize','fontWeight','letterSpacing','lineHeight']),silver:style(silver,['backgroundImage','color']),de:style(de,['backgroundImage','color','fontSize']),king:style(king,['opacity','filter']),img:style(img,['objectFit','opacity','filter','width','height']),sheen:style(sheen,['backgroundImage','backgroundSize','backgroundPosition','maskImage','opacity','animationName'])}};
+    const replacement=brand.closest('aside').querySelector('nav a[href="/spieler"], nav a[href="/world-chat"]');
+    return {navSlot:replacement?box(replacement):null,word:box(word),king:box(king),text:word.textContent,visibleWords:spans.filter(e=>e.getClientRects().length&&e.querySelector('.sidebar-brand-silver')).length,dot:dot.textContent,dotRatio:parseFloat(getComputedStyle(dot).fontSize)/parseFloat(getComputedStyle(silver).fontSize),deMargin:getComputedStyle(de).marginLeft,kingX:m.m41,kingY:m.m42,kingTop:king.getBoundingClientRect().top,src:img.getAttribute('src'),styles:{word:style(word,['fontFamily','fontSize','fontWeight','letterSpacing','lineHeight']),silver:style(silver,['backgroundImage','color']),de:style(de,['backgroundImage','color','fontSize']),king:style(king,['opacity','filter']),img:style(img,['objectFit','opacity','filter','width','height']),sheen:style(sheen,['backgroundImage','backgroundSize','backgroundPosition','maskImage','opacity','animationName'])}};
    })()`);
    const geometryPath=join(captureRoot,phase+'-'+key+'-wordmark.json');
    await writeFile(geometryPath,JSON.stringify(metrics,null,2));
@@ -101,6 +102,13 @@ export async function checkSectionLayouts(options={}){
    // Two pixels of padding cover glyph antialiasing at fractional CSS positions.
    const regions=['word','king'].map(part=>({left:Math.floor(Math.min(previous[part].left,metrics[part].left))-2,top:Math.floor(Math.min(previous[part].top,metrics[part].top))-2,right:Math.ceil(Math.max(previous[part].right,metrics[part].right))+2,bottom:Math.ceil(Math.max(previous[part].bottom,metrics[part].bottom))+2}));
    assert.ok(regions.every(r=>r.left>=0&&r.top>=0&&r.right<=240&&r.bottom<=76&&r.right>r.left&&r.bottom>r.top),'wordmark bounds escaped approved desktop header '+JSON.stringify(regions));
+   // Only the owner-approved Spieler -> World Chat slot may change. The
+   // rest of the rail and the Home canvas remain subject to exact comparison.
+   for(const box of [previous.navSlot,metrics.navSlot].filter(Boolean)){
+    const slot={left:Math.floor(box.left)-2,top:Math.floor(box.top)-2,right:Math.ceil(box.right)+2,bottom:Math.ceil(box.bottom)+2};
+    assert.ok(slot.left>=0&&slot.right<=240&&slot.top>=76&&slot.bottom<height&&slot.bottom-slot.top<=72,'Navigation slot outside its allowed bounds: '+JSON.stringify(slot));
+    regions.push(slot);
+   }
    const before=await readFile(join(captureRoot,'before-'+key+'.png'),'base64');
    const diff=await evaluate(`(async()=>{
     const load=async data=>{const img=new Image();img.src='data:image/png;base64,'+data;await img.decode();const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(img,0,0);return {width:c.width,height:c.height,pixels:ctx.getImageData(0,0,c.width,c.height).data};};
@@ -347,11 +355,21 @@ export async function checkSectionLayouts(options={}){
    const height=width===390?844:768;
    await cdp('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:width===390});
    await cdp('Page.navigate',{url:server.resolvedUrls.local[0]+'sections-fixture'});await wait('typeof window.fixtureNavigate==="function"');
-   for(const [name,path,heading]of[['Home','/',width===390&&verify?'Chessaz.de':'Chess Arena'],['Spieler','/spieler','Spieler'],['NRW','/region/nrw','Schach in Nordrhein-Westfalen'],['Spieltag','/spieltag','Spieltag'],['Vorbereitung','/vorbereitung',verify?'Spieler':'Vorbereitung']]){
+   for(const [name,path,heading]of[['Home','/',width===390&&verify?'Chessaz.de':'Chess Arena'],['Spieler','/spieler','Spieler'],['NRW','/region/nrw','Schach in Nordrhein-Westfalen'],['Spieltag','/spieltag','Spieltag'],['Vorbereitung','/vorbereitung','Vorbereitung']]){
     await evaluate('window.fixtureNavigate('+JSON.stringify(path)+')');await wait(`document.querySelector('main')?.innerText.includes(${JSON.stringify(heading)})`);
     if(name==='Spieler'){await fill('Nachname','Huseynov');await click('Suchen');await wait(`document.querySelector('.spieler-results button')`);await evaluate("document.querySelector('.spieler-results button').click()");await wait(`document.querySelector('.spieler-card')`);}
     if(name==='Spieltag')await wait(`document.querySelector('[aria-label="Mannschaftskampf"]')&&document.querySelectorAll('.spieltag-boards li').length===2`);
-    if(name==='Vorbereitung'){if(verify){await wait(`document.getElementById('spieler-section-opponent')?.getAttribute('aria-selected')==='true'`);await pause(120);await fill('Nachname','Huseynov');await click('Suchen');await wait(`document.querySelector('#spieler-section-panel-opponent .spieler-results button')`);await evaluate("document.querySelector('#spieler-section-panel-opponent .spieler-results button').click()");}else{await fill('Spielername','Huseynov, Sabir');await click('Spielerpartien laden');}await wait(`document.body.innerText.includes('0 importierte Partien')`);await evaluate("document.querySelector('.preparation-position')?.closest('details')?.setAttribute('open','')");if(verify){await wait(`document.querySelector('.preparation-shared-board [data-piece-square="f1"] img')?.naturalWidth>0`);assert.match(await evaluate(`document.querySelector('.preparation-shared-board [data-piece-square="f1"] img').getAttribute('src')`),/\/pieces\/mobile\/neo\/wB\.svg$/);}}
+    if(name==='Vorbereitung'){
+     if(verify)await wait("document.querySelector('.vorbereitung-page.section-page') && !document.getElementById('spieler-section-opponent')");
+     await fill('Spielername','Huseynov, Sabir');
+     await click('Spielerpartien laden');
+     await wait(`document.body.innerText.includes('0 importierte Partien')`);
+     await evaluate("document.querySelector('.preparation-position')?.closest('details')?.setAttribute('open','')");
+     if(verify){
+      await wait(`document.querySelector('.preparation-shared-board [data-piece-square="f1"] img')?.naturalWidth>0`);
+      assert.match(await evaluate(`document.querySelector('.preparation-shared-board [data-piece-square="f1"] img').getAttribute('src')`),/\/pieces\/mobile\/neo\/wB\.svg$/);
+     }
+    }
     await evaluate('document.fonts.ready');await pause(120);
     const metric=await evaluate(`(()=>{const main=document.querySelector('main');const scrolling=[...main.querySelectorAll('*')].filter(e=>{const s=getComputedStyle(e);return /^(auto|scroll)$/.test(s.overflowY)&&e.clientHeight>0&&e.scrollHeight>e.clientHeight+1;});return{heading:[...main.querySelectorAll('h1')].filter(e=>e.getClientRects().length).map(e=>{const copy=e.cloneNode(true);copy.querySelectorAll('[aria-hidden="true"]').forEach(n=>n.remove());const content=copy.textContent.trim();const label=e.getAttribute('aria-label');return label&&label!==content?label+' [content: '+content+']':content}),width:innerWidth,height:innerHeight,documentWidth:document.documentElement.scrollWidth,documentHeight:document.documentElement.scrollHeight,scrollContainers:scrolling.map(e=>({tag:e.tagName,className:e.className,height:e.clientHeight,scrollHeight:e.scrollHeight})),boardBottom:document.querySelector('.home-screen-root .home-board')?.getBoundingClientRect().bottom};})()`);
     measurements.push({name,...metric});

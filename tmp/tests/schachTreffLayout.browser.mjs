@@ -6,8 +6,12 @@ import {tmpdir} from 'node:os';import {join} from 'node:path';
 import {createServer} from 'vite';import react from '@vitejs/plugin-react';
 
 const fixture=`import '@fontsource/inter/300.css';import '@fontsource/inter/400.css';import '@fontsource/inter/500.css';import '@fontsource/inter/600.css';import '@fontsource/inter/700.css';import '@fontsource/inter/800.css';import '@fontsource/inter/900.css';import '/src/index.css';import React from 'react';import{createRoot}from'react-dom/client';import{MemoryRouter,BrowserRouter,Routes,Route}from'react-router-dom';import{LanguageProvider,useLanguage}from'/src/context/LanguageContext.tsx';import Chat from'/src/screens/ChessAZCommunityScreen.tsx';import Invite from'/src/screens/ClubInviteScreen.tsx';import Layout from'/src/components/Layout.tsx';import{ClubUnreadProvider}from'/src/components/schachTreff/unread.tsx';import{ThemeProvider}from'/src/context/ThemeContext.tsx';localStorage.setItem('app-language','ru');function Probe(){const {setLanguage}=useLanguage();window.setFixtureLanguage=setLanguage;return null}createRoot(document.getElementById('root')).render(<LanguageProvider>{import.meta.env.VITE_SCHACH_TREFF_MODERATION_ENABLED==='true'?<ThemeProvider><ClubUnreadProvider userId={new URLSearchParams(location.search).has('guest')?undefined:'11111111-1111-4111-8111-111111111111'}><BrowserRouter><Probe/><Routes><Route element={<Layout/>}><Route path='/chat' element={<Chat/>}/></Route></Routes></BrowserRouter></ClubUnreadProvider></ThemeProvider>:location.pathname==='/room-fixture'?<MemoryRouter><Probe/><Chat/></MemoryRouter>:<BrowserRouter><Probe/><Routes><Route path='/schach-treff/einladung/:token' element={<Invite/>}/><Route path='/chat' element={<Chat/>}/></Routes></BrowserRouter>}</LanguageProvider>);`;
+const worldFixture=`import '/src/index.css';import React from 'react';import{createRoot}from'react-dom/client';import App from'/src/App.tsx';localStorage.setItem('app-language','ru');createRoot(document.getElementById('root')).render(<App/>);`;
 const db=`const uid='11111111-1111-4111-8111-111111111111', room='22222222-2222-4222-8222-222222222222', guest='33333333-3333-4333-8333-333333333333', dm='44444444-4444-4444-8444-444444444444';
 const mobileFixture = new URLSearchParams(location.search).has('mobileFixture');
+const worldFixture = location.pathname==='/world-chat';
+const world = '66666666-6666-4666-8666-666666666666';
+let worldJoined = false;
 const positionFixture = new URLSearchParams(location.search).has('positionFixture');
 const longThreadFixture = new URLSearchParams(location.search).has('longThreadFixture');
 const positionFen = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1';
@@ -17,6 +21,11 @@ const feed = Array.from({length:28}, (_, index) => ({
   created_at:new Date(Date.UTC(2026,10,4,12,0,0)+(index+(index>=24?6:0))*60000).toISOString()
 }));
 if(positionFixture) feed[27].fen=positionFen;
+const worldFeed=[
+  {id:'world-1',author_id:guest,body:'Привет из World Chat! Кто сыграет блиц?',created_at:'2026-12-14T20:01:00Z'},
+  {id:'world-2',author_id:uid,body:'Давайте сыграем 3 + 2, а потом разберём партию.',created_at:'2026-12-14T20:02:00Z'},
+  {id:'world-3',author_id:guest,body:'С удовольствием. Обсудим дебют здесь.',created_at:'2026-12-14T20:03:00Z'},
+];
 if(longThreadFixture) {
   const polls = new Map();
   const schedule = window.setInterval.bind(window);
@@ -97,6 +106,17 @@ export const supabase = {
     const q={not(){return q},is(){return q},select(v){columns=v;return q},eq(k,v){filters.set(k,v);return q},in(){return q},gte(){return q},order(){return q},limit(){return q},
       maybeSingle(){single=true;return q},delete(){deleting=true;return q},
       insert(row) {
+        if(worldFixture && table==='chess_club_members') {
+          if(row.club_id!==world || row.user_id!==uid || row.role!=='member') throw Error('Wrong World Chat join target');
+          worldJoined=true;
+          return Promise.resolve({error:null});
+        }
+        if(worldFixture && table==='chess_club_messages') {
+          if(row.club_id!==world) throw Error('Wrong World Chat post target');
+          window.fixtureWorldPost=row;
+          worldFeed.push({ ...row, id:'world-post-'+worldFeed.length, created_at:new Date().toISOString() });
+          return Promise.resolve({error:null});
+        }
         if(mobileFixture && table==='chess_club_message_reactions'){window.fixtureReaction={action:'insert',...row};reactions.push(row);return Promise.resolve({error:null});}
         if(table!=='chess_club_messages') throw Error('Unexpected write');
         if(positionFixture) window.fixturePositionWrite=row;
@@ -115,17 +135,22 @@ export const supabase = {
           rows=filters.get('kind')==='room'||filters.get('id')===room
             ? [{id:room,name:'Schachverein',kind:'room',is_open:false,slug:'room-schachverein'},...(new URLSearchParams(location.search).has('duplicate') ? [{id:guest,name:'Schachverein'}] : [])]
             : [{id:uid,name:'ChessAZ Deutsch',kind:'community',is_open:true,slug:'chessaz-deutsch'}];
+          if(filters.get('slug')==='world-chat' || filters.get('id')===world) {
+            rows=new URLSearchParams(location.search).has('missing') ? [] : [{id:world,name:'World Chat',slug:'world-chat',kind:'community',is_open:true}];
+          }
           if(mobileFixture && (filters.get('kind')==='dm' || filters.get('id')===dm)) rows=[{id:dm,name:'Direct message',kind:'dm',dm_key:uid+':'+guest}];
           if(columns==='pinned_body,pinned_by' && filters.get('id')===room) rows=[{pinned_by:guest,pinned_body:('В пятницу тренировка по эндшпилю. Присоединяйтесь к разбору партий. ').repeat(6)}];
         } else if(table==='chess_club_members') {
           const params=new URLSearchParams(location.search);
           rows=[{user_id:uid,role:params.get('role') || (params.has('club')?'admin':'member')},{user_id:guest,role:'member'}];
+          if(worldFixture && filters.get('club_id')===world && filters.has('user_id') && !worldJoined) rows=[];
           if(params.has('manyMembers')) rows.push(...Array.from({length:24},(_,i)=>({user_id:'55555555-5555-4555-8555-'+String(i).padStart(12,'0'),role:'member'})));
         } else if(table==='profiles') {
           rows=[{id:uid,username:'Sofia'},{id:guest,username:'Maksim'}];
           if(new URLSearchParams(location.search).has('manyMembers')) rows.push(...Array.from({length:24},(_,i)=>({id:'55555555-5555-4555-8555-'+String(i).padStart(12,'0'),username:'Fixture player '+String(i+1)})));
         } else if(table==='chess_club_messages') {
-          if(mobileFixture && filters.has('parent_id')) {window.fixtureThreadRoot=filters.get('parent_id');rows=feed.filter(row=>row.parent_id===filters.get('parent_id'));}
+          if (worldFixture) rows=filters.get('club_id')===world && !['id,fen','parent_id'].includes(columns) && worldJoined ? [...worldFeed].reverse() : [];
+          else if(mobileFixture && filters.has('parent_id')) {window.fixtureThreadRoot=filters.get('parent_id');rows=feed.filter(row=>row.parent_id===filters.get('parent_id'));}
           else if(positionFixture && columns==='id,fen') rows=feed.filter(row=>row.fen && !row.parent_id);
           else rows=columns==='parent_id'
             ? (longThreadFixture ? feed.filter(row=>row.parent_id) : mobileFixture ? [{parent_id:'message-27'}] : [])
@@ -138,7 +163,7 @@ export const supabase = {
           }
         }
         else if(mobileFixture && table==='chess_club_message_reactions') rows=reactions.slice();
-        else if(table==='chess_club_challenges') rows=[{
+        else if(table==='chess_club_challenges' && !worldFixture) rows=[{
           id:'challenge-26',message_id:'message-26',created_by:guest,target_user_id:uid,
           time_control:'3+2',status:'open',expires_at:'2099-12-31T23:59:59Z',room_id:null
         }];
@@ -148,11 +173,58 @@ export const supabase = {
     };return q;
   }
 };`;
-const plugin={name:'schach-treff-fixture',enforce:'pre',resolveId(id){if(id==='/__room_fixture.tsx')return id;if(/context\/AuthContext(?:\.tsx)?$/.test(id))return '\0room-auth';if(/context\/SocketContext(?:\.tsx)?$/.test(id))return '\0room-socket';if(/services\/supabase(?:\.ts)?$/.test(id))return '\0room-db';},load(id){if(id==='/__room_fixture.tsx')return fixture;if(id==='\0room-auth')return `const user={id:'11111111-1111-4111-8111-111111111111'};export function useAuth(){return {user:new URLSearchParams(location.search).has('guest')?null:user,isLoading:false}}`;if(id==='\0room-socket')return `const socket={on(){},off(){},emit(){},timeout(){return {emit(event,payload,cb){if(event==='club_challenge_create')(window.fixtureChallengePayloads??=[]).push(payload);cb?.(null,{ok:true})}}}};export function useSocket(){return {socket,isConnected:true}}`;if(id==='\0room-db')return db},configureServer(server){server.middlewares.use(async(req,res,next)=>{if(!/^\/(?:room-fixture(?:\?|$)|schach-treff\/einladung\/|chat(?:\?|$))/.test(req.url))return next();res.setHeader('content-type','text/html');res.end(await server.transformIndexHtml('/room-fixture','<!doctype html><html><head><title>ChessAZ</title><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0"><div id="root"></div><script type="module" src="/__room_fixture.tsx"></script></body></html>'));});}};
-export async function checkRoomLayout(moderation = false, polish = false){
- const server=await createServer({configFile:false,define:{'import.meta.env.VITE_SCHACH_TREFF_V2':JSON.stringify(polish?'true':'false'),'import.meta.env.VITE_CLUBS_NRW_ENABLED':JSON.stringify(polish?'true':'false'),'import.meta.env.VITE_SPIELTAG_ENABLED':JSON.stringify(moderation&&polish?'true':'false'),'import.meta.env.VITE_SCHACH_TREFF_MODERATION_ENABLED':JSON.stringify(moderation?'true':'false')},cacheDir:join(tmpdir(),'room-vite-'+process.pid),optimizeDeps:{noDiscovery:true,include:['react','react-dom/client','react-router-dom','lucide-react']},plugins:[plugin,react()],server:{host:'127.0.0.1',port:0,hmr:false,fs:{strict:false}}});let chrome,ws,profile;const pending=new Map();
+const makePlugin=worldFlag=>({name:'schach-treff-fixture',enforce:'pre',resolveId(id){if(id==='/__room_fixture.tsx')return id;if(/context\/AuthContext(?:\.tsx)?$/.test(id))return '\0room-auth';if(/context\/SocketContext(?:\.tsx)?$/.test(id))return '\0room-socket';if(/services\/supabase(?:\.ts)?$/.test(id))return '\0room-db';},load(id){if(id==='/__room_fixture.tsx')return worldFlag === null ? fixture : worldFixture;if(id==='\0room-auth')return `const user={id:'11111111-1111-4111-8111-111111111111'};export function AuthProvider({children}){return children}export function useAuth(){return {user:new URLSearchParams(location.search).has('guest')?null:user,isLoading:false}}`;if(id==='\0room-socket')return `const socket={on(){},off(){},emit(){},timeout(){return {emit(event,payload,cb){if(event==='club_challenge_create')(window.fixtureChallengePayloads??=[]).push(payload);cb?.(null,{ok:true})}}}};export function SocketProvider({children}){return children}export function useSocket(){return {socket,isConnected:true}}`;if(id==='\0room-db')return db},configureServer(server){server.middlewares.use(async(req,res,next)=>{if(!/^\/(?:room-fixture(?:\?|$)|schach-treff\/einladung\/|(?:chat|world-chat|home)(?:\?|$))/.test(req.url))return next();res.setHeader('content-type','text/html');res.end(await server.transformIndexHtml('/room-fixture','<!doctype html><html><head><title>ChessAZ</title><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0"><div id="root"></div><script type="module" src="/__room_fixture.tsx"></script></body></html>'));});}});
+export async function checkRoomLayout(moderation = false, polish = false, worldFlag = null){
+ const server=await createServer({configFile:false,define:{'import.meta.env.VITE_WORLD_CHAT_ENABLED':JSON.stringify(worldFlag?'true':'false'),'import.meta.env.VITE_SPIELER_V1_ENABLED':JSON.stringify(worldFlag!==null?'true':'false'),'import.meta.env.VITE_SERVER_URL':JSON.stringify('http://127.0.0.1:9'),'import.meta.env.VITE_SCHACH_TREFF_V2':JSON.stringify(polish?'true':'false'),'import.meta.env.VITE_CLUBS_NRW_ENABLED':JSON.stringify(polish?'true':'false'),'import.meta.env.VITE_SPIELTAG_ENABLED':JSON.stringify(moderation&&polish?'true':'false'),'import.meta.env.VITE_SCHACH_TREFF_MODERATION_ENABLED':JSON.stringify(moderation?'true':'false')},cacheDir:join(tmpdir(),'room-vite-'+process.pid),optimizeDeps:{noDiscovery:true,include:['react','react-dom/client','react-router-dom','lucide-react']},plugins:[makePlugin(worldFlag),react()],server:{host:'127.0.0.1',port:0,hmr:false,fs:{strict:false}}});let chrome,ws,profile;const pending=new Map();
  try{await server.listen();const bin=process.env.CHROME_BIN||['/usr/bin/google-chrome','/usr/bin/chromium','/usr/bin/chromium-browser'].find(existsSync);assert.ok(bin,'Chromium required for Schach-Treff layout');profile=await mkdtemp(join(tmpdir(),'schach-rooms-'));chrome=spawn(bin,['--headless=new','--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--no-first-run','--remote-allow-origins=*','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:['ignore','ignore','pipe']});let stderr='';chrome.stderr.on('data',c=>stderr=(stderr+c).slice(-4000));const pause=ms=>new Promise(r=>setTimeout(r,ms));let port;for(let i=0;i<600;i++){if(chrome.exitCode!==null)throw Error(stderr);try{port=Number((await readFile(join(profile,'DevToolsActivePort'),'utf8')).split('\n')[0]);if(port)break}catch{}await pause(50)}assert.ok(port,stderr);const targets=await(await fetch('http://127.0.0.1:'+port+'/json/list')).json();ws=new WebSocket(targets.find(t=>t.type==='page').webSocketDebuggerUrl);await new Promise((r,j)=>{ws.addEventListener('open',r,{once:true});ws.addEventListener('error',j,{once:true})});let seq=0;ws.addEventListener('message',({data})=>{const m=JSON.parse(data),p=pending.get(m.id);if(p){pending.delete(m.id);clearTimeout(p.timer);m.error?p.reject(Error(JSON.stringify(m.error))):p.resolve(m.result)}});const cdp=(method,params={})=>new Promise((resolve,reject)=>{const id=++seq,timer=setTimeout(()=>{pending.delete(id);reject(Error('CDP timeout '+method))},20000);pending.set(id,{resolve,reject,timer});ws.send(JSON.stringify({id,method,params}))});const evaluate=async expression=>{let x=await cdp('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(x.exceptionDetails)throw Error(JSON.stringify(x.exceptionDetails));return x.result.value};const wait=async expression=>{for(let i=0;i<240;i++){if(await evaluate('Boolean('+expression+')'))return;await pause(50)}throw Error('Fixture did not load '+expression)};await cdp('Runtime.enable');await cdp('Page.enable');await cdp('Page.bringToFront');await cdp('Emulation.setFocusEmulationEnabled',{enabled:true});if(process.env.SECTIONS_CAPTURE)await mkdir(process.env.SECTIONS_CAPTURE,{recursive:true});
  const waitForInter=()=>wait(`document.fonts.status==='loaded'&&[...document.fonts].some(f=>f.family.replace(/['"]/g,'')==='Inter'&&f.status==='loaded')`);
+ if (worldFlag !== null) {
+   const root=server.resolvedUrls.local[0];
+   await cdp('Network.enable');
+   await cdp('Network.setBlockedURLs',{urls:['https://*']});
+   await cdp('Emulation.setDeviceMetricsOverride',{width:1366,height:900,deviceScaleFactor:1,mobile:false});
+   await cdp('Page.navigate',{url:root+'world-chat'});
+   await wait("document.querySelector('aside a[href=\"/profile\"]')");
+   assert.equal(await evaluate("Boolean(document.querySelector('aside a[href=\"/spieler\"]'))"),false);
+   if (!worldFlag) {
+     await wait("location.pathname==='/home'");
+     assert.equal(await evaluate("Boolean(document.querySelector('aside a[href=\"/world-chat\"]'))"),false);
+     assert.equal(await evaluate("Boolean(document.querySelector('[data-world-chat]'))"),false);
+     return;
+   }
+   const click=selector=>evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);
+   await wait("document.querySelector('[data-world-chat] .st-surface button')");
+   assert.equal(await evaluate("document.querySelector('aside a[href=\"/profile\"]').nextElementSibling.getAttribute('href')"),'/world-chat');
+   await click('[data-world-chat] .st-surface button');
+   await wait("document.querySelector('.st2-general-motto')?.textContent.includes('Шахматы объединяют мир') && document.querySelector('.st-messages')?.textContent.includes('Привет из World Chat')");
+   assert.equal(await evaluate("document.querySelector('[data-world-chat] .st-columns').children.length"),3);
+   assert.equal(await evaluate("Boolean(document.querySelector('[data-world-chat] .st2-dach'))"),false);
+   await evaluate("document.fonts.ready");
+   if(process.env.SECTIONS_CAPTURE) {
+     const shot=await cdp('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});
+     await writeFile(join(process.env.SECTIONS_CAPTURE,'World-Chat-and-desktop-navigation-1366x900.png'),Buffer.from(shot.data,'base64'));
+   }
+   await evaluate("document.querySelector('[data-world-chat] .st-composer input').focus()");
+   await cdp('Input.insertText',{text:'World fixture post'});
+   await wait("!document.querySelector('[data-world-chat] .st-send').disabled");
+   assert.equal(await evaluate("[...document.querySelectorAll('[data-world-chat] .st-composer input')].at(0).value"),'World fixture post');
+   await evaluate("document.querySelector('[data-world-chat] .st-composer').requestSubmit()");
+   await wait("window.fixtureWorldPost?.body==='World fixture post'");
+   await wait("document.querySelector('.st-messages')?.textContent.includes('World fixture post')");
+   await cdp('Page.navigate',{url:root+'world-chat?club=22222222-2222-4222-8222-222222222222'});
+   await wait("document.querySelector('[data-world-chat] .st-surface button')");
+   await click('[data-world-chat] .st-surface button');
+   await wait("document.querySelector('.st-messages')?.textContent.includes('Привет из World Chat')");
+   assert.equal(await evaluate("Boolean(document.querySelector('[data-world-chat] .st-back-general'))"),false);
+   await cdp('Page.navigate',{url:root+'world-chat?missing=1'});
+   await wait("document.querySelector('[data-world-chat]')?.textContent.includes('Мировой чат ещё не настроен')");
+   await cdp('Page.navigate',{url:root+'world-chat?guest=1'});
+   await wait("document.querySelector('[data-world-chat] a[href=\"/profile?returnTo=%2Fworld-chat\"]')");
+   await cdp('Page.navigate',{url:root+'chat'});
+   await wait("document.querySelectorAll('.st2-dach svg').length===3");
+   assert.equal(await evaluate("Boolean(document.querySelector('[data-world-chat]'))"),false);
+   return;
+ }
  if (moderation && polish) {
    const root=server.resolvedUrls.local[0], base=root+'chat?mobileFixture=1&role=member&polish=1';
    const capture=async name=>{if(process.env.SECTIONS_CAPTURE){const shot=await cdp('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});await writeFile(join(process.env.SECTIONS_CAPTURE,'schach-treff-mobile-v2-'+name+'.png'),Buffer.from(shot.data,'base64'));}};

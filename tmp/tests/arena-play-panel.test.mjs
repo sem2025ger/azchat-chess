@@ -14,10 +14,13 @@ test('desktop calm card shows localized time, five quick presets and opt-in read
     const { LanguageProvider } = await server.ssrLoadModule('/src/context/LanguageContext.tsx');
     const html = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(LanguageProvider, null,
       createElement(Panel, { timeControl: '3 min.', onTimeChange() {}, onStart() {}, onFriend() {} }))));
-    assert.match(html, /aria-haspopup="dialog" aria-expanded="false"/);
+    assert.match(html, /aria-expanded="false" aria-controls="arena-time-options"/);
+    assert.match(html, /id="arena-time-options"[^>]+data-expanded="false" inert=""/);
+    assert.doesNotMatch(html, /<dialog\b|Ещё/);
     assert.ok(html.includes('class="arena-time-value">3 мин.</span>'));
     assert.ok(html.includes('<small>(Блиц)</small>'));
-    const quick = [...html.matchAll(/<button[^>]*aria-pressed="(true|false)"[^>]*>([^<]*)<\/button>/g)];
+    const quickSection = html.match(/<div class="arena-quick-times"[^>]*>(.*?)<\/div>/)?.[1] ?? '';
+    const quick = [...quickSection.matchAll(/<button[^>]*aria-pressed="(true|false)"[^>]*>([^<]*)<\/button>/g)];
     assert.deepEqual(quick.map(m => m[2]), ['1 мин.', '3 мин.', '3 + 2', '5 мин.', '10 мин.']);
     assert.deepEqual(quick.filter(m => m[1] === 'true').map(m => m[2]), ['3 мин.']);
     assert.doesNotMatch(html, /\||турниры/i);

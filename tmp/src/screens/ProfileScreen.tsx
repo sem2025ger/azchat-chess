@@ -7,7 +7,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../services/supabase';
 import { calculateMatchStats, getMatchResultForPlayer } from '../utils/profileContract';
-import { authCallbackUrl, clubReturnTarget, inviteReturnTarget, inviteAuthCallbackUrl } from '../lib/authCallbackUrl';
+import { authCallbackUrl, clubReturnTarget, inviteReturnTarget, inviteAuthCallbackUrl, worldChatReturnTarget, worldChatAuthCallbackUrl } from '../lib/authCallbackUrl';
 import { nrwAuthReturnTarget } from '../lib/nrwAuthReturn';
 import { tournamentsEnabled } from '../services/teamTournaments';
 import { prefetchRoute } from '../routeLoaders';
@@ -50,7 +50,8 @@ export default function ProfileScreen() {
   const [searchParams] = useSearchParams();
   const requestedReturn = searchParams.get('returnTo');
   const inviteReturnTo = inviteReturnTarget(requestedReturn);
-  const clubReturnTo = clubReturnTarget(requestedReturn) ?? inviteReturnTo;
+  const worldReturnTo = worldChatReturnTarget(requestedReturn);
+  const clubReturnTo = clubReturnTarget(requestedReturn) ?? inviteReturnTo ?? worldReturnTo;
   const nrwReturnTo = nrwAuthReturnTarget(requestedReturn, {
     clubs: import.meta.env.VITE_CLUBS_NRW_ENABLED === 'true',
     spieltag: import.meta.env.VITE_SPIELTAG_ENABLED === 'true',
@@ -71,8 +72,9 @@ export default function ProfileScreen() {
 
   useEffect(() => {
     // Warm the destination without altering the secure allowlisted return target.
-    if (clubReturnTo) prefetchRoute('/chat');
-  }, [clubReturnTo]);
+    if (worldReturnTo) prefetchRoute(worldReturnTo);
+    else if (clubReturnTo) prefetchRoute('/chat');
+  }, [clubReturnTo, worldReturnTo]);
 
   useEffect(() => {
     if (session && !isLoading && clubReturnTo) navigate(clubReturnTo, { replace: true });
@@ -198,7 +200,7 @@ export default function ProfileScreen() {
           options: {
             data: { username: requestedName },
             emailRedirectTo: authCallbackUrl(window.location.origin, '/profile', Boolean(clubReturnTo), mobileReturnTo === '/play'),
-            ...(inviteReturnTo ? { emailRedirectTo: inviteAuthCallbackUrl(window.location.origin, '/profile', inviteReturnTo) } : nrwEmailRedirect())
+            ...(worldReturnTo ? { emailRedirectTo: worldChatAuthCallbackUrl(window.location.origin, '/profile') } : inviteReturnTo ? { emailRedirectTo: inviteAuthCallbackUrl(window.location.origin, '/profile', inviteReturnTo) } : nrwEmailRedirect())
           }
         });
         if (error) throw error;
@@ -242,7 +244,7 @@ export default function ProfileScreen() {
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(email, {
         redirectTo: authCallbackUrl(window.location.origin, '/update-password', Boolean(clubReturnTo), mobileReturnTo === '/play'),
-        ...(inviteReturnTo ? { redirectTo: inviteAuthCallbackUrl(window.location.origin, '/update-password', inviteReturnTo) } : {})
+        ...(worldReturnTo ? { redirectTo: worldChatAuthCallbackUrl(window.location.origin, '/update-password') } : inviteReturnTo ? { redirectTo: inviteAuthCallbackUrl(window.location.origin, '/update-password', inviteReturnTo) } : {})
       });
       if (error) throw error;
       setAuthMessage(t('auth.resetEmailSent'));
@@ -269,7 +271,7 @@ export default function ProfileScreen() {
       const { error } = await supabase.auth.signInWithOtp({
         email,
         options: { emailRedirectTo: authCallbackUrl(window.location.origin, '/profile', Boolean(clubReturnTo), mobileReturnTo === '/play'),
-            ...(inviteReturnTo ? { emailRedirectTo: inviteAuthCallbackUrl(window.location.origin, '/profile', inviteReturnTo) } : nrwEmailRedirect()) }
+            ...(worldReturnTo ? { emailRedirectTo: worldChatAuthCallbackUrl(window.location.origin, '/profile') } : inviteReturnTo ? { emailRedirectTo: inviteAuthCallbackUrl(window.location.origin, '/profile', inviteReturnTo) } : nrwEmailRedirect()) }
       });
       if (error) throw error;
       setAuthMessage(t('auth.magicLinkSent'));

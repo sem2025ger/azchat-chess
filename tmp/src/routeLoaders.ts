@@ -17,6 +17,7 @@ export const routeLoaders = {
   play: cacheImport(() => import('./screens/PlayRoute')),
   game: cacheImport(() => import('./screens/GameRoute')),
   chat: cacheImport(() => import('./screens/ChatScreen')),
+  worldChat: cacheImport(() => import('./screens/WorldChatScreen')),
   profile: cacheImport(() => import('./screens/ProfileScreen')),
   settings: cacheImport(() => import('./screens/SettingsScreen')),
   updatePassword: cacheImport(() => import('./screens/UpdatePasswordScreen')),
@@ -33,6 +34,7 @@ const destinations: Record<string, () => Promise<unknown>> = {
   '/play': routeLoaders.play,
   '/game': routeLoaders.game,
   '/chat': routeLoaders.chat,
+  ...(import.meta.env.VITE_WORLD_CHAT_ENABLED === 'true' ? { '/world-chat': routeLoaders.worldChat } : {}),
   '/profile': routeLoaders.profile,
   '/settings': routeLoaders.settings,
   '/clubs-nrw': routeLoaders.clubsNrw,
@@ -57,7 +59,7 @@ export function scheduleNavigationPreload(currentPath: string) {
     return () => {};
   }
 
-  const queue = ['/game', '/play', '/profile', '/settings', '/chat', '/spieler', '/spieltag', '/region/nrw']
+  const queue = ['/game', '/play', '/profile', '/settings', '/chat', '/spieltag', '/region/nrw']
     .filter(path => path !== currentPath);
   let cancelled = false;
   let idleHandle: number | undefined;
