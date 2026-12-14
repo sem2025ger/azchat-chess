@@ -23,7 +23,7 @@ export function toServerTimeControl(value: string): string {
 export default function OnlineLobby({ timeControl }: { timeControl: string }) {
   const { socket, isConnected } = useSocket();
   const { session, user, isLoading } = useAuth();
-  const { language } = useLanguage();
+  const { language, t } = useLanguage();
   const navigate = useNavigate();
   const isGerman = language === 'de';
   const isRussian = language === 'ru';
@@ -180,17 +180,17 @@ export default function OnlineLobby({ timeControl }: { timeControl: string }) {
 
   return (
     <section aria-label={tr('Spielbereitschaft und Gegner', 'Готовность и соперники', 'Readiness and opponents')} className="w-full online-lobby">
-      <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)] gap-2 rounded-xl border border-[#5c4a33]/70 bg-[#161718] p-2">
+      <div className="arena-lobby-actions">
         <button
           type="button"
           role="switch"
           aria-checked={!!session && isConnected && readyToPlay}
           onClick={setReady}
           disabled={isLoading || (!!session && !isConnected)}
-          className={`flex min-h-[44px] min-w-0 items-center justify-center gap-1.5 rounded-lg border px-2 py-2 text-center text-[11px] font-bold leading-tight transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-200 disabled:cursor-not-allowed disabled:opacity-50 sm:text-xs ${session && isConnected && readyToPlay ? 'border-emerald-600/60 bg-emerald-950/60 text-emerald-200' : 'border-white/15 bg-white/[0.04] text-neutral-300'}`}
+          className="arena-lobby-action"
         >
-          <span aria-hidden="true" className={`h-2 w-2 shrink-0 rounded-full ${session && isConnected && readyToPlay ? 'bg-emerald-400 shadow-[0_0_8px_rgba(74,222,128,0.55)]' : 'bg-neutral-500'}`} />
-          <span className="min-w-0">{session && isConnected && readyToPlay ? tr('Spielbereit', 'Готов играть', 'Ready to play') : tr('Nicht bereit', 'Не готов', 'Not ready')}</span>
+          <span className="arena-readiness-track" aria-hidden="true" />
+          <span>{t('play.readyForChallenges')}</span>
         </button>
         <button
           type="button"
@@ -198,10 +198,10 @@ export default function OnlineLobby({ timeControl }: { timeControl: string }) {
           aria-controls="chessaz-ready-opponents"
           disabled={isLoading}
           onClick={togglePlayers}
-          className="flex min-h-[44px] min-w-0 items-center justify-center gap-1 rounded-lg border border-[#78603d]/80 bg-[#27231c] px-1.5 py-2 text-center text-[11px] font-bold leading-tight text-[#f1d5a5] transition-colors hover:bg-[#342b1e] focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-200 sm:gap-1.5 sm:px-2 sm:text-xs"
+          className="arena-lobby-action"
         >
           <Swords size={14} className="shrink-0" aria-hidden="true" />
-          <span className="min-w-0">{tr('Gegner wählen', 'Выбрать соперника', 'Choose opponent')}</span>
+          <span>{tr('Gegner wählen', 'Выбрать соперника', 'Choose opponent')}</span>
           <ChevronDown size={13} aria-hidden="true" className={`shrink-0 transition-transform ${showPlayers ? 'rotate-180' : ''}`} />
         </button>
       </div>

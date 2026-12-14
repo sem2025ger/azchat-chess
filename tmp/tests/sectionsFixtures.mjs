@@ -46,7 +46,7 @@ const socket={on(name,fn){if(!handlers.has(name))handlers.set(name,new Set());ha
 window.fixtureSocketEvent=(name,data)=>{for(const fn of handlers.get(name)||[])fn(data);};
 export function useSocket(){return {socket,isConnected:true,authError:null};}
 `;
-export function sectionsFixturePlugin({play=false}={}) {
+export function sectionsFixturePlugin({play=false,language="de"}={}) {
  return {name:'sections-layout-fixtures',enforce:'pre',
   resolveId(id){
    if(id==='/__sections_fixture.tsx')return id;
@@ -56,7 +56,10 @@ export function sectionsFixturePlugin({play=false}={}) {
    if(/(?:^|\/)routeLoaders(?:\.ts)?$/.test(id))return '\0sections-preload';
   },
   load(id){
-   if(id==='/__sections_fixture.tsx')return play?fixture.replace("import Home from","import Play from'/src/screens/PlayScreen.tsx';import Home from").replace("<Route path='/' element={<Home/>}/>","<Route path='/' element={<Home/>}/><Route path='/play' element={<Play/>}/>"):fixture;
+   if(id==='/__sections_fixture.tsx'){
+    const localized=fixture.replace("setItem('app-language','de')", "setItem('app-language',"+JSON.stringify(language)+")");
+    return play?localized.replace("import Home from","import Play from'/src/screens/PlayScreen.tsx';import Home from").replace("<Route path='/' element={<Home/>}/>","<Route path='/' element={<Home/>}/><Route path='/play' element={<Play/>}/>"):localized;
+   }
    if(id==='\0sections-play-socket')return playSocket;
    if(id==='\0sections-auth')return auth;
    if(id==='\0sections-db')return database;

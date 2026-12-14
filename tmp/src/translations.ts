@@ -81,6 +81,8 @@ export const translations: TranslationDictionary = {
   'play.region.global': { en: 'Global', de: 'Global', ua: 'Глобальний', ru: 'Глобальный', az: 'Qlobal', tr: 'Küresel' },
   'play.moreTimes': { en: 'More', de: 'Mehr', ua: 'Ще', ru: 'Ещё', az: 'Digər', tr: 'Diğer' },
   'play.startGame': { en: 'START GAME', de: 'SPIEL STARTEN', ua: 'ПОЧАТИ ГРУ', ru: 'НАЧАТЬ ИГРУ', az: 'OYUNA BAŞLA', tr: 'OYUNA BAŞLA' },
+  'play.startGameDesktop': { en: 'Start game', de: 'Spiel starten', ua: 'Почати гру', ru: 'Начать игру', az: 'Oyuna başla', tr: 'Oyuna başla' },
+  'play.readyForChallenges': { en: 'Open to challenges', de: 'Für Herausforderungen bereit', ua: 'Готовий до викликів', az: 'Çağırışlara hazıram', tr: 'Davetlere açığım', ru: 'Готов к вызовам' },
   'play.playersOnline': { en: 'Players Online', de: 'Spieler online', ua: 'Гравців онлайн', ru: 'Игроков онлайн', az: 'Oyunçu Onlayn', tr: 'Oyuncu Çevrimiçi' },
   'play.searching': { en: 'Searching for opponent...', de: 'Gegner wird gesucht...', ua: 'Пошук супротивника...', ru: 'Поиск противника...', az: 'Rəqib axtarılır...', tr: 'Rakip aranıyor...' },
   'play.searchingDesc': { en: 'Expected wait: < 10s', de: 'Erwartete Wartezeit: < 10s', ua: 'Очікування: < 10сек', ru: 'Ожидание: < 10сек', az: 'Gözlənilən vaxt: < 10s', tr: 'Tahmini bekleme: < 10s' },
