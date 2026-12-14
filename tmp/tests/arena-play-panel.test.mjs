@@ -20,7 +20,9 @@ test('desktop arena shows five quick presets and opens full time control, preser
     const quick=[...html.matchAll(/<button[^>]*aria-pressed="(true|false)"[^>]*>([^<]*)<\/button>/g)];
     assert.deepEqual(quick.map(m=>m[2]), ['1 мин.','3 мин.','3 + 2','5 мин.','10 мин.']);
     assert.deepEqual(quick.filter(m=>m[1]==='true').map(m=>m[2]), ['3 мин.']);
-    assert.match(html, /class="arena-more-times"[^>]*aria-haspopup="dialog"/);
+    assert.match(html, /class="arena-selected-time"[^>]*aria-haspopup="dialog"/);
+    assert.ok(html.indexOf("arena-selected-time") < html.indexOf("arena-quick-times"));
+    assert.doesNotMatch(html, /arena-more-times|>Ещё</);
     assert.match(html, /role="switch" aria-checked="false"/);
     assert.match(html, /aria-checked="false"[^>]*disabled=""/);
     assert.ok(html.indexOf('Выбрать соперника') < html.indexOf('НАЧАТЬ ИГРУ'));
@@ -29,8 +31,7 @@ test('desktop arena shows five quick presets and opens full time control, preser
     for (const timeControl of ['1 | 1','2 | 1','15 | 10','30 min.']) {
       const chosen = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(LanguageProvider, null,
         createElement(Panel, { timeControl, onTimeChange() {}, onStart() {}, onFriend() {} }))));
-      assert.match(chosen, /class="arena-more-times" data-selected="true"/);
-      assert.ok(chosen.includes('<span>'+timeControl.replace('min.', 'мин.').replace(' | ', ' + ')+'</span>'));
+      assert.ok(chosen.includes('<span class="arena-time-value">'+timeControl.replace('min.', 'мин.').replace(' | ', ' + ')+'</span>'));
     }
   } finally {
     await server.close();

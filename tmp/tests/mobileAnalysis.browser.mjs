@@ -561,7 +561,7 @@ try {
   assert.equal(await evaluate("document.querySelector('.arena-quick-times button[aria-pressed=true]').textContent"), '3 мин.');
   assert.equal(await evaluate("document.querySelector('.play-lobby-screen').textContent.includes('GUEST')"), false, 'No player labels before a match');
   for (const value of ['1 мин.', '3 + 2', '10 мин.']) {
-    await evaluate("document.querySelector('.arena-more-times').click()");
+    await evaluate("document.querySelector('.arena-selected-time').click()");
     await waitFor("document.querySelectorAll('.arena-time-options button').length === 9");
     const options = await evaluate("[...document.querySelectorAll('.arena-time-options button')].map(b=>b.getBoundingClientRect().toJSON())");
     assert.ok(options.every(b=>b.height>=44 && b.top>=0 && b.bottom<=900), 'All nine clock choices fit without internal scrolling');
@@ -569,9 +569,9 @@ try {
     await evaluate(`([...document.querySelectorAll('.arena-time-options button')].find(b=>b.textContent===${JSON.stringify(value)})).click()`);
     await waitFor("!document.querySelector('.arena-time-dialog')");
     assert.equal(await evaluate("document.querySelector('.arena-quick-times button[aria-pressed=true]').textContent"), value);
-    assert.equal(await evaluate("document.activeElement === document.querySelector('.arena-more-times')"), true);
+    assert.equal(await evaluate("document.activeElement === document.querySelector('.arena-selected-time')"), true);
   }
-  await evaluate("document.querySelector('.arena-more-times').click()");
+  await evaluate("document.querySelector('.arena-selected-time').click()");
   await evaluate("document.querySelector('.arena-time-dialog').dispatchEvent(new Event('cancel',{cancelable:true}))");
   await waitFor("!document.querySelector('.arena-time-dialog')");
   assert.equal(await evaluate("document.querySelectorAll('.mobile-arena-panel').length"), 0);
@@ -599,7 +599,7 @@ try {
     }
     assert.ok(geometry.fontSize >= 12 && geometry.fontSize <= 16 && geometry.fontWeight <= 700,
       'Selected time remains readable with a restrained size and weight');
-    await evaluate("document.querySelector('.arena-more-times').click()");
+    await evaluate("document.querySelector('.arena-selected-time').click()");
     const options = await evaluate("[...document.querySelectorAll('.arena-time-options button')].map(b=>b.getBoundingClientRect().toJSON())");
     assert.equal(options.length, 9);
     assert.ok(options.every(b => b.height >= 44 && b.top >= 0 && b.bottom <= height),

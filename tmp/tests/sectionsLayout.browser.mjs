@@ -191,19 +191,19 @@ export async function checkSectionLayouts(options={}){
     if(!mobile){
      if(!verify)continue;
      const controls=await evaluate(`(()=>{
-      const panel=document.querySelector('.arena-play-panel'),quick=[...panel.querySelectorAll('.arena-quick-times button[aria-pressed]')],row=quick[0].parentElement;
-      return {footer:panel.querySelector('.arena-panel-footer button').textContent.trim(),quick:quick.map(b=>b.textContent),singleRow:quick.every(b=>b.offsetTop===quick[0].offsetTop&&b.scrollWidth<=b.clientWidth+1)&&row.scrollWidth<=row.clientWidth+1,opponent:getComputedStyle(panel.querySelector('[aria-controls="chessaz-ready-opponents"]')).color};
+      const panel=document.querySelector('.arena-play-panel'),quick=[...panel.querySelectorAll('.arena-quick-times button')],row=quick[0].parentElement,trigger=panel.querySelector('.arena-selected-time');
+      return {footer:panel.querySelector('.arena-panel-footer button').textContent.trim(),quick:quick.map(b=>b.textContent),buttonAbove:trigger.nextElementSibling===row&&trigger.getBoundingClientRect().bottom<=row.getBoundingClientRect().top,singleRow:quick.every(b=>b.offsetTop===quick[0].offsetTop&&b.scrollWidth<=b.clientWidth+1)&&row.scrollWidth<=row.clientWidth+1,opponent:getComputedStyle(panel.querySelector('[aria-controls="chessaz-ready-opponents"]')).color};
      })()`);
-     assert.deepEqual(controls,{footer:'MIT FREUND',quick:['1 min.','3 min.','3 + 2','5 min.','10 min.'],singleRow:true,opponent:'rgb(223, 227, 232)'});
+     assert.deepEqual(controls,{footer:'MIT FREUND',quick:['1 min.','3 min.','3 + 2','5 min.','10 min.'],buttonAbove:true,singleRow:true,opponent:'rgb(223, 227, 232)'});
      await evaluate("[...document.querySelectorAll('.arena-quick-times button')].find(b=>b.textContent==='3 + 2').click()");
-     await evaluate("document.querySelector('.arena-more-times').click()");
+     await evaluate("document.querySelector('.arena-selected-time').click()");
      await wait("document.querySelector('.arena-time-dialog')?.open");
      assert.equal(await evaluate("document.querySelectorAll('.arena-time-options button').length"),9);
      assert.equal(await evaluate("document.querySelector('.arena-time-options button[aria-pressed=true]').textContent"),'3 + 2');
      await evaluate("[...document.querySelectorAll('.arena-time-options button')].find(b=>b.textContent==='15 + 10').click()");
      await wait("!document.querySelector('.arena-time-dialog')");
-     assert.match(await evaluate("document.querySelector('.arena-more-times').textContent"),/15 \+ 10/);
-     assert.equal(await evaluate("document.activeElement===document.querySelector('.arena-more-times')"),true);
+     assert.match(await evaluate("document.querySelector('.arena-selected-time').textContent"),/15 \+ 10/);
+     assert.equal(await evaluate("document.activeElement===document.querySelector('.arena-selected-time')"),true);
      await evaluate("document.querySelector('.arena-start-game').click()");
      await wait("document.querySelector('.chessaz-search-mobile')?.getClientRects().length");
      const artwork=await evaluate("(async()=>{const img=document.querySelector('.chessaz-search-mobile__emblem img');await img.decode();return img.getAttribute('src');})()");

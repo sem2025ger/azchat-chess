@@ -39,7 +39,7 @@ function DesktopArenaPlayPanel({ timeControl, onTimeChange, onStart, onFriend }:
   const [expanded, setExpanded] = useState(false);
   const timeButton = useRef<HTMLButtonElement>(null);
   const timeDialog = useRef<HTMLDialogElement>(null);
-  const otherTime = !quickTimes.includes(timeControl);
+  const category = Object.entries(timeGroups).find(([, values]) => values.includes(timeControl))?.[0] ?? 'Blitz';
   useEffect(() => {
     if (!expanded) return;
     const dialog = timeDialog.current;
@@ -58,15 +58,17 @@ function DesktopArenaPlayPanel({ timeControl, onTimeChange, onStart, onFriend }:
   return (
     <section className="arena-play-panel" aria-label={text('Игровая арена', 'Spielarena', 'Play arena', 'Oyun arenası')}>
       <div className="arena-panel-main">
+        <button ref={timeButton} type="button" className="arena-selected-time"
+          aria-haspopup="dialog" aria-expanded={expanded} aria-controls={expanded ? 'arena-time-options' : undefined}
+          aria-label={`${t('invite.chooseTime')}: ${timeLabel(timeControl)}, ${groupLabel(category)}`} onClick={() => setExpanded(true)}>
+          <Timer size={19} aria-hidden="true" />
+          <span className="arena-time-summary"><span className="arena-time-value">{timeLabel(timeControl)}</span><small>{groupLabel(category)}</small></span>
+          <ChevronDown size={16} aria-hidden="true" />
+        </button>
         <div className="arena-quick-times" role="group" aria-label={t('invite.chooseTime')}>
           {quickTimes.map(value => (
             <button type="button" key={value} aria-pressed={timeControl === value} onClick={() => onTimeChange(value)}>{timeLabel(value)}</button>
           ))}
-          <button ref={timeButton} type="button" className="arena-more-times" data-selected={otherTime || undefined}
-            aria-haspopup="dialog" aria-expanded={expanded} aria-controls={expanded ? 'arena-time-options' : undefined}
-            aria-label={`${t('invite.chooseTime')}: ${timeLabel(timeControl)}`} onClick={() => setExpanded(true)}>
-            <span>{otherTime ? timeLabel(timeControl) : t('play.moreTimes')}</span><ChevronDown size={12} aria-hidden="true" />
-          </button>
         </div>
         {expanded && createPortal(
           <dialog id="arena-time-options" className="arena-time-dialog" ref={timeDialog} aria-labelledby="arena-time-title"

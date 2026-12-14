@@ -1,9 +1,12 @@
 .arena-play-panel { container-type:inline-size; width:100%; overflow:hidden; border:1px solid transparent; border-radius:28px; background:linear-gradient(120deg,#1c1e23 0%,#0b0d10 42%,#13171c 76%,#11151a 100%) padding-box,linear-gradient(135deg,rgba(220,196,151,0.56) 0%,rgba(231,232,234,0.38) 46%,rgba(126,133,147,0.4) 100%) border-box; color:#e8d4af; font-family:Inter,Arial,sans-serif; box-shadow:0 18px 42px rgba(0,0,0,.38),0 8px 18px -10px rgba(0,0,0,.85),inset 0 1px 0 rgba(245,238,222,.07),inset 0 -1px 0 rgba(120,141,173,.06); }
 .arena-panel-main { padding:clamp(12px,3.7cqw,24px); padding-top:clamp(10px,2.4cqw,17px); }
-.arena-quick-times { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:4px; margin-bottom:16px; }
+.arena-quick-times { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:4px; margin-bottom:16px; }
 .arena-quick-times button { display:flex; align-items:center; justify-content:center; gap:2px; min-height:44px; padding:4px 1px; border:1px solid #ffffff20; border-radius:11px; background:#ffffff08; color:#e7e1d3; font-size:clamp(.65rem,3.8cqw,.86rem); font-weight:700; line-height:1.15; white-space:nowrap; }
-.arena-quick-times button svg { flex:none; }
-.arena-quick-times .arena-more-times { flex-direction:column; }
+.arena-selected-time { display:flex; align-items:center; justify-content:center; gap:11px; width:100%; min-height:54px; margin-bottom:8px; padding:6px 12px; border:1px solid #aeb8c466; border-radius:14px; background:#ffffff05; color:#d5c6a5; }
+.arena-selected-time svg { flex:none; color:#c3cbd5; }
+.arena-time-summary { display:flex; flex-direction:column; align-items:center; gap:2px; line-height:1.15; }
+.arena-time-value { font-size:1.125rem; font-weight:700; }
+.arena-time-summary small { color:#c5bba6; font-size:.625rem; font-weight:600; letter-spacing:.12em; text-transform:uppercase; }
 .arena-time-dialog { box-sizing:border-box; position:fixed; inset:0; margin:auto; width:min(440px,calc(100vw - 32px)); max-height:calc(100dvh - 32px); padding:22px; border:1px solid #ffffff26; border-radius:22px; background:#202322; color:#eee9dd; box-shadow:0 24px 80px #0009; overflow:auto; }
 .arena-time-dialog::backdrop { background:#000a; backdrop-filter:blur(5px); }
 .arena-time-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:14px; }
@@ -14,7 +17,7 @@
 .arena-time-group h3 svg { color:#e8c76b; }
 .arena-time-options { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
 .arena-time-options button { min-height:44px; padding:6px 3px; border:1px solid #ffffff12; border-radius:10px; background:#ffffff08; font-size:.9375rem; font-weight:700; white-space:nowrap; }
-.arena-quick-times button[aria-pressed=true], .arena-quick-times button[data-selected=true], .arena-time-options button[aria-pressed=true] { border:1.5px solid #d0d7dfcc; background:linear-gradient(#36393e,#282a2e); color:#fff; }
+.arena-quick-times button[aria-pressed=true], .arena-time-options button[aria-pressed=true] { border:1.5px solid #d0d7dfcc; background:linear-gradient(#36393e,#282a2e); color:#fff; }
 .arena-time-dialog button:is(:hover,:focus-visible) { border-color:#c3cbd5; }
 .arena-time-dialog button:focus-visible { outline:2px solid #c3cbd5; outline-offset:2px; }
 .arena-play-panel .online-lobby>div:first-child { grid-template-columns:1fr 1.2fr; gap:8px; border-radius:20px; padding:10px; background:linear-gradient(145deg,#27292d,#191c20); border-color:#75727b; }
@@ -27,6 +30,7 @@
 .arena-play-panel button { touch-action:manipulation; transition:background-color .15s,border-color .15s; }
 .arena-play-panel button:focus-visible { outline:2px solid #f2d18b; outline-offset:3px; }
 .arena-play-panel button:not(:disabled):hover { border-color:#e7ce93; }
+.arena-play-panel .arena-selected-time:is(:hover,:focus-visible),
 .arena-play-panel .arena-quick-times button:is(:hover,:focus-visible),
 .arena-play-panel button[aria-controls="chessaz-ready-opponents"]:is(:hover,:focus-visible) { border-color:#c3cbd5; outline-color:#c3cbd5; }
 @media (min-width:768px) and (max-height:650px) { .arena-quick-times { margin-bottom:12px; } }
