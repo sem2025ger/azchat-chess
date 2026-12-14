@@ -66,7 +66,14 @@ export async function checkSectionLayouts(options={}){
   const captureMobileMilestone=async(name,width,height)=>{
    if(!captureRoot)return;
    const key=name+'-'+width+'x'+height;
-   const image=await cdp('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});
+   // These historical mobile milestones compare the old desktop control
+   // position byte-for-byte. Normalize only the approved 12→11 px gap here;
+   // homeControlsOnly measures and captures the real, unmodified layout.
+   const historicalDesktopHome=verify&&phase==='after'&&width>=1280&&name==='home';
+   if(historicalDesktopHome)await evaluate("(()=>{const s=document.createElement('style');s.id='historical-home-gap';s.textContent='.home-screen-root .home-desktop-controls{margin-top:12px!important}';document.head.append(s)})()");
+   let image;
+   try{image=await cdp('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});}
+   finally{if(historicalDesktopHome)await evaluate("document.getElementById('historical-home-gap').remove()");}
    await writeFile(join(captureRoot,phase+'-'+key+'.png'),Buffer.from(image.data,'base64'));
    // Desktop search is a newly covered state with no historical screenshot.
    if(width<1280 || name==='play-desktop-search' || name==='home-round4')return;
