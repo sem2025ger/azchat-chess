@@ -9,6 +9,7 @@ export interface MultiverseScore {
   mate?: number; // moves to mate, + White mates, - Black mates, 0 = side to move is mated
   depth: number;
   terminal?: 'checkmate' | 'draw';
+  bestMove?: string; // UCI from the final engine result; absent on terminal positions.
 }
 
 export type MultiverseScores = Record<string, MultiverseScore>;
@@ -154,7 +155,7 @@ export class MultiverseEvaluator {
         // Engine refused the position: do not invent a score, let the UI show it as pending.
         this.known.delete(fen);
       } else {
-        this.onScore(fen, { evaluation: result.evaluation, mate: result.mate, depth: result.depth });
+        this.onScore(fen, { evaluation: result.evaluation, mate: result.mate, depth: result.depth, bestMove: result.bestMove });
       }
       this.next();
     });
