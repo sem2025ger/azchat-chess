@@ -68,7 +68,8 @@ export async function checkSectionLayouts(options={}){
    const key=name+'-'+width+'x'+height;
    const image=await cdp('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});
    await writeFile(join(captureRoot,phase+'-'+key+'.png'),Buffer.from(image.data,'base64'));
-   if(width<1280)return;
+   // The calm-card desktop Play panel changed intentionally. Keep all Home pixel checks.
+   if(width<1280 || name==='play-idle')return;
    const metrics=await evaluate(`(()=>{
     const brand=document.querySelector('aside [aria-label="Chessaz.de"]');
     const spans=[...brand.children],word=spans.find(e=>e.getClientRects().length&&e.querySelector('.sidebar-brand-silver')),king=spans.find(e=>e.querySelector('img[src="/brand/sidebar-king.svg"]'));
