@@ -406,10 +406,10 @@ test('owner 13 Nov: feed headline is the motto, bronze "General chat" link, bloc
   assert.match(css, /#root \.schach-treff\.st-v2 \.st2-general-heading \.st2-general-motto\{[^}]*font-family:'Bodoni Moda',Georgia,serif!important;font-size:28px;font-style:normal!important;font-weight:600;[^}]*hyphens:manual;[^}]*color:#EDD3AC;/, 'solid colour: no gradient that dims the letters');
   assert.match(css, /\.schach-treff\.st-v2 \.st2-nowrap\{white-space:nowrap\}/);
   assert.match(css, /\.st2-general-heading\{flex:1 1 250px\}/, 'the motto never wraps into three narrow lines; online + Seek move below instead');
-  // 2. Rooms column: larger "General chat" in the Seek button font, bronze-metallic text.
+  // 2. Rooms column: desktop General chat uses the Seek dimensions, with its own colour.
   const link = readFileSync(new URL('../src/components/schachTreff/GeneralRoomLink.tsx', import.meta.url), 'utf8');
   assert.match(link, /<span className="st-general-label">\{label\}<\/span>/);
-  assert.match(css, /\.st-rooms \.st-general-link\{min-height:54px;[^}]*font-size:17px;font-weight:600;/);
+  assert.match(css, /@media\(min-width:1024px\)\{[^@]*\.schach-treff\.st-v2:not\(\[data-world-chat\]\) \.st-rooms \.st-general-link\{[^}]*min-height:44px;padding:8px;font-size:13px\}/);
   assert.match(css, /\.st-general-link \.st-general-label\{flex:1 1 auto;min-width:0;color:#F9E9C8;text-shadow:0 1px 2px rgba\(0,0,0,\.7\)\}/, 'solid cream letters, never background-clipped');
   // Owner 13 Nov: static General chat; subtle metallic motion belongs to the title only.
   const buttonRules = [...css.matchAll(/\.schach-treff\.st-v2 \.st-rooms \.st-general-link(?:\[aria-current=page\])?\{([^}]+)\}/g)].map(match => match[1]);

@@ -46,9 +46,13 @@ export default function SettingsScreen() {
   } = useThemeContext();
   const { language, setLanguage, t } = useLanguage();
   const navigate = useNavigate();
-  const [isMobile, setIsMobile] = useState(() =>
+  const [phone, setIsMobile] = useState(() =>
     typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches
   );
+  const [desktopHub, setDesktopHub] = useState(() =>
+    typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches
+  );
+  const isMobile = phone || desktopHub;
   const [activeSubView, setActiveSubView] = useState<SubView>('main');
   const mobileViewRef = useRef<HTMLDivElement>(null);
   const previousSubView = useRef<SubView>('main');
@@ -72,10 +76,18 @@ export default function SettingsScreen() {
 
   useEffect(() => {
     const media = window.matchMedia('(max-width: 767px)');
-    const update = () => setIsMobile(media.matches);
+    const desktop = window.matchMedia('(min-width: 1024px)');
+    const update = () => {
+      setIsMobile(media.matches);
+      setDesktopHub(desktop.matches);
+    };
     media.addEventListener('change', update);
+    desktop.addEventListener('change', update);
     update();
-    return () => media.removeEventListener('change', update);
+    return () => {
+      media.removeEventListener('change', update);
+      desktop.removeEventListener('change', update);
+    };
   }, []);
 
   const triggerSaved = () => {
@@ -397,6 +409,17 @@ export default function SettingsScreen() {
         );
     }
   };
+
+  if (desktopHub) {
+    return (
+      <div data-settings-desktop-shared data-settings-mobile={specialThemesEnabled && background === 'Champagne Light' ? 'light' : 'dark'} data-premium-theme={premiumBackground?.id} style={premiumBackground ? { background: premiumBackground.gradient } : undefined} className="settings-fixed-workspace min-h-0 h-full w-full flex flex-col items-center overflow-hidden">
+        <div ref={mobileViewRef} className="settings-mobile-view w-full min-h-0 flex flex-col overflow-y-auto">
+          {renderMobileView()}
+          <div role="status" className="sr-only">{showSaved && `${t('settings.saved')} ✓`}</div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div data-settings-mobile={isMobile ? (specialThemesEnabled && background === 'Champagne Light' ? 'light' : 'dark') : undefined} data-premium-theme={premiumBackground?.id} style={premiumBackground ? { background: premiumBackground.gradient } : undefined} className="settings-fixed-workspace min-h-0 h-full w-full bg-transparent flex flex-col items-center relative overflow-hidden pt-0 px-2 pb-2 md:px-5 md:pb-2 md:pt-1">

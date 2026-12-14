@@ -413,6 +413,7 @@
   .schach-treff.st-v2 .st2-seek-in-rooms .st-rooms .st2-settings-link{margin-top:auto}
   .schach-treff.st-v2 .st2-seek-in-rooms .st2-rooms-seek{flex:none;margin-top:10px}
   .schach-treff.st-v2 .st2-seek-in-rooms .st2-rooms-seek:empty{display:none}
+  .schach-treff.st-v2:not([data-world-chat]) .st-rooms .st-general-link{box-sizing:border-box;min-height:44px;padding:8px;font-size:13px}
   .schach-treff.st-v2 .st2-seek-in-rooms .st2-rooms-seek .st2-seek-trigger{display:flex;justify-content:center;width:100%;min-height:44px;height:auto;margin:0;padding:8px;font-size:13px;white-space:normal;background:#D4A37319}
   .schach-treff.st-v2 .st2-seek-in-rooms .st2-rooms-seek .st2-seek-popover{left:0;right:auto;top:auto;bottom:calc(100% + 8px);width:100%;padding:8px}
   .schach-treff.st-v2 .st2-seek-in-rooms .st2-rooms-seek .st2-seek-grid{gap:4px}

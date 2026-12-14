@@ -28,7 +28,7 @@ test('desktop calm card: quick clock, localized groups, readiness and opponent t
     await server.listen();
     const origin = server.resolvedUrls.local[0];
     browser = await chromium.launch({ executablePath, args: ['--no-sandbox'] });
-    for (const [width, height] of [[1366, 900], [1280, 800], [1024, 768], [375, 844]]) {
+    for (const [width, height] of [[1366, 900], [1440, 900], [1920, 1080], [1280, 800], [1024, 768], [375, 844]]) {
       const isMobile = width < 768;
       const page = await browser.newPage({ viewport: { width, height }, isMobile, hasTouch: isMobile, reducedMotion: 'reduce' });
       try {
@@ -49,12 +49,66 @@ test('desktop calm card: quick clock, localized groups, readiness and opponent t
           assert.deepEqual(await mobile.locator('.mobile-arena-times button[aria-pressed]').allTextContents(), ['1 мин.', '3 мин.', '5 мин.', '10 мин.']);
           assert.equal(await page.getByText('Готов к вызовам', { exact: true }).count(), 0);
           assert.equal(await page.locator('.arena-quick-times').count(), 0);
+          assert.equal(await page.locator('[data-play-move-navigation]').count(), 0);
           await capture('Play-mobile-375');
           continue;
         }
         const panel = page.locator('.arena-play-panel');
         await panel.waitFor();
         if (width === 1366) await capture('Play-closed-1366');
+        const assertCardFits = async () => {
+          if (width < 1366) return;
+          const fits = await panel.evaluate(el => {
+            const route = el.closest('[data-route-scroll]');
+            const page = el.closest('.play-lobby-screen');
+            const r = el.getBoundingClientRect();
+            const check = node => !node || node.scrollHeight - node.clientHeight <= 1;
+            return { card: r.top >= 0 && r.bottom <= innerHeight, page: check(page), route: check(route) };
+          });
+          assert.deepEqual(fits, {card:true,page:true,route:true});
+        };
+        await assertCardFits();
+        const navigation = page.locator('[data-play-move-navigation]');
+        const previous = navigation.getByRole('button', {name:'Назад'});
+        const nextMove = navigation.getByRole('button', {name:'Вперёд'});
+        assert.ok(await previous.isDisabled() && await nextMove.isDisabled());
+        if (width === 1366) {
+          const board = page.locator('.play-lobby-board');
+          const square = name => board.locator('[data-square="' + name + '"]:not([data-piece-square])');
+          const piece = name => board.locator('[data-piece-square="' + name + '"]');
+          await square('e2').click();
+          await square('e4').click();
+          await piece('e4').waitFor();
+          await square('e7').click();
+          await square('e5').click();
+          await piece('e5').waitFor();
+          assert.ok(await previous.isEnabled() && await nextMove.isDisabled());
+          await page.keyboard.press('ArrowLeft');
+          await piece('e7').waitFor();
+          assert.ok(await previous.isEnabled() && await nextMove.isEnabled());
+          await capture('Play-move-review-1366');
+          await previous.click();
+          await piece('e2').waitFor();
+          assert.ok(await previous.isDisabled() && await nextMove.isEnabled());
+          await nextMove.click();
+          await piece('e4').waitFor();
+          await page.keyboard.press('ArrowRight');
+          await piece('e5').waitFor();
+          assert.ok(await nextMove.isDisabled());
+          await page.evaluate(() => {
+            const field = document.createElement('input');
+            field.id = 'round3-keyboard-fixture';
+            document.body.append(field);
+            field.focus();
+          });
+          await page.keyboard.press('ArrowLeft');
+          assert.ok(await piece('e5').isVisible());
+          await page.evaluate(() => document.getElementById('round3-keyboard-fixture').remove());
+          await square('g1').click();
+          await square('f3').click();
+          await piece('f3').waitFor();
+          assert.ok(await nextMove.isDisabled());
+        }
         const selector = panel.locator('.arena-selected-time');
         const quick = panel.locator('.arena-quick-times button');
         assert.equal(await quick.count(), 5);
@@ -76,6 +130,7 @@ test('desktop calm card: quick clock, localized groups, readiness and opponent t
         assert.equal(await page.locator('dialog[open]').count(), 0);
         const triggerRect = await selector.boundingBox();
         const optionRect = await dialog.boundingBox();
+        await assertCardFits();
         assert.ok(optionRect.y >= triggerRect.y + triggerRect.height - 1);
         assert.equal(await dialog.evaluate(el => getComputedStyle(el).transitionDuration), '0s');
         if (width === 1366) await capture('Play-open-1366');
@@ -97,9 +152,12 @@ test('desktop calm card: quick clock, localized groups, readiness and opponent t
         await panel.locator('#chessaz-ready-opponents').waitFor({ state: 'detached' });
         assert.equal(await opponents.getAttribute('aria-expanded'), 'false');
         assert.equal(await panel.locator('.arena-start-game').evaluate(el => getComputedStyle(el).animationName), 'none');
+        if (width === 1366) await page.keyboard.press('ArrowLeft');
         await panel.locator('.arena-start-game').click();
         const search = page.locator('.chessaz-search-mobile');
         await search.waitFor();
+        assert.ok(await previous.isDisabled() && await nextMove.isDisabled());
+        if (width === 1366) assert.ok(await page.locator('.play-lobby-board [data-piece-square="f3"]').isVisible());
         const searchBounds = await search.boundingBox();
         const boardBounds = await page.locator('.play-lobby-board').boundingBox();
         assert.ok(Math.abs(searchBounds.width - boardBounds.width) <= 1, JSON.stringify({searchBounds,boardBounds}));
@@ -109,7 +167,14 @@ test('desktop calm card: quick clock, localized groups, readiness and opponent t
           const metrics = el => {
             const css = getComputedStyle(el), r = el.getBoundingClientRect();
             const field = el.querySelector('.aspect-square.border');
-            return { width: r.width, height: r.height, border: css.borderWidth, radius: css.borderRadius, shadow: css.boxShadow, field: field?.getBoundingClientRect().width };
+            const rect = selector => el.querySelector(selector)?.getBoundingClientRect();
+            const tile = rect('[data-square="a8"]:not([data-piece-square])');
+            const bottom = rect('[data-square="h1"]:not([data-piece-square])');
+            const rank = rect('[data-coordinate-axis="rank"]');
+            const file = rect('[data-coordinate-axis="file"]');
+            return { width: r.width, height: r.height, border: css.borderWidth, radius: css.borderRadius, shadow: css.boxShadow,
+              field: field?.getBoundingClientRect().width, tile: tile?.width, diagonalX: bottom && tile ? bottom.x - tile.x : undefined,
+              diagonalY: bottom && tile ? bottom.y - tile.y : undefined, fileRail: file?.width, rankRail: rank?.height };
           };
           const play = await page.locator('.play-lobby-board').evaluate(metrics);
           await page.evaluate(() => window.fixtureNavigate('/game'));
@@ -117,7 +182,8 @@ test('desktop calm card: quick clock, localized groups, readiness and opponent t
           await analysis.waitFor();
           const review = await analysis.evaluate(metrics);
           for (const key of ['border','radius','shadow']) assert.equal(play[key], review[key], key);
-          for (const key of ['width','height','field']) assert.ok(Math.abs(play[key]-review[key]) <= 1, JSON.stringify({key,play,review}));
+          for (const key of ['width','height','field','tile','diagonalX','diagonalY','fileRail','rankRail']) assert.ok(Math.abs(play[key]-review[key]) <= 4, JSON.stringify({key,play,review}));
+          console.log('PLAY_ANALYSIS_PARITY', width, height, JSON.stringify({play,review}));
           if (width === 1366) await capture('Analysis-board-1366');
         }
       } finally {

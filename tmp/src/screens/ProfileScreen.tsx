@@ -27,8 +27,7 @@ function profileMatchSide(whiteId: unknown, blackId: unknown, userId: string): R
 export default function ProfileScreen() {
   const { t } = useLanguage();
   const profileV2 = import.meta.env.VITE_PROFILE_V2 === 'true';
-  // Reuse the approved Player Passport on phones and large desktop screens.
-  // The existing tablet profile below stays unchanged.
+  // Share the phone Passport on desktop when v2 is enabled; keep tablet unchanged.
   const [showMobilePassport, setShowMobilePassport] = useState(() => window.matchMedia('(max-width: 767px)').matches);
   const [showDesktopPassport, setShowDesktopPassport] = useState(() => window.matchMedia('(min-width: 1024px)').matches);
   useEffect(() => {
@@ -91,7 +90,8 @@ export default function ProfileScreen() {
     return { emailRedirectTo: url.toString() };
   }
 
-  const ratingOwner = profileV2 && showMobilePassport ? user?.id : undefined;
+  const desktopPassportV2 = profileV2 && showDesktopPassport;
+  const ratingOwner = profileV2 && (showMobilePassport || showDesktopPassport) ? user?.id : undefined;
   const [storedRatings, setStoredRatings] = useState<{ owner: string; values: PassportRatings } | null>(null);
   useEffect(() => {
     if (!ratingOwner) return;
@@ -437,8 +437,9 @@ export default function ProfileScreen() {
   if (showMobilePassport || showDesktopPassport) {
     return (
       <MobilePlayerPassport
-        desktop={showDesktopPassport}
-        mobileV2={showMobilePassport && profileV2}
+        desktop={showDesktopPassport && !desktopPassportV2}
+        desktopColumn={desktopPassportV2}
+        mobileV2={profileV2 && (showMobilePassport || showDesktopPassport)}
         username={displayPlayerName(profile?.username || user?.user_metadata?.username, 'Guest')}
         role={profile?.role}
         countryCode={profile?.countryCode}

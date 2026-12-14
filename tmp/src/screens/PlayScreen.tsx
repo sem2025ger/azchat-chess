@@ -1,4 +1,6 @@
-import { useState, useEffect, useLayoutEffect, useRef } from 'react';
+import { Chess } from 'chess.js';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { useState, useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { useLanguage } from '../context/LanguageContext';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useSocket } from '../context/SocketContext';
@@ -12,6 +14,14 @@ import MobileOpponentSearchOverlay from '../components/MobileOpponentSearchOverl
 
 import PlayWaitingContent from '../components/PlayWaitingContent';
 import { reviewLayout } from '../utils/reviewLayout';
+
+const desktopPlayQuery = '(min-width:1024px)';
+const isDesktopPlay = () => window.matchMedia(desktopPlayQuery).matches;
+function subscribeToDesktopPlay(update: () => void) {
+  const viewport = window.matchMedia(desktopPlayQuery);
+  viewport.addEventListener('change', update);
+  return () => viewport.removeEventListener('change', update);
+}
 
 export default function PlayScreen() {
   const { t } = useLanguage();
@@ -62,6 +72,56 @@ export default function PlayScreen() {
   const { socket, isConnected, authError } = useSocket();
   const { session, isLoading: authIsLoading } = useAuth();
   const { boardTheme, confirmMobileMoves } = useThemeContext();
+
+  const desktopPlay = useSyncExternalStore(subscribeToDesktopPlay, isDesktopPlay, () => false);
+  // One authoritative game; historical views read snapshots from its own move list.
+  const [lobbyGame, setLobbyGame] = useState(() => new Chess());
+  const [reviewPly, setReviewPly] = useState<number | null>(null);
+  const latestFen = lobbyGame.fen();
+  const history = useMemo(() => lobbyGame.history({ verbose: true }), [lobbyGame]);
+  const browsingBlocked = isSearching || waitingForSocket || isPrivateCreating || isJoiningPrivate || waitingForFriendSocket;
+  const displayedPly = browsingBlocked ? history.length : reviewPly ?? history.length;
+  const displayedFen = displayedPly === history.length ? latestFen : displayedPly === 0 ? history[0]?.before : history[displayedPly - 1]?.after;
+  const historicalBoard = useMemo(() => displayedFen && displayedFen !== latestFen ? new Chess(displayedFen) : undefined, [displayedFen, latestFen]);
+  const step = (direction: -1 | 1) => {
+    setReviewPly(current => {
+      const next = Math.max(0, Math.min(history.length, (current ?? history.length) + direction));
+      return next === history.length ? null : next;
+    });
+  };
+  useEffect(() => {
+    if (browsingBlocked || !desktopPlay) setReviewPly(null);
+  }, [browsingBlocked, desktopPlay]);
+  useEffect(() => {
+    if (!desktopPlay || browsingBlocked) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      if (event.target instanceof HTMLElement && (event.target.isContentEditable || event.target.closest('input,textarea,select,[role="textbox"],[role="combobox"],[role="slider"],dialog[open]'))) return;
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+      const direction = event.key === 'ArrowLeft' ? -1 : 1;
+      if ((direction === -1 && displayedPly === 0) || (direction === 1 && displayedPly === history.length)) return;
+      event.preventDefault();
+      setReviewPly(current => {
+        const next = Math.max(0, Math.min(history.length, (current ?? history.length) + direction));
+        return next === history.length ? null : next;
+      });
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [browsingBlocked, desktopPlay, displayedPly, history.length]);
+  const moveOnLobbyBoard = (from: string, to: string, promotion = 'q') => {
+    if (browsingBlocked || historicalBoard) return false;
+    try {
+      const next = new Chess(history[0]?.before ?? latestFen);
+      for (const move of history) next.move(move.san);
+      next.move({ from, to, promotion });
+      setLobbyGame(next);
+      setReviewPly(null);
+      return true;
+    } catch {
+      return false;
+    }
+  };
 
   // User preferences applied automatically via ThemeContext
 
@@ -256,10 +316,21 @@ export default function PlayScreen() {
               className="play-lobby-board mobile-home-board-frame w-full aspect-square overflow-hidden relative max-md:transition-all max-md:duration-700 self-center max-w-[94vw] sm:max-w-[560px] max-md:max-w-none max-md:border-0 max-md:rounded-lg max-md:ring-0 max-md:bg-transparent"
             >
               <div className="absolute inset-0 bg-gradient-to-br from-white/5 to-transparent pointer-events-none z-10" />
-              <ChessBoard confirmMovesMobile={confirmMobileMoves} overrideBoardTheme={boardTheme} externalCoordinatesOnDesktop className="play-analysis-board border-none p-0 bg-transparent shadow-none" />
+              <ChessBoard game={desktopPlay ? historicalBoard ?? lobbyGame : undefined} onMove={desktopPlay ? moveOnLobbyBoard : undefined} readOnly={desktopPlay && (browsingBlocked || Boolean(historicalBoard))} confirmMovesMobile={confirmMobileMoves} overrideBoardTheme={boardTheme} externalCoordinatesOnDesktop className="play-analysis-board border-none p-0 bg-transparent shadow-none" />
             </div>
           </div>
-
+          {desktopPlay && (
+            <div className="play-move-navigation" data-play-move-navigation>
+              <button type="button" aria-label={t('home.board.previousMove')} title={t('home.board.previousMove')}
+                disabled={browsingBlocked || displayedPly === 0} onClick={() => step(-1)}>
+                <ChevronLeft size={17} aria-hidden="true" />
+              </button>
+              <button type="button" aria-label={t('home.board.nextMove')} title={t('home.board.nextMove')}
+                disabled={browsingBlocked || displayedPly === history.length} onClick={() => step(1)}>
+                <ChevronRight size={17} aria-hidden="true" />
+              </button>
+            </div>
+          )}
         </div>
 
         {/* ── Right Side: Control Panel ────────────────────────── */}

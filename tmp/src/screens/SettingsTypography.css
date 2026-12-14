@@ -366,9 +366,7 @@
   }
 }
 
-/* Premium Settings, phones only. Local semantic colors follow the active canvas;
-   existing tablet/desktop surfaces and the application dock remain untouched. */
-@media (max-width: 767px) {
+/* Shared Settings hub: semantic colors follow the active canvas. */
   .settings-fixed-workspace[data-settings-mobile] {
     --settings-surface: #252724;
     --settings-raised: #32352f;
@@ -611,4 +609,30 @@
   }
   [data-settings-mobile] .settings-choice-text { display: inline-flex; align-items: center; gap: 10px; }
 
+@media (min-width: 1024px) {
+  .settings-fixed-workspace[data-settings-desktop-shared] { padding: 0 16px; }
+  .settings-fixed-workspace[data-settings-desktop-shared] .settings-mobile-view {
+    max-width: 760px;
+    margin-inline: auto;
+    max-height: 100%;
+    padding-bottom: 12px;
+  }
+  .settings-fixed-workspace[data-settings-desktop-shared] .settings-mobile-confirm {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    text-align: left;
+  }
+  .settings-fixed-workspace[data-settings-desktop-shared] .settings-mobile-toggle {
+    display: flex;
+    align-items: center;
+    flex: none;
+    border: 1px solid var(--settings-control);
+    border-radius: 20px;
+  }
+  .settings-fixed-workspace[data-settings-desktop-shared] .settings-mobile-toggle > span {
+    border-radius: 50%;
+  }
 }

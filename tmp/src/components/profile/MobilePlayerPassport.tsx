@@ -15,6 +15,7 @@ export type RecentGame = {
 };
 type Props = {
   desktop?: boolean;
+  desktopColumn?: boolean;
   mobileV2?: boolean;
   username: string; role?: string; countryCode?: string; joinedAt?: string;
   ratings: PassportRatings; ratingsVerified?: boolean; performance: MatchStats; recentGames: RecentGame[];
@@ -98,7 +99,7 @@ const modes = [
   { id: 'bullet' as const, text:'BULLET', Icon:Swords, color:'text-rose-300' },
 ];
 
-export default function MobilePlayerPassport({ desktop = false, mobileV2 = false, username, role, countryCode, joinedAt, ratings, ratingsVerified = true, performance, recentGames, onPlay, onSettings, onSignOut }: Props) {
+export default function MobilePlayerPassport({ desktop = false, desktopColumn = false, mobileV2 = false, username, role, countryCode, joinedAt, ratings, ratingsVerified = true, performance, recentGames, onPlay, onSettings, onSignOut }: Props) {
   const { language, setLanguage, t } = useLanguage();
   const words = i18n[language] || i18n.en;
   const v2 = mobileV2 && !desktop;
@@ -123,7 +124,7 @@ export default function MobilePlayerPassport({ desktop = false, mobileV2 = false
   ];
 
   return (
-    <div data-profile-v2={v2 ? '' : undefined} className={desktop ? 'desktop-player-passport w-full min-w-0 shrink-0 mx-auto text-white' : 'md:hidden w-full max-w-[620px] shrink-0 mx-auto px-3 pt-3 pb-8 text-white'}>
+    <div data-profile-v2={v2 ? '' : undefined} className={desktop ? 'desktop-player-passport w-full min-w-0 shrink-0 mx-auto text-white' : desktopColumn ? 'passport-desktop-column w-full max-w-[760px] shrink-0 mx-auto px-5 pt-4 pb-4 text-white' : 'md:hidden w-full max-w-[620px] shrink-0 mx-auto px-3 pt-3 pb-8 text-white'}>
       <header className="flex items-center justify-between gap-3 mb-3 px-1">
         <div className="min-w-0 flex items-center gap-3">
           <div className={(v2 ? 'w-11 h-11' : 'w-10 h-10') + ' rounded-[14px] bg-[#16352f] border border-[#72ccb5]/30 flex items-center justify-center text-[#88dcc5]' + (v2 ? ' passport-crown-tile' : '')}>{v2 ? <span className="passport-king relative block" aria-hidden="true">
@@ -136,7 +137,7 @@ export default function MobilePlayerPassport({ desktop = false, mobileV2 = false
           </div>}
         </div>
         <div className={desktop ? 'contents' : 'flex shrink-0 items-center gap-2'}>
-          {!desktop && (
+          {!desktop && !desktopColumn && (
             <label className={'passport-language-control relative flex h-11 min-w-11 items-center justify-center gap-1 rounded-xl border border-white/10 bg-[#17201d] px-2 text-[12px] font-bold text-[#d2ded7] ' +
               (v2 ? 'has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-teal-300' : 'focus-within:ring-2 focus-within:ring-teal-300')}
               data-pointer-focus={v2 && languagePointerFocus ? '' : undefined}

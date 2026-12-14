@@ -399,7 +399,8 @@
  .nrw-overview :is(.nrw-bochum-badge,.nrw-region-map-bochum-pill){
   background:#2A2D31;border-color:#FFFFFF33;color:var(--nrw-ink);box-shadow:none;text-shadow:none;animation:none;
  }
- .nrw-overview .nrw-bochum-badge{--nrw-badge-silver:#E0E7EE;color:var(--nrw-badge-silver);border-color:rgba(160,180,199,.7);background-color:#232323}
+ .nrw-overview .nrw-bochum-badge{--nrw-badge-silver:#E0E7EE;color:var(--nrw-badge-silver);border-color:rgba(160,180,199,.7);background-color:#232323;
+  background-image:linear-gradient(124deg,#232323 14%,#292E34 34%,#343C46 49%,#2A2F36 63%,#232323 86%);background-clip:padding-box}
  .nrw-overview .nrw-region-map-corner{border-color:#A9ADB266}
  .nrw-overview :is(.nrw-region-map-area path,.nrw-region-map-count){stroke:#A9ADB266}
  .nrw-overview .nrw-region-map-area[aria-disabled="false"]:is(:hover,:focus-visible,[aria-pressed="true"]) path{fill:#494E54;stroke:var(--nrw-focus);filter:none}
@@ -417,7 +418,7 @@
 }
 
 
-/* Only the two city names catch the light; their containers stay matte. */
+/* Desktop city labels keep their silver hierarchy and the badge uses a static cool highlight. */
 @media (min-width:1024px){
  .nrw-overview .nrw-bochum-badge-copy{color:#C4CBD4;font-family:Inter,system-ui,-apple-system,"Segoe UI",Arial,sans-serif}
 }
@@ -425,7 +426,7 @@
  @supports ((background-clip:text) or (-webkit-background-clip:text)){
   /* Static Chessaz silver with slightly brighter dark stops for the smaller label. */
   .nrw-overview .nrw-bochum-badge-copy{
-   background-image:linear-gradient(180deg,#ECEFF3 0%,#C9CED7 30%,#949DAA 65%,#D8DCE3 90%,#7F8896 100%);
+   background-image:linear-gradient(180deg,#ECEFF3 0%,#C9CED7 30%,#AAB4C1 65%,#D8DCE3 90%,#A6B1BF 100%);
    -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
   }
   .nrw-overview .nrw-bochum-word{

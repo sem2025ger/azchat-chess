@@ -67,3 +67,11 @@
     --play-home-board-width:calc(min(634px,calc(100dvh - 100px),calc(.6 * var(--play-home-grid-tracks)),calc(var(--play-home-grid-tracks) - 320px)) - 12px);
   }
 }
+
+@media (min-width:1024px) {
+  .play-move-navigation { display:flex; justify-content:center; gap:7px; padding-top:4px; }
+  .play-move-navigation button { display:grid; place-items:center; box-sizing:border-box; width:36px; height:36px; border:1px solid #bec6d05c; border-radius:10px; background:linear-gradient(#2b2d31,#1e2023); color:#e2e6ea; }
+  .play-move-navigation button:disabled { opacity:.42; cursor:default; }
+  .play-move-navigation button:not(:disabled):hover { border-color:#c3cbd5; }
+  .play-move-navigation button:focus-visible { outline:2px solid #c3cbd5; outline-offset:2px; }
+}

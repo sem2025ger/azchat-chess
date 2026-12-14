@@ -117,6 +117,16 @@ export const supabase={from(table){window.nrwDbReads=(window.nrwDbReads||0)+1;le
   await cdp('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
   if(captureRoot)await mkdir(captureRoot,{recursive:true});
   const capture=async name=>{if(captureRoot){const shot=await cdp('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});await writeFile(join(captureRoot,phase+'-'+name+'.png'),Buffer.from(shot.data,'base64'));}};
+  if(captureRoot && mapEnabled && verify){
+   await cdp('Emulation.setDeviceMetricsOverride',{width:1366,height:900,deviceScaleFactor:1,mobile:false});
+   await cdp('Page.navigate',{url:server.resolvedUrls.local[0]+'sections-fixture'});
+   await wait("document.querySelector('.nrw-news-feed .nrw-news-row')");
+   await evaluate("window.fixtureLanguage('ru')");
+   await wait("document.querySelector('.nrw-bochum-badge').textContent==='Наш город'");
+   await evaluate("document.fonts.ready");
+   await evaluate("document.querySelector('.nrw-bochum-badge').scrollIntoView({block:'center',behavior:'instant'})");
+   await capture('NRW-Our-City-1366');
+  }
   const directorySelector='.nrw-bochum-directory a';
   const viewports=mapEnabled?[[1280,720],[1440,900],[1920,950],[390,844]]:[[1440,900],[390,844]];
   for(const [width,height] of viewports){
@@ -178,6 +188,12 @@ export const supabase={from(table){window.nrwDbReads=(window.nrwDbReads||0)+1;le
      });
      const map=root.querySelector('.nrw-region-map');
      const badge=root.querySelector('.nrw-bochum-badge');
+     const badgeStyle=getComputedStyle(badge), badgeInk=getComputedStyle(badge.querySelector('.nrw-bochum-badge-copy'));
+     const badgeStops=badgeStyle.backgroundImage.match(/rgb\\([^)]*\\)/g)||[];
+     const inkStops=badgeInk.backgroundImage.match(/rgb\\([^)]*\\)/g)||[];
+     const badgeDesktopContrast=(Math.min(...[badgeInk.color,...inkStops].map(luminance))+.05)/
+       (Math.max(...[badgeStyle.backgroundColor,...badgeStops].map(luminance))+.05);
+     const badgeCool=badgeStops.every(stop=>{const [r,g,b]=rgb(stop);return r<=g&&g<=b;});
      const marker=map?.querySelector('.nrw-region-map-bochum-pill');
      const featured=root.querySelector('.nrw-news-featured');
      const featuredCopy=featured&&bounds(featured.querySelector('.nrw-news-headline'));
@@ -203,7 +219,7 @@ export const supabase={from(table){window.nrwDbReads=(window.nrwDbReads||0)+1;le
        contrast:headingContrast,lines:headingLines,box:bounds(heading),updated:bounds(updated)},
       bochum:bounds(root.querySelector('.nrw-bochum')),
       badge:bounds(root.querySelector('.nrw-bochum-badge')),badgeText:root.querySelector('.nrw-bochum-badge').textContent,
-      badgeMotion:getComputedStyle(badge).animationName,
+      badgeMotion:badgeStyle.animationName,badgeDesktopContrast,badgeCool,
       badgeSurface:[getComputedStyle(badge).backgroundColor,getComputedStyle(badge).backgroundImage,getComputedStyle(badge).borderTopColor],
       badgeContrast:Math.min(...['#4E3D2D','#6B5540','#5E4F86','#6A5A92'].map(fill=>(luminance(getComputedStyle(root.querySelector('.nrw-bochum-badge')).color)+.05)/(luminance(fill)+.05))),
       bochumBorder:getComputedStyle(root.querySelector('.nrw-bochum')).borderTopColor,
@@ -252,7 +268,7 @@ export const supabase={from(table){window.nrwDbReads=(window.nrwDbReads||0)+1;le
        dot:bounds(map.querySelector('.nrw-region-map-dot')),
        pill:bounds(marker),
        marker:marker&&{color:getComputedStyle(marker).color,sheen:getComputedStyle(marker).animationName,
-        gradientMatches:["backgroundImage","backgroundSize","backgroundClip"].every(key=>getComputedStyle(marker)[key]===getComputedStyle(badge)[key])},
+        gradientMatches:["backgroundImage","backgroundSize","backgroundClip"].every(key=>getComputedStyle(marker)[key]===getComputedStyle(badge)[key]), background:getComputedStyle(marker).backgroundImage},
        contrast:(luminance(getComputedStyle(map.querySelector('.nrw-region-map-name')).fill)+.05)/(luminance('#33363B')+.05)},
       featured:featured&&{...links('.nrw-news-featured')[0],dates:[...featured.querySelectorAll('time span')].map(span=>span.textContent),
        gap:Math.max(featuredCopy.y-bounds(featured).y,bounds(featured).bottom-featuredCopy.bottom,
@@ -354,7 +370,15 @@ export const supabase={from(table){window.nrwDbReads=(window.nrwDbReads||0)+1;le
      assert.ok(metric.badgeContrast>=4.5,JSON.stringify(metric.badgeContrast));
      const desktopPalette=width>=1024;
      assert.equal(metric.bochumBorder,desktopPalette?'rgba(255, 255, 255, 0.08)':'rgba(184, 145, 106, 0.35)');
-     if(desktopPalette)assert.deepEqual(metric.badgeSurface,['rgb(35, 35, 35)','none','rgba(160, 180, 199, 0.7)']);
+     if(desktopPalette){
+      const [base,sheen,border]=metric.badgeSurface;
+      assert.equal(base,'rgb(35, 35, 35)');
+      assert.equal(border,'rgba(160, 180, 199, 0.7)');
+      assert.match(sheen,/^linear-gradient\(124deg,/);
+      assert.ok(metric.badgeCool,'Every sheen stop is neutral or cool');
+      assert.ok(metric.badgeDesktopContrast>=4.5,'Desktop badge contrast '+metric.badgeDesktopContrast);
+      if(lang==='ru'&&width===1440)console.log('NRW badge conservative minimum contrast '+metric.badgeDesktopContrast.toFixed(2)+':1');
+     }
      assert.match(metric.bochumFont,/Bodoni Moda/);
      assert.ok(metric.bodoniLoaded,'self-hosted 700 weight loads');
      assert.ok(metric.badge.height>=50);
@@ -400,7 +424,7 @@ export const supabase={from(table){window.nrwDbReads=(window.nrwDbReads||0)+1;le
        assert.equal(metric.map.countSize,'11px');
        assert.ok(metric.map.dotRadius>=5&&metric.map.ringRadius>=9);
        assert.ok(metric.map.hit.width>=32&&metric.map.hit.height>=24);
-       assert.deepEqual(metric.map.marker,{color:desktopPalette?'rgb(232, 234, 235)':'rgb(240, 223, 196)',sheen:'none',gradientMatches:true});
+       assert.deepEqual(metric.map.marker,{color:desktopPalette?'rgb(232, 234, 235)':'rgb(240, 223, 196)',sheen:'none',gradientMatches:!desktopPalette,background:desktopPalette?'none':metric.badgeSurface[1]});
        if(width===1440){
         const overlaps=(a,b)=>a.x<b.right&&b.x<a.right&&a.y<b.bottom&&b.y<a.bottom;
         const boxes=[{id:'Bochum pill',rect:metric.map.pill},{id:'Bochum dot',rect:metric.map.dot}];

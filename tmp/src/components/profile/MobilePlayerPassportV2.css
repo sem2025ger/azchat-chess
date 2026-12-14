@@ -1,4 +1,4 @@
-@media (max-width: 767px) {
+/* Shared Player Passport v2 presentation. */
   [data-profile-v2] :is([class~="text-[10px]"], [class~="text-[11px]"]) {
     font-size: 12px;
   }
@@ -178,4 +178,5 @@
     min-width: 44px;
     justify-content: center;
   }
-}
+
+.passport-desktop-column > header > div:first-child { visibility: hidden; }

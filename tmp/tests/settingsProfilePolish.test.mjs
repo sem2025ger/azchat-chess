@@ -26,6 +26,7 @@ const page=[
 ].join('\n');
 function fixturePlugin(){
  return {name:'settings-profile-qa',enforce:'pre',
+  transform(code,id){if(id.endsWith('/screens/ProfileScreen.tsx'))return code.replace('import.meta.env.VITE_PROFILE_V2','globalThis.__profileFixtureV2');},
   resolveId(id){
    if(id==='/__polish_qa.tsx')return id;
    if(/(?:^|\/)context\/AuthContext(?:\.tsx)?$/.test(id))return '\0qa-auth';
@@ -35,7 +36,7 @@ function fixturePlugin(){
   load(id){
    if(id==='/__polish_qa.tsx')return page;
    if(id==='\0qa-auth')return "export function useAuth(){if(new URLSearchParams(location.search).has('guest'))return{user:null,profile:null,session:null,isLoading:false,signOut:async()=>{}};return{user:{id:'11111111-1111-4111-8111-111111111111',user_metadata:{username:'QA Player'}},profile:{username:'QA Player',ratingBlitz:1200,ratingRapid:1300,ratingBullet:1100,createdAt:'2025-01-01'},session:{access_token:'fixture-only'},isLoading:false,signOut:async()=>{}}}";
-   if(id==='\0qa-db')return "export const supabase={from(){const q={select(){return q},or(){return q},eq(){return q},order(){return q},limit(){return q},then(ok,err){return Promise.resolve({data:[],error:null}).then(ok,err)}};return q}}";
+   if(id==='\0qa-db')return "export const supabase={from(){const q={select(){return q},or(){return q},eq(){return q},order(){return q},limit(){return q},maybeSingle(){return Promise.resolve({data:null,error:null})},then(ok,err){return Promise.resolve({data:[],error:null}).then(ok,err)}};return q}}";
    if(id==='\0qa-preload')return 'export const prefetchRoute=()=>{};export const scheduleNavigationPreload=()=>()=>{};';
   },
   configureServer(server){server.middlewares.use(async(req,res,next)=>{
@@ -113,41 +114,27 @@ test('Settings/Profile browser geometry and strict mobile Profile and Settings s
     await cdp('Page.navigate',{url});
     await wait("typeof window.qaNavigate==='function'&&!!document.querySelector('.settings-fixed-workspace')");
     await evaluate('document.fonts.ready');await pause(150);
-    if(width>=1024){
+    if (width>=1024 && phase==='before') {
      const geom=await evaluate("(()=>{const r=s=>document.querySelector(s).getBoundingClientRect();const a=r('.settings-fixed-workspace'),b=r('#settings-section-board'),mid=r('.settings-options-column > div:nth-child(2)'),last=r('#settings-section-background'),p=r('.settings-preview-column'),left=r('.settings-options-column'),pieces=r('#settings-section-pieces'),sound=r('#settings-section-sound'),board=r('#settings-preview-board'),stage=r('.settings-preview-stage');const gap=id=>{const s=document.querySelector('#settings-section-'+id+' section');return s.getBoundingClientRect().bottom-s.querySelector('.grid').getBoundingClientRect().bottom};return{top:b.top-a.top,bottom:a.bottom-last.bottom,gap1:mid.top-b.bottom,gap2:last.top-mid.bottom,previewTop:p.top-b.top,previewBottom:p.bottom-last.bottom,previewHeight:p.height,leftHeight:left.height,boardCardHeight:b.height,middleHeight:mid.height,backgroundHeight:last.height,piecesHeight:pieces.height,soundHeight:sound.height,configuredGap:parseFloat(getComputedStyle(document.querySelector('.settings-desktop-grid')).getPropertyValue('--settings-card-gap')),boardHeight:board.height,boardWidth:board.width,boardWithinStage:board.top>=stage.top-2&&board.bottom<=stage.bottom+2,boardGap:gap('board'),piecesGap:gap('pieces'),soundGap:gap('sound'),documentOverflow:document.documentElement.scrollHeight-innerHeight}})()");
      results[phase]['settings-'+width+'x'+height]=geom;
-     if(phase==='after'){
-      for(const name of ['boardGap','piecesGap','soundGap'])assert.ok(geom[name]>=0,name+' negative content padding: '+JSON.stringify(geom));
-      for(const name of ['gap1','gap2']) assert.ok(geom[name]>=geom.configuredGap-2&&geom[name]<=geom.configuredGap+2,'oversized left gap '+JSON.stringify(geom));
-      assert.ok(Math.abs(geom.piecesHeight-geom.soundHeight)<=2,'Pieces and Sound heights differ '+JSON.stringify(geom));
-      assert.ok(Math.abs(geom.previewTop)<=2&&Math.abs(geom.previewBottom)<=2,'Preview alignment '+JSON.stringify(geom));
-      assert.ok(geom.top>=16&&geom.top<=40&&geom.bottom>=16&&geom.bottom<=40&&Math.abs(geom.top-geom.bottom)<=4,'outer breathing room '+JSON.stringify(geom));
-      assert.ok(Math.max(geom.boardCardHeight,geom.middleHeight,geom.backgroundHeight)-Math.min(geom.boardCardHeight,geom.middleHeight,geom.backgroundHeight)<=2,'Settings rows unequal '+JSON.stringify(geom));
-      assert.ok(Math.abs(geom.previewHeight-geom.leftHeight)<=2,'Preview and options heights differ '+JSON.stringify(geom));
-      assert.ok(Math.abs(geom.boardHeight-geom.boardWidth)<=2&&geom.boardWithinStage&&geom.boardWidth>=geom.previewHeight*.60,'preview chessboard clipped or not square '+JSON.stringify(geom));
-      assert.ok(geom.documentOverflow<=1,'Settings page scroll '+JSON.stringify(geom));
-      const controls = await evaluate(`(() => {
-        const panel = document.querySelector('.settings-preview-column > div');
-        const bounds = panel.getBoundingClientRect();
-        const inside = control => {
-          const rect = control.getBoundingClientRect();
-          return Math.min(rect.left - bounds.left, bounds.right - rect.right,
-            rect.top - bounds.top, bounds.bottom - rect.bottom) >= 6;
-        };
-        const refresh = panel.querySelector('.settings-preview-refresh');
-        const restore = panel.querySelector('.settings-restore-defaults');
-        return {
-          refreshInside: inside(refresh),
-          restoreInside: inside(restore),
-          refreshColor: getComputedStyle(refresh).color,
-          frameColor: getComputedStyle(panel).outlineColor,
-        };
-      })()`);
-      assert.deepEqual(controls, {
-        refreshInside: true, restoreInside: true, refreshColor: 'rgb(197, 163, 142)',
-        frameColor: 'rgba(174, 126, 100, 0.65)',
-      }, 'Preview controls and bronze accents at ' + width + 'x' + height);
-     }
+    }
+    if (width>=1024 && phase==='after') {
+     const hub = await evaluate(`(() => {
+       const root=document.querySelector('[data-settings-desktop-shared]');
+       const card=root?.querySelector('.settings-mobile-view');
+       const a=root?.getBoundingClientRect(), b=card?.getBoundingClientRect();
+       return {width:b?.width, center:a&&b&&Math.abs((a.left+a.right)-(b.left+b.right))/2,
+         links:[...card?.querySelectorAll('[data-settings-link]')??[]].map(e=>e.dataset.settingsLink),
+         oldGrid:!!document.querySelector('.settings-desktop-grid')};
+     })()`);
+     assert.deepEqual(hub,{width:760,center:0,links:['board','pieces','background','presets','sound','language'],oldGrid:false});
+     await evaluate("document.querySelector('[data-settings-link=board]').click()");
+     await wait("!!document.querySelector('.settings-spoke')");
+     assert.equal(await evaluate("document.activeElement?.classList.contains('settings-spoke-back')"),true);
+     assert.equal(await evaluate("document.querySelectorAll('.settings-choices button[aria-pressed]').length>1"),true);
+     await evaluate("document.querySelector('.settings-spoke-back').click()");
+     await wait("!!document.querySelector('[data-settings-link=board]')");
+     assert.equal(await evaluate("document.activeElement?.getAttribute('data-settings-link')"),'board');
     }
     if(width===1366||width===1920&&height===880||width===390){
      // The owner approved a redesign of mobile Settings content, not the
@@ -193,7 +180,7 @@ test('Settings/Profile browser geometry and strict mobile Profile and Settings s
      }
     }
    }
-   if (phase === 'after') await t.test('one reachable language control across Settings breakpoints', async () => {
+   if (phase === 'after') await t.test('desktop sidebar language and shared Settings language spoke stay reachable', async () => {
     const visible = element => element.getClientRects().length > 0 && getComputedStyle(element).visibility === 'visible';
     const visibleGroups = `[...document.querySelectorAll('aside [role=group][aria-label]')].filter(${visible})`;
     const visibleSettingsLinks = `[...document.querySelectorAll('.settings-mobile-view button')].filter(button => (${visible})(button) && button.textContent.includes('Изменить язык'))`;
@@ -202,8 +189,8 @@ test('Settings/Profile browser geometry and strict mobile Profile and Settings s
      await cdp('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: width < 768 });
      await cdp('Page.navigate', { url });
      await wait("document.documentElement?.lang === 'ru' && !!document.querySelector('.settings-fixed-workspace')");
-     assert.equal(await evaluate("!!document.querySelector('.settings-command-center')"), width >= 768, 'command center mount at ' + width + 'px');
-     assert.equal(await evaluate(`(${visibleGroups}).length + (${visibleSettingsLinks}).length`), 1, `${width}px`);
+     assert.equal(await evaluate("!!document.querySelector('.settings-command-center')"), width >= 768 && width < 1024, 'command center mount at ' + width + 'px');
+     assert.equal(await evaluate(`(${visibleGroups}).length + (${visibleSettingsLinks}).length`), width>=1024?2:1, `${width}px`);
      if (width < 1024) continue;
      const controls = await evaluate(`(${visibleGroups})[0] && [...(${visibleGroups})[0].querySelectorAll('button')].map(button => {
       const rect = button.getBoundingClientRect();
@@ -266,6 +253,26 @@ test('Settings/Profile browser geometry and strict mobile Profile and Settings s
      assert.deepEqual(await fields(),[['INPUT','email','email','email',1,true],['INPUT','password','new-password','password',1,true]]);
      assert.equal(await evaluate("document.querySelector('#auth-display-name').autocomplete"),'nickname');
     }
+   });
+   if(phase==='after') await t.test('flagged desktop Passport shares the phone v2 sections and scrolls inside the normal sidebar',async()=>{
+    await cdp('Page.navigate',{url:'about:blank'});
+    await cdp('Emulation.setDeviceMetricsOverride',{width:1366,height:900,deviceScaleFactor:1,mobile:false});
+    await cdp('Page.navigate',{url});
+    await wait("typeof window.qaNavigate==='function'");
+    await evaluate("globalThis.__profileFixtureV2='true'; window.qaNavigate('/profile')");
+    await wait("!!document.querySelector('.passport-desktop-column[data-profile-v2] > .passport-recent')");
+    const profile=await evaluate(`(() => {
+     const card=document.querySelector('.passport-desktop-column');
+     const scroll=card.closest('[data-route-scroll]');
+     const r=card.getBoundingClientRect(), p=scroll.getBoundingClientRect();
+     const sidebar=document.querySelector('aside a[href="/profile"]');
+     scroll.scrollTop=10000;
+     return {width:r.width,center:Math.abs((r.left+r.right)-(p.left+p.right))/2,scroll:scroll.scrollTop,
+       sidebar:!!sidebar?.getClientRects().length,language:!!card.querySelector('.passport-language-control'),
+       title:!!card.querySelector('.passport-heading h1'),recent:!!card.querySelector('.passport-recent')};
+    })()`);
+    assert.equal(profile.width,760); assert.ok(profile.center<=10); assert.ok(profile.scroll>0);
+    assert.deepEqual([profile.sidebar,profile.language,profile.title,profile.recent],[true,false,true,true]);
    });
    await server.close();server=null;
   }
