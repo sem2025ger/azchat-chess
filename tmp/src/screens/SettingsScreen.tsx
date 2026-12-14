@@ -22,7 +22,7 @@ function cx(...inputs: (string | undefined | null | false)[]) {
   return twMerge(clsx(inputs));
 }
 
-type SubView = 'main' | 'board' | 'pieces' | 'background' | 'sound' | 'language' | 'presets';
+type SubView = 'main' | 'board' | 'pieces' | 'background' | 'sound' | 'language' | 'presets' | 'time';
 
 const mobileSoundLabels: Record<SoundTheme, string> = {
   Default: 'settings.soundDefault', Soft: 'settings.soundSoft', Classic: 'settings.soundClassic',
@@ -54,6 +54,13 @@ export default function SettingsScreen() {
   );
   const isMobile = phone || desktopHub;
   const [activeSubView, setActiveSubView] = useState<SubView>('main');
+  const [desktopSelection, setDesktopSelection] = useState<Exclude<SubView, 'main'>>('board');
+  const desktopListRef = useRef<HTMLDivElement>(null);
+  const desktopDetailRef = useRef<HTMLDivElement>(null);
+  const focusDesktopRow = () => desktopListRef.current?.querySelector<HTMLButtonElement>('[aria-current=true]')?.focus();
+  useEffect(() => {
+    if (desktopHub && desktopDetailRef.current) desktopDetailRef.current.scrollTop = 0;
+  }, [desktopHub, desktopSelection]);
   const mobileViewRef = useRef<HTMLDivElement>(null);
   const previousSubView = useRef<SubView>('main');
   useEffect(() => {
@@ -194,10 +201,16 @@ export default function SettingsScreen() {
 
   const languageName = (code: string, name: string) => isMobile && code === 'az' ? 'Azərbaycan dili' : name;
   const pieceName = (id: string) => id === 'neo' ? 'Merida Flat' : id === 'tournament' ? 'Merida Classic' : PIECE_STYLES.find(style => style.id === id)?.name ?? id;
-  const subViewHeader = (title: string) => <SubViewHeader title={title} onBack={() => setActiveSubView('main')} backLabel={isMobile ? t('settings.backToSettings') : undefined} />;
+  const subViewHeader = (title: string) => <SubViewHeader title={title} onBack={desktopHub ? focusDesktopRow : () => setActiveSubView('main')} backLabel={isMobile ? t('settings.backToSettings') : undefined} />;
 
-  const renderMobileView = () => {
-    switch (activeSubView) {
+  const openSettingsView = (view: Exclude<SubView, 'main'>) => {
+    if (desktopHub) setDesktopSelection(view);
+    else setActiveSubView(view);
+  };
+  const selectedRow = (view: SubView) => desktopHub && desktopSelection === view ? true : undefined;
+
+  const renderMobileView = (view: SubView = activeSubView) => {
+    switch (view) {
       case 'board':
         return (
           <div className={cx("settings-spoke animate-fade-in", !isMobile && "space-y-6")}>
@@ -345,6 +358,13 @@ export default function SettingsScreen() {
             </div>
           </div>
         );
+      case 'time':
+        return (
+          <div className="settings-spoke">
+            {subViewHeader(t('play.timeControl'))}
+            <p className="text-sm text-slate-300">{mobileLabels.inPlay}</p>
+          </div>
+        );
       default:
         return (
             <div className={cx("settings-hub animate-fade-in px-2 pt-4", !isMobile && "space-y-4")}>
@@ -353,27 +373,27 @@ export default function SettingsScreen() {
                 <div className="settings-hub-frame p-[1px] rounded-[2.5rem] settings-section-frame shadow-2xl">
                   <div className={cx("settings-mobile-card rounded-[calc(2.5rem-1px)] p-1.5 h-full", !isMobile && "space-y-1")}>
                   <HubLink 
-                    section="board" icon={isMobile ? <Grid2X2 size={18} /> : <Palette size={18} />}
+                    section="board" current={selectedRow('board')} icon={isMobile ? <Grid2X2 size={18} /> : <Palette size={18} />}
                     title={t('settings.boardAppearance')} 
                     value={boardTheme} 
-                    onClick={() => setActiveSubView('board')} 
+                    onClick={() => openSettingsView('board')}
                     preview={isMobile ? <BoardSwatch theme={boardTheme} /> : <div className={cx("w-6 h-6 rounded-md", boardThemes.find(t => t.id === boardTheme)?.color)} />}
                   />
                   <HubLink 
-                    section="pieces" icon={isMobile ? <span className="settings-knight-icon" /> : <Monitor size={18} />}
+                    section="pieces" current={selectedRow('pieces')} icon={isMobile ? <span className="settings-knight-icon" /> : <Monitor size={18} />}
                     title={t('settings.pieceStyles')} 
                     value={isMobile ? pieceName(pieceTheme) : pieceTheme.toUpperCase()}
-                    onClick={() => setActiveSubView('pieces')} 
+                    onClick={() => openSettingsView('pieces')}
                     preview={<img src={pieceAssetSrc(pieceTheme, 'wK')} alt={isMobile ? "" : "Piece"} className="w-6 h-6 object-contain" />}
                   />
                   <HubLink 
-                    section="background" icon={<LayoutIcon size={18} />}
+                    section="background" current={selectedRow('background')} icon={<LayoutIcon size={18} />}
                     title={t('settings.interfaceTheme')} 
                     value={background} 
-                    onClick={() => setActiveSubView('background')} 
+                    onClick={() => openSettingsView('background')}
                     preview={<div className={cx("w-6 h-6 rounded-md border border-white/10", bgThemes.find(t => t.id === background)?.class)} />}
                   />
-                  <HubLink section="presets" icon={<Sparkles size={18} />} title={mobileLabels.presets} onClick={() => setActiveSubView('presets')} />
+                  <HubLink section="presets" current={selectedRow('presets')} icon={<Sparkles size={18} />} title={mobileLabels.presets} onClick={() => openSettingsView('presets')} />
                   </div>
                 </div>
               </div>
@@ -382,9 +402,9 @@ export default function SettingsScreen() {
                 <h2 className="settings-mobile-section-heading px-2">{mobileLabels.soundGame}</h2>
                 <div className="settings-hub-frame p-[1px] rounded-[2.5rem] settings-section-frame shadow-2xl">
                   <div className={cx("settings-mobile-card rounded-[calc(2.5rem-1px)] p-1.5 h-full", !isMobile && "space-y-1")}>
-                  <HubLink section="sound" icon={<Volume2 size={18} />} title={t('settings.soundThemes')} value={isMobile ? t(mobileSoundLabels[soundTheme] ?? mobileSoundLabels.Default) : soundTheme.toUpperCase()} onClick={() => setActiveSubView('sound')} />
-                  <HubLink icon={<Clock size={18} />} title={t('play.timeControl')} value={mobileLabels.inPlay} onClick={() => navigate('/play')} />
-                  <HubLink section="language" icon={<Globe size={18} />} title={t('settings.changeLanguage')} value={isMobile ? languageName(language, languageOptions.find(option => option.id === language)?.name ?? language) : language.toUpperCase()} onClick={() => setActiveSubView('language')} />
+                  <HubLink section="sound" current={selectedRow('sound')} icon={<Volume2 size={18} />} title={t('settings.soundThemes')} value={isMobile ? t(mobileSoundLabels[soundTheme] ?? mobileSoundLabels.Default) : soundTheme.toUpperCase()} onClick={() => openSettingsView('sound')} />
+                  <HubLink section={desktopHub ? 'time' : undefined} current={selectedRow('time')} icon={<Clock size={18} />} title={t('play.timeControl')} value={mobileLabels.inPlay} onClick={() => desktopHub ? openSettingsView('time') : navigate('/play')} />
+                  <HubLink section="language" current={selectedRow('language')} icon={<Globe size={18} />} title={t('settings.changeLanguage')} value={isMobile ? languageName(language, languageOptions.find(option => option.id === language)?.name ?? language) : language.toUpperCase()} onClick={() => openSettingsView('language')} />
                   <div className={cx("settings-confirm-row", !isMobile && "mx-2 my-2")}>
                     <button type="button" className="settings-mobile-confirm" role="switch" aria-checked={confirmMobileMoves} aria-label={mobileLabels.confirm} aria-describedby={isMobile ? "settings-move-hint" : undefined} onClick={() => setConfirmMobileMoves(!confirmMobileMoves)}>
                       <span className="flex min-w-0 flex-col gap-1">
@@ -413,8 +433,21 @@ export default function SettingsScreen() {
   if (desktopHub) {
     return (
       <div data-settings-desktop-shared data-settings-mobile={specialThemesEnabled && background === 'Champagne Light' ? 'light' : 'dark'} data-premium-theme={premiumBackground?.id} style={premiumBackground ? { background: premiumBackground.gradient } : undefined} className="settings-fixed-workspace min-h-0 h-full w-full flex flex-col items-center overflow-hidden">
-        <div ref={mobileViewRef} className="settings-mobile-view w-full min-h-0 flex flex-col overflow-y-auto">
-          {renderMobileView()}
+        <div className="settings-mobile-view settings-desktop-master-detail" onKeyDown={(event) => {
+          if (event.key === 'Escape' && desktopDetailRef.current?.contains(event.target as Node)) {
+            event.preventDefault();
+            focusDesktopRow();
+          }
+        }}>
+          <div ref={desktopListRef} className="settings-desktop-list">{renderMobileView('main')}</div>
+          <div ref={desktopDetailRef} className="settings-desktop-detail" data-settings-board-preview={desktopSelection === 'board' || desktopSelection === 'pieces' || desktopSelection === 'presets' ? true : undefined}>
+            {renderMobileView(desktopSelection)}
+            {(desktopSelection === 'board' || desktopSelection === 'pieces' || desktopSelection === 'presets') && (
+              <div className="settings-desktop-board-preview">
+                <ChessBoard game={previewGame} onMove={handlePreviewMove} externalCoordinatesOnDesktop className="!border-none !bg-transparent !shadow-none ring-0" />
+              </div>
+            )}
+          </div>
           <div role="status" className="sr-only">{showSaved && `${t('settings.saved')} ✓`}</div>
         </div>
       </div>
@@ -561,9 +594,9 @@ export default function SettingsScreen() {
   );
 }
 
-function HubLink({ icon, title, value, onClick, preview, section }: { section?: SubView; icon: any; title: string; value?: string; onClick: () => void; preview?: React.ReactNode }) {
+function HubLink({ icon, title, value, onClick, preview, section, current }: { section?: SubView; current?: boolean; icon: any; title: string; value?: string; onClick: () => void; preview?: React.ReactNode }) {
   return (
-    <button type="button" data-settings-link={section} onClick={onClick} className="settings-hub-link w-full flex items-center gap-4 p-4 hover:bg-white/[0.04] transition-all group rounded-2xl active:scale-[0.98]">
+    <button type="button" data-settings-link={section} aria-current={current} onClick={onClick} className="settings-hub-link w-full flex items-center gap-4 p-4 hover:bg-white/[0.04] transition-all group rounded-2xl active:scale-[0.98]">
       <div aria-hidden="true" className="settings-row-icon w-9 h-9 rounded-2xl bg-white/5 flex items-center justify-center text-neutral-400 group-hover:text-white transition-colors border border-white/5 shadow-inner">
         {icon}
       </div>

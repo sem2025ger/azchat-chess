@@ -323,11 +323,11 @@ export default function PlayScreen() {
             <div className="play-move-navigation" data-play-move-navigation>
               <button type="button" aria-label={t('home.board.previousMove')} title={t('home.board.previousMove')}
                 disabled={browsingBlocked || displayedPly === 0} onClick={() => step(-1)}>
-                <ChevronLeft size={17} aria-hidden="true" />
+                <ChevronLeft size={20} strokeWidth={2.25} aria-hidden="true" />
               </button>
               <button type="button" aria-label={t('home.board.nextMove')} title={t('home.board.nextMove')}
                 disabled={browsingBlocked || displayedPly === history.length} onClick={() => step(1)}>
-                <ChevronRight size={17} aria-hidden="true" />
+                <ChevronRight size={20} strokeWidth={2.25} aria-hidden="true" />
               </button>
             </div>
           )}

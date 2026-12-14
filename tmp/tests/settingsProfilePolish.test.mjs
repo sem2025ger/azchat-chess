@@ -14,14 +14,14 @@ const snapshot='87d40deb4dc09a4dc0816efafbd5da9e204d5d9d';
 const page=[
  "import '/src/index.css';",
  "import React from 'react';import{createRoot}from'react-dom/client';",
- "import{MemoryRouter,Routes,Route,useNavigate}from'react-router-dom';",
+ "import{MemoryRouter,Routes,Route,useNavigate,useLocation}from'react-router-dom';",
  "import{ThemeProvider}from'/src/context/ThemeContext.tsx';",
  "import{LanguageProvider}from'/src/context/LanguageContext.tsx';",
  "import Layout from'/src/components/Layout.tsx';",
  "import Settings from'/src/screens/SettingsScreen.tsx';",
  "import Profile from'/src/screens/ProfileScreen.tsx';",
  "localStorage.setItem('app-language','ru');",
- "function Shell(){window.qaNavigate=useNavigate();return <Routes><Route element={<Layout/>}><Route path='/settings' element={<Settings/>}/><Route path='/profile' element={<Profile/>}/></Route></Routes>}",
+ "function Shell(){window.qaNavigate=useNavigate();window.qaRoute=useLocation().pathname;return <Routes><Route element={<Layout/>}><Route path='/settings' element={<Settings/>}/><Route path='/profile' element={<Profile/>}/></Route></Routes>}",
  "createRoot(document.getElementById('root')).render(<ThemeProvider><LanguageProvider><MemoryRouter initialEntries={[new URLSearchParams(location.search).has('guest')?'/profile':'/settings']}><Shell/></MemoryRouter></LanguageProvider></ThemeProvider>);"
 ].join('\n');
 function fixturePlugin(){
@@ -47,7 +47,7 @@ function fixturePlugin(){
  };
 }
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
-const dimensions=[[1366,768],[1440,900],[1920,1080],[1920,880]];
+const dimensions=[[1366,900],[1366,768],[1440,900],[1920,1080],[1920,880]];
 test('Settings/Profile browser geometry and strict mobile Profile and Settings shell',{timeout:420000},async t=>{
  let oldDir,chromeDir,chrome,ws,server;const pending=new Map();
  try{
@@ -127,14 +127,38 @@ test('Settings/Profile browser geometry and strict mobile Profile and Settings s
          links:[...card?.querySelectorAll('[data-settings-link]')??[]].map(e=>e.dataset.settingsLink),
          oldGrid:!!document.querySelector('.settings-desktop-grid')};
      })()`);
-     assert.deepEqual(hub,{width:760,center:0,links:['board','pieces','background','presets','sound','language'],oldGrid:false});
-     await evaluate("document.querySelector('[data-settings-link=board]').click()");
-     await wait("!!document.querySelector('.settings-spoke')");
-     assert.equal(await evaluate("document.activeElement?.classList.contains('settings-spoke-back')"),true);
-     assert.equal(await evaluate("document.querySelectorAll('.settings-choices button[aria-pressed]').length>1"),true);
+     assert.ok(hub.width<=1100 && hub.center<=1);
+     assert.deepEqual(hub.links,['board','pieces','background','presets','sound','time','language']);
+     assert.equal(hub.oldGrid,false);
+     assert.equal(await evaluate("document.querySelector('.settings-desktop-list').getBoundingClientRect().width"),340);
+     assert.equal(await evaluate("document.querySelector('[aria-current=true][data-settings-link]')?.dataset.settingsLink"),'board');
+     assert.equal(await evaluate("document.querySelectorAll('.settings-desktop-detail .settings-choices button[aria-pressed]').length>1"),true);
+     if (width>=1366 && height>=900) {
+      assert.equal(await evaluate(`(() => {
+       const preview=document.querySelector('.settings-desktop-board-preview').getBoundingClientRect();
+       const detail=document.querySelector('.settings-desktop-detail').getBoundingClientRect();
+       return preview.top>=detail.top && preview.bottom<=detail.bottom && preview.right<=detail.right;
+      })()`),true);
+     }
+     const urlBefore = await evaluate("window.qaRoute");
+     assert.equal(urlBefore,'/settings');
+     const captureDesktop = async view => {
+      if (!capture) return;
+      await pause(250);
+      const data = (await cdp('Page.captureScreenshot',{format:'png',captureBeyondViewport:false})).data;
+      await writeFile(join(capture,`settings-${view}-${width}x${height}.png`),Buffer.from(data,'base64'));
+     };
+     await captureDesktop('board');
+     await evaluate("document.querySelector('[data-settings-link=language]').click()");
+     await wait("!!document.querySelector('[data-settings-link=language][aria-current=true]')");
+     assert.equal(await evaluate("window.qaRoute"),urlBefore);
+     assert.equal(await evaluate("!!document.querySelector('.settings-desktop-detail .settings-choices button[aria-pressed=true]')"),true);
+     await captureDesktop('language');
+     await evaluate("document.querySelector('.settings-spoke-back').focus()");
+     await cdp('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
+     assert.equal(await evaluate("document.activeElement?.getAttribute('data-settings-link')"),'language');
      await evaluate("document.querySelector('.settings-spoke-back').click()");
-     await wait("!!document.querySelector('[data-settings-link=board]')");
-     assert.equal(await evaluate("document.activeElement?.getAttribute('data-settings-link')"),'board');
+     assert.equal(await evaluate("document.activeElement?.getAttribute('data-settings-link')"),'language');
     }
     if(width===1366||width===1920&&height===880||width===390){
      // The owner approved a redesign of mobile Settings content, not the
@@ -254,25 +278,52 @@ test('Settings/Profile browser geometry and strict mobile Profile and Settings s
      assert.equal(await evaluate("document.querySelector('#auth-display-name').autocomplete"),'nickname');
     }
    });
-   if(phase==='after') await t.test('flagged desktop Passport shares the phone v2 sections and scrolls inside the normal sidebar',async()=>{
-    await cdp('Page.navigate',{url:'about:blank'});
-    await cdp('Emulation.setDeviceMetricsOverride',{width:1366,height:900,deviceScaleFactor:1,mobile:false});
-    await cdp('Page.navigate',{url});
-    await wait("typeof window.qaNavigate==='function'");
-    await evaluate("globalThis.__profileFixtureV2='true'; window.qaNavigate('/profile')");
-    await wait("!!document.querySelector('.passport-desktop-column[data-profile-v2] > .passport-recent')");
-    const profile=await evaluate(`(() => {
-     const card=document.querySelector('.passport-desktop-column');
-     const scroll=card.closest('[data-route-scroll]');
-     const r=card.getBoundingClientRect(), p=scroll.getBoundingClientRect();
-     const sidebar=document.querySelector('aside a[href="/profile"]');
-     scroll.scrollTop=10000;
-     return {width:r.width,center:Math.abs((r.left+r.right)-(p.left+p.right))/2,scroll:scroll.scrollTop,
-       sidebar:!!sidebar?.getClientRects().length,language:!!card.querySelector('.passport-language-control'),
-       title:!!card.querySelector('.passport-heading h1'),recent:!!card.querySelector('.passport-recent')};
-    })()`);
-    assert.equal(profile.width,760); assert.ok(profile.center<=10); assert.ok(profile.scroll>0);
-    assert.deepEqual([profile.sidebar,profile.language,profile.title,profile.recent],[true,false,true,true]);
+   if(phase==='after') await t.test('flagged Passport uses desktop columns but keeps the shared v2 content',async()=>{
+    for (const [width,height] of [[1024,900],[1279,900],[1366,900],[1440,900],[1920,1080],[1366,600]]) {
+     await cdp('Page.navigate',{url:'about:blank'});
+     await cdp('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
+     await cdp('Page.navigate',{url});
+     await wait("typeof window.qaNavigate==='function'");
+     await evaluate("globalThis.__profileFixtureV2='true'; window.qaNavigate('/profile')");
+     await wait("!!document.querySelector('.passport-desktop-column[data-profile-v2] .passport-recent')");
+     const profile=await evaluate(`(() => {
+      const card=document.querySelector('.passport-desktop-column');
+      const scroll=card.closest('[data-route-scroll]');
+      const left=card.querySelector('.passport-desktop-overview'), right=card.querySelector('.passport-desktop-results');
+      const box=el=>el.getBoundingClientRect();
+      const r=box(card), p=box(scroll), l=box(left), rr=box(right);
+      const header=card.querySelector('header'), title=header.querySelector('.passport-heading h1');
+      const menu=header.querySelector('button[aria-haspopup=menu]'), footer=card.querySelector('footer');
+      const sidebar=document.querySelector('aside a[href="/profile"]');
+      const cards=el=>[...el.querySelectorAll(':scope > section')]
+        .map(s=>s.className.match(/passport-[a-z]+/)[0]);
+      return {width:r.width,center:Math.abs((r.left+r.right)-(p.left+p.right))/2,
+        overflow:Math.max(scroll.scrollWidth-scroll.clientWidth,card.scrollWidth-card.clientWidth),
+        sidebar:!!sidebar?.getClientRects().length,language:!!card.querySelector('.passport-language-control'),
+        title:title?.textContent,menuOnRight:box(menu).left>box(title).right && box(menu).right>=r.right-8,
+        left:cards(left),right:cards(right),sameRow:Math.abs(l.top-rr.top)<1,
+        leftWidth:l.width,stacked:rr.top>=l.bottom && Math.abs(l.left-rr.left)<1,
+        sticky:getComputedStyle(left).position,top:getComputedStyle(left).top,
+        plot:box(card.querySelector('.passport-next button')).width,footerWidth:box(footer).width,
+        footerText:footer.textContent};
+     })()`);
+     assert.ok(profile.center<=6 && profile.overflow<=0,JSON.stringify(profile));
+     assert.deepEqual([profile.sidebar,profile.language,profile.title,profile.menuOnRight],[true,false,'Паспорт игрока',true]);
+     assert.deepEqual(profile.left,['passport-identity','passport-rating','passport-next']);
+     assert.deepEqual(profile.right,['passport-performance','passport-recent']);
+     if (width>=1280) {
+      assert.ok(profile.width<=1180 && profile.sameRow &&
+        profile.leftWidth>=380 && profile.leftWidth<=420,JSON.stringify(profile));
+      assert.equal(profile.sticky,height>=640?'sticky':'static');
+      if(height>=640) assert.equal(profile.top,'24px');
+     } else {
+      assert.ok(profile.width<=880 && profile.stacked,JSON.stringify(profile));
+      assert.equal(profile.sticky,'static');
+     }
+     assert.ok(profile.plot<=320);
+     assert.equal(profile.footerWidth,profile.width);
+     assert.equal(profile.footerText,'ВСЁ НАЧИНАЕТСЯ С ХОДА · CHESSAZ.DE');
+    }
    });
    await server.close();server=null;
   }

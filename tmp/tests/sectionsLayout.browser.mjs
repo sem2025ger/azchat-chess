@@ -25,12 +25,12 @@ async function withSectionBrowser(capture,args=[]){
   }
 }
 
-export function checkHomeLayoutPair({baselineRoot,captureRoot}){
+export function checkHomeLayoutPair({baselineRoot,captureRoot,homeControlsOnly=false}){
  // Share the browser and page, not the origins: each worktree still serves its own fixture.
  // Restrict screenshot paint to one sRGB software raster path for the full-frame PNG check.
  return withSectionBrowser(async browserPage=>{
-  const before=await checkSectionLayouts({root:baselineRoot,captureRoot,phase:'before',verify:false,homePolishOnly:true,browserPage});
-  const after=await checkSectionLayouts({captureRoot,homePolishOnly:true,browserPage});
+  const before=await checkSectionLayouts({root:baselineRoot,captureRoot,phase:'before',verify:false,homePolishOnly:!homeControlsOnly,homeControlsOnly,browserPage});
+  const after=await checkSectionLayouts({captureRoot,homePolishOnly:!homeControlsOnly,homeControlsOnly,browserPage});
   return {before,after};
  },[
   '--disable-gpu-compositing','--disable-gpu-rasterization',
@@ -41,7 +41,7 @@ export function checkHomeLayoutPair({baselineRoot,captureRoot}){
 
 export async function checkSectionLayouts(options={}){
  if(!options.browserPage)return withSectionBrowser(browserPage=>checkSectionLayouts({...options,browserPage}));
- const {root=process.cwd(),captureRoot,phase='after',verify=true,playOnly=false,homePolishOnly=false,browserPage}=options;
+ const {root=process.cwd(),captureRoot,phase='after',verify=true,playOnly=false,homePolishOnly=false,homeControlsOnly=false,browserPage}=options;
  const server=await createServer({root,configFile:false,cacheDir:join(tmpdir(),'chessaz-sections-vite-'+process.pid+'-'+phase),optimizeDeps:{include:['react','react-dom/client','react-router-dom','chess.js','lucide-react'],noDiscovery:true},plugins:[sectionsFixturePlugin({play:playOnly}),react()],server:{host:'127.0.0.1',port:0,hmr:false,fs:{strict:false}},define:Object.fromEntries([
   ['VITE_SERVER_URL','https://sections-fixture.invalid'],...['VITE_SPIELER_V1_ENABLED','VITE_CLUBS_NRW_ENABLED','VITE_SPIELTAG_ENABLED','VITE_VORBEREITUNG_ENABLED'].map(k=>[k,'true'])
  ].map(([k,v])=>['import.meta.env.'+k,JSON.stringify(v)]))});
@@ -69,7 +69,7 @@ export async function checkSectionLayouts(options={}){
    const image=await cdp('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});
    await writeFile(join(captureRoot,phase+'-'+key+'.png'),Buffer.from(image.data,'base64'));
    // Desktop search is a newly covered state with no historical screenshot.
-   if(width<1280 || name==='play-desktop-search')return;
+   if(width<1280 || name==='play-desktop-search' || name==='home-round4')return;
    const metrics=await evaluate(`(()=>{
     const brand=document.querySelector('aside [aria-label="Chessaz.de"]');
     const spans=[...brand.children],word=spans.find(e=>e.getClientRects().length&&e.querySelector('.sidebar-brand-silver')),king=spans.find(e=>e.querySelector('img[src="/brand/sidebar-king.svg"]'));
@@ -121,6 +121,27 @@ export async function checkSectionLayouts(options={}){
    await writeFile(join(captureRoot,'after-'+key+'-wordmark-diff.json'),JSON.stringify({regions,diff},null,2));
    assert.equal(diff.outside,0,'Unapproved desktop pixel change '+key+' '+JSON.stringify({regions,diff}));
   };
+
+  if(homeControlsOnly){
+   const fixtureUrl=new URL('sections-fixture',server.resolvedUrls.local[0]).href;
+   for(const [width,height]of[[1366,900],[1440,900],[1920,1080],[375,844]]){
+    const mobile=width<768;
+    await cdp('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile});
+    await cdp('Page.navigate',{url:fixtureUrl});
+    await wait(`location.href===${JSON.stringify(fixtureUrl)}&&document.querySelector('${mobile?'.mobile-home-board-frame':'.home-board-frame:not(.mobile-home-board-frame)'} [data-square]')`);
+    await evaluate('document.fonts.ready');
+    await evaluate("Promise.all([...document.images].filter(img=>img.getClientRects().length).map(img=>img.decode().catch(()=>{})))");
+    await evaluate(`(()=>{const s=document.createElement('style');s.textContent='*,*::before,*::after{animation:none!important;transition:none!important}';document.head.append(s);})()`);
+    if(!mobile){
+     const metric=await evaluate(`(()=>{const board=document.querySelector('.home-board-frame:not(.mobile-home-board-frame)').getBoundingClientRect();const button=document.querySelector('.home-desktop-controls button').getBoundingClientRect();return {width:innerWidth,height:innerHeight,boardWidth:board.width,boardHeight:board.height,gap:button.top-board.bottom};})()`);
+     measurements.push(metric);
+     if(verify)assert.ok(metric.gap>=10&&metric.gap<=12,JSON.stringify(metric));
+    }
+    await pause(120);await captureMobileMilestone('home-round4',width,height);
+   }
+   assert.deepEqual(exceptions,[],'Home controls browser runtime errors');
+   return measurements;
+  }
 
   if(homePolishOnly){
    const capture=captureMobileMilestone;

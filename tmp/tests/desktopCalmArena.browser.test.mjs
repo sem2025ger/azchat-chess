@@ -55,7 +55,7 @@ test('desktop calm card: quick clock, localized groups, readiness and opponent t
         }
         const panel = page.locator('.arena-play-panel');
         await panel.waitFor();
-        if (width === 1366) await capture('Play-closed-1366');
+        if (width === 1366 || width === 1920) await capture('Play-start-' + width);
         const assertCardFits = async () => {
           if (width < 1366) return;
           const fits = await panel.evaluate(el => {
@@ -72,7 +72,19 @@ test('desktop calm card: quick clock, localized groups, readiness and opponent t
         const previous = navigation.getByRole('button', {name:'Назад'});
         const nextMove = navigation.getByRole('button', {name:'Вперёд'});
         assert.ok(await previous.isDisabled() && await nextMove.isDisabled());
-        if (width === 1366) {
+        const capsule = await navigation.boundingBox();
+        const fileRail = await page.locator('.play-lobby-board [data-coordinate-axis="file"]').boundingBox();
+        assert.ok(Math.abs(capsule.x + capsule.width / 2 - fileRail.x - fileRail.width / 2) <= 1);
+        assert.ok(Math.abs(capsule.y - fileRail.y - fileRail.height - 10) <= 1);
+        for (const half of [previous, nextMove]) {
+          const {width, height} = await half.boundingBox();
+          assert.deepEqual({width, height}, {width:56, height:44});
+          assert.equal(await half.evaluate(el => getComputedStyle(el).opacity), '1');
+          assert.equal(await half.locator('svg').evaluate(el => getComputedStyle(el).opacity), '0.45');
+          assert.equal(await half.evaluate(el => getComputedStyle(el, '::before').display), 'none');
+        }
+        console.log('PLAY_CAPSULE', width, height, capsule.width, capsule.height, capsule.y - fileRail.y - fileRail.height);
+        if (width === 1366 || width === 1920) {
           const board = page.locator('.play-lobby-board');
           const square = name => board.locator('[data-square="' + name + '"]:not([data-piece-square])');
           const piece = name => board.locator('[data-piece-square="' + name + '"]');
@@ -86,7 +98,12 @@ test('desktop calm card: quick clock, localized groups, readiness and opponent t
           await page.keyboard.press('ArrowLeft');
           await piece('e7').waitFor();
           assert.ok(await previous.isEnabled() && await nextMove.isEnabled());
-          await capture('Play-move-review-1366');
+          await page.emulateMedia({reducedMotion:'no-preference'});
+          await previous.hover();
+          await previous.evaluate(el => Promise.all(el.getAnimations({subtree:true}).map(a => a.finished)));
+          assert.equal(await previous.evaluate(el => getComputedStyle(el, '::before').opacity), '1');
+          await capture('Play-after-two-moves-hover-' + width);
+          await page.emulateMedia({reducedMotion:'reduce'});
           await previous.click();
           await piece('e2').waitFor();
           assert.ok(await previous.isDisabled() && await nextMove.isEnabled());

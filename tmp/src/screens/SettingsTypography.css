@@ -610,12 +610,35 @@
   [data-settings-mobile] .settings-choice-text { display: inline-flex; align-items: center; gap: 10px; }
 
 @media (min-width: 1024px) {
-  .settings-fixed-workspace[data-settings-desktop-shared] { padding: 0 16px; }
-  .settings-fixed-workspace[data-settings-desktop-shared] .settings-mobile-view {
-    max-width: 760px;
+  .settings-fixed-workspace[data-settings-desktop-shared] { padding: 0 24px; }
+  .settings-fixed-workspace[data-settings-desktop-shared] .settings-desktop-master-detail {
+    display: grid;
+    grid-template-columns: 340px minmax(0, 1fr);
+    gap: 20px;
+    width: 100%;
+    max-width: 1100px;
+    min-height: 0;
+    height: 100%;
     margin-inline: auto;
-    max-height: 100%;
-    padding-bottom: 12px;
+    padding-block: 16px;
+  }
+  .settings-desktop-list, .settings-desktop-detail {
+    min-width: 0;
+    min-height: 0;
+    overflow-y: auto;
+    border: 1px solid var(--settings-line);
+    background: var(--settings-surface);
+    border-radius: 20px;
+  }
+  .settings-desktop-list .settings-hub { padding: 16px 10px; }
+  .settings-desktop-detail { padding: 16px; }
+  [data-settings-desktop-shared] .settings-hub-link[aria-current="true"] {
+    box-shadow: inset 3px 0 #c3cbd5;
+    background: var(--settings-raised);
+  }
+  .settings-desktop-board-preview {
+    width: min(100%, 300px);
+    margin: 20px auto 4px;
   }
   .settings-fixed-workspace[data-settings-desktop-shared] .settings-mobile-confirm {
     display: flex;
@@ -634,5 +657,20 @@
   }
   .settings-fixed-workspace[data-settings-desktop-shared] .settings-mobile-toggle > span {
     border-radius: 50%;
+  }
+}
+
+@media (min-width: 1280px) {
+  .settings-desktop-detail[data-settings-board-preview] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 44%);
+    gap: 16px;
+    align-content: start;
+  }
+  .settings-desktop-detail[data-settings-board-preview] .settings-spoke {
+    min-width: 0;
+  }
+  .settings-desktop-detail .settings-desktop-board-preview {
+    margin-top: 56px;
   }
 }

@@ -1,5 +1,5 @@
 import { displayPlayerName } from '../../utils/displayPlayerName';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Activity, ArrowRight, Calendar, ChevronDown, Crown, Lock, LogOut, MapPin, MoreHorizontal, Play, Settings, Shield, Swords, Target, Trophy, Zap } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { languageOptions } from '../../translations';
@@ -99,6 +99,10 @@ const modes = [
   { id: 'bullet' as const, text:'BULLET', Icon:Swords, color:'text-rose-300' },
 ];
 
+function PassportColumn({ desktop, className, children }: { desktop: boolean; className: string; children: ReactNode }) {
+  return desktop ? <div className={className}>{children}</div> : children;
+}
+
 export default function MobilePlayerPassport({ desktop = false, desktopColumn = false, mobileV2 = false, username, role, countryCode, joinedAt, ratings, ratingsVerified = true, performance, recentGames, onPlay, onSettings, onSignOut }: Props) {
   const { language, setLanguage, t } = useLanguage();
   const words = i18n[language] || i18n.en;
@@ -123,10 +127,15 @@ export default function MobilePlayerPassport({ desktop = false, desktopColumn = 
     { label:t('profile.losses'), amount:performance.losses, color:'text-rose-300' },
   ];
 
+  const heading = v2 && <div className="passport-heading px-1">
+    <h1>{passportTitles[language] ?? passportTitles.en}</h1>
+    <div className="passport-heading-ornament" aria-hidden="true"><span/><span/><span/></div>
+  </div>;
+
   return (
-    <div data-profile-v2={v2 ? '' : undefined} className={desktop ? 'desktop-player-passport w-full min-w-0 shrink-0 mx-auto text-white' : desktopColumn ? 'passport-desktop-column w-full max-w-[760px] shrink-0 mx-auto px-5 pt-4 pb-4 text-white' : 'md:hidden w-full max-w-[620px] shrink-0 mx-auto px-3 pt-3 pb-8 text-white'}>
+    <div data-profile-v2={v2 ? '' : undefined} className={desktop ? 'desktop-player-passport w-full min-w-0 shrink-0 mx-auto text-white' : desktopColumn ? 'passport-desktop-column min-w-0 shrink-0 mx-auto pt-4 pb-4 text-white' : 'md:hidden w-full max-w-[620px] shrink-0 mx-auto px-3 pt-3 pb-8 text-white'}>
       <header className="flex items-center justify-between gap-3 mb-3 px-1">
-        <div className="min-w-0 flex items-center gap-3">
+        {desktopColumn ? heading : <div className="min-w-0 flex items-center gap-3">
           <div className={(v2 ? 'w-11 h-11' : 'w-10 h-10') + ' rounded-[14px] bg-[#16352f] border border-[#72ccb5]/30 flex items-center justify-center text-[#88dcc5]' + (v2 ? ' passport-crown-tile' : '')}>{v2 ? <span className="passport-king relative block" aria-hidden="true">
             <img src="/brand/sidebar-king.svg" alt="" width="38" height="76" className="absolute inset-0 h-full w-full object-fill" />
             <span className="sidebar-king-sheen pointer-events-none absolute inset-0" />
@@ -135,7 +144,7 @@ export default function MobilePlayerPassport({ desktop = false, desktopColumn = 
             <p className="font-extrabold tracking-[0.10em] text-[12px]">{words.passport}</p>
             <p className="text-[11px] mt-0.5 text-[#9aafa5]">{words.subtitle}</p>
           </div>}
-        </div>
+        </div>}
         <div className={desktop ? 'contents' : 'flex shrink-0 items-center gap-2'}>
           {!desktop && !desktopColumn && (
             <label className={'passport-language-control relative flex h-11 min-w-11 items-center justify-center gap-1 rounded-xl border border-white/10 bg-[#17201d] px-2 text-[12px] font-bold text-[#d2ded7] ' +
@@ -165,10 +174,8 @@ export default function MobilePlayerPassport({ desktop = false, desktopColumn = 
         </div>
         </div>
       </header>
-      {v2 && <div className="passport-heading px-1">
-        <h1>{passportTitles[language] ?? passportTitles.en}</h1>
-        <div className="passport-heading-ornament" aria-hidden="true"><span/><span/><span/></div>
-      </div>}
+      {!desktopColumn && heading}
+      <PassportColumn desktop={desktopColumn} className="passport-desktop-overview">
       <section className="passport-identity relative rounded-[23px] bg-[#141e1a] border border-[#78c3ac]/25 overflow-hidden mb-3 shadow-[0_14px_38px_-24px_rgba(0,0,0,.95)]">
         <div className="absolute inset-0 pointer-events-none" style={{backgroundImage:'radial-gradient(ellipse at 100% 0%,rgba(44,142,120,.25),transparent 62%)'}}/>
         <div className="relative p-3.5">
@@ -209,6 +216,8 @@ export default function MobilePlayerPassport({ desktop = false, desktopColumn = 
         <p className="mt-1.5 mb-2.5 text-[15px] font-bold leading-snug">{recentGames.length===0 ? words.first : words.again}</p>
         <button type="button" onClick={onPlay} className="min-h-12 w-full rounded-xl bg-[#c8eedc] text-[#102a20] font-extrabold text-[13px] flex items-center justify-center gap-2 transition-transform active:scale-[0.99] focus-visible:ring-2 focus-visible:ring-white"><Play size={16} fill="currentColor"/>{recentGames.length===0 ? words.playFirst : words.playAgain}<ArrowRight size={16}/></button>
       </section>
+      </PassportColumn>
+      <PassportColumn desktop={desktopColumn} className="passport-desktop-results">
       <section className="passport-performance rounded-[22px] p-3.5 bg-[#111a17] border border-white/[0.09] mb-3">
         <div className="flex justify-between items-center gap-2 mb-3">
           <div><h2 className="text-[12px] font-extrabold tracking-[0.1em] flex items-center gap-2"><Activity size={16} className="text-teal-300"/>{words.performance}</h2><p className="text-[11px] text-[#98aea2] mt-1">{recentLabel}</p></div>
@@ -272,6 +281,7 @@ export default function MobilePlayerPassport({ desktop = false, desktopColumn = 
           </div>
         )}
       </section>
+      </PassportColumn>
       {!v2 && <section className="passport-achievements flex items-center gap-3 p-3.5 bg-[#111916] border border-white/[0.085] rounded-[18px] mb-4">
         <div className="shrink-0 w-10 h-10 rounded-xl bg-[#8e6d33]/15 border border-[#d4b36a]/20 flex items-center justify-center"><Trophy size={20} className="text-[#dec482]"/></div>
         <div className="flex-1 min-w-0"><h2 className="text-[12px] font-extrabold tracking-[0.09em]">{words.achievements}</h2><p className="mt-1 text-[11px] leading-5 text-[#9fb0a6]">{words.achievementsInfo}</p></div><Lock size={15} className="shrink-0 text-[#7c9788]"/>
