@@ -70,7 +70,7 @@ export async function checkSectionLayouts(options={}){
    // position byte-for-byte. Normalize only the approved 12→11 px gap here;
    // homeControlsOnly measures and captures the real, unmodified layout.
    const historicalDesktopHome=verify&&phase==='after'&&width>=1280&&name==='home';
-   if(historicalDesktopHome)await evaluate("(()=>{const s=document.createElement('style');s.id='historical-home-gap';s.textContent='.home-screen-root .home-desktop-controls{margin-top:12px!important}';document.head.append(s)})()");
+   if(historicalDesktopHome)await evaluate("(()=>{const s=document.createElement('style');s.id='historical-home-gap';s.textContent='.home-screen-root .home-desktop-controls{top:0!important}';document.head.append(s)})()");
    let image;
    try{image=await cdp('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});}
    finally{if(historicalDesktopHome)await evaluate("document.getElementById('historical-home-gap').remove()");}
