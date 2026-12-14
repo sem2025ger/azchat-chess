@@ -89,6 +89,13 @@
 .st2-feedback-dialog{width:min(480px,calc(100vw - 32px));box-sizing:border-box;padding:22px;border:1px solid #3A3226;border-radius:18px;background:#171C1F;color:#E6E1D6}
 .st2-feedback-dialog::backdrop{background:#050708b3}
 .st2-feedback-dialog h2{margin:0;font-family:'Bodoni Moda',Georgia,serif;font-size:20px;font-weight:500;line-height:1.35;color:#EDE6D8}
+/* The home wordmark's ivory/champagne palette at inline dialog scale. */
+.st2-feedback-dialog .st2-feedback-wordmark{white-space:nowrap;font-family:'Bodoni Moda',Georgia,serif;font-weight:700;letter-spacing:0;color:#F2EEE3}
+.st2-feedback-dialog .st2-feedback-domain{color:#E2BFA0;letter-spacing:-.02em}
+.st2-feedback-dialog .st2-feedback-dot{font-size:.69em;margin-right:-.045em}
+@supports ((background-clip:text) or (-webkit-background-clip:text)){
+  .st2-feedback-dialog .st2-feedback-domain{background-image:linear-gradient(110deg,#F6E2CF,#E2BFA0 45%,#B98C6C);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+}
 .st2-feedback-dialog form{display:grid;gap:12px;margin-top:16px;padding:0}
 .st2-feedback-dialog textarea{width:100%;box-sizing:border-box;min-height:120px;padding:12px;border:1px solid #2A3135;border-radius:12px;background:#111416;color:#E6E1D6;font:inherit;font-size:14.5px;line-height:1.5;resize:vertical}
 .st2-feedback-dialog textarea::placeholder{color:#8C9491}
