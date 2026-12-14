@@ -27,7 +27,7 @@ const otherLine = new Chess();
 otherLine.move('d4');
 fixtureSearches[otherLine.fen()] = { reply: 'd7d5', cp: 0 };
 
-async function startFixture(browser, base, size, language, { evaluationFails = false, isMobile = true, reducedMotion = 'reduce' } = {}) {
+async function startFixture(browser, base, size, language, { evaluationFails = false, isMobile = true, reducedMotion = 'reduce', searches = fixtureSearches } = {}) {
   const page = await browser.newPage({ viewport: size, isMobile, hasTouch: isMobile, reducedMotion });
   await page.route('**/*', route => route.request().url().startsWith(base) ? route.continue() : route.abort());
   await page.routeWebSocket('**/*', route => route.close());
@@ -62,7 +62,7 @@ async function startFixture(browser, base, size, language, { evaluationFails = f
       }
       terminate() {}
     };
-  }, { language, fixtureSearches, evaluationFails });
+  }, { language, fixtureSearches: searches, evaluationFails });
   await page.goto(base + 'game', { waitUntil: 'domcontentloaded' });
   page.setDefaultTimeout(9_000);
   return page;
@@ -1010,5 +1010,160 @@ test('orientation: desktop flip snaps the evaluation fill and label in the first
         const style = getComputedStyle(el);
         return style.transitionProperty === 'all' && style.transitionDuration === '1s';
       }));
+  });
+});
+
+const drillLine = ['e2e4','e7e5','g1f3','b8c6','f3e5','c6e5','f1c4','e5c4','d1g4','c4e5','d2d4','e5g4'];
+const drillEvals = [31,28,34,28,21,-348,-319,-915,-859,-949,-957,-1278,-1313];
+function drillSearches(flat = false) {
+  const chess = new Chess();
+  const searches = {};
+  const move = (position, uci) => position.move({ from: uci.slice(0, 2), to: uci.slice(2, 4) });
+  for (let i = 0; i <= drillLine.length; i++) {
+    const reply = i === 4 ? 'f1b5' : i === 6 ? 'd2d4' : drillLine[i] ?? 'c1g5';
+    searches[chess.fen()] = { reply, cp: flat ? 0 : drillEvals[i] * (i % 2 ? -1 : 1) };
+    if (i === 4) {
+      for (const [candidate, candidateReply, cp] of [['a2a3', 'g8f6', 330], ['h2h3', '(none)', 0]]) {
+        const alternative = new Chess(chess.fen());
+        move(alternative, candidate);
+        searches[alternative.fen()] = { reply: candidateReply, cp };
+      }
+    }
+    if (drillLine[i]) move(chess, drillLine[i]);
+  }
+  return searches;
+}
+
+async function withDrillPreview(enabled, run) {
+  const outDir = await mkdtemp(join(tmpdir(), 'chessaz-drill-browser-'));
+  const executablePath = process.env.CHROME_BIN || ['/usr/bin/google-chrome', '/usr/bin/chromium'].find(existsSync);
+  let browser, server;
+  try {
+    await build({ root, logLevel: 'error', define: {
+      'import.meta.env.VITE_CHESSAZ_MULTIVERSE': JSON.stringify('true'),
+      'import.meta.env.VITE_COMPUTER_PLAY_V2': JSON.stringify(String(enabled)),
+      'import.meta.env.VITE_SERVER_URL': JSON.stringify('http://127.0.0.1:6129'),
+      'import.meta.env.VITE_SUPABASE_URL': JSON.stringify('https://fixture.supabase.co'),
+      'import.meta.env.VITE_SUPABASE_ANON_KEY': JSON.stringify('fixture'),
+    }, build: { outDir } });
+    server = await preview({ root, build: { outDir }, preview: { host: '127.0.0.1', port: 0 } });
+    browser = await chromium.launch({ executablePath, args: ['--no-sandbox', '--disable-gpu'], timeout: 12_000 });
+    await run((size, options) => startFixture(browser, server.resolvedUrls.local[0], size, 'ru', options));
+  } finally {
+    await browser?.close();
+    await server?.close();
+    await rm(outDir, { recursive: true, force: true });
+  }
+}
+
+async function drillBoardMove(page, uci, mobile) {
+  for (const square of [uci.slice(0, 2), uci.slice(2, 4)]) {
+    const tile = page.locator(`${analysisBoard} [data-square="${square}"]:not([data-piece-square])`);
+    if (mobile) await tile.tap();
+    else await tile.click();
+  }
+}
+
+async function finishDrillFixture(page, mobile) {
+  const panel = mobile ? await openMobilePractice(page, 'ru') : page.getByTestId('multiverse-play').filter({ visible: true });
+  if (!mobile) await page.locator('.desktop-analysis-workspace-tabs')
+    .getByRole('button', { name: multiverseCopy.ru.tab, exact: true }).click();
+  await panel.getByRole('button', { name: computerPlayCopy.ru.start, exact: true }).click();
+  const ribbon = panel.getByTestId('multiverse-moves');
+  for (let i = 0; i < drillLine.length; i += 2) {
+    await drillBoardMove(page, drillLine[i], mobile);
+    await ribbon.locator('.computer-v2-san').nth(i + 1).waitFor();
+  }
+  await panel.getByRole('button', { name: computerPlayCopy.ru.finish, exact: true }).click();
+  await panel.getByTestId('multiverse-result-moves').waitFor();
+  return panel;
+}
+
+test('drill: reveal, skip, summary and unchanged result on mobile and desktop', { timeout: 70_000 }, async () => {
+  await withDrillPreview(true, async open => {
+    for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 800 }]) {
+      const mobile = viewport.width < 768;
+      const page = await open(viewport, { isMobile: mobile, searches: drillSearches() });
+      try {
+        const panel = await finishDrillFixture(page, mobile);
+        const accuracy = await panel.locator('dd').allTextContents();
+        const resultMoves = await panel.getByTestId('multiverse-result-moves').innerText();
+        const board = page.locator(analysisBoard);
+        assert.deepEqual(accuracy, ['46,8%', '97,3%'], 'same exact result as the old build on these evaluations');
+        await panel.getByRole('button', { name: 'Разобрать ошибки (2)', exact: true }).click();
+        await panel.getByRole('heading', { name: 'Ошибка 1 из 2' }).waitFor();
+        await panel.getByRole('button', { name: 'К результату', exact: true }).click();
+        assert.deepEqual(await panel.locator('dd').allTextContents(), accuracy, 'the back arrow restores the result');
+        await panel.getByRole('button', { name: 'Разобрать ошибки (2)', exact: true }).click();
+        await panel.getByRole('heading', { name: 'Ошибка 1 из 2' }).waitFor();
+        assert.equal(await firstAnalysisSquare(page), 'a8');
+        assert.equal(await board.locator('[data-piece-square="f3"]').count(), 1);
+        assert.equal(await panel.locator('[aria-label="3. Nxe5"] img').count(), 1);
+        const geometry = await panel.evaluate(el => ({
+          card: el.clientWidth, content: el.scrollWidth,
+          page: document.documentElement.scrollWidth, viewport: innerWidth,
+          width: el.getBoundingClientRect().width, parent: el.parentElement.clientWidth,
+          height: el.getBoundingClientRect().height, parentHeight: el.parentElement.clientHeight,
+        }));
+        assert.ok(geometry.card + 1 >= geometry.content && geometry.viewport + 1 >= geometry.page
+          && geometry.parent + 1 >= geometry.width && geometry.parentHeight + 1 >= geometry.height, JSON.stringify(geometry));
+        await panel.getByRole('button', { name: 'Показать ход', exact: true }).click();
+        await board.locator('[data-piece-square="b5"]').waitFor();
+        for (const square of ['f1', 'b5']) await board.locator(`[data-square="${square}"] [data-plan-highlight]`).waitFor();
+        await panel.getByRole('button', { name: 'Дальше', exact: true }).click();
+        await panel.getByRole('heading', { name: 'Ошибка 2 из 2' }).waitFor();
+        assert.equal(await board.locator('[data-piece-square="e5"]').count(), 1);
+        assert.equal(await board.locator('[data-plan-highlight]').count(), 0);
+        await panel.getByRole('button', { name: 'Пропустить', exact: true }).click();
+        await panel.getByRole('heading', { name: 'Разбор окончен: найдено 0 из 2' }).waitFor();
+        await panel.getByRole('button', { name: 'К результату', exact: true }).click();
+        assert.deepEqual(await panel.locator('dd').allTextContents(), accuracy);
+        assert.equal(await panel.getByTestId('multiverse-result-moves').innerText(), resultMoves);
+        assert.equal(await board.locator('[data-piece-square="g4"]').count(), 1);
+        console.log('Practice drill', viewport, 'restored accuracy:', accuracy.join(' / '));
+      } finally { await page.close(); }
+    }
+  });
+});
+
+test('drill: wrong move, engine refusal, and instant best move are distinct', { timeout: 55_000 }, async () => {
+  await withDrillPreview(true, async open => {
+    const page = await open({ width: 390, height: 844 }, { searches: drillSearches() });
+    const panel = await finishDrillFixture(page, true);
+    await panel.getByRole('button', { name: 'Разобрать ошибки (2)', exact: true }).click();
+    await drillBoardMove(page, 'a2a3', true);
+    await panel.getByText('Проверяем…', { exact: true }).waitFor();
+    await panel.getByText('Не лучший ход — попробуйте ещё', { exact: true }).waitFor();
+    await drillBoardMove(page, 'h2h3', true);
+    await panel.getByRole('alert').getByText(/Не удалось проверить ход/).waitFor();
+    assert.ok(await panel.getByRole('button', { name: 'Показать ход', exact: true }).isEnabled());
+    assert.ok(await panel.getByRole('button', { name: 'Пропустить', exact: true }).isEnabled());
+    const workers = await page.evaluate(() => window.__computerWorkers.length);
+    await drillBoardMove(page, 'f1b5', true);
+    await panel.getByText('Хороший ход!', { exact: true }).waitFor();
+    assert.equal(await page.evaluate(() => window.__computerWorkers.length), workers, 'exact move does not start a search');
+    await panel.getByRole('button', { name: 'Дальше', exact: true }).click();
+    await panel.getByRole('button', { name: 'Пропустить', exact: true }).click();
+    await panel.getByRole('heading', { name: 'Разбор окончен: найдено 1 из 2' }).waitFor();
+  });
+});
+
+test('drill: no action in a clean practice result', { timeout: 50_000 }, async () => {
+  await withDrillPreview(true, async open => {
+    const page = await open({ width: 390, height: 844 }, { searches: drillSearches(true) });
+    const panel = await finishDrillFixture(page, true);
+    assert.deepEqual(await panel.locator('dd').allTextContents(), ['100,0%', '100,0%']);
+    assert.equal(await panel.getByRole('button', { name: /Разобрать ошибки/ }).count(), 0);
+  });
+});
+
+test('drill: Practice V2 flag off keeps the legacy practice UI', { timeout: 40_000 }, async () => {
+  await withDrillPreview(false, async open => {
+    const page = await open({ width: 390, height: 844 }, { searches: drillSearches() });
+    const panel = page.getByTestId('multiverse-play');
+    await panel.getByRole('button', { name: multiverseCopy.ru.start, exact: true }).click();
+    await drillBoardMove(page, 'e2e4', true);
+    await panel.getByTestId('multiverse-moves').getByText(/e4 e5/).waitFor();
+    assert.equal(await panel.getByRole('button', { name: /Разобрать ошибки/ }).count(), 0);
   });
 });

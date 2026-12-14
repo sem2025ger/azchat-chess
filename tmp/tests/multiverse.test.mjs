@@ -105,6 +105,7 @@ test('evaluator scores queued positions sequentially and ignores stale or foreig
     const mated = 'rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3';
     evaluator.enqueue([start, afterE4, mated, start]);
     assert.equal(scored[mated].terminal, 'checkmate');
+    assert.equal(scored[mated].bestMove, undefined);
     const worker = workers[0];
     worker.emit('uciok'); worker.emit('readyok');
     assert.ok(worker.commands.some(c => c === `position fen ${start}`));
@@ -112,12 +113,16 @@ test('evaluator scores queued positions sequentially and ignores stale or foreig
     worker.emit('info depth 10 multipv 1 score cp 35 pv e2e4 e7e5');
     worker.emit('bestmove e2e4');
     assert.equal(scored[start].evaluation, 0.35);
+    assert.equal(scored[start].depth, 10);
+    assert.equal(scored[start].bestMove, 'e2e4');
     assert.equal(scored[afterE4], undefined);
     // Second position: black to move, engine reports from the mover's view; stored as white-perspective mate.
     assert.ok(worker.commands.some(c => c === `position fen ${afterE4}`));
     worker.emit('info depth 10 multipv 1 score mate -4 pv e7e5');
     worker.emit('bestmove e7e5');
     assert.equal(scored[afterE4].mate, 4);
+    assert.equal(scored[afterE4].depth, 10);
+    assert.equal(scored[afterE4].bestMove, 'e7e5');
     assert.equal(evaluator.isBusy(), false);
     assert.equal(Object.keys(scored).length, 3);
     assert.equal(failed, false);
