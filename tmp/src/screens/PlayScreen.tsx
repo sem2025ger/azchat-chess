@@ -195,7 +195,7 @@ export default function PlayScreen() {
                 {joinError}
               </div>
             )}
-            {/* Search on phones has its own typography and visual hierarchy. */}
+            {/* Use the same search artwork and controls at every viewport. */}
             {isSearching && (
               <MobileOpponentSearchOverlay
                 title={t('play.searching')}
@@ -205,14 +205,13 @@ export default function PlayScreen() {
                 onCancel={cancelMatchmaking}
               />
             )}
-            {/* Existing desktop and private-room overlay visibility and behavior. */}
-            {(isSearching || isPrivateCreating || isJoiningPrivate) && (
-              <div className={isSearching ? "absolute inset-0 z-50 hidden md:flex items-center justify-center rounded-[2rem] overflow-hidden" : "absolute inset-0 z-50 flex items-center justify-center rounded-[2rem] overflow-hidden"}>
+            {/* Private rooms keep their separate invite and join controls. */}
+            {(isPrivateCreating || isJoiningPrivate) && (
+              <div className="absolute inset-0 z-50 flex items-center justify-center rounded-[2rem] overflow-hidden">
                 <div className="absolute inset-0 bg-black/95 backdrop-blur-3xl transition-all duration-700" />
                 <PlayWaitingContent
-                  title={isSearching ? t('play.searching') : isJoiningPrivate ? 'Joining private room...' : 'Waiting for friend...'}
-                  description={isSearching ? t('play.searchingDesc') : 'Get ready for a great match'}
-                  elapsed={isSearching ? formatTime(searchTime) : undefined}
+                  title={isJoiningPrivate ? 'Joining private room...' : 'Waiting for friend...'}
+                  description="Get ready for a great match"
                   inviteUrl={isPrivateCreating && privateRoomId ? `${window.location.origin}/play?room=${privateRoomId}` : undefined}
                   copied={copiedLink}
                   copyLabel={t(copiedLink ? 'invite.copied' : 'invite.copy')}

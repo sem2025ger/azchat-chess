@@ -24,8 +24,8 @@ test('desktop arena shows chosen clock and mode without quick presets, preservin
     assert.match(html, /role="switch" aria-checked="false"/);
     assert.match(html, /aria-checked="false"[^>]*disabled=""/);
     assert.ok(html.indexOf('Выбрать соперника') < html.indexOf('НАЧАТЬ ИГРУ'));
-    assert.match(html, /ИГРА С ДРУГОМ/);
-    assert.match(html, /disabled=""[^>]*>.*ТУРНИРЫ · СКОРО/);
+    assert.match(html, /ИГРАТЬ С ДРУГОМ/);
+    assert.doesNotMatch(html, /ТУРНИРЫ · СКОРО/);
     for (const [timeControl, category] of [['1 min.','Bullet'],['1 | 1','Bullet'],['2 | 1','Bullet'],['3 min.','Blitz'],['3 | 2','Blitz'],['5 min.','Blitz'],['10 min.','Rapid'],['15 | 10','Rapid'],['30 min.','Rapid']]) {
       const chosen = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(LanguageProvider, null,
         createElement(Panel, { timeControl, onTimeChange() {}, onStart() {}, onFriend() {} }))));

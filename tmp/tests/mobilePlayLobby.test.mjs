@@ -6,7 +6,7 @@ import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import {checkSectionLayouts} from './sectionsLayout.browser.mjs';
 
-test('mobile Play composition, overlays, board width and unchanged tablet/desktop pixels',{timeout:180000},async()=>{
+test('mobile Play composition, overlays, board width and desktop search parity and unchanged tablet Home pixels',{timeout:180000},async()=>{
  const temp=await mkdtemp(join(tmpdir(),'chessaz-mobile-play-')),baseline=join(temp,'baseline');
  const captureRoot=join(process.env.SECTIONS_CAPTURE||temp,'mobile-play');
  await mkdir(captureRoot,{recursive:true});
@@ -23,7 +23,9 @@ test('mobile Play composition, overlays, board width and unchanged tablet/deskto
    assert.ok(previous,'Missing baseline measurement');
    assert.ok(metric.boardWidth+0.01>=previous.boardWidth,'Board shrank '+JSON.stringify({previous,metric}));
   }
-  for(const size of ['768x1024','1023x900'])for(const page of ['home','play-idle']){
+  // Play controls intentionally changed on desktop; the shared fixture checks their new layout and behavior.
+  for(const size of ['768x1024','1023x900']){
+   const page='home';
    const a=await readFile(join(captureRoot,'before-'+page+'-'+size+'.png'));
    const b=await readFile(join(captureRoot,'after-'+page+'-'+size+'.png'));
    assert.ok(a.equals(b),page+' '+size+' screenshot differs from baseline');

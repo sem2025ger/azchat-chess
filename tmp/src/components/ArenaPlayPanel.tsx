@@ -1,5 +1,5 @@
 import { useRef, useState, useSyncExternalStore } from 'react';
-import { ChevronDown, Club, Crown, Shield, Sparkles, Zap } from 'lucide-react';
+import { ChevronDown, Shield, Sparkles, Users, Zap } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import OnlineLobby from './OnlineLobby';
 import MobileArenaPlayPanel from './MobileArenaPlayPanel';
@@ -61,8 +61,7 @@ function DesktopArenaPlayPanel({ timeControl, onTimeChange, onStart, onFriend }:
         </button>
       </div>
       <div className="arena-panel-footer">
-        <button type="button" onClick={onFriend}><Club size={19} aria-hidden="true" />{text('ИГРА С ДРУГОМ', 'MIT FREUND', 'PLAY A FRIEND', 'DOSTLA OYNA')}</button>
-        <button type="button" disabled><Crown size={19} aria-hidden="true" />{text('ТУРНИРЫ · СКОРО', 'TURNIERE · BALD', 'TOURNAMENTS · SOON', 'TURNİRLƏR · TEZLİKLƏ')}</button>
+        <button type="button" onClick={onFriend}><Users size={19} aria-hidden="true" />{text('ИГРАТЬ С ДРУГОМ', 'MIT FREUND', 'PLAY A FRIEND', 'DOSTLA OYNA')}</button>
       </div>
     </section>
   );
