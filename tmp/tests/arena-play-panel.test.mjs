@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import { createServer } from 'vite';
 
-test('desktop arena shows chosen clock and mode without quick presets, preserving opt-in readiness', async () => {
+test('desktop arena shows five quick presets and opens full time control, preserving opt-in readiness', async () => {
   const storage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
   Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: key => key === 'app-language' ? 'ru' : null } });
   const server = await createServer({ optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, hmr: false }, appType: 'custom' });
@@ -17,20 +17,20 @@ test('desktop arena shows chosen clock and mode without quick presets, preservin
     assert.doesNotMatch(html, /CHESSAZ · ИГРОВАЯ АРЕНА/);
     assert.doesNotMatch(html, /\/pieces\/classic\/bP\.svg/);
     assert.match(html, /class="arena-start-game"[^>]*><span>НАЧАТЬ ИГРУ<\/span>/);
-    assert.equal((html.match(/aria-pressed=/g) || []).length, 0);
-    assert.match(html, /arena-time-value[^>]*>3 мин\./);
-    assert.match(html, /<small>Blitz<\/small>/);
-    assert.doesNotMatch(html, /arena-quick-times|КОНТРОЛЬ ВРЕМЕНИ/);
+    const quick=[...html.matchAll(/<button[^>]*aria-pressed="(true|false)"[^>]*>([^<]*)<\/button>/g)];
+    assert.deepEqual(quick.map(m=>m[2]), ['1 мин.','3 мин.','3 + 2','5 мин.','10 мин.']);
+    assert.deepEqual(quick.filter(m=>m[1]==='true').map(m=>m[2]), ['3 мин.']);
+    assert.match(html, /class="arena-more-times"[^>]*aria-haspopup="dialog"/);
     assert.match(html, /role="switch" aria-checked="false"/);
     assert.match(html, /aria-checked="false"[^>]*disabled=""/);
     assert.ok(html.indexOf('Выбрать соперника') < html.indexOf('НАЧАТЬ ИГРУ'));
     assert.match(html, /ИГРАТЬ С ДРУГОМ/);
     assert.doesNotMatch(html, /ТУРНИРЫ · СКОРО/);
-    for (const [timeControl, category] of [['1 min.','Bullet'],['1 | 1','Bullet'],['2 | 1','Bullet'],['3 min.','Blitz'],['3 | 2','Blitz'],['5 min.','Blitz'],['10 min.','Rapid'],['15 | 10','Rapid'],['30 min.','Rapid']]) {
+    for (const timeControl of ['1 | 1','2 | 1','15 | 10','30 min.']) {
       const chosen = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(LanguageProvider, null,
         createElement(Panel, { timeControl, onTimeChange() {}, onStart() {}, onFriend() {} }))));
-      assert.ok(chosen.includes(`<small>${category}</small>`));
-      assert.ok(chosen.includes(timeControl.replace('min.', 'мин.')));
+      assert.match(chosen, /class="arena-more-times" data-selected="true"/);
+      assert.ok(chosen.includes('<span>'+timeControl.replace('min.', 'мин.').replace(' | ', ' + ')+'</span>'));
     }
   } finally {
     await server.close();

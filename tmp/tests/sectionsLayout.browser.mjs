@@ -128,30 +128,7 @@ export async function checkSectionLayouts(options={}){
     await evaluate("Promise.all([...document.images].filter(img=>img.getClientRects().length).map(img=>img.decode().catch(()=>{})))");
     await evaluate(`(()=>{const s=document.createElement('style');s.textContent='*,*::before,*::after{animation:none!important;transition:none!important}';document.head.append(s);})()`);
     await pause(120);await capture('home',width,height);
-    if(!mobile){
-     if(!verify)continue;
-     const control=await evaluate(`(()=>{
-      const panel=document.querySelector('.arena-play-panel');
-      const footer=panel.querySelectorAll('.arena-panel-footer button');
-      return {footer:[...footer].map(b=>b.textContent.trim()),time:getComputedStyle(panel.querySelector('.arena-time-value')).color,opponent:getComputedStyle(panel.querySelector('[aria-controls="chessaz-ready-opponents"]')).color};
-     })()`);
-     if(verify){
-      assert.deepEqual(control,{footer:['ИГРАТЬ С ДРУГОМ'],time:'rgb(213, 198, 165)',opponent:'rgb(223, 215, 200)'});
-     }
-     await evaluate("document.querySelector('.arena-selected-time').click()");
-     await evaluate("[...document.querySelectorAll('.arena-time-options button')].find(b=>b.textContent==='15 | 10').click()");
-     if(verify)assert.match(await evaluate("document.querySelector('.arena-selected-time').textContent"),/15 \| 10/);
-     await evaluate("document.querySelector('.arena-start-game').click()");
-     await wait("document.querySelector('.chessaz-search-mobile')?.getClientRects().length");
-     const artwork=await evaluate("(async()=>{const img=document.querySelector('.chessaz-search-mobile__emblem img');await img.decode();return img.getAttribute('src');})()");
-     if(verify){
-      assert.equal(artwork,'/brand/mobile-matchmaking-scene.webp');
-      await boardOverlay('.chessaz-search-mobile');
-     }
-     await evaluate("document.querySelector('.chessaz-search-mobile__cancel').click()");
-     await wait("!document.querySelector('.chessaz-search-mobile')");
-     continue;
-    }
+    if(!mobile)continue;
     const metric=await evaluate(`(()=>{const root=document.querySelector('[data-mobile-home-stack]'),brand=document.querySelector('.chess-arena-reference-title'),word=brand.querySelector('.mobile-home-wordmark'),king=brand.querySelector('img'),board=root.querySelector('.home-board + nav').previousElementSibling,nav=board.nextElementSibling,dock=document.querySelector('[data-mobile-app-nav]'),ornament=document.querySelector('.mobile-home-engraving'),r=e=>e.getBoundingClientRect(),visible=!!ornament?.getClientRects().length,diamond=ornament?.querySelector('.mobile-home-engraving-diamond'),line=ornament?.querySelector('.mobile-home-engraving-line'),sheen=ornament?.querySelector('.mobile-home-engraving-sheen');return {width:innerWidth,height:innerHeight,above:r(visible?ornament:brand).top-r(root).top,boardWidth:r(board).width,boardTop:r(board).top,boardHeight:r(board).height,boardBottom:r(board).bottom,navTop:r(nav).top,navBottom:r(nav).bottom,dockTop:r(dock).top,brandBottom:r(brand).bottom,wordTop:r(word).top,kingTop:r(king).top,ornamentTop:visible?r(ornament).top:null,diamondSize:visible?(diamond.getBBox?.().width??diamond.offsetWidth):null,lineWidth:visible?r(line).width:null,lineHeight:visible?r(line).height:null,font:getComputedStyle(word).fontSize,dotFont:parseFloat(getComputedStyle(word.querySelector('.mobile-home-brand-dot')).fontSize),kingWidth:r(king).width,kingHeight:r(king).height,visible,hidden:ornament?.getAttribute('aria-hidden'),distance:visible?r(word).top-r(ornament).bottom:null,overflow:root.scrollWidth-root.clientWidth,documentWidth:document.documentElement.scrollWidth,animation:visible?getComputedStyle(line).animationName:null,diamondAnimation:visible?getComputedStyle(diamond).animationName:null,sheenAnimation:sheen?getComputedStyle(sheen).animationName:null};})()`);
     measurements.push(metric);
     if(verify){
@@ -211,7 +188,31 @@ export async function checkSectionLayouts(options={}){
     await evaluate("window.fixtureNavigate('/play')");
     await wait("document.querySelector('.play-lobby-board [data-square]') && document.querySelector("+(mobile?"'.mobile-arena-panel'":"'.arena-start-game'")+")");
     await settled();await snapshot('play-idle',width,height);
-    if(!mobile)continue;
+    if(!mobile){
+     if(!verify)continue;
+     const controls=await evaluate(`(()=>{
+      const panel=document.querySelector('.arena-play-panel'),quick=[...panel.querySelectorAll('.arena-quick-times button[aria-pressed]')],row=quick[0].parentElement;
+      return {footer:panel.querySelector('.arena-panel-footer button').textContent.trim(),quick:quick.map(b=>b.textContent),singleRow:quick.every(b=>b.offsetTop===quick[0].offsetTop&&b.scrollWidth<=b.clientWidth+1)&&row.scrollWidth<=row.clientWidth+1,opponent:getComputedStyle(panel.querySelector('[aria-controls="chessaz-ready-opponents"]')).color};
+     })()`);
+     assert.deepEqual(controls,{footer:'MIT FREUND',quick:['1 min.','3 min.','3 + 2','5 min.','10 min.'],singleRow:true,opponent:'rgb(223, 227, 232)'});
+     await evaluate("[...document.querySelectorAll('.arena-quick-times button')].find(b=>b.textContent==='3 + 2').click()");
+     await evaluate("document.querySelector('.arena-more-times').click()");
+     await wait("document.querySelector('.arena-time-dialog')?.open");
+     assert.equal(await evaluate("document.querySelectorAll('.arena-time-options button').length"),9);
+     assert.equal(await evaluate("document.querySelector('.arena-time-options button[aria-pressed=true]').textContent"),'3 + 2');
+     await evaluate("[...document.querySelectorAll('.arena-time-options button')].find(b=>b.textContent==='15 + 10').click()");
+     await wait("!document.querySelector('.arena-time-dialog')");
+     assert.match(await evaluate("document.querySelector('.arena-more-times').textContent"),/15 \+ 10/);
+     assert.equal(await evaluate("document.activeElement===document.querySelector('.arena-more-times')"),true);
+     await evaluate("document.querySelector('.arena-start-game').click()");
+     await wait("document.querySelector('.chessaz-search-mobile')?.getClientRects().length");
+     const artwork=await evaluate("(async()=>{const img=document.querySelector('.chessaz-search-mobile__emblem img');await img.decode();return img.getAttribute('src');})()");
+     assert.equal(artwork,'/brand/mobile-matchmaking-scene.webp');
+     await boardOverlay('.chessaz-search-mobile');
+     await evaluate("document.querySelector('.chessaz-search-mobile__cancel').click()");
+     await wait("!document.querySelector('.chessaz-search-mobile')");
+     continue;
+    }
     const metric={...await measure(),...home};measurements.push({width,height,...metric});
     if(verify){
      assert.ok(metric.gap>=14&&metric.gap<=16,'Board/panel gap '+JSON.stringify(metric));

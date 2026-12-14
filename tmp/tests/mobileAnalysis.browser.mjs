@@ -557,24 +557,23 @@ try {
   await cdp('Emulation.setDeviceMetricsOverride', { mobile:false, width:1440, height:900, deviceScaleFactor:1 });
   await cdp('Page.navigate', { url:base + '/play?desktop-qa=arena' });
   await waitFor("!!document.querySelector('.arena-play-panel .online-lobby')");
-  assert.equal(await evaluate("document.querySelectorAll('.arena-quick-times button').length"), 0);
-  assert.equal(await evaluate("document.querySelector('.arena-time-summary small').textContent"), 'Blitz');
+  assert.equal(await evaluate("document.querySelectorAll('.arena-quick-times button[aria-pressed]').length"), 5);
+  assert.equal(await evaluate("document.querySelector('.arena-quick-times button[aria-pressed=true]').textContent"), '3 мин.');
   assert.equal(await evaluate("document.querySelector('.play-lobby-screen').textContent.includes('GUEST')"), false, 'No player labels before a match');
-  for (const [value, label, mode] of [['1 мин.', '1 мин.', 'Bullet'], ['3 | 2', '3 | 2', 'Blitz'], ['10 мин.', '10 мин.', 'Rapid']]) {
-    await evaluate("document.querySelector('.arena-selected-time').click()");
+  for (const value of ['1 мин.', '3 + 2', '10 мин.']) {
+    await evaluate("document.querySelector('.arena-more-times').click()");
     await waitFor("document.querySelectorAll('.arena-time-options button').length === 9");
     const options = await evaluate("[...document.querySelectorAll('.arena-time-options button')].map(b=>b.getBoundingClientRect().toJSON())");
     assert.ok(options.every(b=>b.height>=44 && b.top>=0 && b.bottom<=900), 'All nine clock choices fit without internal scrolling');
     assert.equal(await evaluate("document.querySelectorAll('.arena-time-group').length"), 3);
     await evaluate(`([...document.querySelectorAll('.arena-time-options button')].find(b=>b.textContent===${JSON.stringify(value)})).click()`);
-    await waitFor("!document.querySelector('.arena-time-groups')");
-    assert.equal(await evaluate("document.querySelector('.arena-time-value').textContent"), label);
-    assert.equal(await evaluate("document.querySelector('.arena-time-summary small').textContent"), mode);
-    assert.equal(await evaluate("document.activeElement === document.querySelector('.arena-selected-time')"), true);
+    await waitFor("!document.querySelector('.arena-time-dialog')");
+    assert.equal(await evaluate("document.querySelector('.arena-quick-times button[aria-pressed=true]').textContent"), value);
+    assert.equal(await evaluate("document.activeElement === document.querySelector('.arena-more-times')"), true);
   }
-  await evaluate("document.querySelector('.arena-selected-time').click()");
-  await evaluate("document.querySelector('.arena-selected-time').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))");
-  await waitFor("!document.querySelector('.arena-time-groups')");
+  await evaluate("document.querySelector('.arena-more-times').click()");
+  await evaluate("document.querySelector('.arena-time-dialog').dispatchEvent(new Event('cancel',{cancelable:true}))");
+  await waitFor("!document.querySelector('.arena-time-dialog')");
   assert.equal(await evaluate("document.querySelectorAll('.mobile-arena-panel').length"), 0);
   assert.equal(await evaluate("document.querySelector('[role=switch]').getAttribute('aria-checked')"), 'false');
   console.log('PASS compact desktop arena, grouped clocks and opt-in readiness');
@@ -589,8 +588,8 @@ try {
       grid.style.paddingTop = '0px';
       const original = rects();
       grid.style.removeProperty('padding-top');
-      return {shifted,original,fontSize:parseFloat(getComputedStyle(document.querySelector('.arena-time-value')).fontSize),
-        fontWeight:Number(getComputedStyle(document.querySelector('.arena-time-value')).fontWeight)};
+      return {shifted,original,fontSize:parseFloat(getComputedStyle(document.querySelector('.arena-quick-times button[aria-pressed=true]')).fontSize),
+        fontWeight:Number(getComputedStyle(document.querySelector('.arena-quick-times button[aria-pressed=true]')).fontWeight)};
     })()`);
     for (const target of ['board', 'panel']) {
       assert.ok(Math.abs(geometry.shifted[target].top - geometry.original[target].top - 16) < 1,
@@ -598,14 +597,14 @@ try {
       assert.equal(geometry.shifted[target].width, geometry.original[target].width);
       assert.equal(geometry.shifted[target].height, geometry.original[target].height);
     }
-    assert.ok(geometry.fontSize >= 20 && geometry.fontSize <= 26 && geometry.fontWeight <= 700,
+    assert.ok(geometry.fontSize >= 12 && geometry.fontSize <= 16 && geometry.fontWeight <= 700,
       'Selected time remains readable with a restrained size and weight');
-    await evaluate("document.querySelector('.arena-selected-time').click()");
+    await evaluate("document.querySelector('.arena-more-times').click()");
     const options = await evaluate("[...document.querySelectorAll('.arena-time-options button')].map(b=>b.getBoundingClientRect().toJSON())");
     assert.equal(options.length, 9);
     assert.ok(options.every(b => b.height >= 44 && b.top >= 0 && b.bottom <= height),
       'All clock controls remain usable on short desktop screens: ' + JSON.stringify({width,height,options}));
-    await evaluate("document.querySelector('.arena-selected-time').click()");
+    await evaluate("document.querySelector('.arena-time-close').click()");
   }
   console.log('PASS modest shared desktop offset, unchanged board size and compact time typography');
   assert.equal(fontRequests.filter(url => /fonts\.(googleapis|gstatic)\.com/.test(url)).length, 0,

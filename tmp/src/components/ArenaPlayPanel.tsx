@@ -1,5 +1,6 @@
-import { useRef, useState, useSyncExternalStore } from 'react';
-import { ChevronDown, Shield, Sparkles, Users, Zap } from 'lucide-react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
+import { ChevronDown, Rocket, Timer, Users, X, Zap } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import OnlineLobby from './OnlineLobby';
 import MobileArenaPlayPanel from './MobileArenaPlayPanel';
@@ -16,6 +17,9 @@ const timeGroups = {
   Blitz: ['3 min.', '3 | 2', '5 min.'],
   Rapid: ['10 min.', '15 | 10', '30 min.'],
 };
+
+const quickTimes = ['1 min.', '3 min.', '3 | 2', '5 min.', '10 min.'];
+const groupIcons = { Bullet: Rocket, Blitz: Zap, Rapid: Timer };
 
 const mobileQuery = '(max-width: 767px)';
 function subscribeToViewport(update: () => void) {
@@ -34,27 +38,60 @@ function DesktopArenaPlayPanel({ timeControl, onTimeChange, onStart, onFriend }:
   const { language, t } = useLanguage();
   const [expanded, setExpanded] = useState(false);
   const timeButton = useRef<HTMLButtonElement>(null);
-  const category = Object.entries(timeGroups).find(([, values]) => values.includes(timeControl))?.[0] || 'Blitz';
+  const timeDialog = useRef<HTMLDialogElement>(null);
+  const otherTime = !quickTimes.includes(timeControl);
+  useEffect(() => {
+    if (!expanded) return;
+    const dialog = timeDialog.current;
+    const trigger = timeButton.current;
+    dialog?.showModal();
+    dialog?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus();
+    return () => {
+      dialog?.close();
+      trigger?.focus();
+    };
+  }, [expanded]);
   const groupLabel = (name: string) => name === 'Rapid' && language === 'de' ? 'Schnellschach' : name;
   const text = (ru: string, de: string, en: string, az: string) =>
     language === 'ru' ? ru : language === 'de' ? de : language === 'az' ? az : en;
-  const timeLabel = (value: string) => value.replace('min.', language === 'ru' || language === 'ua' ? 'мин.' : language === 'az' || language === 'tr' ? 'dəq.' : 'min.');
+  const timeLabel = (value: string) => value.replace('min.', language === 'ru' || language === 'ua' ? 'мин.' : language === 'az' || language === 'tr' ? 'dəq.' : 'min.').replace(' | ', ' + ');
   return (
     <section className="arena-play-panel" aria-label={text('Игровая арена', 'Spielarena', 'Play arena', 'Oyun arenası')}>
       <div className="arena-panel-main">
-        <div className="arena-time-picker" onKeyDown={event => { if (expanded && event.key === 'Escape') { setExpanded(false); timeButton.current?.focus(); } }}>
-          <button ref={timeButton} className="arena-selected-time" type="button" aria-expanded={expanded} aria-controls="arena-time-options" onClick={() => setExpanded(v => !v)} aria-label={`${t('invite.chooseTime')}: ${timeLabel(timeControl)}, ${groupLabel(category)}`}>
-            <Sparkles className="arena-time-emblem" size={22} aria-hidden="true" />
-            <span className="arena-time-summary"><span className="arena-time-value">{timeLabel(timeControl)}</span><small>{groupLabel(category)}</small></span>
-            <ChevronDown className={expanded ? 'arena-time-chevron is-expanded' : 'arena-time-chevron'} size={18} aria-hidden="true" />
+        <div className="arena-quick-times" role="group" aria-label={t('invite.chooseTime')}>
+          {quickTimes.map(value => (
+            <button type="button" key={value} aria-pressed={timeControl === value} onClick={() => onTimeChange(value)}>{timeLabel(value)}</button>
+          ))}
+          <button ref={timeButton} type="button" className="arena-more-times" data-selected={otherTime || undefined}
+            aria-haspopup="dialog" aria-expanded={expanded} aria-controls={expanded ? 'arena-time-options' : undefined}
+            aria-label={`${t('invite.chooseTime')}: ${timeLabel(timeControl)}`} onClick={() => setExpanded(true)}>
+            <span>{otherTime ? timeLabel(timeControl) : t('play.moreTimes')}</span><ChevronDown size={12} aria-hidden="true" />
           </button>
-          {expanded && <div className="arena-time-groups" id="arena-time-options">
-            {Object.entries(timeGroups).map(([name, values]) => <section key={name} className={`arena-time-group arena-time-group--${name.toLowerCase()}`} aria-label={groupLabel(name)}>
-              <h3>{name === 'Bullet' ? <Zap size={14} aria-hidden="true" /> : name === 'Blitz' ? <Sparkles size={14} aria-hidden="true" /> : <Shield size={14} aria-hidden="true" />}{groupLabel(name)}</h3>
-              <div className="arena-time-options">{values.map(value => <button key={value} type="button" aria-pressed={timeControl === value} onClick={() => { onTimeChange(value); setExpanded(false); timeButton.current?.focus(); }}>{timeLabel(value)}</button>)}</div>
-            </section>)}
-          </div>}
         </div>
+        {expanded && createPortal(
+          <dialog id="arena-time-options" className="arena-time-dialog" ref={timeDialog} aria-labelledby="arena-time-title"
+            onCancel={event => { event.preventDefault(); setExpanded(false); }}
+            onClick={event => {
+              if (event.target !== event.currentTarget) return;
+              const bounds = event.currentTarget.getBoundingClientRect();
+              if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) setExpanded(false);
+            }}>
+            <header className="arena-time-heading">
+              <h2 id="arena-time-title">{t('invite.chooseTime')}</h2>
+              <button type="button" className="arena-time-close" aria-label={t('invite.close')} onClick={() => setExpanded(false)}><X size={20} aria-hidden="true" /></button>
+            </header>
+            {Object.entries(timeGroups).map(([name, values]) => {
+              const Icon = groupIcons[name as keyof typeof groupIcons];
+              return <div key={name} className="arena-time-group" role="group" aria-labelledby={`arena-time-${name}`}>
+                <h3 id={`arena-time-${name}`}><Icon size={17} aria-hidden="true" />{groupLabel(name)}</h3>
+                <div className="arena-time-options">{values.map(value => (
+                  <button type="button" key={value} aria-pressed={timeControl === value}
+                    onClick={() => { onTimeChange(value); setExpanded(false); }}>{timeLabel(value)}</button>
+                ))}</div>
+              </div>;
+            })}
+          </dialog>, document.body
+        )}
         <OnlineLobby timeControl={timeControl} />
         <button type="button" className="arena-start-game" onClick={onStart}>
           <span>{t('play.startGame')}</span>
