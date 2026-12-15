@@ -163,7 +163,7 @@ async function run(mode) {
       const dialog = page.locator('.vr-dialog');
       await dialog.locator('.vr-main').click();
       const requested = {
-        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true, channelCount: 1 },
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
       };
       assert.deepEqual(await page.evaluate(() => window.micCalls), width === 375
         ? [requested, { audio: true }]
@@ -188,8 +188,7 @@ async function run(mode) {
       assert.equal(await card.count(), 1);
       assert.equal(await page.evaluate(() => window.attempts), width === 375 ? 2 : 1);
       const { moves, duration_ms, capture } = await page.evaluate(() => window.sent);
-      // The fallback microphone keeps browser processing, so it must not claim a raw capture.
-      assert.equal(capture, width === 375 ? undefined : 'raw');
+      assert.equal(capture, 'natural');
       assert.deepEqual(
         moves.map((m) => m.uci),
         ['e2e4', 'e7e5'],

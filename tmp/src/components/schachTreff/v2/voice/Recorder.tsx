@@ -44,7 +44,6 @@ export function Recorder({
   const [blob, save] = useState<Blob | null>(null);
   const [phase, set] = useState<'idle' | 'waiting' | 'recording' | 'ready' | 'sending'>('idle');
   const [error, warn] = useState('');
-  const raw = useRef(false);
   const attempted = useRef(false);
   const pending = useRef(false);
   const [retrying, setRetrying] = useState(false);
@@ -77,12 +76,9 @@ export function Recorder({
       const mime = [opus, 'audio/mp4'].find((m) => MediaRecorder.isTypeSupported(m));
       if (!mime) throw Error();
       try {
-        // The server denoises once. Browser suppression, and the phone-call path that echo
-        // cancellation selects on Android, thin the voice first. Nothing plays while recording.
         stream = await navigator.mediaDevices.getUserMedia({
-          audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true, channelCount: 1 },
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
         });
-        raw.current = true;
       } catch (error) {
         if (!(
           error &&
@@ -93,14 +89,13 @@ export function Recorder({
           throw error;
         }
         stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        raw.current = false;
       }
       if (!dialog.current || document.hidden) {
         set('idle');
         release();
         return;
       }
-      const rec = new MediaRecorder(stream, { mimeType: mime, audioBitsPerSecond: 64000 });
+      const rec = new MediaRecorder(stream, { mimeType: mime, audioBitsPerSecond: 96000 });
       const parts: Blob[] = [];
       let size = 0,
         broken = false,
@@ -197,7 +192,7 @@ export function Recorder({
       if (!token || !(url.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(url.hostname)))
         throw Error();
       const body = new FormData();
-      body.append('review', JSON.stringify({ ...review, club_id: club, ...(raw.current && { capture: 'raw' }) }));
+      body.append('review', JSON.stringify({ ...review, club_id: club, capture: 'natural' }));
       body.append('audio', blob, review.mime === opus ? 'review.webm' : 'review.mp4');
       for (let attempt = 0; attempt < 2; attempt++) {
         if (!dialog.current) return;

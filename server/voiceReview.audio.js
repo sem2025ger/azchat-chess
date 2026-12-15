@@ -478,91 +478,119 @@ for (const mp4 of [false, true]) {
   });
 }
 
-// Recordings captured without browser suppression use one denoiser and a gentle gate.
-for (const mp4 of [false, true]) {
-  test('raw capture keeps word endings, quiet pauses and the move clock ' + (mp4 ? 'MP4' : 'WebM'), async () => {
-    const { spoken, reverberant, noise } = realSpeechCases ??= makeRealSpeechCases();
-    const noiseGain = Math.sqrt(speechPower(reverberant, spoken.length) / meanSquare(noise)) / 10;
-    const mixed = reverberant.map((v, i) => v + noiseGain * noise[i]);
-    const max = mixed.reduce((peak, v) => Math.max(peak, Math.abs(v)), 0);
-    const input = encodeFixture(mixed.map(v => v * 10 ** (-20 / 20) / max), mp4);
-    const type = mp4 ? 'audio/mp4' : mime;
-    const duration = Math.round(mixed.length / 24);
-    const before = decodePcm(input);
-    const soft = await normalize(input, type, duration, undefined, true);
-    const hard = await normalize(input, type, duration);
-    const frames = (pcm, shift) => Array.from({ length: Math.floor(spoken.length / 480) - 8 }, (_, i) =>
-      dbfs(meanSquare(pcm, i * 480 + shift, (i + 1) * 480 + shift) + 1e-12));
-    const shift = mp4 ? 1020 : 0;
-    const reference = frames(spoken, 0), top = Math.max(...reference);
-    // Quiet speech (word endings, consonants) relative to loud speech, versus the clean voice.
-    const endings = (pcm) => {
-      const diff = frames(pcm, shift).map((v, i) => v - reference[i]);
-      const mean = (from, to) => {
-        const picked = diff.filter((_, i) => reference[i] <= top - from && reference[i] > top - to);
-        return picked.reduce((sum, v) => sum + Math.max(-60, v), 0) / picked.length;
-      };
-      return mean(15, 25) - mean(0, 15);
-    };
-    const pause = (pcm) => dbfs(meanSquare(pcm, pauseStart + 6000, pauseEnd - 2400));
-    const ratio = (pcm) => dbfs(speechPower(pcm, spoken.length)) - pause(pcm);
-    const softPcm = decodePcm(soft.bytes), hardPcm = decodePcm(hard.bytes);
-    const { lufs, peak } = measureEbu(soft.bytes, mp4);
-    console.log('Raw capture', { lufs, peak, endings: [endings(hardPcm), endings(softPcm)].map(x => x.toFixed(1)),
-      speechToPause: [before, softPcm].map(x => ratio(x).toFixed(1)) });
-    assert(lufs >= -15.6 && lufs <= -13.6 && peak <= -1);
-    assert(endings(softPcm) >= endings(hardPcm) + 3, 'word endings must survive better than in the gated chain');
-    assert(ratio(softPcm) >= ratio(before) + 15, 'pauses must still be at least 15 dB cleaner than the recording');
-    assert(Math.abs(softPcm.length / 24 - soft.ms) <= 50);
-    const start = rate / 2;
-    let best = -1, offset = 0;
-    for (let lag = -480; lag <= 2400; lag++) {
-      let dot = 0, x2 = 0, y2 = 0;
-      for (let i = start; i < start + rate; i += 4) {
-        const x = before[i], y = softPcm[i + lag];
-        dot += x * y; x2 += x * x; y2 += y * y;
-      }
-      const score = dot / Math.sqrt(x2 * y2);
-      if (score > best) { best = score; offset = lag; }
+// Natural captures: the phone's own sound at full bandwidth, only levelled.
+const fullRate = 48000;
+function pcm48(input, filter = 'anull') {
+  const pcm = execFileSync('ffmpeg', ['-nostdin', '-v', 'error', '-i', 'pipe:0', '-af', filter,
+    '-ac', '1', '-ar', '48000', '-f', 'f32le', 'pipe:1'], { input, maxBuffer: 1e8 });
+  return Float64Array.from({ length: pcm.length / 4 }, (_, i) => pcm.readFloatLE(i * 4));
+}
+// Encode like MediaRecorder with a 500 ms timeslice.
+function encodeNatural(mp4, args, input) {
+  return execFileSync('ffmpeg', ['-nostdin', '-v', 'error', ...args, '-ac', '1', '-ar', '48000', '-b:a', '96k',
+    ...(mp4
+      ? ['-c:a', 'aac', '-movflags', 'frag_keyframe+empty_moov', '-frag_duration', '500000', '-f', 'mp4']
+      : ['-c:a', 'libopus', '-f', 'webm']),
+    'pipe:1'], { input, maxBuffer: 1e8 });
+}
+const raven = () => readFileSync(join(__dirname, 'test/fixtures/voice-clarity-raven.wav'));
+function offsetMs(before, after, start) {
+  let best = -1, offset = 0;
+  for (let lag = -960; lag <= 4800; lag++) {
+    let dot = 0, x2 = 0, y2 = 0;
+    for (let i = start; i < start + fullRate / 2; i += 5) {
+      const x = before[i], y = after[i + lag] ?? 0;
+      dot += x * y; x2 += x * x; y2 += y * y;
     }
-    console.log('Raw alignment ms', offset / 24, 'correlation', best.toFixed(3));
-    assert(best > 0.5 && Math.abs(offset / 24) <= (mp4 ? 50 : 10));
+    const score = dot / Math.sqrt(x2 * y2);
+    if (score > best) { best = score; offset = lag; }
+  }
+  assert(best > 0.9, `correlation ${best}`);
+  return offset / 48;
+}
+for (const mp4 of [false, true]) {
+  const format = mp4 ? 'MP4' : 'WebM';
+  const type = mp4 ? 'audio/mp4' : mime;
+  test(`natural ${format}: levelled, in sync and otherwise untouched`, async () => {
+    const input = encodeNatural(mp4, ['-i', 'pipe:0', '-af', 'volume=-15dB'], raven());
+    const { bytes, ms } = await normalize(input, type, 5700, undefined, true);
+    const before = pcm48(input), after = pcm48(bytes);
+    const log = spawnSync('ffmpeg', ['-hide_banner', '-i', 'pipe:0', '-af', 'ebur128=peak=true', '-f', 'null', '-'],
+      { input: bytes, encoding: 'utf8' }).stderr;
+    assert.match(log, /Audio: (opus|aac)[^\n]*48000 Hz, mono/);
+    const summary = log.slice(log.lastIndexOf('Summary:'));
+    const lufs = Number(summary.match(/\bI:\s*(-?[\d.]+) LUFS/)[1]);
+    const peak = Number(summary.match(/Peak:\s*(-?[\d.]+) dBFS/)[1]);
+    const sync = [fullRate / 2, before.length - fullRate].map(start => offsetMs(before, after, start));
+    const shift = Math.round(sync[0] * 48);
+    const frames = [];
+    for (let i = 0; i + 960 + shift <= Math.min(before.length, after.length - shift); i += 960)
+      frames.push([dbfs(meanSquare(before, i, i + 960) + 1e-14), dbfs(meanSquare(after, i + shift, i + shift + 960) + 1e-14)]);
+    const top = Math.max(...frames.map(([level]) => level));
+    const change = (from, to) => {
+      const picked = frames.filter(([level]) => level <= top - from && level > top - to);
+      assert(picked.length > 5);
+      return picked.reduce((sum, [a, b]) => sum + b - a, 0) / picked.length;
+    };
+    const quiet = change(15, 25) - change(0, 15);
+    console.log(`natural ${format}`, { lufs, peak, sync, quiet: quiet.toFixed(2), ms });
+    assert(lufs >= -17.5 && lufs <= -15, `loudness ${lufs}`);
+    assert(peak <= -1, `true peak ${peak}`);
+    assert(Math.abs(quiet) <= 1, `quiet speech changed by ${quiet} dB`);
+    assert(sync.every(value => Math.abs(value) <= (mp4 ? 50 : 10)), `sync ${sync}`);
+  });
+  test(`natural ${format}: full bandwidth survives`, async () => {
+    const input = encodeNatural(mp4, ['-i', 'pipe:0', '-f', 'lavfi', '-i', 'sine=frequency=15000:sample_rate=48000:duration=5.7',
+      '-filter_complex', '[0:a]aresample=48000,volume=-12dB[a];[1:a]volume=-12dB[b];[a][b]amix=inputs=2:normalize=0'], raven());
+    const { bytes } = await normalize(input, type, 5700, undefined, true);
+    const band = (media, filter) => dbfs(meanSquare(pcm48(media, filter), fullRate, 4 * fullRate));
+    const gain = filter => band(bytes, filter) - band(input, filter);
+    const loss = gain('lowpass=f=4000') - gain('highpass=f=13000,highpass=f=13000');
+    console.log(`natural ${format} 15 kHz loss ${loss.toFixed(2)} dB`);
+    assert(Math.abs(loss) <= 3);
+  });
+  test(`natural ${format}: silence stays silent and a full-length clip fits`, async () => {
+    const silent = encodeNatural(mp4, ['-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=mono', '-t', '2']);
+    const quiet = await normalize(silent, type, 2000, undefined, true);
+    assert(dbfs(meanSquare(pcm48(quiet.bytes)) + 1e-14) < -80);
+    const long = encodeNatural(mp4, ['-stream_loop', '-1', '-i', join(__dirname, 'test/fixtures/voice-clarity-raven.wav'), '-t', '89.5']);
+    const { bytes, ms } = await normalize(long, type, 89500, undefined, true);
+    assert(bytes.length < 2000000 && Math.abs(ms - 89500) <= 100);
   });
 }
 
-test('only a raw capture selects the single-denoiser chain over HTTP', async t => {
+test('only a natural mark selects natural sound, and the mark is not stored', async t => {
   const { randomUUID } = require('node:crypto');
-  const actor = randomUUID(), published = [];
+  const actor = randomUUID(), published = [], uploads = [];
   const db = {
     from: table => ({
       select() { return this; }, lte() { return this; }, order() { return this; }, limit: () => ({ data: [] }),
       insert(row) { if (table === 'chess_club_messages') published.push(row); return {}; },
     }),
   };
-  const uploads = [];
   const client = {
     from: () => client, select: () => client, eq: () => client,
     maybeSingle: () => ({ data: { user_id: actor } }),
     storage: { from: () => ({ upload: (_, bytes) => { uploads.push(bytes); return {}; } }) },
   };
-  const source = decodePcm(readFileSync(join(__dirname, 'test/fixtures/voice-clarity-raven.wav')));
-  const input = encodeFixture(source, false), duration_ms = Math.round(source.length / 24);
-  for (const capture of [undefined, 'raw']) {
+  const input = encodeNatural(false, ['-i', 'pipe:0'], raven());
+  for (const capture of [undefined, 'raw', 'natural']) {
     const app = require('express')();
     require('./voiceReview').registerVoiceReview(app, db, async () => ({ id: actor }), () => client);
     const server = app.listen(0, '127.0.0.1');
     t.after(() => server.close());
     await require('node:events').once(server, 'listening');
     const body = new FormData();
-    body.append('review', JSON.stringify({ ...review, duration_ms, club_id: randomUUID(), capture }));
+    body.append('review', JSON.stringify({ ...review, duration_ms: 5700, club_id: randomUUID(), capture }));
     body.append('audio', new Blob([input], { type: mime }), 'review.webm');
     const response = await fetch('http://127.0.0.1:' + server.address().port + '/api/schach-treff/voice',
       { method: 'POST', headers: { Authorization: 'Bearer test' }, body });
     assert.equal(response.status, 201);
   }
-  const expected = await Promise.all([false, true].map(raw => normalize(input, mime, duration_ms, undefined, raw)));
-  const same = (a, b) => decodePcm(a).every((v, i) => Math.abs(v - decoded[b][i]) < 1e-3);
-  const decoded = expected.map(x => decodePcm(x.bytes));
-  assert(same(uploads[0], 0) && same(uploads[1], 1) && !same(uploads[1], 0));
-  assert(published.every(row => !('capture' in row.voice)));
+  const [legacy, natural] = await Promise.all([false, true].map(async mode =>
+    pcm48((await normalize(input, mime, 5700, undefined, mode)).bytes)));
+  const matches = (bytes, expected) => pcm48(bytes).every((v, i) => Math.abs(v - expected[i]) < 1e-3);
+  assert(matches(uploads[0], legacy) && matches(uploads[1], legacy) && matches(uploads[2], natural));
+  assert(!matches(uploads[2], legacy));
+  assert(published.length === 3 && published.every(row => !('capture' in row.voice)));
 });

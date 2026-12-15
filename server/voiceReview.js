@@ -141,7 +141,7 @@ function filterPath(path) {
   const option = path.replace(/[\\:']/g, (c) => '\\' + c);
   return "'" + option.replace(/'/g, "'\\''") + "'";
 }
-function voiceFilter(pcm, config, raw) {
+function voiceFilter(pcm, config) {
   let peak = 0;
   for (let i = 0; i < pcm.length; i += 2) peak = Math.max(peak, Math.abs(pcm.readInt16LE(i)));
   const peakDb = 20 * Math.log10(peak / 32768);
@@ -150,28 +150,6 @@ function voiceFilter(pcm, config, raw) {
   // recordings with strong peaks so quiet consonants survive between words.
   const gate = (0.005 + Math.min(gain, 20) * 0.00065).toFixed(4);
   const samples = pcm.length / 2;
-  // The browser did not denoise this recording, so denoise it exactly once. A second
-  // denoiser plus a hard gate pushed word endings into digital silence. The gentle
-  // gate lowers pauses by at most 12 dB and always leaves a natural floor.
-  if (raw && config.neural) return [
-    `volume=${gain.toFixed(3)}dB`,
-    'apad=pad_len=240', // 10 ms RNNoise latency, trimmed below
-    'aresample=48000',
-    `arnndn=m=${filterPath(modelPath)}:mix=0.92`,
-    'aresample=24000',
-    'highpass=f=80',
-    'equalizer=f=190:t=q:w=0.9:g=1.0',
-    'equalizer=f=3200:t=q:w=1.2:g=2.0',
-    ...(config.deesser ? ['deesser=i=0.18'] : []),
-    `agate=threshold=${(gate * 0.35).toFixed(5)}:ratio=2:range=0.25:attack=1:release=160`,
-    'acompressor=threshold=-23dB:ratio=2:attack=12:release=210:makeup=3dB',
-    'aformat=channel_layouts=mono',
-    'atrim=start_sample=240',
-    `apad=whole_len=${samples}`,
-    `atrim=end_sample=${samples}`,
-    'asetpts=N/SR/TB',
-    'ebur128=framelog=verbose',
-  ].join(',');
   return [
     `volume=${gain.toFixed(3)}dB`,
     // Flush RNNoise and FFT latency before trimming to the original length.
@@ -197,12 +175,15 @@ function voiceFilter(pcm, config, raw) {
     'ebur128=framelog=verbose',
   ].join(',');
 }
-async function normalize(input, mime, duration, stage = () => {}, raw = false) {
+async function normalize(input, mime, duration, stage = () => {}, natural = false) {
   check(input.length > 0 && input.length <= 2000000);
   const opus = mime === webm;
   check(opus ? input.readUInt32BE() === 0x1a45dfa3 : input.toString('ascii', 4, 8) === 'ftyp');
   // Keep the entire DSP pipeline within the previous two-pass time budget.
   const deadline = performance.now() + 50000;
+  // Natural captures keep the phone's full bandwidth; older clients keep the 24 kHz chain.
+  const rate = natural ? 48000 : 24000;
+  const bytesPerMs = rate / 500;
   let pcm = await convert(
     input,
     [
@@ -219,27 +200,47 @@ async function normalize(input, mime, duration, stage = () => {}, raw = false) {
       '-ac',
       '1',
       '-ar',
-      '24000',
+      String(rate),
       '-f',
       's16le',
     ],
-    90000 * 48,
+    90000 * bytesPerMs,
     { deadline },
   );
-  let ms = Math.ceil(pcm.length / 48);
+  let ms = Math.ceil(pcm.length / bytesPerMs);
   check(Math.abs(ms - duration) <= 1000);
   // A recorder may end one frame early. Preserve the final move on the
   // recorder clock without moving earlier timestamps or trimming speech.
   if (duration > ms && duration <= 90000 && duration - ms <= 120) {
-    pcm = Buffer.concat([pcm, Buffer.alloc(duration * 48 - pcm.length)]);
+    pcm = Buffer.concat([pcm, Buffer.alloc(duration * bytesPerMs - pcm.length)]);
     ms = duration;
+  }
+  // Like a messenger: measure the recording, then only level it and catch peaks.
+  // No denoiser, gate, compressor or equalizer: they made speech sound like an old phone.
+  if (natural) {
+    stage('speech');
+    const source = ['-f', 's16le', '-ac', '1', '-ar', '48000', '-i', 'pipe:0'];
+    const { integrated } = await convert(pcm, [
+      ...source, '-af', 'ebur128=framelog=verbose', '-ac', '1', '-ar', '48000', '-f', 's16le',
+    ], 90000 * 96, { measure: true, deadline });
+    const gain = integrated <= -65 ? 0 : Math.min(30, -16 - integrated);
+    stage('encode');
+    const bytes = await convert(pcm, [
+      ...source,
+      '-af', `volume=${gain.toFixed(2)}dB,alimiter=limit=0.79:attack=5:release=80:level=0:latency=1,aformat=channel_layouts=mono`,
+      '-b:a', '96000',
+      ...(opus
+        ? ['-c:a', 'libopus', '-application', 'audio', '-f', 'webm']
+        : ['-c:a', 'aac', '-movflags', 'frag_keyframe+empty_moov', '-f', 'mp4']),
+    ], 2000000, { deadline });
+    return { bytes, ms };
   }
   // Measure processed speech at 24 kHz; apply one gain for the whole clip.
   // Dynamic loudnorm oversamples to 192 kHz and rides the gain within a clip.
   stage('speech');
   const measured = await convert(pcm, [
     '-f', 's16le', '-ac', '1', '-ar', '24000', '-i', 'pipe:0',
-    '-af', voiceFilter(pcm, filterConfig ??= detectSpeechFilters(), raw),
+    '-af', voiceFilter(pcm, filterConfig ??= detectSpeechFilters()),
     '-ac', '1', '-ar', '24000', '-f', 'f32le',
   ], 90000 * 96, { measure: true, deadline });
   // Below the EBU silence floor, never boost the noise. Keep codec peak headroom.
@@ -403,7 +404,7 @@ function registerVoiceReview(app, db, verify, userClient) {
       try {
         if (res.destroyed) return;
         stage('validation');
-        let review, input, club_id, raw;
+        let review, input, club_id, natural;
         try {
           let meta = req.body;
           if (Buffer.isBuffer(meta)) {
@@ -420,7 +421,7 @@ function registerVoiceReview(app, db, verify, userClient) {
           club_id = meta.club_id;
           check(typeof club_id === 'string' && uuid.test(club_id));
           review = validate(meta);
-          raw = meta.capture === 'raw';
+          natural = meta.capture === 'natural';
         } catch {
           return res.sendStatus(400);
         }
@@ -445,7 +446,7 @@ function registerVoiceReview(app, db, verify, userClient) {
           if (existing.data) return res.sendStatus(existing.data.deleted_at ? 410 : 200);
         }
         stage('decode');
-        const { bytes, ms } = await normalize(input, review.mime, review.duration_ms, stage, raw);
+        const { bytes, ms } = await normalize(input, review.mime, review.duration_ms, stage, natural);
         check((review.moves.at(-1)?.t_ms ?? 0) <= ms);
         if (res.destroyed) return;
         const ext = review.mime === webm ? 'webm' : 'mp4';
