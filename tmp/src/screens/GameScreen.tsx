@@ -842,7 +842,10 @@ export default function GameScreen({ mode }: GameScreenProps) {
   const [engineResult, setEngineResult] = useState<EngineResult | null>(null);
   const [isAnalysing, setIsAnalysing] = useState(false);
   const [engineFailed, setEngineFailed] = useState(false);
-  const [analysisDepth, setAnalysisDepth] = useState(18);
+  const [desktopAnalysisDepth, setDesktopAnalysisDepth] = useState(24);
+  const [mobileAnalysisDepth, setMobileAnalysisDepth] = useState(18);
+  const analysisDepth = isWideDesktop ? desktopAnalysisDepth : mobileAnalysisDepth;
+  const setAnalysisDepth = isWideDesktop ? setDesktopAnalysisDepth : setMobileAnalysisDepth;
 
   const loadWorkspaceAnalysis = (analysis: AnalysisLoad, title = '', details?: { white: string; black: string; timeControl?: string }) => {
     if (mode !== 'review') return;
