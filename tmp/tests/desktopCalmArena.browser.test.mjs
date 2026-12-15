@@ -83,7 +83,9 @@ test('desktop calm card: quick clock, localized groups, readiness and opponent t
           const {width, height} = await half.boundingBox();
           assert.deepEqual({width, height}, {width:50, height:42});
           assert.equal(await half.evaluate(el => getComputedStyle(el).opacity), '1');
-          assert.equal(await half.locator('svg').evaluate(el => getComputedStyle(el).opacity), '0.45');
+          assert.equal(await half.locator('svg').evaluate(el => getComputedStyle(el).opacity), '0.7');
+          assert.equal(await half.locator('svg').getAttribute('stroke-width'), '2.5');
+          assert.equal(await half.evaluate(el => getComputedStyle(el).backgroundClip), 'padding-box, border-box');
           assert.equal(await half.evaluate(el => getComputedStyle(el, '::before').display), 'none');
         }
         console.log('PLAY_MOVE_BUTTONS', width, height, controls.width, controls.height, controls.y - fileRail.y - fileRail.height);
