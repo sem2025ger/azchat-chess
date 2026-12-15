@@ -448,3 +448,32 @@ test('a short final codec frame does not lose the last move', async () => {
   assert.equal(ms, 2050);
   assert(Math.abs(decodePcm(bytes).length / 24 - ms) < 10);
 });
+
+// Checking only duration misses a delayed track with a truncated ending.
+// Compare both ends of a real recording to the decoded input, including AAC priming.
+for (const mp4 of [false, true]) {
+  test('speech stays aligned with the move clock ' + (mp4 ? 'MP4' : 'WebM'), async () => {
+    const source = decodePcm(readFileSync(join(__dirname, 'test/fixtures/voice-clarity-raven.wav')));
+    const input = encodeFixture(source, mp4);
+    const before = decodePcm(input);
+    const { bytes } = await normalize(input, mp4 ? 'audio/mp4' : mime, Math.round(source.length / 24));
+    const after = decodePcm(bytes);
+    for (const start of [rate / 2, before.length - rate]) {
+      let best = -1, offset = 0;
+      for (let lag = -480; lag <= 2400; lag++) {
+        let dot = 0, x2 = 0, y2 = 0;
+        for (let i = start; i < start + rate / 2; i += 4) {
+          const x = before[i], y = after[i + lag];
+          dot += x * y;
+          x2 += x * x;
+          y2 += y * y;
+        }
+        const score = dot / Math.sqrt(x2 * y2);
+        if (score > best) { best = score; offset = lag; }
+      }
+      console.log('Alignment ms', offset / 24, 'correlation', best.toFixed(3));
+      assert(best > 0.3);
+      assert(Math.abs(offset / 24) <= (mp4 ? 50 : 10));
+    }
+  });
+}

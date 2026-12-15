@@ -85,6 +85,7 @@ function convert(data, args, limit, { measure = false, deadline } = {}) {
         '-v',
         measure ? 'info' : 'error',
         '-nostats',
+        '-filter_threads', '1',
         '-xerror',
         '-threads',
         '1',
@@ -147,25 +148,27 @@ function voiceFilter(pcm, config) {
   const gain = peak ? Math.min(26, Math.max(0, -9 - peakDb)) : 0;
   // Avoid the previous 15 dB step at -24 dBFS. Use a lower threshold for
   // recordings with strong peaks so quiet consonants survive between words.
-  const gate = (0.006 + Math.min(gain, 20) * 0.0006).toFixed(4);
+  const gate = (0.005 + Math.min(gain, 20) * 0.00065).toFixed(4);
   const samples = pcm.length / 2;
   return [
     `volume=${gain.toFixed(3)}dB`,
+    // Flush RNNoise and FFT latency before trimming to the original length.
+    ...(config.neural ? ['apad=pad_len=840'] : []),
     'aresample=48000',
     ...(config.neural
-      ? [`arnndn=m=${filterPath(modelPath)}:mix=0.94`, 'afftdn=nr=4:nf=-45:tn=1']
+      ? [`arnndn=m=${filterPath(modelPath)}:mix=0.94`, 'aresample=24000', 'afftdn=nr=8:nf=-40:tn=1:gs=5']
       : ['afftdn=nr=14:nf=-45:tn=1']),
     'highpass=f=100',
     'equalizer=f=190:t=q:w=0.9:g=1.0',
     'equalizer=f=250:t=q:w=1.0:g=-2.5',
-    'equalizer=f=3200:t=q:w=1.2:g=4.5',
-    'equalizer=f=8000:t=h:w=2000:g=1.5',
+    'equalizer=f=3200:t=q:w=1.2:g=2.5',
     ...(config.deesser ? ['deesser=i=0.18'] : []),
     `agate=threshold=${gate}:ratio=4:range=0.005:attack=0.3:release=85`,
-    'acompressor=threshold=-23dB:ratio=3:attack=9:release=170:makeup=3dB',
+    'acompressor=threshold=-23dB:ratio=2.5:attack=12:release=210:makeup=3dB',
     'aresample=24000',
     // FFmpeg 5.1 cannot infer the channel layout across aresample → apad.
     'aformat=channel_layouts=mono',
+    ...(config.neural ? ['atrim=start_sample=840'] : []),
     `apad=whole_len=${samples}`,
     `atrim=end_sample=${samples}`,
     'asetpts=N/SR/TB',
@@ -236,7 +239,7 @@ async function normalize(input, mime, duration, stage = () => {}) {
       '-b:a',
       '64000',
       ...(opus
-        ? ['-c:a', 'libopus', '-f', 'webm']
+        ? ['-c:a', 'libopus', '-compression_level', '8', '-f', 'webm']
         : ['-c:a', 'aac', '-movflags', 'frag_keyframe+empty_moov', '-f', 'mp4']),
     ],
     2000000,
