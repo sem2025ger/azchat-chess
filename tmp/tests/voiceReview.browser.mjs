@@ -117,10 +117,20 @@ async function run(mode) {
         const original = window.fetch;
         window.fetch = async (url, options) => {
           if (String(url).includes('fixture.invalid/api')) {
-            const payload = JSON.parse(options.body);
+            if (!(options.body instanceof FormData) || options.body.get('audio').size !== 6) throw Error('missing audio');
+            const payload = JSON.parse(options.body.get('review'));
+            window.attempts = (window.attempts || 0) + 1;
+            if (String(url).endsWith('/retry')) {
+              if (options.body !== window.originalBody) throw Error('payload changed');
+              return new Response('', { status: 200 });
+            }
+            window.originalBody = options.body;
             window.sent = payload;
             window.postVoice({ ...payload, audio_path: 'stub.webm' });
-            return new Response('', { status: 201 });
+            if (fallback) throw new TypeError('response lost after publication');
+            return Response.json({ id: 'voice', kind: 'voice', club_id: payload.club_id,
+              created_at: new Date().toISOString(), author_id: '11111111-1111-4111-8111-111111111111',
+              voice: { ...payload, audio_path: 'stub.webm' } }, { status: 201 });
           }
           return original(url, options);
         };
@@ -173,7 +183,10 @@ async function run(mode) {
       assert(await page.evaluate(() => window.stopped));
       await dialog.locator('.vr-main').click();
       const card = page.locator('.st-message .vr-card');
+      await dialog.waitFor({state: 'detached', timeout: 12000});
       await card.waitFor();
+      assert.equal(await card.count(), 1);
+      assert.equal(await page.evaluate(() => window.attempts), width === 375 ? 2 : 1);
       const { moves, duration_ms } = await page.evaluate(() => window.sent);
       assert.deepEqual(
         moves.map((m) => m.uci),

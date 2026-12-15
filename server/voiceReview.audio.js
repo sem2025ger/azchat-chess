@@ -353,3 +353,82 @@ for (const kind of ['noise', 'echo', 'both']) {
     }
   }
 }
+
+// Identical speech at three levels, including a quiet phrase between louder ones.
+// Compare decoded speech power, not integrated clip loudness which hides dropouts.
+for (const mp4 of [false, true]) {
+  test('quiet phrases retain speech energy ' + (mp4 ? 'MP4' : 'WebM'), async () => {
+    const source = decodePcm(readFileSync(join(__dirname, 'test/fixtures/voice-clarity-raven.wav'))).slice(0, 2 * rate);
+    const peak = source.reduce((p, value) => Math.max(p, Math.abs(value)), 0);
+    const levels = [0, -12, -18, -24, 0];
+    const samples = new Float64Array(source.length * levels.length);
+    levels.forEach((level, index) => {
+      samples.set(source.map(x => x * 0.5 / peak * 10 ** (level / 20)), index * source.length);
+    });
+    const input = encodeFixture(samples, mp4);
+    const { bytes } = await normalize(input, mp4 ? 'audio/mp4' : mime, 10000);
+    const result = decodePcm(bytes);
+    const power = i => dbfs(meanSquare(result, (2*i+0.25)*rate, (2*i+1.75)*rate));
+    const delta = levels.map((_, i) => power(i) - power(0));
+    console.log('Phrase levels dB', delta.map(x => x.toFixed(1)));
+    assert(delta[1] > -16 && delta[2] > -23 && delta[3] > -40);
+    assert(Math.abs(delta[4]) < 3);
+  });
+}
+
+test('lost reply, process restart, duplicate publication and deleted-message retry', async t => {
+  const { randomUUID } = require('node:crypto');
+  const actor = randomUUID(), club_id = randomUUID();
+  const body = new FormData();
+  body.append('review', JSON.stringify({ ...review, club_id }));
+  body.append('audio', new Blob([sample(2)], { type: mime }), 'review.webm');
+  const rows = new Map();
+  let uploads = 0;
+  const db = {
+    from(table) {
+      let id;
+      return {
+        select() { return this; }, lte() { return this; }, order() { return this; }, limit: () => ({ data: [] }),
+        eq(key, value) { if (key === 'id') id = value; return this; },
+        maybeSingle: () => ({ data: rows.get(id) }),
+        insert(row) {
+          if (table !== 'chess_club_messages') return {};
+          if (rows.has(row.id)) return { error: { code: '23505' } };
+          rows.set(row.id, row);
+          return {};
+        },
+      };
+    },
+  };
+  const client = {
+    from: () => client, select: () => client, eq: () => client,
+    maybeSingle: () => ({ data: { user_id: actor } }),
+    storage: { from: () => ({ upload: () => { uploads++; return {}; } }) },
+  };
+  async function send(suffix) {
+    // Fresh app simulates separate Render instances without shared memory.
+    const app = require('express')();
+    require('./voiceReview').registerVoiceReview(app, db, async () => ({ id: actor }), () => client);
+    const server = app.listen(0, '127.0.0.1');
+    t.after(() => server.close());
+    await require('node:events').once(server, 'listening');
+    const url = 'http://127.0.0.1:' + server.address().port + '/api/schach-treff/voice' + suffix;
+    return (await fetch(url, { method: 'POST', headers: {
+      Authorization: 'Bearer test',
+    }, body })).status;
+  }
+  assert.equal(await send(''), 201);
+  assert.equal(await send('/retry'), 200);
+  assert.equal(uploads, 1);
+  assert.equal(await send(''), 200);
+  assert.equal(rows.size, 1);
+  rows.values().next().value.deleted_at = new Date().toISOString();
+  assert.equal(await send('/retry'), 410);
+  assert.equal(rows.size, 1);
+});
+
+test('a short final codec frame does not lose the last move', async () => {
+  const { ms, bytes } = await normalize(sample(2), mime, 2050);
+  assert.equal(ms, 2050);
+  assert(Math.abs(decodePcm(bytes).length / 24 - ms) < 10);
+});

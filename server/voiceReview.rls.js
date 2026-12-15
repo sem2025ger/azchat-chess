@@ -118,6 +118,15 @@ test('Voice review RLS', { timeout: 30000 }, async (t) => {
     "insert into public.chess_club_messages(club_id,author_id,kind,body,voice) values ($1,$2,'voice','🎙',$3) returning id";
   await assert.rejects(authed(alice, post, [general, alice, voice]), denied);
   const [{ id }] = await as('service_role', null, post, [general, alice, voice]);
+  // Two API workers can race with the same message key and separate reservations.
+  const secondPath = general + '/' + alice + '/' + randomUUID() + '.webm';
+  await as('service_role', null, 'insert into public.schach_voice_files(path) values ($1)', [secondPath]);
+  await assert.rejects(as('service_role', null,
+    "insert into public.chess_club_messages(id,club_id,author_id,kind,body,voice) values ($1,$2,$3,'voice','🎙',$4)",
+    [id, general, alice, { ...voice, audio_path: secondPath }]), error => error.code === '23505');
+  const reservation = await db.pool.query(
+    'select published, expires_at is not null as pending from public.schach_voice_files where path=$1', [secondPath]);
+  assert.deepEqual(reservation.rows, [{ published: false, pending: true }]);
   const read = (u) => authed(u, "select name from storage.objects where bucket_id='schach-treff-voice'");
   assert.deepEqual(await read(bob), [{ name: path }]);
   assert.deepEqual(await read(outsider), []);

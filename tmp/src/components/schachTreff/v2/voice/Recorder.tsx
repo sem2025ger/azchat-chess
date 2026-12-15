@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
+import type { ClubMessage } from '../../Moderation';
 import { Chess, DEFAULT_POSITION } from 'chess.js';
 import { Undo2 } from 'lucide-react';
 import { loadAnalysisSession } from '../../../../utils/analysisSession';
@@ -23,10 +24,12 @@ export function Recorder({
   initial,
   close,
   refresh,
+  published,
 }: {
   club: string;
   initial: string;
   close: () => void;
+  published: (message: ClubMessage) => void;
   refresh: () => Promise<unknown>;
 }) {
   const t = useVoiceCopy(),
@@ -41,6 +44,9 @@ export function Recorder({
   const [blob, save] = useState<Blob | null>(null);
   const [phase, set] = useState<'idle' | 'waiting' | 'recording' | 'ready' | 'sending'>('idle');
   const [error, warn] = useState('');
+  const attempted = useRef(false);
+  const pending = useRef(false);
+  const [retrying, setRetrying] = useState(false);
   const live = phase === 'recording';
   const fen = line.at(-1)?.fen || base;
   const review = {
@@ -62,6 +68,7 @@ export function Recorder({
     time(0);
     setLine([]);
     select(null);
+    attempted.current = false;
     save(null);
     let stream: MediaStream | undefined;
     const release = () => stream?.getTracks().forEach((track) => track.stop());
@@ -73,7 +80,12 @@ export function Recorder({
           audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
         });
       } catch (error) {
-        if (!(error && typeof error === 'object' && 'name' in error && error.name === 'OverconstrainedError')) {
+        if (!(
+          error &&
+          typeof error === 'object' &&
+          'name' in error &&
+          error.name === 'OverconstrainedError'
+        )) {
           throw error;
         }
         stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -168,7 +180,9 @@ export function Recorder({
     select(selected !== square && canPickUp(fen, square) ? square : null);
   }
   async function send() {
-    if (!blob || phase !== 'ready') return;
+    if (!blob || phase !== 'ready' || pending.current) return;
+    pending.current = true;
+    setRetrying(attempted.current);
     set('sending');
     warn('');
     try {
@@ -177,25 +191,53 @@ export function Recorder({
       const url = new URL('/api/schach-treff/voice', import.meta.env.VITE_SERVER_URL);
       if (!token || !(url.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(url.hostname)))
         throw Error();
-      const audio = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result).split(',')[1]);
-        reader.onerror = reject;
-        reader.readAsDataURL(blob);
-      });
-      const result = await fetch(url, {
-        method: 'POST',
-        signal: AbortSignal.timeout(30000),
-        redirect: 'error',
-        headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...review, club_id: club, audio }),
-      });
-      if (!result.ok) throw Error();
-      close();
-      void refresh();
+      const body = new FormData();
+      body.append('review', JSON.stringify({ ...review, club_id: club }));
+      body.append('audio', blob, review.mime === opus ? 'review.webm' : 'review.mp4');
+      for (let attempt = 0; attempt < 2; attempt++) {
+        if (!dialog.current) return;
+        // A separate route prevents automatic replay against a pre-idempotency API.
+        const target = url.href + (attempted.current ? '/retry' : '');
+        attempted.current = true;
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 65000);
+        const result = await fetch(target, {
+          method: 'POST',
+          signal: controller.signal,
+          redirect: 'error',
+          headers: { Authorization: 'Bearer ' + token },
+          body,
+        })
+          .then(async (result) => ({
+            status: result.status,
+            message: result.status === 201 ? await result.json().catch(() => null) : null,
+          }))
+          .catch(() => null)
+          .finally(() => clearTimeout(timer));
+        if (result?.status === 201 || result?.status === 200) {
+          const message = result.message;
+          if (!dialog.current) return;
+          if (message?.id && message.club_id === club && message.kind === 'voice') published(message);
+          close();
+          void refresh().catch(() => false);
+          return;
+        }
+        if (result && [400, 413, 422].includes(result.status)) {
+          warn(t.invalid);
+          set('ready');
+          return;
+        }
+        if (attempt || (result && ![408, 429, 502, 503, 504].includes(result.status))) break;
+        setRetrying(true);
+        await new Promise((resolve) => setTimeout(resolve, 5200));
+      }
+      warn(t.unconfirmed);
+      set('ready');
     } catch {
       warn(chat.error);
       set('ready');
+    } finally {
+      pending.current = false;
     }
   }
   return (
@@ -271,7 +313,7 @@ export function Recorder({
             </button>
             {blob && (
               <button type="button" className="vr-main" disabled={phase === 'sending'} onClick={send}>
-                {chat.send}
+                {phase === 'sending' ? (retrying ? t.retrying : t.sending) : chat.send}
               </button>
             )}
           </>

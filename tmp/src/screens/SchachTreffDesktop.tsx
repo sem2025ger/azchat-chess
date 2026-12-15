@@ -676,7 +676,12 @@ export default function SchachTreffDesktop({ hideRooms = false, worldChat = fals
           </details>
         : <MembersPanel members={members} messages={messages} me={user?.id} onlineIds={onlineIds} onPlayer={setPlayer}
             onMessage={direct.available ? person => void dmOpen.open(person.id) : undefined} />)}
-      {voiceEnabled && voiceRoom === clubId && recordFrom !== null && <Recorder key={clubId} club={clubId} initial={recordFrom} close={()=>startVoice(null)} refresh={refresh}/>}
+      {voiceEnabled && voiceRoom === clubId && recordFrom !== null && <Recorder key={clubId} club={clubId} initial={recordFrom} close={()=>startVoice(null)} refresh={refresh}
+        published={message => {
+          if (message.author_id !== user?.id) return;
+          followFeed.current = true;
+          setMessages(rows => rows.some(row => row.id === message.id) ? rows : [...rows, message].slice(-50));
+        }} />}
       {v2Enabled && composer && <PositionDialog onVoice={voiceEnabled && voiceRoom === clubId ? fen=>{setComposer(null);startVoice(fen)}:undefined} mobile={mobileV2} initialFen={composer.fen}
         initialFlipped={mobileV2 ? composer.flipped : undefined} reply={Boolean(composer.root)} onSend={sendPosition} onClose={() => setComposer(null)} />}
       {v2Enabled && viewing && <GameViewer game={viewing} onClose={() => setViewing(null)} />}

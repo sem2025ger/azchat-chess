@@ -85,8 +85,65 @@ const labels = {
     'Ses yüklenemedi.',
   ],
 };
+const delivery = {
+  de: [
+    'Wird gesendet …',
+    'Erneuter Versuch …',
+    'Versand nicht bestätigt. Bitte erneut versuchen.',
+    'Aufnahme ungültig. Bitte neu aufnehmen.',
+  ],
+  en: [
+    'Sending…',
+    'Retrying…',
+    'Delivery unconfirmed. Please retry.',
+    'Invalid recording. Please record again.',
+  ],
+  ru: [
+    'Отправка…',
+    'Повторная отправка…',
+    'Доставка не подтверждена. Повторите отправку.',
+    'Запись не прошла проверку. Запишите ещё раз.',
+  ],
+  ua: [
+    'Надсилання…',
+    'Повторне надсилання…',
+    'Доставку не підтверджено. Спробуйте ще раз.',
+    'Запис не пройшов перевірку. Запишіть ще раз.',
+  ],
+  az: [
+    'Göndərilir…',
+    'Yenidən göndərilir…',
+    'Çatdırılma təsdiqlənmədi. Yenidən göndərin.',
+    'Səs yazısı etibarsızdır. Yenidən yazın.',
+  ],
+  tr: [
+    'Gönderiliyor…',
+    'Yeniden gönderiliyor…',
+    'Teslimat doğrulanmadı. Tekrar gönderin.',
+    'Geçersiz kayıt. Yeniden kaydedin.',
+  ],
+};
 export function useVoiceCopy() {
+  const lang = useOptionalLanguage()?.language || 'de';
+  const [sending, retrying, unconfirmed, invalid] = delivery[lang];
   const [title, notice, record, stop, listen, again, play, pause, time, speed, micError, audioError] =
-    labels[useOptionalLanguage()?.language || 'de'];
-  return { title, notice, record, stop, listen, again, play, pause, time, speed, micError, audioError };
+    labels[lang];
+  return {
+    sending,
+    retrying,
+    unconfirmed,
+    invalid,
+    title,
+    notice,
+    record,
+    stop,
+    listen,
+    again,
+    play,
+    pause,
+    time,
+    speed,
+    micError,
+    audioError,
+  };
 }

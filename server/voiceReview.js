@@ -1,5 +1,5 @@
 const { Chess } = require('chess.js');
-const { randomUUID } = require('node:crypto');
+const { randomUUID, createHash } = require('node:crypto');
 const { spawn, spawnSync } = require('node:child_process');
 const { resolve } = require('node:path');
 const express = require('express');
@@ -8,7 +8,7 @@ const files = 'schach_voice_files';
 const webm = 'audio/webm;codecs=opus';
 const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
 function check(ok) {
-  if (!ok) throw Error('invalid review');
+  if (!ok) throw new RangeError('invalid review');
 }
 function validate({ start_fen, moves, duration_ms, mime }) {
   check(
@@ -89,7 +89,7 @@ function convert(data, args, limit) {
         ...args,
         'pipe:1',
       ],
-      { timeout: 10000, killSignal: 'SIGKILL', stdio: ['pipe', 'pipe', 'ignore'] },
+      { timeout: 25000, killSignal: 'SIGKILL', stdio: ['pipe', 'pipe', 'ignore'] },
     );
     const chunks = [];
     let size = 0;
@@ -99,9 +99,12 @@ function convert(data, args, limit) {
       if (size > limit) child.kill('SIGKILL');
       else chunks.push(chunk);
     });
-    child.on('close', (code) =>
-      code === 0 && size > 0 && size <= limit ? resolve(Buffer.concat(chunks)) : reject(Error('audio')),
-    );
+    child.on('close', (code, signal) => {
+      if (size > limit) return reject(new RangeError('audio limit'));
+      if (signal) return reject(Error('processing interrupted'));
+      if (code !== 0 || !size) return reject(new RangeError('audio'));
+      resolve(Buffer.concat(chunks));
+    });
     child.stdin.on('error', () => {});
     child.stdin.end(data);
   });
@@ -128,21 +131,24 @@ function voiceFilter(pcm, config) {
   let peak = 0;
   for (let i = 0; i < pcm.length; i += 2) peak = Math.max(peak, Math.abs(pcm.readInt16LE(i)));
   const peakDb = 20 * Math.log10(peak / 32768);
-  const gain = peak && peakDb <= -24 ? Math.min(26, -9 - peakDb) : 0;
+  const gain = peak ? Math.min(26, Math.max(0, -9 - peakDb)) : 0;
+  // Avoid the previous 15 dB step at -24 dBFS. Use a lower threshold for
+  // recordings with strong peaks so quiet consonants survive between words.
+  const gate = (0.006 + Math.min(gain, 20) * 0.0006).toFixed(4);
   const samples = pcm.length / 2;
   return [
     `volume=${gain.toFixed(3)}dB`,
     'aresample=48000',
     ...(config.neural
-      ? [`arnndn=m=${filterPath(modelPath)}:mix=0.97`, 'afftdn=nr=6:nf=-45:tn=1']
+      ? [`arnndn=m=${filterPath(modelPath)}:mix=0.94`, 'afftdn=nr=4:nf=-45:tn=1']
       : ['afftdn=nr=14:nf=-45:tn=1']),
     'highpass=f=100',
     'equalizer=f=190:t=q:w=0.9:g=0.65',
     'equalizer=f=250:t=q:w=1.0:g=-2.5',
     'equalizer=f=3200:t=q:w=1.2:g=4.5',
     'equalizer=f=8000:t=h:w=2000:g=1.5',
-    ...(config.deesser ? ['deesser=i=0.35'] : []),
-    'agate=threshold=0.030:ratio=6:range=0.010:attack=4:release=200',
+    ...(config.deesser ? ['deesser=i=0.18'] : []),
+    `agate=threshold=${gate}:ratio=4:range=0.005:attack=0.3:release=85`,
     'acompressor=threshold=-21dB:ratio=3:attack=6:release=150:makeup=3dB',
     'loudnorm=I=-16:TP=-2.7:LRA=6',
     // Raise perceived speech level after normalization; leave headroom for codec peaks.
@@ -156,11 +162,11 @@ function voiceFilter(pcm, config) {
     'asetpts=N/SR/TB',
   ].join(',');
 }
-async function normalize(input, mime, duration) {
+async function normalize(input, mime, duration, stage = () => {}) {
   check(input.length > 0 && input.length <= 2000000);
   const opus = mime === webm;
   check(opus ? input.readUInt32BE() === 0x1a45dfa3 : input.toString('ascii', 4, 8) === 'ftyp');
-  const pcm = await convert(
+  let pcm = await convert(
     input,
     [
       '-f',
@@ -182,8 +188,15 @@ async function normalize(input, mime, duration) {
     ],
     90000 * 48,
   );
-  const ms = Math.ceil(pcm.length / 48);
+  let ms = Math.ceil(pcm.length / 48);
   check(Math.abs(ms - duration) <= 1000);
+  // A recorder may end one frame early. Preserve the final move on the
+  // recorder clock without moving earlier timestamps or trimming speech.
+  if (duration > ms && duration <= 90000 && duration - ms <= 120) {
+    pcm = Buffer.concat([pcm, Buffer.alloc(duration * 48 - pcm.length)]);
+    ms = duration;
+  }
+  stage('encode');
   const bytes = await convert(
     pcm,
     [
@@ -249,6 +262,36 @@ function processingSlots(limit) {
     };
   };
 }
+// The existing message primary key is the cross-process idempotency barrier.
+// Scope the digest to verified identity and canonical content. Never accept a caller's row id.
+function reviewId(actor, club, review, input) {
+  const digest = createHash('sha256').update(JSON.stringify([actor, club, review])).update(input).digest();
+  digest[6] = (digest[6] & 15) | 128;
+  digest[8] = (digest[8] & 63) | 128;
+  const hex = digest.toString('hex');
+  return [hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20)].join('-');
+}
+
+function traceVoice(req, res, next) {
+  const start = performance.now();
+  let last = start, stage = 'auth';
+  const times = {};
+  res.locals.stage = (name) => {
+    const now = performance.now();
+    times[stage] = Math.round(now - last);
+    last = now;
+    stage = name;
+  };
+  res.once('close', () => {
+    const end = stage;
+    res.locals.stage('done');
+    console.info('[voice timing]', JSON.stringify({
+      status: res.writableFinished ? res.statusCode : 499, end, times,
+      total: Math.round(performance.now()-start),
+    }));
+  });
+  next();
+}
 function registerVoiceReview(app, db, verify, userClient) {
   filterConfig ??= detectSpeechFilters();
   console.info(`[voice review] ffmpeg ${filterConfig.version}; denoise=${filterConfig.neural ? 'arnndn+afftdn' : 'afftdn'}; deesser=${filterConfig.deesser ? 'on' : 'off'}`);
@@ -269,7 +312,8 @@ function registerVoiceReview(app, db, verify, userClient) {
   const recent = new Map();
   const takeSlot = processingSlots(4);
   app.post(
-    '/api/schach-treff/voice',
+    ['/api/schach-treff/voice', '/api/schach-treff/voice/retry'],
+    traceVoice,
     async (req, res, next) => {
       try {
         const token = req.get('authorization')?.match(/^Bearer (\S+)$/)?.[1];
@@ -277,13 +321,14 @@ function registerVoiceReview(app, db, verify, userClient) {
         if (!user || user.is_anonymous) return res.sendStatus(401);
         for (const [id, t] of recent) if (t < Date.now()) recent.delete(id);
         if (res.destroyed) return;
-        if (recent.has(user.id)) return res.sendStatus(429);
+        if (recent.has(user.id)) return res.set('Retry-After', '5').sendStatus(429);
         const client = userClient(token);
         const slot = takeSlot();
-        if (!slot) return res.sendStatus(429);
+        if (!slot) return res.set('Retry-After', '5').sendStatus(429);
         recent.set(user.id, Date.now() + 5000);
         res.once('close', slot.disconnected);
         res.locals.slot = slot;
+        res.locals.stage('body');
         res.locals.actor = user.id;
         res.locals.client = client;
         next();
@@ -291,6 +336,8 @@ function registerVoiceReview(app, db, verify, userClient) {
         return res.sendStatus(503);
       }
     },
+    // Preserve JSON for older clients. New ones upload the original Blob without Base64 expansion.
+    express.raw({ type: 'multipart/form-data', limit: 2030000, inflate: false }),
     express.json({ limit: 2700000, inflate: false }),
     // Keep parser errors (which may contain the request body) out of global monitoring.
     (err, req, res, next) => {
@@ -301,13 +348,36 @@ function registerVoiceReview(app, db, verify, userClient) {
       next();
     },
     async (req, res) => {
-      const { actor, client, slot } = res.locals;
+      const { actor, client, slot, stage } = res.locals;
       if (!slot.start()) return;
       try {
         if (res.destroyed) return;
-        const { club_id, audio } = req.body;
-        check(typeof club_id === 'string' && uuid.test(club_id) && typeof audio === 'string');
-        const review = validate(req.body);
+        stage('validation');
+        let review, input, club_id;
+        try {
+          let meta = req.body;
+          if (Buffer.isBuffer(meta)) {
+            const form = await new Response(meta, {headers: {'Content-Type': req.get('content-type')}}).formData();
+            const file = form.get('audio');
+            const fields = form.get('review');
+            check(typeof fields === 'string' && fields.length <= 20000 && file instanceof Blob);
+            meta = JSON.parse(fields);
+            input = Buffer.from(await file.arrayBuffer());
+          } else {
+            check(typeof meta.audio === 'string');
+            input = Buffer.from(meta.audio, 'base64');
+          }
+          club_id = meta.club_id;
+          check(typeof club_id === 'string' && uuid.test(club_id));
+          review = validate(meta);
+        } catch {
+          return res.sendStatus(400);
+        }
+        check(input.length > 0 && input.length <= 2000000);
+        const id = reviewId(actor, club_id, review, input);
+        const lookup = () => db.from('chess_club_messages').select('id,deleted_at')
+          .eq('club_id', club_id).eq('author_id', actor).eq('kind','voice').eq('id',id).maybeSingle();
+        stage('membership');
         const member = await client
           .from('chess_club_members')
           .select('user_id')
@@ -315,29 +385,51 @@ function registerVoiceReview(app, db, verify, userClient) {
           .eq('user_id', actor)
           .maybeSingle();
         if (res.destroyed) return;
+        if (member.error) return res.sendStatus(503);
         if (!member.data) return res.sendStatus(403);
-        const { bytes, ms } = await normalize(Buffer.from(audio, 'base64'), review.mime, review.duration_ms);
+        if (req.path.endsWith('/retry')) {
+          stage('reconcile');
+          const existing = await lookup();
+          if (existing.error) return res.sendStatus(503);
+          if (existing.data) return res.sendStatus(existing.data.deleted_at ? 410 : 200);
+        }
+        stage('decode');
+        const { bytes, ms } = await normalize(input, review.mime, review.duration_ms, stage);
+        check((review.moves.at(-1)?.t_ms ?? 0) <= ms);
         if (res.destroyed) return;
         const ext = review.mime === webm ? 'webm' : 'mp4';
         const path = [club_id, actor, randomUUID() + '.' + ext].join('/');
         const voice = validate({ ...review, duration_ms: ms });
+        stage('reserve');
         if ((await db.from(files).insert({ path })).error) return res.sendStatus(503);
         if (res.destroyed) return;
+        stage('upload');
         const upload = await client.storage
           .from(bucket)
           .upload(path, bytes, { contentType: 'audio/' + ext, upsert: false });
         if (res.destroyed) return;
-        if (upload.error) return res.sendStatus(403);
-        const result = await db.from('chess_club_messages').insert({
+        if (upload.error) return res.sendStatus(Number(upload.error.statusCode) === 403 ? 403 : 503);
+        stage('publish');
+        const message = {
+          id,
           club_id,
           author_id: actor,
           kind: 'voice',
           body: '🎙',
           voice: { ...voice, audio_path: path },
-        });
-        return res.sendStatus(result.error ? 503 : 201);
-      } catch {
-        if (!res.destroyed) return res.sendStatus(400);
+        };
+        const result = await db.from('chess_club_messages').insert(message);
+        if (result.error) {
+          // A concurrent retry may have won, or the database response may have been lost.
+          // Its unused reservation expires via the existing sweeper.
+          stage('reconcile');
+          const existing = await lookup();
+          if (existing.data) return res.sendStatus(existing.data.deleted_at ? 410 : 200);
+          return res.sendStatus(503);
+        }
+        return res.status(201).json({ ...message, created_at: new Date().toISOString() });
+      } catch (error) {
+        if (!res.destroyed) return res.sendStatus(error instanceof RangeError ? 400 : 503);
       } finally {
         slot.finish();
       }
