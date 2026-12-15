@@ -201,7 +201,7 @@ export default function SettingsScreen() {
 
   const languageName = (code: string, name: string) => isMobile && code === 'az' ? 'Azərbaycan dili' : name;
   const pieceName = (id: string) => id === 'neo' ? 'Merida Flat' : id === 'tournament' ? 'Merida Classic' : PIECE_STYLES.find(style => style.id === id)?.name ?? id;
-  const subViewHeader = (title: string) => <SubViewHeader title={title} onBack={desktopHub ? focusDesktopRow : () => setActiveSubView('main')} backLabel={isMobile ? t('settings.backToSettings') : undefined} />;
+  const subViewHeader = (title: string, showBack = true) => <SubViewHeader title={title} onBack={showBack ? (desktopHub ? focusDesktopRow : () => setActiveSubView('main')) : undefined} backLabel={isMobile ? t('settings.backToSettings') : undefined} />;
 
   const openSettingsView = (view: Exclude<SubView, 'main'>) => {
     if (desktopHub) setDesktopSelection(view);
@@ -214,7 +214,7 @@ export default function SettingsScreen() {
       case 'board':
         return (
           <div className={cx("settings-spoke animate-fade-in", !isMobile && "space-y-6")}>
-            {subViewHeader(t('settings.boardAppearance'))}
+            {subViewHeader(t('settings.boardAppearance'), !desktopHub)}
             <div className="settings-choices flex flex-col gap-2 px-2">
               {boardThemes.map((theme) => (
                 <button
@@ -610,12 +610,12 @@ function HubLink({ icon, title, value, onClick, preview, section, current }: { s
   );
 }
 
-function SubViewHeader({ title, onBack, backLabel }: { title: string; onBack: () => void; backLabel?: string }) {
+function SubViewHeader({ title, onBack, backLabel }: { title: string; onBack?: () => void; backLabel?: string }) {
   return (
     <div className="settings-spoke-header flex items-center gap-4 px-2 mb-2">
-      <button type="button" aria-label={backLabel} onClick={onBack} className="settings-spoke-back w-10 h-10 rounded-full bg-white/5 flex items-center justify-center text-white border border-white/10 active:scale-90 transition-all">
+      {onBack && <button type="button" aria-label={backLabel} onClick={onBack} className="settings-spoke-back w-10 h-10 rounded-full bg-white/5 flex items-center justify-center text-white border border-white/10 active:scale-90 transition-all">
         <ArrowLeft size={20} />
-      </button>
+      </button>}
       <h2 className="text-xl font-black text-white italic tracking-tighter uppercase">{title}</h2>
     </div>
   );

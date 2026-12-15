@@ -440,18 +440,16 @@
 }
 @keyframes nrw-bochum-word-sheen{50%{background-position:100% 50%}}
 
-/* A single cool pass on hover. The graphite fill and map marker stay unchanged. */
-@media (min-width:1024px) and (hover:hover) and (prefers-reduced-motion:no-preference) and (prefers-contrast:no-preference) and (forced-colors:none){
+/* Ambient graphite shimmer mirrors the cadence of the desktop Start Game button. */
+@media (min-width:1024px) and (prefers-reduced-motion:no-preference) and (prefers-contrast:no-preference) and (forced-colors:none){
  .nrw-overview .nrw-bochum-badge{position:relative;isolation:isolate}
  .nrw-overview .nrw-bochum-badge::before{
   content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;
-  background:linear-gradient(110deg,transparent 35%,rgba(185,204,224,.045) 50%,transparent 65%) 100% 50%/250% 100% no-repeat;
-  opacity:0;
+  background:linear-gradient(110deg,transparent 23%,rgba(153,177,200,.027) 41%,rgba(185,204,224,.048) 53%,rgba(153,177,200,.027) 65%,transparent 84%) 0% 50%/250% 100% no-repeat;
+  animation:nrw-city-silver-pass 22s cubic-bezier(.45,0,.55,1) infinite alternate;
  }
- .nrw-overview .nrw-bochum-badge:hover::before{animation:nrw-city-silver-pass 580ms ease-out 1}
 }
 @keyframes nrw-city-silver-pass{
- from{background-position:100% 50%;opacity:0}
- 20%,70%{opacity:1}
- to{background-position:0 50%;opacity:0}
+ from{background-position:0% 50%}
+ to{background-position:100% 50%}
 }

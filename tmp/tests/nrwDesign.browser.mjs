@@ -565,12 +565,14 @@ export const supabase={from(table){window.nrwDbReads=(window.nrwDbReads||0)+1;le
     const motion=selectors=>evaluate(JSON.stringify(selectors)+".map(selector=>{const style=getComputedStyle(document.querySelector(selector));return [style.animationName,style.animationDuration,style.animationTimingFunction]})");
     const surfaces=['.nrw-bochum-badge','.nrw-region-map-bochum-pill'];
     if(desktopPalette){
+     assert.deepEqual(await evaluate(`(()=>{const s=getComputedStyle(document.querySelector('.nrw-bochum-badge'),'::before');return [s.animationName,s.animationDuration,s.animationDirection,s.animationIterationCount]})()`),['nrw-city-silver-pass','22s','alternate','infinite']);
      assert.deepEqual((await motion(surfaces)).map(([name])=>name),['none','none']);
      assert.deepEqual(await motion(['.nrw-bochum h2 .nrw-bochum-word','.nrw-region-map-bochum-pill .nrw-bochum-word']),
       Array.from({length:2},()=>['nrw-bochum-word-sheen','8s','ease-in-out']));
     }else assert.deepEqual(await motion(surfaces),Array.from({length:2},()=>['nrw-bochum-sheen','6s','ease-in-out']));
     assert.notEqual(await evaluate("getComputedStyle(document.querySelector('.nrw-bochum-directory-extra')).transitionDuration"),'0s');
     await cdp('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
+    if(desktopPalette)assert.equal(await evaluate("getComputedStyle(document.querySelector('.nrw-bochum-badge'),'::before').animationName"),'none');
    }
    await click('.nrw-news-filters button:last-child');
    assert.equal(await countRows(),4);

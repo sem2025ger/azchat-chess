@@ -132,6 +132,7 @@ test('Settings/Profile browser geometry and strict mobile Profile and Settings s
      assert.equal(hub.oldGrid,false);
      assert.equal(await evaluate("document.querySelector('.settings-desktop-list').getBoundingClientRect().width"),340);
      assert.equal(await evaluate("document.querySelector('[aria-current=true][data-settings-link]')?.dataset.settingsLink"),'board');
+     assert.equal(await evaluate("!!document.querySelector('.settings-desktop-detail .settings-spoke-back')"),false,'desktop board appearance has no back arrow');
      assert.equal(await evaluate("document.querySelectorAll('.settings-desktop-detail .settings-choices button[aria-pressed]').length>1"),true);
      if (width>=1366 && height>=900) {
       assert.equal(await evaluate(`(() => {
