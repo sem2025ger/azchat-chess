@@ -84,7 +84,7 @@ test('storage cleanup retries after failure', async () => {
   await clean(db);
   assert.equal(deleted, 1);
 });
-test('authenticated HTTP handler binds author, reserves a random path and uploads before insert', async (t) => {
+test('authenticated HTTP handler decodes and posts a 20-second review with three moves', async (t) => {
   const express = require('express'),
     app = express();
   const { randomUUID } = require('node:crypto');
@@ -127,6 +127,10 @@ test('authenticated HTTP handler binds author, reserves a random path and upload
   const server = app.listen(0, '127.0.0.1');
   t.after(() => server.close());
   await require('node:events').once(server, 'listening');
+  const duration_ms = 20000;
+  const moves = [...review.moves, { uci: 'e7e5', san: 'e5', t_ms: 1600 },
+    { uci: 'g1f3', san: 'Nf3', t_ms: 2650 }];
+  const audio = sample(20).toString('base64');
   const send = (token) =>
     fetch('http://127.0.0.1:' + server.address().port + '/api/schach-treff/voice', {
       method: 'POST',
@@ -136,7 +140,9 @@ test('authenticated HTTP handler binds author, reserves a random path and upload
         club_id,
         author_id: randomUUID(),
         audio_path: 'unsafe',
-        audio: sample(2).toString('base64'),
+        duration_ms,
+        moves,
+        audio,
       }),
     });
   assert.equal((await send('bad')).status, 401);
@@ -145,6 +151,8 @@ test('authenticated HTTP handler binds author, reserves a random path and upload
   assert.equal(message.author_id, id);
   assert.equal(message.voice.audio_path, path);
   assert.equal(message.kind, 'voice');
+  assert.deepEqual(message.voice.moves, moves);
+  assert(Math.abs(message.voice.duration_ms - duration_ms) <= 50);
 });
 
 test('processing slots stay occupied after disconnect until in-flight work finishes', () => {

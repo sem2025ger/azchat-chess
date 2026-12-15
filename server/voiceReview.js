@@ -145,7 +145,9 @@ function voiceFilter(pcm, config) {
     'acompressor=threshold=-21dB:ratio=3:attack=6:release=150:makeup=3dB',
     'loudnorm=I=-16:TP=-2.7:LRA=6',
     'alimiter=limit=0.89:level=0:latency=1',
+    // FFmpeg 5.1 cannot infer the channel layout across aresample → apad.
     'aresample=24000',
+    'aformat=channel_layouts=mono',
     `apad=whole_len=${samples}`,
     `atrim=end_sample=${samples}`,
     'asetpts=N/SR/TB',
