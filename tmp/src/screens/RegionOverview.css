@@ -439,3 +439,19 @@
  .nrw-overview .nrw-bochum-word{animation:nrw-bochum-word-sheen 8s ease-in-out infinite}
 }
 @keyframes nrw-bochum-word-sheen{50%{background-position:100% 50%}}
+
+/* A single cool pass on hover. The graphite fill and map marker stay unchanged. */
+@media (min-width:1024px) and (hover:hover) and (prefers-reduced-motion:no-preference) and (prefers-contrast:no-preference) and (forced-colors:none){
+ .nrw-overview .nrw-bochum-badge{position:relative;isolation:isolate}
+ .nrw-overview .nrw-bochum-badge::before{
+  content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;
+  background:linear-gradient(110deg,transparent 35%,rgba(185,204,224,.045) 50%,transparent 65%) 100% 50%/250% 100% no-repeat;
+  opacity:0;
+ }
+ .nrw-overview .nrw-bochum-badge:hover::before{animation:nrw-city-silver-pass 580ms ease-out 1}
+}
+@keyframes nrw-city-silver-pass{
+ from{background-position:100% 50%;opacity:0}
+ 20%,70%{opacity:1}
+ to{background-position:0 50%;opacity:0}
+}
