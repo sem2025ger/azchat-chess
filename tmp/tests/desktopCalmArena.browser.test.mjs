@@ -78,10 +78,13 @@ test('desktop calm card: quick clock, localized groups, readiness and opponent t
         assert.ok(Math.abs(controls.y - fileRail.y - fileRail.height - 10) <= 1);
         const prevRect = await previous.boundingBox();
         const nextRect = await nextMove.boundingBox();
-        assert.equal(nextRect.x - prevRect.x - prevRect.width, 10);
-        for (const half of [previous, nextMove]) {
-          const {width, height} = await half.boundingBox();
-          assert.deepEqual({width, height}, {width:50, height:42});
+        assert.equal(nextRect.x - prevRect.x - prevRect.width, 6);
+        for (const [file, button, rect] of [['d', previous, prevRect], ['e', nextMove, nextRect]]) {
+          const cell = await page.locator(`.play-lobby-board [data-square="${file}1"]:not([data-piece-square])`).boundingBox();
+          assert.ok(Math.abs(rect.width - cell.width) <= 1, JSON.stringify({file,rect,cell}));
+          assert.ok(Math.abs(rect.x + rect.width / 2 - cell.x - cell.width / 2) <= 4, JSON.stringify({file,rect,cell}));
+          assert.equal(rect.height, 42);
+          const half = button;
           assert.equal(await half.evaluate(el => getComputedStyle(el).opacity), '1');
           assert.equal(await half.locator('svg').evaluate(el => getComputedStyle(el).opacity), '0.7');
           assert.equal(await half.locator('svg').getAttribute('stroke-width'), '2.5');

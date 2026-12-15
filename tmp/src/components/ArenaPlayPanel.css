@@ -50,11 +50,11 @@
   .play-lobby-board .play-analysis-board { padding:.75rem; border:6px solid; border-radius:.5rem; }
 }
 @media (min-width:1024px) {
-  .play-lobby-screen { --play-home-board-width:min(588px,calc(100% - 6rem - 12px)); }
+  .play-lobby-screen { --play-home-board-width:min(588px,calc(100% - 6rem - 12px)); --play-analysis-gutter:16px; }
   .play-lobby-screen::before { content:''; position:absolute; inset:0 auto auto 0; visibility:hidden; pointer-events:none; box-sizing:content-box; width:var(--play-home-board-width); padding-left:calc(.75rem + 1px); }
   .play-lobby-screen .play-lobby-board { width:var(--play-review-board-size,100%); height:var(--play-review-board-size,auto); max-width:none; border-bottom:0; overflow:visible; box-shadow:none; }
   .play-lobby-board > .pointer-events-none { display:none; }
-  .play-lobby-board .play-analysis-board { --analysis-board-gutter:16px; width:100%; height:100%; padding:var(--analysis-board-gutter); border-width:0; overflow:visible; }
+  .play-lobby-board .play-analysis-board { --analysis-board-gutter:var(--play-analysis-gutter); width:100%; height:100%; padding:var(--analysis-board-gutter); border-width:0; overflow:visible; }
   .play-lobby-board .play-analysis-board .aspect-square.border { border-color:#746951; box-shadow:none; }
   .play-lobby-board .play-analysis-board > [data-coordinate-axis="rank"] { inset-block:calc(var(--analysis-board-gutter) + 1px); width:calc(var(--analysis-board-gutter) - 4px); }
   .play-lobby-board .play-analysis-board > [data-coordinate-axis="file"] { inset-inline:calc(var(--analysis-board-gutter) + 1px); bottom:-2px; height:calc(var(--analysis-board-gutter) - 3px); }
@@ -72,15 +72,16 @@
   .play-move-navigation {
     display:flex;
     align-self:center;
-    gap:10px;
+    gap:6px;
     margin-top:6px;
+    --play-move-cell-width:calc((var(--play-review-board-size, 434px) - 2 * var(--play-analysis-gutter) - 2px) / 8);
   }
   .play-move-navigation button {
     position:relative;
     display:grid;
     place-items:center;
     box-sizing:border-box;
-    width:50px;
+    width:var(--play-move-cell-width);
     height:42px;
     border:1px solid transparent;
     border-radius:12px;
