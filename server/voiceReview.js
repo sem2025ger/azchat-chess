@@ -141,7 +141,7 @@ function filterPath(path) {
   const option = path.replace(/[\\:']/g, (c) => '\\' + c);
   return "'" + option.replace(/'/g, "'\\''") + "'";
 }
-function voiceFilter(pcm, config) {
+function voiceFilter(pcm, config, raw) {
   let peak = 0;
   for (let i = 0; i < pcm.length; i += 2) peak = Math.max(peak, Math.abs(pcm.readInt16LE(i)));
   const peakDb = 20 * Math.log10(peak / 32768);
@@ -150,6 +150,28 @@ function voiceFilter(pcm, config) {
   // recordings with strong peaks so quiet consonants survive between words.
   const gate = (0.005 + Math.min(gain, 20) * 0.00065).toFixed(4);
   const samples = pcm.length / 2;
+  // The browser did not denoise this recording, so denoise it exactly once. A second
+  // denoiser plus a hard gate pushed word endings into digital silence. The gentle
+  // gate lowers pauses by at most 12 dB and always leaves a natural floor.
+  if (raw && config.neural) return [
+    `volume=${gain.toFixed(3)}dB`,
+    'apad=pad_len=240', // 10 ms RNNoise latency, trimmed below
+    'aresample=48000',
+    `arnndn=m=${filterPath(modelPath)}:mix=0.92`,
+    'aresample=24000',
+    'highpass=f=80',
+    'equalizer=f=190:t=q:w=0.9:g=1.0',
+    'equalizer=f=3200:t=q:w=1.2:g=2.0',
+    ...(config.deesser ? ['deesser=i=0.18'] : []),
+    `agate=threshold=${(gate * 0.35).toFixed(5)}:ratio=2:range=0.25:attack=1:release=160`,
+    'acompressor=threshold=-23dB:ratio=2:attack=12:release=210:makeup=3dB',
+    'aformat=channel_layouts=mono',
+    'atrim=start_sample=240',
+    `apad=whole_len=${samples}`,
+    `atrim=end_sample=${samples}`,
+    'asetpts=N/SR/TB',
+    'ebur128=framelog=verbose',
+  ].join(',');
   return [
     `volume=${gain.toFixed(3)}dB`,
     // Flush RNNoise and FFT latency before trimming to the original length.
@@ -175,7 +197,7 @@ function voiceFilter(pcm, config) {
     'ebur128=framelog=verbose',
   ].join(',');
 }
-async function normalize(input, mime, duration, stage = () => {}) {
+async function normalize(input, mime, duration, stage = () => {}, raw = false) {
   check(input.length > 0 && input.length <= 2000000);
   const opus = mime === webm;
   check(opus ? input.readUInt32BE() === 0x1a45dfa3 : input.toString('ascii', 4, 8) === 'ftyp');
@@ -217,7 +239,7 @@ async function normalize(input, mime, duration, stage = () => {}) {
   stage('speech');
   const measured = await convert(pcm, [
     '-f', 's16le', '-ac', '1', '-ar', '24000', '-i', 'pipe:0',
-    '-af', voiceFilter(pcm, filterConfig ??= detectSpeechFilters()),
+    '-af', voiceFilter(pcm, filterConfig ??= detectSpeechFilters(), raw),
     '-ac', '1', '-ar', '24000', '-f', 'f32le',
   ], 90000 * 96, { measure: true, deadline });
   // Below the EBU silence floor, never boost the noise. Keep codec peak headroom.
@@ -381,7 +403,7 @@ function registerVoiceReview(app, db, verify, userClient) {
       try {
         if (res.destroyed) return;
         stage('validation');
-        let review, input, club_id;
+        let review, input, club_id, raw;
         try {
           let meta = req.body;
           if (Buffer.isBuffer(meta)) {
@@ -398,6 +420,7 @@ function registerVoiceReview(app, db, verify, userClient) {
           club_id = meta.club_id;
           check(typeof club_id === 'string' && uuid.test(club_id));
           review = validate(meta);
+          raw = meta.capture === 'raw';
         } catch {
           return res.sendStatus(400);
         }
@@ -422,7 +445,7 @@ function registerVoiceReview(app, db, verify, userClient) {
           if (existing.data) return res.sendStatus(existing.data.deleted_at ? 410 : 200);
         }
         stage('decode');
-        const { bytes, ms } = await normalize(input, review.mime, review.duration_ms, stage);
+        const { bytes, ms } = await normalize(input, review.mime, review.duration_ms, stage, raw);
         check((review.moves.at(-1)?.t_ms ?? 0) <= ms);
         if (res.destroyed) return;
         const ext = review.mime === webm ? 'webm' : 'mp4';
