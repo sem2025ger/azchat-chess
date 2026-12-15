@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { execFileSync } = require('node:child_process');
+const { execFileSync, spawnSync } = require('node:child_process');
 const { DEFAULT_POSITION } = require('chess.js');
 const { normalize, validate, clean } = require('./voiceReview');
 const mime = 'audio/webm;codecs=opus';
@@ -165,35 +165,94 @@ test('processing slots stay occupied after disconnect until in-flight work finis
   next.finish();
 });
 
-test('published audio lifts quiet input, limits loud input and preserves timing', async () => {
-  const samples = [];
-  for (const mp4 of [false, true]) {
-    const format = mp4 ? 'MP4' : 'WebM';
-    for (const inputDb of [-35, -1]) {
-      const input = execFileSync('ffmpeg', [
-        '-v', 'error', '-f', 'lavfi', '-i',
-        `aevalsrc=${10 ** (inputDb / 20)}*sin(2*PI*440*t):s=24000:d=3`,
-        '-b:a', '128k',
-        ...(mp4
-          ? ['-c:a', 'aac', '-movflags', 'frag_keyframe+empty_moov', '-f', 'mp4']
-          : ['-c:a', 'libopus', '-f', 'webm']),
-        'pipe:1',
-      ]);
-      const { bytes, ms } = await normalize(input, mp4 ? 'audio/mp4' : mime, 3000);
-      const decoded = execFileSync('ffmpeg', [
-        '-v', 'error', '-i', 'pipe:0', '-ac', '1', '-ar', '24000', '-f', 'f32le', 'pipe:1',
-      ], { input: bytes });
-      let peak = 0;
-      for (let i = 0; i < decoded.length; i += 4) peak = Math.max(peak, Math.abs(decoded.readFloatLE(i)));
-      const peakDb = 20 * Math.log10(peak);
-      const outputMs = decoded.length / (4 * 24);
-      console.log(`${format} ${inputDb} dBFS: peak ${peakDb.toFixed(2)} dBFS, PCM ${ms} ms, output ${outputMs.toFixed(2)} ms`);
-      samples.push({ format, inputDb, peakDb, ms, outputMs });
-    }
-  }
-  for (const { format, inputDb, peakDb, ms, outputMs } of samples) {
-    assert(Math.abs(outputMs - ms) <= 50, `${format} ${inputDb}: output duration differs by ${outputMs - ms} ms`);
-    if (inputDb === -35) assert(peakDb >= -6 && peakDb <= -0.5, `${format} quiet peak: ${peakDb} dBFS`);
-    else assert(peakDb <= -0.4, `${format} loud peak: ${peakDb} dBFS`);
-  }
-});
+const rate = 24000;
+const dbfs = (power) => 10 * Math.log10(power);
+function meanSquare(samples, start = 0, end = samples.length) {
+  let sum = 0;
+  for (let i = start; i < end; i++) sum += samples[i] ** 2;
+  return sum / (end - start);
+}
+function decodePcm(input) {
+  const pcm = execFileSync('ffmpeg', [
+    '-v', 'error', '-i', 'pipe:0', '-ac', '1', '-ar', String(rate), '-f', 'f32le', 'pipe:1',
+  ], { input });
+  return Float64Array.from({ length: pcm.length / 4 }, (_, i) => pcm.readFloatLE(i * 4));
+}
+function encodeFixture(samples, mp4) {
+  const input = Buffer.alloc(samples.length * 4);
+  samples.forEach((v, i) => input.writeFloatLE(v, i * 4));
+  return execFileSync('ffmpeg', [
+    '-v', 'error', '-f', 'f32le', '-ar', String(rate), '-ac', '1', '-i', 'pipe:0', '-b:a', '128k',
+    ...(mp4
+      ? ['-c:a', 'aac', '-movflags', 'frag_keyframe+empty_moov', '-f', 'mp4']
+      : ['-c:a', 'libopus', '-f', 'webm']),
+    'pipe:1',
+  ], { input });
+}
+function measureEbu(input, mp4) {
+  const r = spawnSync('ffmpeg', [
+    '-nostdin', '-hide_banner', '-i', 'pipe:0', '-af', 'ebur128=peak=true', '-f', 'null', '-',
+  ], { input, encoding: 'utf8' });
+  assert.ifError(r.error);
+  assert.equal(r.status, 0, r.stderr);
+  // The loudness filter can raise AAC's encoded sample rate unless the chain resamples.
+  assert.match(r.stderr, mp4
+    ? /Stream #0:0[^\n]*Audio: aac[^\n]*24000 Hz, mono/
+    : /Stream #0:0[^\n]*Audio: opus[^\n]*48000 Hz, mono/);
+  const summary = r.stderr.slice(r.stderr.lastIndexOf('Summary:'));
+  const integrated = summary.match(/\bI:\s*(-?[\d.]+) LUFS/);
+  const truePeak = summary.match(/True peak:\s*Peak:\s*(-?[\d.]+) dBFS/);
+  assert(integrated && truePeak, summary);
+  return { lufs: Number(integrated[1]), peak: Number(truePeak[1]) };
+}
+function speechFixture() {
+  const rawNoise = execFileSync('ffmpeg', [
+    '-v', 'error', '-f', 'lavfi', '-i', 'anoisesrc=color=pink:seed=17:r=24000:d=8', '-f', 'f32le', 'pipe:1',
+  ]);
+  const noise = Float64Array.from({ length: rawNoise.length / 4 }, (_, i) => rawNoise.readFloatLE(i * 4));
+  const noiseGain = 10 ** (-55 / 20) / Math.sqrt(meanSquare(noise));
+  let peak = 0;
+  const speech = noise.map((_, i) => {
+    const t = i / rate;
+    if (t < 0.25 || (t >= 3.25 && t < 4.75) || t > 7.75) return 0;
+    const phase = 2 * Math.PI * 200 * t;
+    const pulse = (0.5 + 0.5 * Math.sin(2 * Math.PI * 4 * t)) ** 1.5;
+    const voiced = pulse * (Math.sin(phase) + 0.55 * Math.sin(2 * phase) + 0.33 * Math.sin(3 * phase)
+      + 0.24 * Math.sin(5 * phase) + 0.18 * Math.sin(8 * phase));
+    peak = Math.max(peak, Math.abs(voiced));
+    return voiced;
+  });
+  return speech.map((v, i) => 10 ** (-35 / 20) * v / peak + noiseGain * noise[i]);
+}
+const gap = (pcm) => dbfs(meanSquare(pcm, 3.5 * rate, 4.5 * rate));
+const voiced = (pcm) => dbfs((meanSquare(pcm, 0.5 * rate, 3 * rate) + meanSquare(pcm, 5 * rate, 7.5 * rate)) / 2);
+for (const mp4 of [false, true]) {
+  const format = mp4 ? 'MP4' : 'WebM';
+  const contentType = mp4 ? 'audio/mp4' : mime;
+  test(`${format}: speech loudness, true peak, and one-second gap noise`, async () => {
+    const input = encodeFixture(speechFixture(), mp4);
+    const before = decodePcm(input);
+    const { bytes, ms } = await normalize(input, contentType, 8000);
+    const after = decodePcm(bytes);
+    const { lufs, peak } = measureEbu(bytes, mp4);
+    const gapIn = gap(before);
+    const gapOut = gap(after);
+    const improvement = (voiced(after) - gapOut) - (voiced(before) - gapIn);
+    const delta = after.length / 24 - ms;
+    console.log(`${format} speech: ${lufs} LUFS, ${peak} dBTP, gap ${gapIn.toFixed(2)} → ${gapOut.toFixed(2)} dBFS RMS, relative improvement ${improvement.toFixed(2)} dB, duration delta ${delta.toFixed(2)} ms`);
+    assert(lufs >= -17 && lufs <= -15, `integrated loudness: ${lufs} LUFS`);
+    assert(peak <= -1, `true peak: ${peak} dBTP`);
+    assert(gapOut <= gapIn && improvement >= 10, 'the pause must not get louder, and gap-to-speech separation must improve by 10 dB');
+    assert(Math.abs(delta) <= 50, `duration delta: ${delta} ms`);
+  });
+  test(`${format}: loud voice input does not clip and keeps its duration`, async () => {
+    const loud = Float64Array.from({ length: 3 * rate }, (_, i) =>
+      10 ** (-1 / 20) * Math.sin(2 * Math.PI * 440 * i / rate));
+    const { bytes, ms } = await normalize(encodeFixture(loud, mp4), contentType, 3000);
+    const { peak } = measureEbu(bytes, mp4);
+    const delta = decodePcm(bytes).length / 24 - ms;
+    console.log(`${format} loud: ${peak} dBTP, duration delta ${delta.toFixed(2)} ms`);
+    assert(peak <= -0.4, `loud input true peak: ${peak} dBTP`);
+    assert(Math.abs(delta) <= 50, `duration delta: ${delta} ms`);
+  });
+}
