@@ -68,7 +68,16 @@ export function Recorder({
     try {
       const mime = [opus, 'audio/mp4'].find((m) => MediaRecorder.isTypeSupported(m));
       if (!mime) throw Error();
-      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
+        });
+      } catch (error) {
+        if (!(error && typeof error === 'object' && 'name' in error && error.name === 'OverconstrainedError')) {
+          throw error;
+        }
+        stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      }
       if (!dialog.current || document.hidden) {
         set('idle');
         release();

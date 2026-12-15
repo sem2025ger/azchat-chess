@@ -164,3 +164,36 @@ test('processing slots stay occupied after disconnect until in-flight work finis
   assert.equal(take(), null);
   next.finish();
 });
+
+test('published audio lifts quiet input, limits loud input and preserves timing', async () => {
+  const samples = [];
+  for (const mp4 of [false, true]) {
+    const format = mp4 ? 'MP4' : 'WebM';
+    for (const inputDb of [-35, -1]) {
+      const input = execFileSync('ffmpeg', [
+        '-v', 'error', '-f', 'lavfi', '-i',
+        `aevalsrc=${10 ** (inputDb / 20)}*sin(2*PI*440*t):s=24000:d=3`,
+        '-b:a', '128k',
+        ...(mp4
+          ? ['-c:a', 'aac', '-movflags', 'frag_keyframe+empty_moov', '-f', 'mp4']
+          : ['-c:a', 'libopus', '-f', 'webm']),
+        'pipe:1',
+      ]);
+      const { bytes, ms } = await normalize(input, mp4 ? 'audio/mp4' : mime, 3000);
+      const decoded = execFileSync('ffmpeg', [
+        '-v', 'error', '-i', 'pipe:0', '-ac', '1', '-ar', '24000', '-f', 'f32le', 'pipe:1',
+      ], { input: bytes });
+      let peak = 0;
+      for (let i = 0; i < decoded.length; i += 4) peak = Math.max(peak, Math.abs(decoded.readFloatLE(i)));
+      const peakDb = 20 * Math.log10(peak);
+      const outputMs = decoded.length / (4 * 24);
+      console.log(`${format} ${inputDb} dBFS: peak ${peakDb.toFixed(2)} dBFS, PCM ${ms} ms, output ${outputMs.toFixed(2)} ms`);
+      samples.push({ format, inputDb, peakDb, ms, outputMs });
+    }
+  }
+  for (const { format, inputDb, peakDb, ms, outputMs } of samples) {
+    assert(Math.abs(outputMs - ms) <= 50, `${format} ${inputDb}: output duration differs by ${outputMs - ms} ms`);
+    if (inputDb === -35) assert(peakDb >= -6 && peakDb <= -0.5, `${format} quiet peak: ${peakDb} dBFS`);
+    else assert(peakDb <= -0.4, `${format} loud peak: ${peakDb} dBFS`);
+  }
+});

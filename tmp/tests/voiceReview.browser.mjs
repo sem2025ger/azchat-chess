@@ -51,9 +51,14 @@ async function run(mode) {
       const page = await browser.newPage({ viewport: { width, height: width === 375 ? 844 : 900 } });
       page.setDefaultTimeout(7000);
       page.on('pageerror', (e) => console.error(e.message));
-      await page.addInitScript(() => {
-        navigator.mediaDevices.getUserMedia = async () => {
+      await page.addInitScript((fallback) => {
+        window.micCalls = [];
+        navigator.mediaDevices.getUserMedia = async (constraints) => {
           window.asked = true;
+          window.micCalls.push(constraints);
+          if (fallback && window.micCalls.length === 1) {
+            throw new DOMException('Unsupported microphone constraints', 'OverconstrainedError');
+          }
           return {
             getTracks: () => [
               {
@@ -119,7 +124,7 @@ async function run(mode) {
           }
           return original(url, options);
         };
-      });
+      }, width === 375);
       await page.goto(server.resolvedUrls.local[0] + 'chat?mobileFixture=1&role=member&polish=1');
       const composer = page.locator('.st-composer').first();
       await composer.waitFor();
@@ -147,6 +152,12 @@ async function run(mode) {
       assert.equal(await page.evaluate(() => !!window.asked), false);
       const dialog = page.locator('.vr-dialog');
       await dialog.locator('.vr-main').click();
+      const requested = {
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
+      };
+      assert.deepEqual(await page.evaluate(() => window.micCalls), width === 375
+        ? [requested, { audio: true }]
+        : [requested]);
       const move = async (from, to) => {
         for (const s of [from, to]) await dialog.locator('[aria-label="' + s + '"]').click();
       };

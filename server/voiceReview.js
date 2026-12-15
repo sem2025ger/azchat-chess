@@ -144,6 +144,8 @@ async function normalize(input, mime, duration) {
       '24000',
       '-i',
       'pipe:0',
+      '-af',
+      'highpass=f=80,dynaudnorm=f=150:g=15:p=0.82:m=55:b=1,alimiter=limit=0.89:level=0:latency=1',
       '-b:a',
       '64000',
       ...(opus
