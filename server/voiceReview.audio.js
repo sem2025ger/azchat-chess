@@ -1,5 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
+const { readFileSync } = require('node:fs');
+const { join } = require('node:path');
 const { execFileSync, spawnSync } = require('node:child_process');
 const { DEFAULT_POSITION } = require('chess.js');
 const { normalize, validate, clean } = require('./voiceReview');
@@ -172,17 +174,22 @@ function meanSquare(samples, start = 0, end = samples.length) {
   for (let i = start; i < end; i++) sum += samples[i] ** 2;
   return sum / (end - start);
 }
-function decodePcm(input) {
+function decodePcm(input, filter) {
   const pcm = execFileSync('ffmpeg', [
-    '-v', 'error', '-i', 'pipe:0', '-ac', '1', '-ar', String(rate), '-f', 'f32le', 'pipe:1',
+    '-v', 'error', '-i', 'pipe:0', ...(filter ? ['-af', filter] : []),
+    '-ac', '1', '-ar', String(rate), '-f', 'f32le', 'pipe:1',
   ], { input });
   return Float64Array.from({ length: pcm.length / 4 }, (_, i) => pcm.readFloatLE(i * 4));
 }
-function encodeFixture(samples, mp4) {
+function floatPcm(samples) {
   const input = Buffer.alloc(samples.length * 4);
   samples.forEach((v, i) => input.writeFloatLE(v, i * 4));
+  return input;
+}
+function encodeFixture(samples, mp4, bitrate = '128k') {
+  const input = floatPcm(samples);
   return execFileSync('ffmpeg', [
-    '-v', 'error', '-f', 'f32le', '-ar', String(rate), '-ac', '1', '-i', 'pipe:0', '-b:a', '128k',
+    '-v', 'error', '-f', 'f32le', '-ar', String(rate), '-ac', '1', '-i', 'pipe:0', '-b:a', bitrate,
     ...(mp4
       ? ['-c:a', 'aac', '-movflags', 'frag_keyframe+empty_moov', '-f', 'mp4']
       : ['-c:a', 'libopus', '-f', 'webm']),
@@ -255,4 +262,86 @@ for (const mp4 of [false, true]) {
     assert(peak <= -0.4, `loud input true peak: ${peak} dBTP`);
     assert(Math.abs(delta) <= 50, `duration delta: ${delta} ms`);
   });
+}
+
+// Retain the previous QA pipeline as a comparison oracle, independent of Git history.
+const previousQaFilter = 'afftdn=nr=12:nf=-40:tn=1,highpass=f=90,lowpass=f=11000,agate=threshold=0.015:ratio=3:attack=5:release=180,acompressor=threshold=-22dB:ratio=3.5:attack=8:release=160:makeup=4dB,loudnorm=I=-16:TP=-1.5:LRA=7,alimiter=limit=0.89:level=0,aresample=24000';
+const runFfmpeg = (args, input) => execFileSync('ffmpeg', [
+  '-nostdin', '-v', 'error', '-protocol_whitelist', 'pipe', ...args,
+], { input });
+function previousQaOutput(input, mp4) {
+  const pcm = runFfmpeg([
+    '-f', mp4 ? 'mov' : 'matroska', '-codec_whitelist', mp4 ? 'aac' : 'opus',
+    '-max_alloc', '33554432', '-i', 'pipe:0', '-map', '0:a:0',
+    '-ac', '1', '-ar', String(rate), '-f', 's16le', 'pipe:1',
+  ], input);
+  return runFfmpeg([
+    '-f', 's16le', '-ac', '1', '-ar', String(rate), '-i', 'pipe:0',
+    '-af', previousQaFilter, '-b:a', '64000',
+    ...(mp4
+      ? ['-c:a', 'aac', '-movflags', 'frag_keyframe+empty_moov', '-f', 'mp4']
+      : ['-c:a', 'libopus', '-f', 'webm']),
+    'pipe:1',
+  ], pcm);
+}
+const pauseStart = Math.round(2.84 * rate);
+const pauseEnd = pauseStart + Math.round(1.1 * rate);
+function speechPower(samples, spokenLength) {
+  return (meanSquare(samples, Math.round(0.1 * rate), pauseStart)
+    + meanSquare(samples, pauseEnd, Math.min(samples.length, spokenLength))) / 2;
+}
+function makeRealSpeechCases() {
+  const clip = decodePcm(readFileSync(join(__dirname, 'test/fixtures/voice-clarity-raven.wav')));
+  const spoken = new Float64Array(clip.length + pauseEnd - pauseStart);
+  spoken.set(clip.slice(0, pauseStart));
+  spoken.set(clip.slice(pauseStart), pauseEnd);
+  const rawArgs = ['-f', 'f32le', '-ar', String(rate), '-ac', '1', '-i', 'pipe:0'];
+  const echo = execFileSync('ffmpeg', ['-nostdin', '-v', 'error',
+    ...rawArgs, '-af', 'aecho=0.8:0.7:40|70:0.35|0.25', '-f', 'f32le', 'pipe:1',
+  ], { input: floatPcm(spoken) });
+  const reverberant = Float64Array.from({ length: echo.length / 4 }, (_, i) => echo.readFloatLE(i * 4));
+  const pink = execFileSync('ffmpeg', ['-nostdin', '-v', 'error', '-f', 'lavfi',
+    '-i', `anoisesrc=color=pink:seed=17:r=${rate}:d=${reverberant.length / rate}`,
+    '-f', 'f32le', 'pipe:1',
+  ]);
+  const noise = Float64Array.from({ length: pink.length / 4 }, (_, i) => pink.readFloatLE(i * 4));
+  return { spoken, reverberant, noise };
+}
+let realSpeechCases;
+for (const kind of ['noise', 'echo', 'both']) {
+  for (const level of [-35, -6]) {
+    for (const mp4 of [false, true]) {
+      const format = mp4 ? 'MP4' : 'WebM';
+      test(`Real speech ${kind}, ${level} dBFS, ${format}: +20 dB SNR acceptance`, async () => {
+        const { spoken, reverberant, noise } = realSpeechCases ??= makeRealSpeechCases();
+        const signal = kind === 'noise' ? spoken : reverberant;
+        // Noise is 20 dB below speech (not 20 dB above it).
+        const noiseGain = kind === 'echo' ? 0
+          : Math.sqrt(speechPower(signal, spoken.length) / meanSquare(noise)) / 10;
+        const mixed = signal.map((v, i) => v + noiseGain * noise[i]);
+        const max = mixed.reduce((peak, v) => Math.max(peak, Math.abs(v)), 0);
+        const input = encodeFixture(mixed.map(v => v * 10 ** (level / 20) / max), mp4, '112k');
+        const started = performance.now();
+        const { bytes, ms } = await normalize(input, mp4 ? 'audio/mp4' : mime, Math.round(mixed.length / 24));
+        const elapsed = Math.round(performance.now() - started);
+        const before = previousQaOutput(input, mp4);
+        const { lufs, peak } = measureEbu(bytes, mp4);
+        const beforePcm = decodePcm(before);
+        const afterPcm = decodePcm(bytes);
+        const pause = (pcm) => dbfs(meanSquare(pcm, pauseStart + 1200, pauseStart + 1200 + rate));
+        const band = (media, pcm) => dbfs(speechPower(
+          decodePcm(media, 'highpass=f=2000,lowpass=f=4000'), spoken.length,
+        ) / speechPower(pcm, spoken.length));
+        const gapImprovement = pause(beforePcm) - pause(afterPcm);
+        const bandImprovement = band(bytes, afterPcm) - band(before, beforePcm);
+        const delta = afterPcm.length / 24 - ms;
+        console.log(`${format} ${kind} ${level} dBFS: ${lufs} LUFS, ${peak} dBTP; pause ${pause(beforePcm).toFixed(2)} → ${pause(afterPcm).toFixed(2)} dBFS, band +${bandImprovement.toFixed(2)} dB, Δ${delta.toFixed(2)} ms, ${elapsed} ms local`);
+        assert(lufs >= -17 && lufs <= -15, `integrated loudness: ${lufs} LUFS`);
+        assert(peak <= -1, `true peak: ${peak} dBTP`);
+        assert(gapImprovement >= 12, `pause noise reduction: ${gapImprovement} dB`);
+        assert(bandImprovement > 0, `2–4 kHz relative speech energy: ${bandImprovement} dB`);
+        assert(Math.abs(delta) <= 50, `duration delta: ${delta} ms`);
+      });
+    }
+  }
 }

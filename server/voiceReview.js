@@ -1,6 +1,7 @@
 const { Chess } = require('chess.js');
 const { randomUUID } = require('node:crypto');
-const { spawn } = require('node:child_process');
+const { spawn, spawnSync } = require('node:child_process');
+const { resolve } = require('node:path');
 const express = require('express');
 const bucket = 'schach-treff-voice';
 const files = 'schach_voice_files';
@@ -105,6 +106,51 @@ function convert(data, args, limit) {
     child.stdin.end(data);
   });
 }
+const modelPath = resolve(__dirname, 'assets/rnnoise/sh.rnnn');
+let filterConfig;
+function detectSpeechFilters() {
+  const listing = spawnSync('ffmpeg', ['-filters'], { encoding: 'utf8', timeout: 5000 });
+  const has = (name) => listing.status === 0 && listing.stdout.split('\n').some(
+    (line) => line.trim().split(/\s+/)[1] === name,
+  );
+  return {
+    neural: has('arnndn'),
+    deesser: has('deesser'),
+    version: listing.stderr?.match(/^ffmpeg version (\S+)/m)?.[1] ?? 'unknown',
+  };
+}
+function filterPath(path) {
+  // First escape option delimiters, then protect the escaped value in the filtergraph.
+  const option = path.replace(/[\\:']/g, (c) => '\\' + c);
+  return "'" + option.replace(/'/g, "'\\''") + "'";
+}
+function voiceFilter(pcm, config) {
+  let peak = 0;
+  for (let i = 0; i < pcm.length; i += 2) peak = Math.max(peak, Math.abs(pcm.readInt16LE(i)));
+  const peakDb = 20 * Math.log10(peak / 32768);
+  const gain = peak && peakDb <= -24 ? Math.min(26, -9 - peakDb) : 0;
+  const samples = pcm.length / 2;
+  return [
+    `volume=${gain.toFixed(3)}dB`,
+    'aresample=48000',
+    ...(config.neural
+      ? [`arnndn=m=${filterPath(modelPath)}:mix=0.97`, 'afftdn=nr=6:nf=-45:tn=1']
+      : ['afftdn=nr=14:nf=-45:tn=1']),
+    'highpass=f=100',
+    'equalizer=f=250:t=q:w=1.0:g=-2.5',
+    'equalizer=f=3200:t=q:w=1.2:g=4.5',
+    'equalizer=f=8000:t=h:w=2000:g=1.5',
+    ...(config.deesser ? ['deesser=i=0.35'] : []),
+    'agate=threshold=0.024:ratio=6:range=0.01:attack=4:release=200',
+    'acompressor=threshold=-21dB:ratio=3:attack=6:release=150:makeup=3dB',
+    'loudnorm=I=-16:TP=-2.7:LRA=6',
+    'alimiter=limit=0.89:level=0:latency=1',
+    'aresample=24000',
+    `apad=whole_len=${samples}`,
+    `atrim=end_sample=${samples}`,
+    'asetpts=N/SR/TB',
+  ].join(',');
+}
 async function normalize(input, mime, duration) {
   check(input.length > 0 && input.length <= 2000000);
   const opus = mime === webm;
@@ -145,7 +191,7 @@ async function normalize(input, mime, duration) {
       '-i',
       'pipe:0',
       '-af',
-      'afftdn=nr=12:nf=-40:tn=1,highpass=f=90,lowpass=f=11000,agate=threshold=0.015:ratio=3:attack=5:release=180,acompressor=threshold=-22dB:ratio=3.5:attack=8:release=160:makeup=4dB,loudnorm=I=-16:TP=-1.5:LRA=7,alimiter=limit=0.89:level=0,aresample=24000',
+      voiceFilter(pcm, filterConfig ??= detectSpeechFilters()),
       '-b:a',
       '64000',
       ...(opus
@@ -199,6 +245,8 @@ function processingSlots(limit) {
   };
 }
 function registerVoiceReview(app, db, verify, userClient) {
+  filterConfig ??= detectSpeechFilters();
+  console.info(`[voice review] ffmpeg ${filterConfig.version}; denoise=${filterConfig.neural ? 'arnndn+afftdn' : 'afftdn'}; deesser=${filterConfig.deesser ? 'on' : 'off'}`);
   let cleaning = false;
   async function sweep() {
     if (cleaning) return;
