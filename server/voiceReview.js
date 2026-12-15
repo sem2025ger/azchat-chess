@@ -2,6 +2,7 @@ const { Chess } = require('chess.js');
 const { randomUUID, createHash } = require('node:crypto');
 const { spawn, spawnSync } = require('node:child_process');
 const { resolve } = require('node:path');
+const { performance } = require('node:perf_hooks');
 const express = require('express');
 const bucket = 'schach-treff-voice';
 const files = 'schach_voice_files';
@@ -73,14 +74,17 @@ function validate({ start_fen, moves, duration_ms, mime }) {
   return { start_fen, moves: line, duration_ms, mime };
 }
 // Decode to bounded mono PCM. Never trust container duration or publish the input container.
-function convert(data, args, limit) {
+function convert(data, args, limit, { measure = false, deadline } = {}) {
+  const remaining = deadline === undefined ? 25000 : Math.floor(deadline - performance.now());
+  if (remaining < 1) return Promise.reject(Error('processing interrupted'));
   return new Promise((resolve, reject) => {
     const child = spawn(
       'ffmpeg',
       [
         '-nostdin',
         '-v',
-        'error',
+        measure ? 'info' : 'error',
+        '-nostats',
         '-xerror',
         '-threads',
         '1',
@@ -89,10 +93,15 @@ function convert(data, args, limit) {
         ...args,
         'pipe:1',
       ],
-      { timeout: 25000, killSignal: 'SIGKILL', stdio: ['pipe', 'pipe', 'ignore'] },
+      { timeout: Math.min(25000, remaining), killSignal: 'SIGKILL', stdio: ['pipe', 'pipe', measure ? 'pipe' : 'ignore'] },
     );
     const chunks = [];
     let size = 0;
+    let summary = '';
+    // Only the bounded internal-PCM pass captures stderr, only to read its EBU summary.
+    child.stderr?.setEncoding('utf8').on('data', chunk => {
+      summary = (summary + chunk).slice(-4096);
+    });
     child.on('error', reject);
     child.stdout.on('data', (chunk) => {
       size += chunk.length;
@@ -103,7 +112,11 @@ function convert(data, args, limit) {
       if (size > limit) return reject(new RangeError('audio limit'));
       if (signal) return reject(Error('processing interrupted'));
       if (code !== 0 || !size) return reject(new RangeError('audio'));
-      resolve(Buffer.concat(chunks));
+      const bytes = Buffer.concat(chunks);
+      if (!measure) return resolve(bytes);
+      const integrated = Number(summary.match(/Integrated loudness:\s+I:\s+(-?\d+(?:\.\d+)?) LUFS/)?.[1]);
+      if (!Number.isFinite(integrated)) return reject(Error('loudness measurement unavailable'));
+      resolve({ bytes, integrated });
     });
     child.stdin.on('error', () => {});
     child.stdin.end(data);
@@ -143,29 +156,28 @@ function voiceFilter(pcm, config) {
       ? [`arnndn=m=${filterPath(modelPath)}:mix=0.94`, 'afftdn=nr=4:nf=-45:tn=1']
       : ['afftdn=nr=14:nf=-45:tn=1']),
     'highpass=f=100',
-    'equalizer=f=190:t=q:w=0.9:g=0.65',
+    'equalizer=f=190:t=q:w=0.9:g=1.0',
     'equalizer=f=250:t=q:w=1.0:g=-2.5',
     'equalizer=f=3200:t=q:w=1.2:g=4.5',
     'equalizer=f=8000:t=h:w=2000:g=1.5',
     ...(config.deesser ? ['deesser=i=0.18'] : []),
     `agate=threshold=${gate}:ratio=4:range=0.005:attack=0.3:release=85`,
-    'acompressor=threshold=-21dB:ratio=3:attack=6:release=150:makeup=3dB',
-    'loudnorm=I=-16:TP=-2.7:LRA=6',
-    // Raise perceived speech level after normalization; leave headroom for codec peaks.
-    'volume=2.6dB',
-    'alimiter=limit=0.72:level=0:latency=1',
-    // FFmpeg 5.1 cannot infer the channel layout across aresample → apad.
+    'acompressor=threshold=-23dB:ratio=3:attack=9:release=170:makeup=3dB',
     'aresample=24000',
+    // FFmpeg 5.1 cannot infer the channel layout across aresample → apad.
     'aformat=channel_layouts=mono',
     `apad=whole_len=${samples}`,
     `atrim=end_sample=${samples}`,
     'asetpts=N/SR/TB',
+    'ebur128=framelog=verbose',
   ].join(',');
 }
 async function normalize(input, mime, duration, stage = () => {}) {
   check(input.length > 0 && input.length <= 2000000);
   const opus = mime === webm;
   check(opus ? input.readUInt32BE() === 0x1a45dfa3 : input.toString('ascii', 4, 8) === 'ftyp');
+  // Keep the entire DSP pipeline within the previous two-pass time budget.
+  const deadline = performance.now() + 50000;
   let pcm = await convert(
     input,
     [
@@ -187,6 +199,7 @@ async function normalize(input, mime, duration, stage = () => {}) {
       's16le',
     ],
     90000 * 48,
+    { deadline },
   );
   let ms = Math.ceil(pcm.length / 48);
   check(Math.abs(ms - duration) <= 1000);
@@ -196,12 +209,22 @@ async function normalize(input, mime, duration, stage = () => {}) {
     pcm = Buffer.concat([pcm, Buffer.alloc(duration * 48 - pcm.length)]);
     ms = duration;
   }
+  // Measure processed speech at 24 kHz; apply one gain for the whole clip.
+  // Dynamic loudnorm oversamples to 192 kHz and rides the gain within a clip.
+  stage('speech');
+  const measured = await convert(pcm, [
+    '-f', 's16le', '-ac', '1', '-ar', '24000', '-i', 'pipe:0',
+    '-af', voiceFilter(pcm, filterConfig ??= detectSpeechFilters()),
+    '-ac', '1', '-ar', '24000', '-f', 'f32le',
+  ], 90000 * 96, { measure: true, deadline });
+  // Below the EBU silence floor, never boost the noise. Keep codec peak headroom.
+  const gain = measured.integrated <= -65 ? 0 : Math.min(20, -14 - measured.integrated);
   stage('encode');
   const bytes = await convert(
-    pcm,
+    measured.bytes,
     [
       '-f',
-      's16le',
+      'f32le',
       '-ac',
       '1',
       '-ar',
@@ -209,7 +232,7 @@ async function normalize(input, mime, duration, stage = () => {}) {
       '-i',
       'pipe:0',
       '-af',
-      voiceFilter(pcm, filterConfig ??= detectSpeechFilters()),
+      `volume=${gain.toFixed(2)}dB,aresample=48000,alimiter=limit=0.72:level=0:latency=1,aresample=24000,aformat=channel_layouts=mono`,
       '-b:a',
       '64000',
       ...(opus
@@ -217,6 +240,7 @@ async function normalize(input, mime, duration, stage = () => {}) {
         : ['-c:a', 'aac', '-movflags', 'frag_keyframe+empty_moov', '-f', 'mp4']),
     ],
     2000000,
+    { deadline },
   );
   return { bytes, ms };
 }

@@ -431,6 +431,18 @@ test('lost reply, process restart, duplicate publication and deleted-message ret
   assert.equal(rows.size, 1);
 });
 
+test('loudness measurement does not turn an empty recording into audible noise', async () => {
+  for (const mp4 of [false, true]) {
+    const input = encodeFixture(new Float64Array(2 * rate), mp4);
+    const stages = [];
+    const { bytes, ms } = await normalize(input, mp4 ? 'audio/mp4' : mime, 2000, stage => stages.push(stage));
+    const decoded = decodePcm(bytes);
+    assert.deepEqual(stages, ['speech', 'encode']);
+    assert(Math.abs(decoded.length / 24 - ms) <= 50);
+    assert(dbfs(meanSquare(decoded)) < -80);
+  }
+});
+
 test('a short final codec frame does not lose the last move', async () => {
   const { ms, bytes } = await normalize(sample(2), mime, 2050);
   assert.equal(ms, 2050);
