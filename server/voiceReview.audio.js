@@ -255,7 +255,7 @@ for (const mp4 of [false, true]) {
     const improvement = (voiced(after) - gapOut) - (voiced(before) - gapIn);
     const delta = after.length / 24 - ms;
     console.log(`${format} speech: ${lufs} LUFS, ${peak} dBTP, gap ${gapIn.toFixed(2)} → ${gapOut.toFixed(2)} dBFS RMS, relative improvement ${improvement.toFixed(2)} dB, duration delta ${delta.toFixed(2)} ms`);
-    assert(lufs >= -17 && lufs <= -15, `integrated loudness: ${lufs} LUFS`);
+    assert(lufs >= -15.6 && lufs <= -13.6, `integrated loudness: ${lufs} LUFS`);
     assert(peak <= -1, `true peak: ${peak} dBTP`);
     assert(gapOut <= gapIn && improvement >= 10, 'the pause must not get louder, and gap-to-speech separation must improve by 10 dB');
     assert(Math.abs(delta) <= 50, `duration delta: ${delta} ms`);
@@ -344,7 +344,7 @@ for (const kind of ['noise', 'echo', 'both']) {
         const bandImprovement = band(bytes, afterPcm) - band(before, beforePcm);
         const delta = afterPcm.length / 24 - ms;
         console.log(`${format} ${kind} ${level} dBFS: ${lufs} LUFS, ${peak} dBTP; pause ${pause(beforePcm).toFixed(2)} → ${pause(afterPcm).toFixed(2)} dBFS, band +${bandImprovement.toFixed(2)} dB, Δ${delta.toFixed(2)} ms, ${elapsed} ms local`);
-        assert(lufs >= -17 && lufs <= -15, `integrated loudness: ${lufs} LUFS`);
+        assert(lufs >= -15.6 && lufs <= -13.6, `integrated loudness: ${lufs} LUFS`);
         assert(peak <= -1, `true peak: ${peak} dBTP`);
         assert(gapImprovement >= 12, `pause noise reduction: ${gapImprovement} dB`);
         assert(bandImprovement > 0, `2–4 kHz relative speech energy: ${bandImprovement} dB`);

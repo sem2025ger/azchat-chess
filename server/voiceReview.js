@@ -137,14 +137,17 @@ function voiceFilter(pcm, config) {
       ? [`arnndn=m=${filterPath(modelPath)}:mix=0.97`, 'afftdn=nr=6:nf=-45:tn=1']
       : ['afftdn=nr=14:nf=-45:tn=1']),
     'highpass=f=100',
+    'equalizer=f=190:t=q:w=0.9:g=0.65',
     'equalizer=f=250:t=q:w=1.0:g=-2.5',
     'equalizer=f=3200:t=q:w=1.2:g=4.5',
     'equalizer=f=8000:t=h:w=2000:g=1.5',
     ...(config.deesser ? ['deesser=i=0.35'] : []),
-    'agate=threshold=0.024:ratio=6:range=0.01:attack=4:release=200',
+    'agate=threshold=0.030:ratio=6:range=0.010:attack=4:release=200',
     'acompressor=threshold=-21dB:ratio=3:attack=6:release=150:makeup=3dB',
     'loudnorm=I=-16:TP=-2.7:LRA=6',
-    'alimiter=limit=0.89:level=0:latency=1',
+    // Raise perceived speech level after normalization; leave headroom for codec peaks.
+    'volume=2.6dB',
+    'alimiter=limit=0.72:level=0:latency=1',
     // FFmpeg 5.1 cannot infer the channel layout across aresample → apad.
     'aresample=24000',
     'aformat=channel_layouts=mono',
