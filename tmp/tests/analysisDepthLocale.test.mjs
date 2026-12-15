@@ -11,7 +11,7 @@ import { translations } from '../src/translations.ts';
 const viewport = { width: 1440, height: 900 };
 const labels = { en: 'Depth', ru: 'Глубина', az: 'Dərinlik', de: 'Tiefe', tr: 'Derinlik', ua: 'Глибина' };
 
-test('desktop Analysis shows the translated Stockfish depth in RU, AZ, DE and EN', { timeout: 60_000 }, async () => {
+test('desktop Analysis starts at depth 24 and keeps depth labels accessible without showing them', { timeout: 60_000 }, async () => {
   assert.deepEqual(translations['game.analysis.depth'], labels);
   const root = resolve(import.meta.dirname, '..');
   const outDir = await mkdtemp(join(tmpdir(), 'chessaz-depth-locale-'));
@@ -43,10 +43,11 @@ test('desktop Analysis shows the translated Stockfish depth in RU, AZ, DE and EN
                 if (command === 'uci') emit('uciok');
                 else if (command === 'isready') emit('readyok');
                 else if (command === 'stop') emit('bestmove (none)');
-                else if (command === 'go depth 18') {
-                  emit('info depth 18 multipv 1 score cp 27 pv e2e4 e7e5 g1f3');
-                  emit('info depth 18 multipv 2 score cp 21 pv d2d4 d7d5 c2c4');
-                  emit('info depth 18 multipv 3 score cp 18 pv g1f3 d7d5 d2d4');
+                else if (command === 'go depth 24' || command === 'go depth 30') {
+                  const value = Number(command.split(' ').pop());
+                  emit(`info depth ${value} multipv 1 score cp 27 pv e2e4 e7e5 g1f3`);
+                  emit(`info depth ${value} multipv 2 score cp 21 pv d2d4 d7d5 c2c4`);
+                  emit(`info depth ${value} multipv 3 score cp 18 pv g1f3 d7d5 d2d4`);
                   emit('bestmove e2e4');
                 }
               });
@@ -59,13 +60,20 @@ test('desktop Analysis shows the translated Stockfish depth in RU, AZ, DE and EN
         await page.goto(base + 'game', { waitUntil: 'domcontentloaded' });
         const depth = page.locator('.desktop-analysis-panel .analysis-stockfish-depth');
         await depth.waitFor({ timeout: 10_000 });
-        const text = (await depth.innerText()).trim();
-        if (language !== 'en') assert.doesNotMatch(text, /\bdepth\b/i, language);
-        assert.equal(text, labels[language] + ' 18', language);
+        assert.equal((await depth.textContent()).trim(), labels[language] + ' 24', language);
+        assert.deepEqual(await depth.locator('span').evaluate(el => [getComputedStyle(el).position, getComputedStyle(el).width]), ['absolute', '1px']);
+        const deeper = page.locator('.desktop-analysis-panel .analysis-depth-action');
+        assert.equal((await deeper.textContent()).trim(), '');
+        assert.ok(await deeper.getAttribute('aria-label'));
+        assert.equal(await deeper.locator('svg').isVisible(), true);
         if (captures && language === 'ru') {
           await mkdir(captures, { recursive: true });
           await page.evaluate(() => document.fonts.ready);
           await page.screenshot({ path: join(captures, 'analysis-depth-ru-1440x900.png'), animations: 'disabled' });
+        }
+        if (language === 'ru') {
+          await deeper.click();
+          await page.waitForFunction(() => document.querySelector('.desktop-analysis-panel .analysis-stockfish-depth')?.textContent?.trim().endsWith('30'));
         }
       } finally { await page.close(); }
     }
