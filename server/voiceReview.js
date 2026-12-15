@@ -265,7 +265,8 @@ function processingSlots(limit) {
 // The existing message primary key is the cross-process idempotency barrier.
 // Scope the digest to verified identity and canonical content. Never accept a caller's row id.
 function reviewId(actor, club, review, input) {
-  const digest = createHash('sha256').update(JSON.stringify([actor, club, review])).update(input).digest();
+  // A UUID represents 128 bits, not the entire 256-bit hash.
+  const digest = createHash('sha256').update(JSON.stringify([actor, club, review])).update(input).digest().subarray(0, 16);
   digest[6] = (digest[6] & 15) | 128;
   digest[8] = (digest[8] & 63) | 128;
   const hex = digest.toString('hex');

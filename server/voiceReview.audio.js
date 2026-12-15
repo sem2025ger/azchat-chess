@@ -383,6 +383,9 @@ test('lost reply, process restart, duplicate publication and deleted-message ret
   body.append('review', JSON.stringify({ ...review, club_id }));
   body.append('audio', new Blob([sample(2)], { type: mime }), 'review.webm');
   const rows = new Map();
+  // Match the database's UUID column contract for both inserts and lookups.
+  const messageId = /^[a-f0-9]{8}-[a-f0-9]{4}-8[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
+  const invalidUuid = { error: { code: '22P02' } };
   let uploads = 0;
   const db = {
     from(table) {
@@ -390,9 +393,10 @@ test('lost reply, process restart, duplicate publication and deleted-message ret
       return {
         select() { return this; }, lte() { return this; }, order() { return this; }, limit: () => ({ data: [] }),
         eq(key, value) { if (key === 'id') id = value; return this; },
-        maybeSingle: () => ({ data: rows.get(id) }),
+        maybeSingle: () => messageId.test(id) ? { data: rows.get(id) } : invalidUuid,
         insert(row) {
           if (table !== 'chess_club_messages') return {};
+          if (!messageId.test(row.id)) return invalidUuid;
           if (rows.has(row.id)) return { error: { code: '23505' } };
           rows.set(row.id, row);
           return {};
