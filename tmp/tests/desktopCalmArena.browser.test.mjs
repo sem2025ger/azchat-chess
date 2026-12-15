@@ -72,18 +72,21 @@ test('desktop calm card: quick clock, localized groups, readiness and opponent t
         const previous = navigation.getByRole('button', {name:'Назад'});
         const nextMove = navigation.getByRole('button', {name:'Вперёд'});
         assert.ok(await previous.isDisabled() && await nextMove.isDisabled());
-        const capsule = await navigation.boundingBox();
+        const controls = await navigation.boundingBox();
         const fileRail = await page.locator('.play-lobby-board [data-coordinate-axis="file"]').boundingBox();
-        assert.ok(Math.abs(capsule.x + capsule.width / 2 - fileRail.x - fileRail.width / 2) <= 1);
-        assert.ok(Math.abs(capsule.y - fileRail.y - fileRail.height - 10) <= 1);
+        assert.ok(Math.abs(controls.x + controls.width / 2 - fileRail.x - fileRail.width / 2) <= 1);
+        assert.ok(Math.abs(controls.y - fileRail.y - fileRail.height - 10) <= 1);
+        const prevRect = await previous.boundingBox();
+        const nextRect = await nextMove.boundingBox();
+        assert.equal(nextRect.x - prevRect.x - prevRect.width, 10);
         for (const half of [previous, nextMove]) {
           const {width, height} = await half.boundingBox();
-          assert.deepEqual({width, height}, {width:56, height:44});
+          assert.deepEqual({width, height}, {width:50, height:42});
           assert.equal(await half.evaluate(el => getComputedStyle(el).opacity), '1');
           assert.equal(await half.locator('svg').evaluate(el => getComputedStyle(el).opacity), '0.45');
           assert.equal(await half.evaluate(el => getComputedStyle(el, '::before').display), 'none');
         }
-        console.log('PLAY_CAPSULE', width, height, capsule.width, capsule.height, capsule.y - fileRail.y - fileRail.height);
+        console.log('PLAY_MOVE_BUTTONS', width, height, controls.width, controls.height, controls.y - fileRail.y - fileRail.height);
         if (width === 1366 || width === 1920) {
           const board = page.locator('.play-lobby-board');
           const square = name => board.locator('[data-square="' + name + '"]:not([data-piece-square])');

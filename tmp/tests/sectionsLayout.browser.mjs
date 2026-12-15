@@ -67,7 +67,7 @@ export async function checkSectionLayouts(options={}){
    if(!captureRoot)return;
    const key=name+'-'+width+'x'+height;
    // These historical mobile milestones compare the old desktop control
-   // position byte-for-byte. Normalize only the approved 12→11 px gap here;
+   // position byte-for-byte. Normalize only the approved 12→9 px gap here;
    // homeControlsOnly measures and captures the real, unmodified layout.
    const historicalDesktopHome=verify&&phase==='after'&&width>=1280&&name==='home';
    if(historicalDesktopHome)await evaluate("(()=>{const s=document.createElement('style');s.id='historical-home-gap';s.textContent='.home-screen-root .home-desktop-controls{top:0!important}';document.head.append(s)})()");
@@ -142,7 +142,7 @@ export async function checkSectionLayouts(options={}){
     if(!mobile){
      const metric=await evaluate(`(()=>{const board=document.querySelector('.home-board-frame:not(.mobile-home-board-frame)').getBoundingClientRect();const button=document.querySelector('.home-desktop-controls button').getBoundingClientRect();return {width:innerWidth,height:innerHeight,boardWidth:board.width,boardHeight:board.height,gap:button.top-board.bottom};})()`);
      measurements.push(metric);
-     if(verify)assert.ok(metric.gap>=10&&metric.gap<=12,JSON.stringify(metric));
+     if(verify)assert.ok(metric.gap===9,JSON.stringify(metric));
     }
     await pause(120);await captureMobileMilestone('home-round4',width,height);
    }
