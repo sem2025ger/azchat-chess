@@ -1,0 +1,110 @@
+.vr-trigger span {
+  position: absolute;
+  right: 4px;
+  bottom: 2px;
+  font-size: 13px;
+}
+.schach-treff.st-v2 dialog.vr-dialog {
+  width: min(390px, 94vw);
+  text-align: center;
+  color: inherit;
+}
+.vr-dialog::backdrop {
+  background: #08090bc7;
+}
+.vr-header,
+.vr-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.vr-header {
+  position: sticky;
+  top: 0;
+  background: var(--st2-graphite, #171c1f);
+  z-index: 2;
+  padding: 6px 0;
+}
+.vr-dialog b {
+  color: #ed5555;
+}
+.vr-dialog small {
+  display: block;
+  margin: 10px 0;
+  color: #d4d0c8;
+}
+.vr-dialog .st2-board,
+.vr-card .st2-board {
+  margin: auto;
+  max-width: 100%;
+  height: auto !important;
+  aspect-ratio: 1;
+}
+.vr-card {
+  box-sizing: border-box;
+  width: 246px;
+  max-width: 100%;
+  margin: 8px 0;
+  padding: 10px;
+  background: var(--st2-graphite, #171c1f);
+  border: 1px solid #ffffff21;
+  border-radius: 14px;
+  text-align: center;
+}
+.vr-dialog .vr-card {
+  margin: 12px auto;
+}
+.vr-controls {
+  justify-content: center;
+}
+.schach-treff.st-v2 :is(.vr-controls, .vr-card) > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid #ffffff26;
+  border-radius: 10px;
+  padding: 8px 10px;
+  min-height: 40px;
+  font-size: 14px;
+  background: #ffffff0b;
+  color: inherit;
+}
+.schach-treff.st-v2 .vr-controls > button.vr-main {
+  background: #e5d2ad;
+  color: #191918;
+  font-weight: 650;
+}
+.schach-treff.st-v2 .vr-card time,
+.vr-header time {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: inherit;
+  white-space: nowrap;
+  position: static;
+}
+.vr-card > .vr-controls {
+  margin-bottom: 6px;
+  justify-content: space-between;
+}
+.vr-track {
+  position: relative;
+  margin: 10px 6px 4px;
+}
+.schach-treff .vr-track input[type='range'] {
+  display: block;
+  padding: 0;
+  width: 100%;
+  margin: 0;
+  height: 26px;
+  accent-color: #e5d2ad;
+}
+.vr-track i {
+  position: absolute;
+  height: 6px;
+  top: 0;
+  width: 2px;
+  background: #d3bc89;
+  pointer-events: none;
+}

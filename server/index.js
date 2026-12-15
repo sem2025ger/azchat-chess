@@ -114,6 +114,10 @@ const corsOptions = {
 };
 
 app.use(cors(corsOptions));
+if (process.env.SCHACH_TREFF_VOICE_REVIEW === "true" && clubClient) {
+  require("./voiceReview").registerVoiceReview(app, clubClient, verifySupabaseToken, token =>
+    createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { accessToken: async () => token }));
+}
 if (process.env.CLUBS_NRW_ENABLED === 'true') app.get('/api/clubs-nrw/news', createNrwNewsHandler({ enabled: process.env.NRW_NEWS_FEEDS_ENABLED === 'true' }));
 // Spieler reads/requests share the existing HTTP origin policy; no game wiring.
 require('./spieler').installSpielerFromEnv(app,verifyTokenProxy);

@@ -5,11 +5,12 @@ import { useSchachTreffCopy } from './copy';
 import { moderationEnabled, refreshUnreadCounts } from './unread';
 
 export type ClubMessage = {
+  voice?: import('./v2/voice/timeline').Review;
   id: string;
   author_id: string;
   body: string | null;
   created_at: string;
-  kind?: 'text' | 'challenge';
+  kind?: 'text' | 'challenge' | 'voice';
   deleted_at?: string | null;
   hidden_at?: string | null;
 };
