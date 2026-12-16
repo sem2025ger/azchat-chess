@@ -37,9 +37,9 @@ test('mobile Home engraved ornament, reduced motion and unchanged board/desktop'
   execFileSync('git',['worktree','add','--detach',desktop,'cc72eecd568944183ecb3933562fc4a10b564d56'],{stdio:'pipe'});desktopAdded=true;
   await symlink(resolve('node_modules'),join(desktop,'tmp','node_modules'),'dir');
   await mkdir(desktopShots,{recursive:true});
-  await checkHomeLayoutPair({baselineRoot:join(desktop,'tmp'),captureRoot:desktopShots});
+  await checkHomeLayoutPair({baselineRoot:join(desktop,'tmp'),captureRoot:desktopShots,historicalHomeGap:false});
   for(const size of ['768x1024','1440x900']){
-   const a=await readFile(join(size==='1440x900'?desktopShots:captureRoot,'before-home-'+size+'.png')),b=await readFile(join(captureRoot,'after-home-'+size+'.png'));
+   const a=await readFile(join(size==='1440x900'?desktopShots:captureRoot,'before-home-'+size+'.png')),b=await readFile(join(size==='1440x900'?desktopShots:captureRoot,'after-home-'+size+'.png'));
    assert.ok(a.equals(b),'Home '+size+' differs from baseline');
   }
   console.log('MOBILE_HOME_ENGRAVING_QA '+JSON.stringify({before,after}));
