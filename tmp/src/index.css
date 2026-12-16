@@ -728,7 +728,7 @@
   }
   .home-screen-root .mobile-home-engraving-line {
     width: var(--engraving-line);
-    height: 2px;
+    height: 1px;
     transform-box: fill-box;
   }
   .home-screen-root .mobile-home-engraving-left {
