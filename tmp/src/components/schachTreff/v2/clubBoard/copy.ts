@@ -14,9 +14,24 @@ export function line(lang:string,body:string,name:string){
   const piece=t[20].split(' ')['kqrbnp'.indexOf(p.type)];
   if(!piece||!/^([a-h][1-8])$/.test(p.square)) return '';
   const color=t[p.color==='w'?18:19];
-  if(lang==='ru'||lang==='ua') return name+' '+t[17]+(lang==='ua'?' фігуру':' фигуру')+' на '+p.square+' · '+piece+' ('+color+')';
+  if(lang==='ru'||lang==='ua'){
+   const feminine=(lang==='ru'?'rp':'r').includes(p.type);
+   const forms=lang==='ru'?['белый','белая','чёрный','чёрная']:['білий','біла','чорний','чорна'];
+   const adjective=forms[(p.color==='w'?0:2)+Number(feminine)];
+   return name+' · '+adjective+' '+piece+' на '+p.square;
+  }
   if(lang==='en') return name+' placed the '+color+' '+piece+' on '+p.square;
   if(lang==='de') return name+' setzte '+piece+' ('+color+') auf '+p.square;
   return name+' · '+color+' '+piece+' → '+p.square+' · '+t[17];
  }catch{return ''}
 }
+
+const extra: Record<string,string[]> = {
+ en:['White to move','Black to move','Placed pieces','Not available yet'],
+ de:['Weiß am Zug','Schwarz am Zug','Gesetzte Figuren','Noch nicht verfügbar'],
+ ru:['Ход белых','Ход чёрных','Поставленные фигуры','Сезон ещё не начался'],
+ ua:['Хід білих','Хід чорних','Виставлені фігури','Сезон ще не розпочався'],
+ az:['Gediş ağlarındır','Gediş qaralarındır','Yerləşdirilmiş fiqurlar','Mövsüm hələ başlamayıb'],
+ tr:['Hamle beyazda','Hamle siyahta','Yerleştirilen taşlar','Sezon henüz başlamadı']
+};
+export const boardLabels=(lang:string)=>extra[lang]||extra.en;

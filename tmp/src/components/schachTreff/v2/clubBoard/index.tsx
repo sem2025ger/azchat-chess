@@ -3,12 +3,12 @@ import {Chess,type Square} from 'chess.js';
 import {MiniBoard} from '../Stage2';
 import {Toast} from '../Toast';
 import {supabase} from '../../../../services/supabase';
-import {copy,line,type Piece} from './copy';
+import {boardLabels,copy,line,type Piece} from './copy';
 import './style.css';
 
 type Game={players:string;event:string;year:number;moves:string[];ply:number;idea:Record<string,string>};
 type Team={name:string;board:Piece[]};
-type State={admin?:boolean;teams?:Team[];winners?:string[];board?:Piece[];today:number;limit:number;total:number;mode:string;game?:Game};
+type State={available?:boolean;admin?:boolean;teams?:Team[];winners?:string[];board?:Piece[];today:number;limit:number;total:number;mode:string;game?:Game};
 type Step={black?:boolean;id:string;fen:string;wrong?:boolean;after:string;outcome?:string;from:string;to:string};
 async function request<T>(club:string,action:string,extra={}):Promise<T>{
  const url=new URL('/api/schach-treff/club-board',import.meta.env.VITE_SERVER_URL);
@@ -39,14 +39,22 @@ function Replay({game,lang}:{game:Game;lang:string}){
  },[ply,playing,frames.length]);
  return <><strong>{game.players}</strong><div>{game.event} · {game.year}</div>
  <MiniBoard fen={frames[ply]} label={game.players} coordinates/>
+ <p>{game.idea[lang]||game.idea.en}</p><div className="kb-controls">
  <button disabled={!ply} onClick={()=>{play(false);seek(ply-1)}}>{t[12]}</button>
  <button onClick={()=>{if(ply===frames.length-1)seek(0);play(!playing)}}>{t[playing?15:14]}</button>
  <button disabled={ply===frames.length-1} onClick={()=>{play(false);seek(ply+1)}}>{t[13]}</button>
- <p>{game.idea[lang]||game.idea.en}</p></>;
+ </div></>;
 }
 export default function ClubBoard({club,lang,tick,refresh}:{club:string;lang:string;tick:unknown;refresh:()=>unknown}){
  const t=copy(lang), key='kb:'+club;
- const [collapsed,fold]=useState(()=>localStorage.getItem(key)==='1');
+ const [white,black,history,unavailable]=boardLabels(lang);
+ const [collapsed,fold]=useState(()=>{
+  try{return localStorage.getItem(key)==='1'}catch{return false}
+ });
+ function toggle(){
+  fold(!collapsed);
+  try{localStorage.setItem(key,collapsed?'0':'1')}catch{/* Storage is optional. */}
+ }
  const [data,set]=useState<State>(),[modal,open]=useState(''),[note,say]=useState('');
  const [step,show]=useState<Step>(),[selected,pick]=useState(''),[promotion,promote]=useState('q');
  const [busy,wait]=useState(false),[landing,land]=useState(''),[error,warn]=useState('');
@@ -102,34 +110,35 @@ export default function ClubBoard({club,lang,tick,refresh}:{club:string;lang:str
  const flipped=step?.black;
  const showTeams=(all:boolean)=>teams?.slice(0,all?undefined:4).map((team,i)=><div className="kb-team" key={i}>
   <MiniBoard fen={diagram(team.board)} size={all?96:44} label={team.name}/><span>{team.name}</span>{team.board.length}/{data?.total}</div>);
+ const placements=board?.map(p=><div key={p.square}>{line(lang,JSON.stringify(p),p.name||'')}</div>);
  const target=step?.to&&step.from?(flipped?63-cell(step.to):cell(step.to)):0;
  const delta=step?.from?(flipped?-1:1):0;
  return <section className={'kb '+(collapsed?'kb-fold':'')} aria-label={t[0]}>
-  <button className="kb-toggle" aria-expanded={!collapsed} aria-label={t[collapsed?23:22]} onClick={()=>{localStorage.setItem(key,collapsed?'0':'1');fold(!collapsed)}}>{collapsed?'＋':'−'}</button>
+  <button className="kb-toggle" aria-expanded={!collapsed} aria-label={t[collapsed?23:22]} onClick={toggle}>{collapsed?'＋':'−'}</button>
   {collapsed?<strong>{t[0]} {progress}</strong>:!data?<span>{t[0]} · {t[21]}</span>:teams?<div className="kb-over">
     {!!data.winners?.length&&<strong>{t[11]} · {data.winners.join(', ')}</strong>}
     <div className="kb-grid">{showTeams(false)}</div>
     {teams.length>4?<button onClick={()=>open('all')}>{t[9]}</button>:<small>{t[0]}</small>}
-  </div>:!board?<div><strong>{t[0]}</strong> · {t[2]} {data.admin&&<button disabled={busy} onClick={()=>act('join')}>{t[1]}</button>}</div>:
+  </div>:data.available===false?<span role="status">{t[0]} · {unavailable}</span>:!board?<div><strong>{t[0]}</strong> · {t[2]} {data.admin&&<button disabled={busy} onClick={()=>act('join')}>{t[1]}</button>}</div>:
   <><button className={'kb-mini '+(landing&&game?'kb-glow':'')} aria-label={t[0]} onClick={()=>open('detail')}>
     <MiniBoard fen={diagram(board)} label={t[0]} size={78}/>
    </button>
    {landing&&<style>{'.kb-mini .st2-board>span:nth-child('+(cell(landing)+1)+'){--kb-land:kb-land;--kb-ring:kb-ring}'}</style>}
    <div><strong>{t[0]}</strong><div aria-live="polite">{progress} · {t[16]} {data.today} / {data.limit}</div>
-   <button disabled={busy} onClick={()=>act('start')}>{t[3]}</button></div></>}
+   <button className="kb-primary" disabled={busy} onClick={()=>act('start')}>{t[3]}</button></div></>}
   {note&&<Toast message={note} tone="status" closeLabel={t[10]} onClose={()=>say('')}/>}
   <dialog ref={dialog} className="st2-player-dialog kb-dialog" aria-label={modal==='puzzle'?t[3]:t[0]} onCancel={()=>open('')} onClick={e=>{if(e.target===dialog.current)open('')}}>
    <article><header><strong>{modal==='puzzle'?t[3]:t[0]}</strong><button onClick={()=>open('')}>{t[10]}</button></header>
    {modal==='all'?<div className="kb-grid">{showTeams(true)}</div>:modal==='puzzle'&&step?
    <>{data?.mode!=='home'&&<p>{t[data?.mode==='first'?4:5]}</p>}
-   <strong>{t[flipped?19:18]}</strong>
+   <strong>{flipped?black:white}</strong>
    <div className="kb-puzzle">{step.from&&<style>{'.kb-puzzle .st2-board>button:nth-child('+(target+1)+') img{--kb-reply:kb-reply;--dx:'+delta*(cell(step.from)%8-cell(step.to)%8)*114+'%;--dy:'+delta*(Math.floor(cell(step.from)/8)-Math.floor(cell(step.to)/8))*114+'%}'}</style>}
    <MiniBoard fen={step.fen} flipped={flipped} selected={selected} onSquare={square} size={size} label={t[3]} coordinates/></div>
    <div role="status">{error}</div>
    {selected&&new Chess(step.fen).get(selected as Square)?.type==='p'&&selected[1]===(flipped?'2':'7')&&<select aria-label={t[24]} value={promotion} onChange={e=>promote(e.target.value)}>{Array.from('qrbn',(p,i)=><option key={p} value={p}>{t[20].split(' ')[i+1]}</option>)}</select>}
    <small>Lichess · CC0</small></>:modal==='detail'&&board&&data?<>{game?<Replay game={game} lang={lang}/>:<MiniBoard fen={diagram(board)} size={size} label={t[0]} coordinates/>}
-   <p>{progress} · {t[8]} {data.total-board.length}</p>
-   {board.map(p=><div key={p.square}>{line(lang,JSON.stringify(p),p.name||'')}</div>)}</>:null}</article>
+   {!game&&<p>{progress} · {t[8]} {data.total-board.length}</p>}
+   {game?<details><summary>{history} · {board.length}</summary>{placements}</details>:placements}</>:null}</article>
   </dialog>
  </section>;
 }

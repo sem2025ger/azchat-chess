@@ -1,3 +1,4 @@
+import { Chess } from 'chess.js';
 import { chromium } from '../../server/node_modules/playwright/index.mjs';
 import { createServer } from 'vite';
 import react from '@vitejs/plugin-react';
@@ -52,7 +53,7 @@ async function run(mode) {
       if(mode!=='on') await page.emulateMedia({reducedMotion:'reduce'});
       page.on('pageerror', (e) => console.error(e.message));
       let state={admin:true},calls=0;
-      const piece={type:'q',color:'w',square:'h6',name:'Test'};
+      let piece={type:'q',color:'w',square:'h6',name:'Test'};
       const url=server.resolvedUrls.local[0]+'chat?mobileFixture=1&role=admin&polish=1';
       const shot=async name=>page.screenshot({path:out+'/'+width+'-'+name+'.png',animations:'disabled'});
       await page.route('https://fixture.invalid/api/schach-treff/club-board',async route=>{
@@ -96,32 +97,64 @@ async function run(mode) {
       await click('Участвовать');
       await page.locator('.kb-mini').waitFor();
       await shot('joined');
-      await click('Задача дня');await click('g6');await shot('puzzle');
+      await click('Задача дня');await click('g6');await page.getByText('Ход белых').waitFor();await shot('puzzle');
       await click('h6');await page.getByText('Попробуй ещё раз').waitFor();await shot('retry');
       await click('g6');await click('g7');
       await page.locator('.st-message-group small').filter({hasText:'ферзь'}).first().waitFor();
-      await page.waitForTimeout(550);await shot('placed');
+      await page.waitForTimeout(550);
+      await page.locator('.st-message-group small').filter({hasText:'· белый ферзь на h6'}).first().waitFor();
+      if(width===375){
+        const toast=await page.locator('.kb .st2-toast').boundingBox();
+        const field=await page.locator('.st-composer').first().boundingBox();
+        assert(toast && field && toast.y+toast.height<=field.y);
+      }
+      await shot('placed');
       await click('Доска клуба');await shot('detail');await page.keyboard.press('Escape');
       await click('Доска клуба');await click('Закрыть');
       await click('Доска клуба');await page.mouse.click(2,2);
       await page.locator('dialog.kb-dialog').waitFor({state:'hidden'});
       await page.evaluate(()=>window.setFixtureLanguage('en'));
       await page.getByText(/placed the white queen/).first().waitFor();await shot('english');
-      state.board=Array.from({length:17},(_,i)=>({square:'abcdefgh'[i%8]+(1+Math.floor(i/8)),type:'p',color:'b',name:'Test'}));
+      // Artificial capture sequence, generated only for layout tests.
+      const moves='f3 g5 c4 b5 cxb5 Bb7 e4 Bxe4 fxe4 e6 Nc3 f5 exf5 exf5 b6 cxb6 a3 Bxa3 bxa3 h6 a4 h5 Qxh5+ Rxh5 Ba3 Rxh2 Rxh2 f4 d4 d6 Bxd6 Qxd6'.split(' ');
+      const chess=new Chess();
+      for(const move of moves) chess.move(move);
+      const pieces=chess.board().flat().filter(Boolean).map(p=>({...p,name:'Test'}));
+      piece=pieces.find(p=>p.type==='q');
+      const partial=pieces.filter(p=>p!==piece).sort((a,b)=>Number('kp'.includes(b.type))-Number('kp'.includes(a.type)));
+      const checkSize=async selector=>{
+        const cells=await page.locator(selector+' .st2-board img').evaluateAll(imgs=>imgs.map(img=>{
+          const rect=img.getBoundingClientRect(),cell=img.parentElement.getBoundingClientRect();
+          return Math.min(rect.width/cell.width,rect.height/cell.height);
+        }));
+        assert(cells.length && cells.every(ratio=>ratio>=.98));
+      };
+      state.board=partial.slice(0,9);
+      await page.goto(room);await page.locator('.kb-mini img').first().waitFor();
+      await checkSize('.kb-mini');await shot('half');
+      await click('Доска клуба');await shot('half-detail');await page.keyboard.press('Escape');
+      state.board=partial.slice();
       await page.goto(room);
       await page.emulateMedia({reducedMotion:'reduce'});
       await page.locator('.kb-mini').waitFor();
-      state.game={players:'Test A · Test B',event:'Fixture',year:2000,ply:1,moves:['e4','e5'],idea:{en:'Fixture.'}};
+      state.game={players:'Test A · Test B',event:'Fixture',year:2000,ply:moves.length,moves,idea:{ru:'Тестовая позиция. Чёрные возвращают фигуру на d6.'}};
       await solve();
       await page.getByText('Test A · Test B').waitFor();
       assert.equal(await page.locator('.kb-dialog').evaluate(el=>getComputedStyle(el).animationName),'none');
-      await shot('final');await click('Назад');await click('Вперёд');await click('Смотреть');
-      state={teams:Array.from({length:5},(_,i)=>({name:'Test '+i,board:[piece]})),winners:['Test 0'],total:18};
+      assert.equal(await page.locator('.kb-dialog details').evaluate(el=>el.open),false);
+      await shot('final');await page.locator('.kb-dialog summary').click();await shot('history');
+      await page.locator('.kb-dialog summary').click();await click('Назад');await click('Вперёд');await click('Смотреть');
+      await page.keyboard.press('Escape');await checkSize('.kb-mini');await shot('full');
+      state={teams:Array.from({length:5},(_,i)=>({name:'Test '+i,board:pieces.slice(0,18-i*3)})),winners:['Test 0'],total:18};
       await page.goto(url);await page.locator('.kb-team').first().waitFor();
-      assert.equal(await page.locator('.kb-team').count(),4);await shot('leaders');
+      assert.equal(await page.locator('.kb-team').count(),4);await checkSize('.kb-over');await shot('leaders');
       console.log('overview bounds',await page.locator('.kb').evaluate(el=>[el.scrollHeight,el.clientHeight,el.scrollWidth,el.clientWidth]));
       assert(await page.locator('.kb').evaluate(el=>el.scrollHeight<=el.clientHeight&&el.scrollWidth<=el.clientWidth));
-      await click('Показать все');await shot('all');
+      await click('Показать все');await checkSize('.kb-dialog');await shot('all');
+      state={available:false};
+      await page.goto(room);await page.getByText(/Сезон ещё не начался/).waitFor();
+      assert.equal(await page.getByRole('button',{name:'Участвовать'}).count(),0);
+      await shot('unavailable');
       await page.close();
     }
   } finally {await server.close()}

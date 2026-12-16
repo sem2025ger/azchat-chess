@@ -36,3 +36,26 @@
 .kb-over .st2-board{margin:0 auto 1px}
 .kb-over .kb-team{line-height:13px}
 .kb-over .kb-team>span:not(.st2-board){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Only the compact boards use full-cell artwork. Remove intrinsic SVG track sizing. */
+.kb :is(.kb-mini,.kb-team) .st2-board>span{
+  min-width:0;min-height:0;padding:0;position:relative;
+}
+.kb :is(.kb-mini,.kb-team) .st2-board>span>img{
+  position:absolute;inset:0;width:100%;height:100%;max-width:none;max-height:none;object-fit:contain;
+}
+.schach-treff .kb :is(.kb-toggle,.kb-controls button,.kb-primary,header button){
+  min-height:32px;height:32px;line-height:18px;padding:6px 10px;
+}
+.schach-treff .kb .kb-toggle{width:26px;padding:0;top:50%;transform:translateY(-50%)}
+.schach-treff .kb button.kb-primary{
+  margin-top:5px;border-color:#deb88c;color:#201811;font-weight:650;
+  background:linear-gradient(165deg,#e1c4a4,#c69c74);
+}
+.kb-controls{display:flex;justify-content:center;gap:6px;flex-wrap:wrap}
+.kb-controls button:disabled{opacity:.55}
+.kb-dialog details{margin-top:14px;border-top:1px solid #b8916a55;text-align:left;line-height:1.75}
+.kb-dialog summary{padding:7px 0;color:var(--c);cursor:pointer}
+.kb-dialog summary:focus-visible{outline:2px solid #ffe4bb}
+@media(max-width:640px){
+ .schach-treff .kb .st2-toast{top:calc(env(safe-area-inset-top,0px) + 10px);bottom:auto}
+}
