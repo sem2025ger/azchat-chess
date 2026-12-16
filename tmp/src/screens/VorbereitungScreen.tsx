@@ -22,9 +22,14 @@ function NrwOverviewLink() {
 export default function VorbereitungScreen({embedded=false}:{embedded?:boolean}){
  const {language}=useLanguage();const tr=(s:string)=>translatePreparation(s,language);
  const {session}=useAuth(),location=useLocation(),navigate=useNavigate();
- const initial=typeof location.state?.lichessUsername==='string'?location.state.lichessUsername:'';
- const initialFideId=typeof location.state?.playerFideId==='string'?location.state.playerFideId:null;
- const initialName=typeof location.state?.playerName==='string'?location.state.playerName:'';
+ // The seed belongs to the session that opened it. The router commits the clearing
+ // navigation later, so a quick account change must not rely on it.
+ const token=session?.access_token,[owner,setOwner]=useState({key:location.key,token});
+ if(owner.key!==location.key||(!owner.token&&token))setOwner({key:location.key,token});
+ const seed=owner.key===location.key&&owner.token===token?location.state:null;
+ const initial=typeof seed?.lichessUsername==='string'?seed.lichessUsername:'';
+ const initialFideId=typeof seed?.playerFideId==='string'?seed.playerFideId:null;
+ const initialName=typeof seed?.playerName==='string'?seed.playerName:'';
  // Consume the team-origin seed once; a later account/session change starts
  // blank and cannot recover another member's preparation target from history.
  useEffect(()=>{if(session?.access_token&&(initial||initialFideId||initialName))navigate(location.pathname+location.search,{replace:true,state:null});},[session?.access_token,initial,initialFideId,initialName,location.pathname,location.search,navigate]);
