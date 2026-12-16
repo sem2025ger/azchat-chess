@@ -15,6 +15,24 @@ test('all NRW flags off preserves the main routing and navigation entry points',
  const tournamentGate="("+spieltagGate+" || import.meta.env.VITE_TEAM_TOURNAMENTS_ENABLED === 'true')";
  for(const path of ['src/App.tsx',layoutPath,'src/routeLoaders.ts','scripts/buildQaPreview.mjs']){
   let current=readFileSync(path,'utf8');
+  // Undo only the exact World Chat integration before comparing the historical NRW baseline.
+  const restore=(fragment,original='')=>{
+   assert.equal(current.split(fragment).length,2,path+' World Chat integration changed');
+   current=current.replace(fragment,original);
+  };
+  if(path==='src/App.tsx'){
+   restore("import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';\n","import { BrowserRouter, Routes, Route } from 'react-router-dom';\n");
+   restore("const WorldChatScreen = lazy(routeLoaders.worldChat);\n");
+   restore("                    <Route path=\"world-chat\" element={import.meta.env.VITE_WORLD_CHAT_ENABLED === 'true' ? <WorldChatScreen /> : <Navigate to=\"/home\" replace />} />\n");
+  }
+  if(path==='src/components/Layout.tsx'){
+   restore("            {desktop && import.meta.env.VITE_WORLD_CHAT_ENABLED === 'true' && <NavItem to=\"/world-chat\" icon={<MessageSquare size={20} />} label={t(\"world.title\")} themeColor=\"theme-violet\" />}\n","            {desktop && import.meta.env.VITE_SPIELER_V1_ENABLED === 'true' && <NavItem to=\"/spieler\" icon={<User size={20} />} label={t(\"nav.spieler\")} themeColor=\"theme-blue\" />}\n");
+  }
+  if(path==='src/routeLoaders.ts'){
+   restore("  const queue = ['/game', '/play', '/profile', '/settings', '/chat', '/spieltag', '/region/nrw']\n","  const queue = ['/game', '/play', '/profile', '/settings', '/chat', '/spieler', '/spieltag', '/region/nrw']\n");
+   restore("  worldChat: cacheImport(() => import('./screens/WorldChatScreen')),\n");
+   restore("  ...(import.meta.env.VITE_WORLD_CHAT_ENABLED === 'true' ? { '/world-chat': routeLoaders.worldChat } : {}),\n");
+  }
   if(path===layoutPath){
    const sharedGate = "  const showSpieltag = " + spieltagGate + " ||\n    import.meta.env.VITE_TEAM_TOURNAMENTS_ENABLED === 'true';\n";
    const mobileLink = '        {showSpieltag && <MobileNavItem to="/spieltag" icon={<CalendarDays size={20} />}\n' +
