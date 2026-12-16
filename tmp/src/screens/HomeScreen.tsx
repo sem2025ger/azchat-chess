@@ -447,6 +447,9 @@ export default function HomeScreen() {
                 <linearGradient id="home-engraving-metal" x1="0%" y1="0%" x2="100%" y2="100%">
                   <stop stopColor="#5A4130" /><stop offset=".5" stopColor="#E2BFA0" /><stop offset="1" stopColor="#2E2A26" />
                 </linearGradient>
+                <radialGradient id="home-engraving-glint">
+                  <stop stopColor="#F6E2CF" /><stop offset="1" stopColor="#E2BFA0" stopOpacity="0" />
+                </radialGradient>
                 <linearGradient id="home-engraving-highlight">
                   <stop offset=".43" stopColor="#F6E2CF" stopOpacity="0" /><stop offset=".5" stopColor="#F6E2CF" stopOpacity=".55" /><stop offset=".57" stopColor="#F6E2CF" stopOpacity="0" />
                 </linearGradient>
@@ -467,6 +470,12 @@ export default function HomeScreen() {
               <g mask="url(#home-engraving-mask)">
                 <rect className="mobile-home-engraving-sheen" width="100%" height="30" fill="url(#home-engraving-highlight)" />
               </g>
+              <svg x="50%" y="15" width="1" height="1" overflow="visible">
+                <g transform="rotate(45)">
+                  <circle className="mobile-home-engraving-glint" cx="-4.2" cy="-4.4" r="2.3" fill="url(#home-engraving-glint)" />
+                  <circle className="mobile-home-engraving-glint mobile-home-engraving-glint-late" cx="4.3" cy="4.1" r="2.1" fill="url(#home-engraving-glint)" />
+                </g>
+              </svg>
             </svg>
           </div>
 
