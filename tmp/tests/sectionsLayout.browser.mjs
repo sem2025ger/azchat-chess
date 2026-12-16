@@ -157,7 +157,7 @@ export async function checkSectionLayouts(options={}){
    await cdp('Page.navigate',{url:'about:blank'});
    await wait("location.href==='about:blank'");
    // Paint desktop before any mobile resize or animation changes the compositor history.
-   for(const [width,height]of[[1440,900],[768,1024],[360,640],[360,780],[375,780],[390,844],[393,700],[393,723],[412,780],[430,932],[360,580]]){
+   for(const [width,height]of[[1440,900],[768,1024],[360,640],[430,640],[430,701],[767,844],[360,780],[375,780],[390,844],[393,700],[393,723],[412,780],[430,932],[360,580]]){
     const mobile=width<768;
     await cdp('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile});
     await cdp('Page.navigate',{url:fixtureUrl});

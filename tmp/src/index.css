@@ -900,12 +900,21 @@
 
 /* Mobile Home: lift the brand and move the board and controls together. */
 @media (max-width: 767px) and (min-height: 581px) {
+  .home-screen-root [data-mobile-home-stack] {
+    /* Ease out the extra lift when the board fills the available height. */
+    --mobile-home-extra-lift: clamp(0px, (100cqh - 100vw - 186px) * .5, 10px);
+  }
   .home-screen-root [data-mobile-home-stack] > .home-dashboard-column {
     position: relative;
-    inset-block-start: -18px;
+    inset-block-start: calc(-8px - var(--mobile-home-extra-lift));
   }
   .home-screen-root [data-mobile-home-stack] > .home-board-column {
-    inset-block-start: -23px;
+    inset-block-start: calc(-9px - var(--mobile-home-extra-lift) * 1.4);
+  }
+}
+@media (max-width: 767px) and (min-height: 701px) {
+  .home-screen-root [data-mobile-home-stack] {
+    --mobile-home-extra-lift: clamp(0px, (100cqh - 100vw - 205px) * .5, 10px);
   }
 }
 
