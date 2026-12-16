@@ -91,6 +91,7 @@ async function run(mode) {
         await click('Задача дня');
         await click('g6');await click('g7');
       };
+      await page.getByRole('button',{name:'Участвовать',exact:true}).waitFor();
       await shot('invite');
       await click('Участвовать');
       await page.locator('.kb-mini').waitFor();
@@ -118,6 +119,8 @@ async function run(mode) {
       state={teams:Array.from({length:5},(_,i)=>({name:'Test '+i,board:[piece]})),winners:['Test 0'],total:18};
       await page.goto(url);await page.locator('.kb-team').first().waitFor();
       assert.equal(await page.locator('.kb-team').count(),4);await shot('leaders');
+      console.log('overview bounds',await page.locator('.kb').evaluate(el=>[el.scrollHeight,el.clientHeight,el.scrollWidth,el.clientWidth]));
+      assert(await page.locator('.kb').evaluate(el=>el.scrollHeight<=el.clientHeight&&el.scrollWidth<=el.clientWidth));
       await click('Показать все');await shot('all');
       await page.close();
     }
