@@ -148,15 +148,36 @@
   .mobile-analysis-copy-status { min-height: 22px; margin-top: 8px; color: #b4e0cf; font-size: 0.75rem; }
   .mobile-analysis-tool-dialog { width: calc(100% - 8px); height: calc(100dvh - 16px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); max-height: 100dvh; border-radius: 18px; }
   .mobile-analysis-tool-dialog > div > header { min-height: 64px; padding: 8px 12px; background: #141c18; }
+  .mobile-analysis-tool-dialog > div > header:has([data-mobile-editor-header-actions]) { gap: 6px; }
+  .mobile-analysis-tool-dialog > div > header:has([data-mobile-editor-header-actions]) h2 {
+    white-space: normal; overflow-wrap: anywhere; line-height: 1.15;
+  }
+  [data-mobile-editor-header-actions] > button {
+    display: grid; place-items: center; width: 44px; height: 44px;
+    border: 1px solid #ffffff19; border-radius: 9px;
+    background: #ffffff06; color: #e2dfd3;
+  }
+  [data-mobile-editor-header-actions] > button:disabled { opacity: .32; }
+  [data-mobile-editor-header-actions] > button:focus-visible { outline: 2px solid #e9c986; outline-offset: -2px; }
   .mobile-position-board { width: min(100%, 64dvh, 540px); max-width: 100%; margin: 2px auto 10px; }
   .mobile-position-tools > div { padding: 10px 6px; }
   /* Keep rank/file coordinates outside the cells; grow only editor artwork. */
   .mobile-position-board [data-editor-index] img { width: 92%; height: 92%; }
   .mobile-position-tools .analysis-tool-button { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 8px; border: 1px solid #d1c09a24; border-radius: 10px; background: #ffffff04; font-size: 0.75rem; color: #d3d6ca; }
   .mobile-position-tools [aria-label] > button[aria-pressed] { min-height: 42px; }
-  .mobile-position-tools .mobile-position-palette { gap: 5px; }
+  .mobile-position-tools .mobile-position-palette {
+    gap: 4px; margin: 0 auto 6px;
+    max-width: 430px; padding: 3px; border-radius: 12px; background: #141c18;
+    touch-action: pan-y;
+  }
+  .mobile-position-tools [data-mobile-editor-board-anchor] > .mobile-position-board {
+    /* Keep all pieces and the playable grid visible even on short phones. */
+    margin-bottom: 5px;
+    max-width: max(180px, calc(100dvh - 278px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
+  }
+  .mobile-position-tools .mobile-position-palette button { aspect-ratio: auto; height: 44px; }
   .mobile-position-tools .mobile-position-palette button { padding: 2px; min-height: 42px; border-radius: 10px; }
-  .mobile-position-tools [data-mobile-editor-scroll] { scroll-behavior: smooth; -webkit-overflow-scrolling: touch; overscroll-behavior-y: contain; }
+  .mobile-position-tools [data-mobile-editor-scroll] { scroll-behavior: auto; overscroll-behavior-y: contain; }
   .mobile-position-tools .mobile-editor-jump {
     display: flex; align-items: center; justify-content: center; gap: 8px;
     min-height: 44px; width: 100%; margin: 2px 0 12px; padding: 8px 10px;
@@ -166,6 +187,9 @@
   }
   .mobile-position-tools .mobile-editor-jump svg { flex: none; }
   .mobile-position-tools .mobile-position-palette img { width: 38px; height: 38px; max-width: 96%; max-height: 96%; object-fit: contain; }
+  .mobile-position-tools .mobile-position-palette img.desktop-editor-black-piece {
+    filter: drop-shadow(0 1px 0 #c6cebf) drop-shadow(0 -1px 0 #c6cebf);
+  }
   .mobile-position-tools .mobile-position-palette button[aria-pressed='true'] { border-color: #e9c986; background: #e9c98629; box-shadow: 0 0 0 1px #e9c98642 inset; }
   .mobile-position-tools .mobile-editor-turn,
   .mobile-position-tools .mobile-editor-castling,
@@ -178,10 +202,12 @@
   .mobile-position-tools .mobile-editor-advanced summary { display: flex; align-items: center; min-height: 44px; font-size: 0.9375rem; font-weight: 650; color: #e1dbc9; }
   .mobile-position-tools .mobile-editor-advanced label { min-height: 44px; font-size: 0.875rem; }
   .mobile-position-tools .mobile-editor-advanced input { min-height: 40px; font-size: 0.875rem; }
-  @media (prefers-reduced-motion: reduce) {
-    .mobile-position-tools [data-mobile-editor-scroll] { scroll-behavior: auto; }
+  .mobile-position-tools footer {
+    display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    gap: 6px 8px; padding: 9px 10px; background: #101713;
   }
-  .mobile-position-tools footer { padding: 12px; background: #101713; }
+  .mobile-position-tools footer > * { margin-block: 0; }
+  .mobile-position-tools footer > p { grid-column: 1 / -1; }
   .mobile-position-tools footer > button { min-height: 44px; }
   .mobile-position-tools footer p { max-height: 64px; overflow-y: auto; }
   .mobile-analysis-header button:focus-visible, .mobile-analysis-details button:focus-visible,

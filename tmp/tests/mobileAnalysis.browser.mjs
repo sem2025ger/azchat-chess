@@ -299,12 +299,13 @@ try {
     const status = footer.querySelector('[role=status]');
     const apply = footer.querySelector('button');
     const dialog = document.querySelector('[data-mobile-analysis-dialog]');
-    return {disabled:apply.disabled, text:status.textContent, statusBottom:status.getBoundingClientRect().bottom,
+    return {disabled:apply.disabled, text:status.textContent, statusHeight:status.getBoundingClientRect().height, describedBy:apply.getAttribute('aria-describedby'), statusId:status.id,
       applyTop:apply.getBoundingClientRect().top, applyBottom:apply.getBoundingClientRect().bottom, dialogBottom:dialog.getBoundingClientRect().bottom};
   })()`);
   assert.equal(invalid.disabled, true);
   assert.match(invalid.text, /по одному белому и чёрному королю/);
-  assert.ok(invalid.statusBottom <= invalid.applyTop && invalid.applyBottom < invalid.dialogBottom, 'Validation and Apply must be visible together');
+  assert.equal(invalid.describedBy,invalid.statusId,'Apply retains its accessible validation message');
+  assert.ok(invalid.statusHeight <= 1 && invalid.applyBottom < invalid.dialogBottom, 'Validation takes no space and Apply is visible');
   await evaluate("[...document.querySelectorAll('.mobile-position-tools footer button')].find(button=>button.textContent==='Отмена').click()");
   assert.equal(await evaluate("localStorage.getItem('chess_analysis_session_v1')"), saved, 'Cancel must preserve analysis');
   console.log('PASS editor validation placement and draft cancellation');

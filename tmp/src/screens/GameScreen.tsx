@@ -5,7 +5,7 @@ import ChessBoard, { type ChessBoardMoveRefusal } from '../components/ChessBoard
 import GameResultDialog from '../components/GameResultDialog';
 import LiveGameView from './LiveGameView';
 import './LiveGameLayout.css';
-import { Flag, Handshake, ChevronLeft, ChevronRight, FastForward, Rewind, History, Cpu, RotateCcw, Clock, Map, FolderOpen, Pencil, X, ArrowUpDown } from 'lucide-react';
+import { Flag, Handshake, ChevronLeft, ChevronRight, FastForward, Rewind, History, Cpu, RotateCcw, Clock, Map, FolderOpen, Pencil, X, ArrowUpDown, Undo2 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
 import { clsx } from 'clsx';
@@ -1847,6 +1847,16 @@ export default function GameScreen({ mode }: GameScreenProps) {
               <h2 className="min-w-0 truncate text-base font-semibold text-amber-100">
                 {mobileTool === 'map' ? positionMapLabel[language] : mobileTool === 'games' ? words.games : words.editor}
               </h2>
+              {mobileTool === 'position' && editingPosition && <div data-mobile-editor-header-actions className="ml-auto flex shrink-0 gap-1">
+                <button type="button" data-mobile-editor-action="undo" aria-label={words.undo} title={words.undo}
+                  disabled={positionDraftUndo.length === 0} onClick={undoPositionDraft}>
+                  <Undo2 size={18} aria-hidden="true"/>
+                </button>
+                <button type="button" data-mobile-editor-action="start" aria-label={words.start} title={words.start}
+                  onClick={() => resetPositionDraft(DEFAULT_POSITION)}>
+                  <RotateCcw size={17} aria-hidden="true"/>
+                </button>
+              </div>}
               <button type="button" onClick={() => mobileToolDialogRef.current?.close()}
                 aria-label={mobileAnalysisCopy[language].close} className="flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-200">
                 <X size={20} aria-hidden="true"/>

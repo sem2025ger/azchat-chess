@@ -21,7 +21,7 @@ const pieces = /^[KQRBNPkqrbnp]$/;
 export default function EditorBoard({ draft, selected, words, onPlace, onMove, mobile = false }: EditorBoardProps) {
   const { boardTheme, pieceTheme, specialThemesEnabled } = useThemeContext();
   const colors = BOARD_THEMES[specialThemesEnabled ? boardTheme : 'Classic Green'] || BOARD_THEMES['Classic Green'];
-  const drag = useRef<{ pointerId: number; from: number; x: number; y: number } | null>(null);
+  const drag = useRef<{ pointerId: number; from: number; x: number; y: number; capture: HTMLElement } | null>(null);
   const suppressClick = useRef(false);
 
   const pieceAsset = (piece: string) => {
@@ -38,17 +38,20 @@ export default function EditorBoard({ draft, selected, words, onPlace, onMove, m
 
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0 || !event.isPrimary) return;
+    suppressClick.current = false;
     const index = indexAt(event);
     if (index < 0 || !draft.squares[index]) return;
-    drag.current = { pointerId: event.pointerId, from: index, x: event.clientX, y: event.clientY };
-    event.currentTarget.setPointerCapture(event.pointerId);
+    const capture = mobile ? (event.target as HTMLElement).closest<HTMLElement>('[data-editor-index]') : event.currentTarget;
+    if (!capture) return;
+    drag.current = { pointerId: event.pointerId, from: index, x: event.clientX, y: event.clientY, capture };
+    capture.setPointerCapture(event.pointerId);
   };
 
   const onPointerUp = (event: PointerEvent<HTMLDivElement>) => {
     const state = drag.current;
     if (!state || state.pointerId !== event.pointerId) return;
     drag.current = null;
-    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+    if (state.capture.hasPointerCapture(event.pointerId)) state.capture.releasePointerCapture(event.pointerId);
     if (Math.hypot(event.clientX - state.x, event.clientY - state.y) < 8) return;
     // A dragged piece can be placed freely, without chess move-legality constraints.
     const to = indexAt(event);
@@ -83,7 +86,7 @@ export default function EditorBoard({ draft, selected, words, onPlace, onMove, m
           aria-label={words.editor}
           data-selected-piece={selected || "erase"}
           data-main-position-editor
-          className="grid h-full w-full grid-cols-8 grid-rows-8 touch-none"
+          className={`grid h-full w-full grid-cols-8 grid-rows-8 ${mobile ? '' : 'touch-none'}`}
           onPointerDown={onPointerDown}
           onPointerUp={onPointerUp}
           onPointerCancel={() => { drag.current = null; }}
@@ -104,7 +107,7 @@ export default function EditorBoard({ draft, selected, words, onPlace, onMove, m
                 onContextMenu={event => { event.preventDefault(); onPlace(index, ''); }}
                 onDragOver={event => event.preventDefault()}
                 onDrop={event => onDrop(event, index)}
-                className={`relative flex aspect-square min-w-0 items-center justify-center focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-200 ${dark ? colors.dark : colors.light}`}
+                className={`relative flex aspect-square min-w-0 items-center justify-center focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-200 ${mobile && piece ? 'touch-none' : ''} ${dark ? colors.dark : colors.light}`}
               >
                 {piece && <img src={pieceAsset(piece)} draggable={false} alt="" aria-hidden="true"
                   className={`pointer-events-none select-none h-[89%] w-[89%] object-contain ${piece === piece.toLowerCase() ? 'desktop-editor-black-piece' : ''}`} />}
