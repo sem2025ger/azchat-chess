@@ -54,6 +54,13 @@ test('HTTP session binds user, club and ply; hidden data stays server-side',asyn
     maybeSingle(){return {data:tables[table]}}};
   },
   rpc(name,args){
+   if(name==='kb_standings'){
+    const date=new Date(berlin(new Date()).slice(0,8)+'01T00:00:00Z');
+    date.setUTCDate(0);
+    const finished=date.toISOString().slice(0,10);
+    return {range:()=>({data:args.p_season===finished.slice(0,8)+'01'?
+     [{name:'Test winner',board:[],finished,solvers:6}]:[]})};
+   }
    assert.equal(name,'kb_award');assert.equal(args.p_actor,'one');assert.equal(args.p_club,club);
    awards++;return {data:'placed'};
   }
@@ -89,6 +96,12 @@ test('HTTP session binds user, club and ply; hidden data stays server-side',asyn
   tables.chess_clubs.kind=kind;
   await send('start',{},'one',403);
  }
+ tables.chess_clubs.kind='room';
+ tables.chess_club_members.role='admin';
+ tables.kb_seasons=null;
+ for(const action of ['state','join']) assert.deepEqual(await send(action),{available:false});
+ tables.chess_clubs={kind:'community',slug:'chessaz-deutsch'};
+ assert.deepEqual((await send('state')).winners,['Test winner']);
  tables.chess_club_members=null;
  await send('state',{},'one',403);
 });

@@ -76,6 +76,8 @@ function install(app, db, verify) {
         return res.json({teams,total:current?.pieces.length,winners:winners.filter(t=>t.winner).map(t=>t.name)});
       }
       if(room?.kind!=='room'||['world-chat','chessaz-deutsch'].includes(room.slug)) return res.sendStatus(403);
+      const game=await one('kb_seasons',action==='state'||action==='join'?'pieces,game':'season',{season:s});
+      if(!game) return ['state','join'].includes(action)?res.json({available:false}):res.sendStatus(409);
       const admin=member.role==='admin'||room.created_by===actor;
       if(action==='join'){
         if(!admin) return res.sendStatus(403);
@@ -85,7 +87,6 @@ function install(app, db, verify) {
       const entry=await one('kb_entries','club',filter);
       if(!entry) return action==='state'?res.json({admin}):res.sendStatus(403);
       if(action==='state'||action==='join'){
-        const game=await one('kb_seasons','pieces,game',{season:s});
         const total=game.pieces.length;
         const placed=await read(db.from('kb_solves').select('day,piece,actor').match(filter).not('slot','is',null).order('slot'));
         const profiles=placed.length?await read(db.from('profiles').select('id,username').in('id',placed.map(p=>p.actor))):[];

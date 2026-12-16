@@ -31,7 +31,7 @@ create table public.kb_solves(
  primary key(day,actor), unique(season,club,slot),
  check(season=date_trunc('month',day::timestamp)::date),
  check((slot is null)=(piece is null)),
- foreign key(season,actor,club) references public.kb_players on delete cascade
+ foreign key(season,actor,club) references public.kb_players(season,actor,club) on delete cascade
 );
 do $$
 declare t text;
@@ -42,6 +42,9 @@ begin
   execute format('grant select,insert on public.%I to service_role',t);
  end loop;
 end $$;
+
+-- Row locking requires UPDATE on at least one column.
+grant update (club) on public.kb_entries to service_role;
 
 -- Only the verified server invokes this. p_limit comes from server code, never HTTP.
 create function public.kb_award(p_actor uuid,p_club uuid,p_day date,p_limit integer)
