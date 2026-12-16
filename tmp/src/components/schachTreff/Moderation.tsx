@@ -10,7 +10,7 @@ export type ClubMessage = {
   author_id: string;
   body: string | null;
   created_at: string;
-  kind?: 'text' | 'challenge' | 'voice';
+  kind?: 'text' | 'challenge' | 'voice' | 'club_board';
   deleted_at?: string | null;
   hidden_at?: string | null;
 };

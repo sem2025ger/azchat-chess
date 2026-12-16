@@ -49,8 +49,10 @@ test('depth action and tooltip are localized in all six existing analysis langua
     for(const [lang,[label,hint]] of Object.entries(expected)){
       selected=lang;
       const html=renderToStaticMarkup(createElement(LanguageProvider,null,createElement(AnalysisPanel,props)));
-      assert.ok(html.includes('>'+label+'</button>'),lang+' button label');
-      assert.ok(html.includes('title="'+hint+'"'),lang+' localized depth hint');
+      const button=html.match(/<button [^>]*class="analysis-depth-action [^>]*>.*?<\/button>/)?.[0]??'';
+      assert.ok(button.includes('aria-label="'+label+'"'),lang+' button label');
+      assert.match(button,/lucide-chevrons-down[^>]*aria-hidden="true"/);
+      assert.ok(button.includes('title="'+hint+'"'),lang+' localized depth hint');
       assert.equal((html.match(/data-engine-slot=/g)||[]).length,3,'three PV slots unchanged');
     }
     selected='de';

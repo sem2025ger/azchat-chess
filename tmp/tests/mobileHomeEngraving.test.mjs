@@ -10,7 +10,8 @@ test('mobile Home engraved ornament, reduced motion and unchanged board/desktop'
  const temp=await mkdtemp(join(tmpdir(),'chessaz-home-engraving-')),baseline=join(temp,'baseline');
  const captureRoot=join(process.env.SECTIONS_CAPTURE||temp,'mobile-home-engraving');
  await mkdir(captureRoot,{recursive:true});
- let added=false;
+ const desktop=join(temp,'desktop'),desktopShots=join(captureRoot,'accepted-desktop');
+ let added=false,desktopAdded=false;
  try{
   execFileSync('git',['worktree','add','--detach',baseline,'de93b53935ced234c19e61e818be459bc1de9ff7'],{stdio:'pipe'});added=true;
   await symlink(resolve('node_modules'),join(baseline,'tmp','node_modules'),'dir');
@@ -32,12 +33,18 @@ test('mobile Home engraved ornament, reduced motion and unchanged board/desktop'
    if(previous.navBottom<=previous.dockTop+.05)
     assert.ok(metric.navBottom<=metric.dockTop+.05,'Controls collide with dock '+detail);
   }
+  // The tablet and mobile references predate the approved desktop-only redesign.
+  execFileSync('git',['worktree','add','--detach',desktop,'cc72eecd568944183ecb3933562fc4a10b564d56'],{stdio:'pipe'});desktopAdded=true;
+  await symlink(resolve('node_modules'),join(desktop,'tmp','node_modules'),'dir');
+  await mkdir(desktopShots,{recursive:true});
+  await checkHomeLayoutPair({baselineRoot:join(desktop,'tmp'),captureRoot:desktopShots,historicalHomeGap:false});
   for(const size of ['768x1024','1440x900']){
-   const a=await readFile(join(captureRoot,'before-home-'+size+'.png')),b=await readFile(join(captureRoot,'after-home-'+size+'.png'));
+   const a=await readFile(join(size==='1440x900'?desktopShots:captureRoot,'before-home-'+size+'.png')),b=await readFile(join(size==='1440x900'?desktopShots:captureRoot,'after-home-'+size+'.png'));
    assert.ok(a.equals(b),'Home '+size+' differs from baseline');
   }
   console.log('MOBILE_HOME_ENGRAVING_QA '+JSON.stringify({before,after}));
  }finally{
+  if(desktopAdded)execFileSync('git',['worktree','remove','--force',desktop],{stdio:'pipe'});
   if(added)execFileSync('git',['worktree','remove','--force',baseline],{stdio:'pipe'});
   await rm(temp,{recursive:true,force:true});
  }

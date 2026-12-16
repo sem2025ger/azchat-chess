@@ -114,6 +114,9 @@ const corsOptions = {
 };
 
 app.use(cors(corsOptions));
+if (process.env.SCHACH_TREFF_CLUB_BOARD === "true" && clubClient) {
+  require("./clubBoard").install(app, clubClient, verifySupabaseToken);
+}
 if (process.env.SCHACH_TREFF_VOICE_REVIEW === "true" && clubClient) {
   require("./voiceReview").registerVoiceReview(app, clubClient, verifySupabaseToken, token =>
     createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { accessToken: async () => token }));

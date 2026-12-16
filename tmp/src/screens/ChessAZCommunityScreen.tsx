@@ -264,7 +264,7 @@ function LegacyCommunityScreen() {
     }
     const nextMessages = (messageResult.data ?? []) as ClubMessage[];
     const nextEvents = (eventResult.data ?? []) as ClubEvent[];
-    setMessages([...nextMessages].reverse());
+    setMessages([...nextMessages].reverse().filter(row=>row.kind!=='club_board'));
     setEvents(nextEvents);
     if (nextEvents.length) {
       const { data, error: participantError } = await supabase

@@ -12,9 +12,11 @@ test('NRW overview is independently routed but gated by existing regional featur
 });
 test('national chat, Spieler and Vorbereitung remain independent from regional selection',()=>{
  assert.match(layout,/to="\/chat"/);
- assert.match(layout,/to="\/spieler"/);
+ assert.doesNotMatch(layout,/to="\/spieler"/);
+ assert.ok(app.includes("VITE_SPIELER_V1_ENABLED === 'true' && <Route path=\"spieler\" element={<SpielerScreen"));
+ assert.ok(layout.includes("VITE_WORLD_CHAT_ENABLED === 'true' && <NavItem to=\"/world-chat\""));
  assert.match(region,/to="\/chat"/);
- assert.match(region,/to="\/spieler"/);
+ assert.doesNotMatch(region,/to="\/spieler"/);
  assert.match(region,/to="\/vorbereitung"/);
  assert.doesNotMatch(region,/localStorage|navigator\.geolocation|regionId\s*===\s*['"]bayern/);
 });
