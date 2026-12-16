@@ -1,0 +1,29 @@
+.kb,.kb-dialog{--c:#d2ae88;color:#eeeae4;background:#1e2023;border:1px solid #b8916a55;border-radius:12px;font:13px/1.35 system-ui}
+.kb{position:relative;display:flex;align-items:center;gap:12px;flex:none;height:118px;padding:8px 32px 8px 10px;overflow:auto;box-sizing:border-box}
+.kb.kb-fold{height:34px}
+.kb strong{color:var(--c)}
+.kb button:not(.st2-board button),.kb select{border:1px solid #b8916a70;background:linear-gradient(160deg,#413831,#282828);color:#f3dcc3;padding:6px;border-radius:7px;cursor:pointer;font:inherit}
+.kb button:focus-visible,.kb select:focus-visible{outline:2px solid #ffe4bb;outline-offset:-2px;z-index:2}
+.kb .kb-toggle{position:absolute;right:3px;top:3px}
+.kb-dialog{margin:auto;padding:0;width:min(410px,96vw);max-height:90dvh;overflow:auto}
+.kb-dialog[open]{display:block;animation:kb-open .22s ease-out}
+.kb-dialog::backdrop{background:#070809ba}
+.kb-dialog article{padding:15px;text-align:center}
+.kb-dialog header,.kb-grid{display:flex;align-items:center;justify-content:space-between;gap:5px}
+.kb-dialog .st2-board,.kb-team .st2-board{margin:6px auto}
+.kb-over{width:100%;text-align:center}
+.kb-grid{justify-content:center}
+.kb-dialog .kb-grid{flex-wrap:wrap}
+.kb-team{font-size:11px;width:23%;text-align:center}
+.kb-dialog .kb-team{width:45%}
+.kb-team span:not(.st2-board span),.kb-over strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kb-mini .st2-board>span img{animation:var(--kb-land,none) .45s ease-out}
+.kb-mini .st2-board>span::after{content:'';position:absolute;inset:0;border:1px solid #e8b47d;border-radius:50%;opacity:0;animation:var(--kb-ring,none) .45s ease-out}
+.kb-puzzle img{animation:var(--kb-reply,none) .24s ease-out}
+.kb-glow{box-shadow:0 0 20px #dbab78;animation:kb-open .45s}
+@keyframes kb-reply{from{transform:translate(var(--dx),var(--dy))}}
+@keyframes kb-land{from{opacity:0;transform:translateY(-160%) scale(1.3)}75%{transform:translateY(4%)}}
+@keyframes kb-ring{50%{opacity:1}to{transform:scale(1.7);opacity:0}}
+@keyframes kb-open{from{opacity:0;transform:scale(.94)}}
+@media(prefers-reduced-motion:reduce){.kb *,.kb *::after{animation:none!important;transition:none!important}}
+.schach-treff.st-v2 dialog.kb-dialog{padding:0;width:min(410px,96vw)} .kb-mini img{filter:drop-shadow(0 1px 1px #0006)}
