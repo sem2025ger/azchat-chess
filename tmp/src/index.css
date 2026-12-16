@@ -711,7 +711,7 @@
     background: none;
   }
   .home-screen-root .mobile-home-engraving {
-    --engraving-line: 98px;
+    --engraving-line: 90px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -812,22 +812,22 @@
   }
 }
 @media (max-width: 375px) {
-  .home-screen-root .mobile-home-engraving { --engraving-line: 88px; }
+  .home-screen-root .mobile-home-engraving { --engraving-line: 80px; }
 }
 @media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
   .home-screen-root .mobile-home-engraving-diamond { animation: mobileHomeEngravingReveal 600ms ease-out both; }
   .home-screen-root .mobile-home-engraving-line { animation: mobileHomeEngravingDraw 4000ms ease-in-out 600ms both; }
   .home-screen-root .mobile-home-engraving-left { animation-name: mobileHomeEngravingDraw, mobileHomeEngravingLeftAnchor; }
   .home-screen-root .mobile-home-engraving-sheen { animation: mobileHomeEngravingHighlight 1200ms ease-in-out 2s both; }
-  .home-screen-root .mobile-home-engraving-glint { animation: mobileHomeEngravingGlint 30s steps(1, end) both; }
-  .home-screen-root .mobile-home-engraving-glint-late { animation-name: mobileHomeEngravingGlintLate; }
-  @keyframes mobileHomeEngravingGlint {
-    0%, 17.0667%, 30.4%, 43.7333%, 57.0667%, 70.4%, 83.7333%, 97.0667%, 100% { opacity: 0; }
-    16.6667%, 30%, 43.3333%, 56.6667%, 70%, 83.3333%, 96.6667% { opacity: .66; }
+  .home-screen-root .mobile-home-engraving-tip { animation: mobileHomeEngravingTip 4000ms ease-in-out 600ms both; }
+  .home-screen-root .mobile-home-engraving-glint { animation: mobileHomeEngravingGlint 30s ease-in-out both; }
+  @keyframes mobileHomeEngravingTip {
+    0%, 63% { stop-opacity: .92; }
+    100% { stop-opacity: .14; }
   }
-  @keyframes mobileHomeEngravingGlintLate {
-    0%, 23.7333%, 37.0667%, 50.4%, 63.7333%, 77.0667%, 90.4%, 100% { opacity: 0; }
-    23.3333%, 36.6667%, 50%, 63.3333%, 76.6667%, 90% { opacity: .66; }
+  @keyframes mobileHomeEngravingGlint {
+    0%, 16.6667%, 17.9333%, 23.3333%, 24.6%, 30%, 31.2667%, 36.6667%, 37.9333%, 43.3333%, 44.6%, 50%, 51.2667%, 56.6667%, 57.9333%, 63.3333%, 64.6%, 70%, 71.2667%, 76.6667%, 77.9333%, 83.3333%, 84.6%, 90%, 91.2667%, 96.6667%, 97.9333%, 100% { opacity: 0; }
+    17.1667%, 23.8333%, 30.5%, 37.1667%, 43.8333%, 50.5%, 57.1667%, 63.8333%, 70.5%, 77.1667%, 83.8333%, 90.5%, 97.1667% { opacity: .73; }
   }
   @keyframes mobileHomeEngravingHighlight {
     from { opacity: 1; transform: translateX(-100%); }

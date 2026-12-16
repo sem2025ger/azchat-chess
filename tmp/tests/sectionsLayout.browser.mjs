@@ -172,7 +172,7 @@ export async function checkSectionLayouts(options={}){
     measurements.push(metric);
     if(verify){
      assert.equal(metric.visible,height>580);assert.equal(metric.hidden,'true');assert.ok(metric.overflow<=1&&metric.documentWidth<=width+1,JSON.stringify(metric));
-     if(metric.visible){assert.ok(metric.distance>=14&&metric.distance<=(exactHomeBaseline?23:20),JSON.stringify(metric));assert.equal(metric.diamondSize,20);assert.equal(metric.lineWidth,width<=375?88:98);assert.equal(metric.lineHeight,1);assert.equal(metric.animation,'none');assert.equal(metric.diamondAnimation,'none');assert.equal(metric.sheenAnimation,'none');}
+     if(metric.visible){assert.ok(metric.distance>=14&&metric.distance<=(exactHomeBaseline?23:20),JSON.stringify(metric));assert.equal(metric.diamondSize,20);assert.equal(metric.lineWidth,width<=375?80:90);assert.equal(metric.lineHeight,1);assert.equal(metric.animation,'none');assert.equal(metric.diamondAnimation,'none');assert.equal(metric.sheenAnimation,'none');}
     }
     await evaluate("document.documentElement.setAttribute('data-schach-treff-unread','')");
     await capture('home-unread',width,height);

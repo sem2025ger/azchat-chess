@@ -436,11 +436,14 @@ export default function HomeScreen() {
             <svg className="mobile-home-engraving-art" width="100%" height="30" focusable="false">
               <defs>
                 <linearGradient id="home-engraving-line-metal">
-                  <stop stopColor="#C69A60" /><stop offset=".13" stopColor="#D8B47D" />
-                  <stop offset=".25" stopColor="#496387" /><stop offset=".32" stopColor="#283950" />
-                  <stop offset=".47" stopColor="#C4A171" /><stop offset=".60" stopColor="#E1BE85" />
-                  <stop offset=".72" stopColor="#3E587B" /><stop offset=".79" stopColor="#2A3B53" />
-                  <stop offset=".91" stopColor="#C6A16E" /><stop offset="1" stopColor="#DFBC83" />
+                  <stop className="mobile-home-engraving-tip" stopColor="#9A805D" stopOpacity=".14" />
+                  <stop offset=".13" stopColor="#333231" />
+                  <stop offset=".3" stopColor="#655846" />
+                  <stop offset=".45" stopColor="#9A805D" />
+                  <stop offset=".58" stopColor="#363532" />
+                  <stop offset=".74" stopColor="#292827" />
+                  <stop offset=".88" stopColor="#8B7456" />
+                  <stop offset="1" stopColor="#B29A73" />
                 </linearGradient>
                 <linearGradient id="home-engraving-line-metal-mirror" href="#home-engraving-line-metal" x1="100%" x2="0%" />
                 <linearGradient id="home-engraving-fill" x1="0%" y1="63%" x2="100%" y2="37%">
@@ -473,10 +476,7 @@ export default function HomeScreen() {
                 <rect className="mobile-home-engraving-sheen" width="100%" height="30" fill="url(#home-engraving-highlight)" />
               </g>
               <svg x="50%" y="15" width="1" height="1" overflow="visible">
-                <g transform="rotate(45)">
-                  <circle className="mobile-home-engraving-glint" cx="4.6" cy="-4.6" r="2.25" fill="url(#home-engraving-glint)" />
-                  <circle className="mobile-home-engraving-glint mobile-home-engraving-glint-late" cx="-4.6" cy="4.6" r="2.25" fill="url(#home-engraving-glint)" />
-                </g>
+                <circle className="mobile-home-engraving-glint" cx="0" cy="0" r="2.5" fill="url(#home-engraving-glint)" />
               </svg>
             </svg>
           </div>
