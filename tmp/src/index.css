@@ -764,7 +764,7 @@
     position: relative;
     flex: none;
     font: inherit;
-    font-size: .95em;
+    font-size: .8645em;
     letter-spacing: inherit;
   }
   .home-screen-root .mobile-home-brand-name {
@@ -787,9 +787,9 @@
     }
   }
   .home-screen-root .mobile-home-king {
-    font-size: .95em;
-    width: calc(.67857143em + 1.2825px);
-    height: calc(1.35714286em + 2.565px);
+    font-size: .8645em;
+    width: calc(.67857143em + 1.167075px);
+    height: calc(1.35714286em + 2.33415px);
     margin-left: -.03em;
     transform: translateY(-.11em);
   }
@@ -902,10 +902,10 @@
 @media (max-width: 767px) and (min-height: 581px) {
   .home-screen-root [data-mobile-home-stack] > .home-dashboard-column {
     position: relative;
-    inset-block-start: -8px;
+    inset-block-start: -18px;
   }
   .home-screen-root [data-mobile-home-stack] > .home-board-column {
-    inset-block-start: -9px;
+    inset-block-start: -23px;
   }
 }
 
