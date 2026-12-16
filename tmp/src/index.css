@@ -728,7 +728,7 @@
   }
   .home-screen-root .mobile-home-engraving-line {
     width: var(--engraving-line);
-    height: 1px;
+    height: 2px;
     transform-box: fill-box;
   }
   .home-screen-root .mobile-home-engraving-left {
@@ -816,20 +816,18 @@
 }
 @media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
   .home-screen-root .mobile-home-engraving-diamond { animation: mobileHomeEngravingReveal 600ms ease-out both; }
-  .home-screen-root .mobile-home-engraving-line { animation: mobileHomeEngravingDraw 1400ms cubic-bezier(.22,.61,.36,1) 600ms both; }
+  .home-screen-root .mobile-home-engraving-line { animation: mobileHomeEngravingDraw 2200ms ease-in-out 600ms both; }
   .home-screen-root .mobile-home-engraving-left { animation-name: mobileHomeEngravingDraw, mobileHomeEngravingLeftAnchor; }
   .home-screen-root .mobile-home-engraving-sheen { animation: mobileHomeEngravingHighlight 1200ms ease-in-out 2s both; }
-  .home-screen-root .mobile-home-engraving-glint { animation: mobileHomeEngravingGlint 10s ease-in-out 2s both; }
+  .home-screen-root .mobile-home-engraving-glint { animation: mobileHomeEngravingGlint 15s steps(1, end) both; }
   .home-screen-root .mobile-home-engraving-glint-late { animation-name: mobileHomeEngravingGlintLate; }
   @keyframes mobileHomeEngravingGlint {
-    0%, 35%, 61%, 100% { opacity: 0; }
-    14% { opacity: .63; }
-    77% { opacity: .48; }
+    0%, 20.8%, 40.8%, 60.8%, 80.8%, 100% { opacity: 0; }
+    20%, 40%, 60%, 80% { opacity: .66; }
   }
   @keyframes mobileHomeEngravingGlintLate {
-    0%, 18%, 57%, 76%, 100% { opacity: 0; }
-    36% { opacity: .52; }
-    87% { opacity: .43; }
+    0%, 30.8%, 50.8%, 70.8%, 90.8%, 100% { opacity: 0; }
+    30%, 50%, 70%, 90% { opacity: .66; }
   }
   @keyframes mobileHomeEngravingHighlight {
     from { opacity: 1; transform: translateX(-100%); }
@@ -838,12 +836,12 @@
   @keyframes mobileHomeEngravingReveal { from { opacity: 0; } to { opacity: 1; } }
   @keyframes mobileHomeEngravingDraw {
     from { width: 0; }
-    57%, 66% { width: calc(50vw - 29.14215px); }
+    48%, 68% { width: calc(50vw - 28.14215px); }
     to { width: var(--engraving-line); }
   }
   @keyframes mobileHomeEngravingLeftAnchor {
     from { x: var(--engraving-line); }
-    57%, 66% { x: calc(var(--engraving-line) - (50vw - 29.14215px)); }
+    48%, 68% { x: calc(var(--engraving-line) - (50vw - 28.14215px)); }
     to { x: 0; }
   }
 }

@@ -435,11 +435,10 @@ export default function HomeScreen() {
           <div className="mobile-home-engraving hidden" aria-hidden="true">
             <svg className="mobile-home-engraving-art" width="100%" height="30" focusable="false">
               <defs>
-                <linearGradient id="home-engraving-left">
-                  <stop stopColor="#090c13" stopOpacity="0" /><stop offset=".27" stopColor="#19202b" /><stop offset=".55" stopColor="#332719" /><stop offset=".82" stopColor="#B98C6C" /><stop offset="1" stopColor="#E2BFA0" />
-                </linearGradient>
-                <linearGradient id="home-engraving-right" x1="100%" x2="0%">
-                  <stop stopColor="#090c13" stopOpacity="0" /><stop offset=".27" stopColor="#19202b" /><stop offset=".55" stopColor="#332719" /><stop offset=".82" stopColor="#B98C6C" /><stop offset="1" stopColor="#E2BFA0" />
+                <linearGradient id="home-engraving-line-metal" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <stop stopColor="#263751" /><stop offset=".29" stopColor="#4A648B" />
+                  <stop offset=".31" stopColor="#F0CF96" /><stop offset=".7" stopColor="#DCB171" />
+                  <stop offset="1" stopColor="#9F7446" />
                 </linearGradient>
                 <linearGradient id="home-engraving-fill" x1="0%" y1="63%" x2="100%" y2="37%">
                   <stop stopColor="#090c13" /><stop offset=".27" stopColor="#19202b" /><stop offset=".51" stopColor="#332719" /><stop offset=".74" stopColor="#171827" /><stop offset="1" stopColor="#0a0d15" />
@@ -458,22 +457,22 @@ export default function HomeScreen() {
                 </mask>
               </defs>
               <g id="home-engraving-shapes">
-                <rect className="mobile-home-engraving-line mobile-home-engraving-left" y="14.5" height="1" fill="url(#home-engraving-left)" />
+                <rect className="mobile-home-engraving-line mobile-home-engraving-left" y="14" height="2" fill="url(#home-engraving-line-metal)" />
                 <svg x="50%" y="15" width="1" height="1" overflow="visible">
                   <g className="mobile-home-engraving-diamond" transform="rotate(45)">
                     <path fill="url(#home-engraving-metal)" fillRule="evenodd" d="M-10 -10H10V10H-10Z M-8.5 -8.5H8.5V8.5H-8.5Z" />
                     <path fill="url(#home-engraving-fill)" d="M-8.5 -8.5H0V0H-8.5Z M0 0H8.5V8.5H0Z" />
                   </g>
                 </svg>
-                <rect className="mobile-home-engraving-line mobile-home-engraving-right" y="14.5" height="1" fill="url(#home-engraving-right)" />
+                <rect className="mobile-home-engraving-line mobile-home-engraving-right" y="14" height="2" fill="url(#home-engraving-line-metal)" />
               </g>
               <g mask="url(#home-engraving-mask)">
                 <rect className="mobile-home-engraving-sheen" width="100%" height="30" fill="url(#home-engraving-highlight)" />
               </g>
               <svg x="50%" y="15" width="1" height="1" overflow="visible">
                 <g transform="rotate(45)">
-                  <circle className="mobile-home-engraving-glint" cx="-4.2" cy="-4.4" r="2.3" fill="url(#home-engraving-glint)" />
-                  <circle className="mobile-home-engraving-glint mobile-home-engraving-glint-late" cx="4.3" cy="4.1" r="2.1" fill="url(#home-engraving-glint)" />
+                  <circle className="mobile-home-engraving-glint" cx="4.6" cy="-4.6" r="2.25" fill="url(#home-engraving-glint)" />
+                  <circle className="mobile-home-engraving-glint mobile-home-engraving-glint-late" cx="-4.6" cy="4.6" r="2.25" fill="url(#home-engraving-glint)" />
                 </g>
               </svg>
             </svg>
