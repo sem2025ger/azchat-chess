@@ -27,7 +27,7 @@ export default function VorbereitungScreen({embedded=false}:{embedded?:boolean})
  const initialName=typeof location.state?.playerName==='string'?location.state.playerName:'';
  // Consume the team-origin seed once; a later account/session change starts
  // blank and cannot recover another member's preparation target from history.
- useEffect(()=>{if(embedded&&session?.access_token&&(initial||initialFideId||initialName))navigate(location.pathname+location.search,{replace:true,state:null});},[embedded,session?.access_token,initial,initialFideId,initialName,location.pathname,location.search,navigate]);
+ useEffect(()=>{if(session?.access_token&&(initial||initialFideId||initialName))navigate(location.pathname+location.search,{replace:true,state:null});},[session?.access_token,initial,initialFideId,initialName,location.pathname,location.search,navigate]);
  if(!vorbereitungEnabled(import.meta.env.VITE_VORBEREITUNG_ENABLED))return <p role="status">{tr("Vorbereitung ist noch nicht aktiviert.")}</p>;
  if(!session)return <section className="vorbereitung-page"><NrwOverviewLink/><h1>{tr("Vorbereitung")}</h1><Link to="/profile?returnTo=%2Fvorbereitung">{tr("Bitte zuerst anmelden")}</Link></section>;
  return <PreparationSources key={session.access_token} embedded={embedded} token={session.access_token} initial={initial} initialFideId={initialFideId} initialName={initialName}/>;
