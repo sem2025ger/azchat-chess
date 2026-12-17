@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Chess } from 'chess.js';
 import '@fontsource/bodoni-moda/700.css';
@@ -13,6 +13,40 @@ export default function HomeScreen() {
   useAuth();
   const homeUnifiedCard = import.meta.env.VITE_HOME_UNIFIED_CARD === 'true';
   const homeChessComPieces = import.meta.env.VITE_HOME_CHESSCOM_PIECES === 'true';
+
+  const mobileBrandRef = useRef<HTMLHeadingElement>(null);
+  const mobileEngravingRef = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    const brand = mobileBrandRef.current;
+    const engraving = mobileEngravingRef.current;
+    const name = brand?.querySelector('.mobile-home-brand-name')?.firstChild;
+    const king = brand?.querySelector('.mobile-home-king');
+    if (!brand || !engraving || !name || name.nodeType !== Node.TEXT_NODE || !king) return;
+
+    const che = document.createRange();
+    che.setStart(name, 0);
+    che.setEnd(name, 3);
+
+    const alignTips = () => {
+      const strip = engraving.getBoundingClientRect();
+      if (!strip.width || !brand.getClientRects().length) return;
+      const letters = che.getBoundingClientRect();
+      const kingLeft = king.getBoundingClientRect().left;
+      const center = strip.left + strip.width / 2;
+      const innerGap = 28.14215; // Same center-to-line distance as the SVG sweep.
+      const left = center - innerGap - (letters.left + letters.right) / 2;
+      const right = kingLeft - 2 - (center + innerGap);
+      engraving.style.setProperty('--engraving-left-rest', `${Math.max(0, left)}px`);
+      engraving.style.setProperty('--engraving-right-rest', `${Math.max(0, right)}px`);
+    };
+
+    alignTips();
+    const observer = new ResizeObserver(alignTips);
+    observer.observe(brand);
+    observer.observe(engraving);
+    return () => observer.disconnect();
+  }, []);
 
   // Independent desktop Home move history; mobile board state stays untouched.
   const [desktopReview, setDesktopReview] = useState<HomeBoardReview>({ moves: [], index: 0 });
@@ -432,7 +466,7 @@ export default function HomeScreen() {
              <span className="desktop-home-slogan-text hidden">{t('home.slogan')}</span>
           </div>
 
-          <div className="mobile-home-engraving hidden" aria-hidden="true">
+          <div ref={mobileEngravingRef} className="mobile-home-engraving hidden" aria-hidden="true">
             <svg className="mobile-home-engraving-art" width="100%" height="30" focusable="false">
               <defs>
                 <linearGradient id="home-engraving-line-metal">
@@ -501,7 +535,7 @@ export default function HomeScreen() {
             <h1 className="hidden md:block text-[2.2rem] md:text-[2.5rem] xl:text-[2.9rem] font-black text-glow-cycle leading-[0.95] tracking-[-0.03em] italic">
               Chess<span className="text-chess-active"> Arena</span>
             </h1>
-            <h1 className="chess-arena-reference-title md:hidden" aria-label="Chessaz.de">
+            <h1 ref={mobileBrandRef} className="chess-arena-reference-title md:hidden" aria-label="Chessaz.de">
               <span className="mobile-home-wordmark whitespace-nowrap">
                 <span className="mobile-home-brand-name">Chessaz</span><span className="mobile-home-brand-domain"><span className="mobile-home-brand-dot">.</span>de</span>
               </span>

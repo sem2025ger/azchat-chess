@@ -734,12 +734,12 @@
   /* Resting tips track the brand at its responsive font sizes:
      left above the middle of “Che”, right just before the king. */
   .home-screen-root .mobile-home-engraving-left {
-    --engraving-rest: clamp(31px, calc(16.6vw - 17.2px), 47.6px);
+    --engraving-rest: var(--engraving-left-rest, 42px);
     x: calc(var(--engraving-line) - var(--engraving-rest));
     transform-origin: right center;
   }
   .home-screen-root .mobile-home-engraving-right {
-    --engraving-rest: clamp(34px, calc(18.7vw - 20.5px), 52.4px);
+    --engraving-rest: var(--engraving-right-rest, 47px);
     x: calc(100% - var(--engraving-line));
     transform-origin: left center;
   }
