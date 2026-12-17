@@ -25,12 +25,12 @@ async function withSectionBrowser(capture,args=[]){
   }
 }
 
-export function checkHomeLayoutPair({baselineRoot,captureRoot,homeControlsOnly=false,exactHomeBaseline=false}){
+export function checkHomeLayoutPair({baselineRoot,captureRoot,homeControlsOnly=false,exactHomeBaseline=false,historicalHomeGap=true}){
  // Share the browser and page, not the origins: each worktree still serves its own fixture.
  // Restrict screenshot paint to one sRGB software raster path for the full-frame PNG check.
  return withSectionBrowser(async browserPage=>{
   const before=await checkSectionLayouts({root:baselineRoot,captureRoot,phase:'before',verify:false,homePolishOnly:!homeControlsOnly,homeControlsOnly,exactHomeBaseline,browserPage});
-  const after=await checkSectionLayouts({captureRoot,homePolishOnly:!homeControlsOnly,homeControlsOnly,exactHomeBaseline,browserPage});
+  const after=await checkSectionLayouts({captureRoot,historicalHomeGap,homePolishOnly:!homeControlsOnly,homeControlsOnly,exactHomeBaseline,browserPage});
   return {before,after};
  },[
   '--disable-gpu-compositing','--disable-gpu-rasterization',
@@ -69,7 +69,7 @@ export async function checkSectionLayouts(options={}){
    // These historical mobile milestones compare the old desktop control
    // position byte-for-byte. Normalize only the approved 12→7 px gap here;
    // homeControlsOnly measures and captures the real, unmodified layout.
-   const historicalDesktopHome=!exactHomeBaseline&&verify&&phase==='after'&&width>=1280&&name==='home';
+   const historicalDesktopHome=options.historicalHomeGap!==false&&!exactHomeBaseline&&verify&&phase==='after'&&width>=1280&&name==='home';
    if(historicalDesktopHome)await evaluate("(()=>{const s=document.createElement('style');s.id='historical-home-gap';s.textContent='.home-screen-root .home-desktop-controls{top:0!important}';document.head.append(s)})()");
    let image;
    try{image=await cdp('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});}

@@ -1,3 +1,11 @@
+import {lazy,Suspense} from 'react';
+import {line as boardLine} from '../components/schachTreff/v2/clubBoard/copy';
+const boardEnabled=import.meta.env.VITE_SCHACH_TREFF_CLUB_BOARD==='true';
+const ClubBoard=lazy(()=>import('../components/schachTreff/v2/clubBoard'));
+import { useVoiceCopy } from '../components/schachTreff/v2/voice/copy';
+import { VoiceButton } from '../components/schachTreff/v2/voice/VoiceButton';
+import { Recorder } from '../components/schachTreff/v2/voice/Recorder';
+import { Player } from '../components/schachTreff/v2/voice/Player';
 import {useRegionalCopy} from '../i18n/regionalCopy';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
@@ -82,6 +90,10 @@ export default function SchachTreffDesktop({ hideRooms = false, worldChat = fals
   const world = (key: string) => translations['world.' + key][language];
   const title = worldChat ? world('title') : t.title;
   const v2Enabled = worldChat || schachTreffV2Enabled;
+  const voiceEnabled = v2Enabled && moderationEnabled && !worldChat && import.meta.env.VITE_SCHACH_TREFF_VOICE_REVIEW === 'true';
+  const [boardRoom,setBoardRoom]=useState<string|null>(null);
+  const [voiceRoom, setVoiceRoom] = useState<string | null>(null);
+  const [recordFrom, startVoice] = useState<string | null>(null);
   const generalLink = (className: string) => worldChat
     ? <Link to="/world-chat" className={className} aria-current="page"><span className="st-general-label">{t.general}</span></Link>
     : <GeneralRoomLink label={t.general} search={window.location.search} className={className} />;
@@ -321,13 +333,14 @@ export default function SchachTreffDesktop({ hideRooms = false, worldChat = fals
   const refresh = useCallback(async () => {
     const version = ++refreshVersion.current;
     const requested = worldChat || typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('club');
-    const query = moderationEnabled || worldChat ? supabase.from('chess_clubs').select('id,kind,is_open,slug') : supabase.from('chess_clubs').select('id');
+    const query = moderationEnabled || boardEnabled || worldChat ? supabase.from('chess_clubs').select('id,kind,is_open,slug') : supabase.from('chess_clubs').select('id');
     const club = await (worldChat
       ? query.eq('slug', 'world-chat').eq('kind', 'community').eq('is_open', true)
       : requested && /^[0-9a-f-]{36}$/i.test(requested) ? query.eq('id',requested) : query.eq('slug','chessaz-deutsch')).maybeSingle();
     if (club.error) throw club.error;
     const clubData = club.data as { id: string; kind?: string; is_open?: boolean; slug?: string } | null;
     if (moderationEnabled && version !== refreshVersion.current) return false;
+    if(boardEnabled)setBoardRoom(clubData && !worldChat && clubData.slug!=='world-chat' && (clubData.kind==='room'||(clubData.kind==='community'&&clubData.slug==='chessaz-deutsch'))?clubData.id:null);
     setClubId(clubData?.id ?? null);
     let pinnedAuthor: string | null = null;
     let pinMigrationAvailable = false;
@@ -355,9 +368,14 @@ export default function SchachTreffDesktop({ hideRooms = false, worldChat = fals
     setCanInvite(Boolean(requested) && ['admin','moderator'].includes(membership.data?.role ?? ''));
     setCanPin(pinMigrationAvailable && ['admin','moderator'].includes(membership.data?.role ?? ''));
     if (!membership.data) { setMessages([]); setProfiles([]); setV2Data(null); return false; }
+    const voice = voiceEnabled && clubData.slug !== 'world-chat' && (clubData.kind === 'room' || clubData.slug === 'chessaz-deutsch');
+    setVoiceRoom(voice ? clubData.id : null);
     const feedQuery = (threaded = false) => {
-      const query = (moderationEnabled
+      const query = (voice
+        ? supabase.from('chess_club_messages').select('id,author_id,body,created_at,kind,deleted_at,hidden_at,voice')
+        : moderationEnabled
         ? supabase.from('chess_club_messages').select('id,author_id,body,created_at,kind,deleted_at,hidden_at')
+        : (boardEnabled || v2Enabled) && !worldChat ? supabase.from('chess_club_messages').select('id,author_id,body,created_at,kind')
         : supabase.from('chess_club_messages').select('id,author_id,body,created_at')).eq('club_id', clubData.id);
       // v2: thread replies are shown in the thread panel, not in the main feed.
       return (threaded ? query.is('parent_id', null) : query).order('created_at', { ascending: false }).limit(50);
@@ -382,9 +400,9 @@ export default function SchachTreffDesktop({ hideRooms = false, worldChat = fals
     if ((moderationEnabled || v2Enabled) && version !== refreshVersion.current) return false;
     setV2Data(extras);
     setProfiles(people.data ?? []); setRoster(members.data.map(m => m.user_id));
-    setMessages([...feed.data].reverse() as ClubMessage[]);
+    setMessages(([...feed.data].reverse() as ClubMessage[]).filter(m => (voice || m.kind !== 'voice') && (boardEnabled || m.kind !== 'club_board')));
     return true;
-  }, [user, worldChat, v2Enabled]);
+  }, [user, worldChat, v2Enabled, voiceEnabled]);
   useEffect(() => {
     let active = true;
     const update = async () => {
@@ -593,6 +611,7 @@ export default function SchachTreffDesktop({ hideRooms = false, worldChat = fals
             </div>}
           </div>}
         </div>}
+        {boardEnabled && member && !dmChat && !worldChat && boardRoom===clubId && <Suspense fallback={<div style={{height:118,flex:'none'}}/>}><ClubBoard key={clubId} club={clubId} lang={language} tick={messages} refresh={refresh}/></Suspense>}
         {pinAvailable && (pin || canPin) && (pinEdit && canPin ? <form onSubmit={savePin} className="st-pin-form">
           <input autoFocus aria-label={t.pinned} value={pinDraft} maxLength={500} onChange={e => setPinDraft(e.target.value)} />
           <button disabled={busy}>{t.pinAction}</button>
@@ -636,6 +655,7 @@ export default function SchachTreffDesktop({ hideRooms = false, worldChat = fals
               mobile room view (hideRooms) keeps its approved composer layout. DMs challenge the partner here. */}
           {!mobileV2 && (v2Enabled ? (dmChat ? <ChallengeButton composer targetUserId={dmChat.partnerId} disabled={iBlocked} /> : isClub && hideRooms ? <SeekButton /> : null) : <ChallengeButton composer />)}
           {v2Enabled && <PositionTrigger label={copy2.sendPosition} disabled={iBlocked} onClick={() => setComposer({ fen: DEFAULT_POSITION, root: null })} />}
+          {voiceEnabled && voiceRoom === clubId && <VoiceButton onClick={()=>startVoice('')} />}
           {mobileV2 ? <textarea ref={mobileInput} rows={1} aria-label={t.placeholder} name="chat-message" autoComplete="off" autoCorrect="on" spellCheck inputMode="text" enterKeyHint="send" placeholder={iBlocked ? copy2.composerBlocked : t.shortPlaceholder} value={body} onChange={e => setBody(e.target.value)} maxLength={1200} disabled={iBlocked}
             onKeyDown={event => {
               if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing || event.keyCode === 229) return;
@@ -663,7 +683,13 @@ export default function SchachTreffDesktop({ hideRooms = false, worldChat = fals
           </details>
         : <MembersPanel members={members} messages={messages} me={user?.id} onlineIds={onlineIds} onPlayer={setPlayer}
             onMessage={direct.available ? person => void dmOpen.open(person.id) : undefined} />)}
-      {v2Enabled && composer && <PositionDialog mobile={mobileV2} initialFen={composer.fen}
+      {voiceEnabled && voiceRoom === clubId && recordFrom !== null && <Recorder key={clubId} club={clubId} initial={recordFrom} close={()=>startVoice(null)} refresh={refresh}
+        published={message => {
+          if (message.author_id !== user?.id) return;
+          followFeed.current = true;
+          setMessages(rows => rows.some(row => row.id === message.id) ? rows : [...rows, message].slice(-50));
+        }} />}
+      {v2Enabled && composer && <PositionDialog onVoice={voiceEnabled && voiceRoom === clubId ? fen=>{setComposer(null);startVoice(fen)}:undefined} mobile={mobileV2} initialFen={composer.fen}
         initialFlipped={mobileV2 ? composer.flipped : undefined} reply={Boolean(composer.root)} onSend={sendPosition} onClose={() => setComposer(null)} />}
       {v2Enabled && viewing && <GameViewer game={viewing} onClose={() => setViewing(null)} />}
     </div>}
@@ -714,6 +740,8 @@ function MessageItems({ messages, profiles, me, onPlayer, stamp, moderator, open
   moderator: boolean; openModeration: (action: ModerationAction) => void; v2?: V2Items; mobileV2?: boolean;
   positionRef?: (message: HTMLElement | null) => void;
 }) {
+  const boardLang=useOptionalLanguage()?.language||'de';
+  const voiceTitle = useVoiceCopy().title;
   const challengeIds = useChallengeMessageIds();
   const t = useSchachTreffCopy();
   const copy = useV2Copy();
@@ -729,7 +757,7 @@ function MessageItems({ messages, profiles, me, onPlayer, stamp, moderator, open
     const previous = groups.at(-1)?.at(-1);
     const date = new Date(message.created_at);
     const previousDate = previous && new Date(previous.created_at);
-    const newGroup = !previous || previous.author_id !== message.author_id
+    const newGroup = !previous || message.kind==='club_board' || previous.kind==='club_board' || previous.author_id !== message.author_id
       || Boolean(v2?.results.has(message.id) || v2?.results.has(previous.id))
       || challengeIds.has(message.id) || challengeIds.has(previous.id)
       || !previousDate || date.toDateString() !== previousDate.toDateString()
@@ -745,13 +773,16 @@ function MessageItems({ messages, profiles, me, onPlayer, stamp, moderator, open
       <GameResultCard game={finished} kind={v2.kindLabel(finished.time_control)} onWatch={() => v2.watch(finished)} />
     </div>;
     return <div key={group[0].id} className={own ? 'st-message-group st-message-group-own' : 'st-message-group'}>
-      {group.map((message, index) => {
+      {group.map((row, index) => {
+        const message = row.kind === 'voice' && !row.deleted_at ? { ...row, body: voiceTitle } : row;
         const author = profiles.find(profile => profile.id === message.author_id);
+        if(row.kind==='club_board' && !row.deleted_at && !row.hidden_at) return <small key={row.id} role="status">{boardLine(boardLang,row.body||'',author?.username||'—')}</small>;
         const first = index === 0;
         const date = new Date(message.created_at);
         const exactTime = date.toLocaleString('de-DE', { dateStyle: 'full', timeStyle: 'medium' });
         const social = isSocial(message);
         const challengeCard = challengeIds.has(message.id) || message.kind === 'challenge';
+        const review = message.voice;
         const shownBody = positionBody(message.body, Boolean(v2?.fens.has(message.id)), copy2);
         const summary = v2?.summary.get(message.id) ?? [];
         const messageActions = moderationEnabled && <MessageActions message={message} own={own} moderator={moderator}
@@ -776,6 +807,7 @@ function MessageItems({ messages, profiles, me, onPlayer, stamp, moderator, open
                   onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openActions(message); } }}>{shownBody || (v2?.fens.has(message.id) ? t.messageActions : '')}</p>}
               {!first && <time className="st-mobile-grouped-time" dateTime={message.created_at}>{stamp(message.created_at)}</time>}
             </div> : moderationEnabled && message.deleted_at ? <p className="st-moderation-status">{t.deleted}</p> : <ChallengeMessage messageId={message.id} body={shownBody ?? ''} />}
+            {review && !message.deleted_at && <Player review={review}/>}
             {moderationEnabled && message.hidden_at && <p className="st-moderation-status">{t.hiddenMessage}</p>}
             {v2 && !message.deleted_at && v2.fens.get(message.id) && <PositionMessage fen={v2.fens.get(message.id)!} onReply={(fen, flipped) => v2.replyPosition(message, fen, flipped)} />}
             {v2 && social && <>

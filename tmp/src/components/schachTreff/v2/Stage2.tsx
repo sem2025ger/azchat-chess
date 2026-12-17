@@ -1,3 +1,4 @@
+import { VoiceButton } from './voice/VoiceButton';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowUpDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Crown, RotateCcw, Settings2, Undo2, X } from 'lucide-react';
@@ -89,8 +90,8 @@ export function PositionMessage({ fen, onReply, size }: { fen: string; onReply: 
  * The one position composer: a new position (reply=false) or a reply to a shared position (reply=true).
  * A reply starts from the referenced position; the player continues it with legal moves and/or a comment.
  */
-export function PositionDialog({ initialFen, initialFlipped, reply = false, mobile = false, onSend, onClose }: {
-  initialFen: string; initialFlipped?: boolean; reply?: boolean; mobile?: boolean;
+export function PositionDialog({ onVoice, initialFen, initialFlipped, reply = false, mobile = false, onSend, onClose }: {
+  onVoice?: (fen:string)=>void; initialFen: string; initialFlipped?: boolean; reply?: boolean; mobile?: boolean;
   onSend: (fen: string, body: string) => Promise<boolean>; onClose: () => void;
 }) {
   const copy = useV2Copy2();
@@ -156,7 +157,7 @@ export function PositionDialog({ initialFen, initialFlipped, reply = false, mobi
         </div>
         <div className="st2-position-fields">
           {!reply && <>
-            <div className="st2-card-actions"><button type="button" className="st2-secondary" onClick={fromAnalysis}>{copy.fromAnalysis}</button></div>
+            <div className="st2-card-actions"><button type="button" className="st2-secondary" onClick={fromAnalysis}>{copy.fromAnalysis}</button>{onVoice && valid && <VoiceButton onClick={()=>onVoice(valid)} />}</div>
             {note && <p role="status" className="st2-note">{note}</p>}
             <label>{copy.fenLabel}{mobile ? <textarea name="position-fen" rows={1} value={fen} maxLength={100}
               autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} inputMode="text" enterKeyHint="done"
