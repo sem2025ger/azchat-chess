@@ -157,7 +157,8 @@
     gap: 3px;
     padding-bottom: 5px;
   }
-  .spieltag-launch .individual-create-hub .team-create-manual header h3 {
+  .spieltag-launch .individual-create-hub .team-create-manual header h3,
+  .spieltag-launch .individual-create-hub .team-create-ai .ai-organizer-header h3 {
     font-size: 18px;
     line-height: 1.25;
   }
