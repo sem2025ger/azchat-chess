@@ -254,6 +254,11 @@ export async function checkOnlineTeamTournaments({ cdp, evaluate, wait }) {
       settings ? 'none' : 'rgb(62, 56, 53) 0px 0px 0px 1px inset', 'none',
       '0px', 'rgb(229, 231, 235)', 'rgb(240, 241, 242)', 'rgb(237, 240, 242)']);
   };
+  const hasCompleteLabel = (link, rows) => rows.join('') === link.label && (
+    rows.length === 1 ||
+    (link.label === 'Schach-Treff' && JSON.stringify(rows) === JSON.stringify(['Schach-', 'Treff'])) ||
+    (link.path === '/spieltag' && rows.length === 2 && rows.map(row => row.trim()).join(' ') === link.label)
+  );
   const navMetrics = () => evaluate(`(() => {
     const nav = document.querySelector('[data-mobile-app-nav]');
     const bounds = nav.getBoundingClientRect();
@@ -358,7 +363,7 @@ export async function checkOnlineTeamTournaments({ cdp, evaluate, wait }) {
                 assert.ok(Math.abs((metrics.links[2].left+metrics.links[2].right)/2-width/2)<=2,context+' centered chat');
                 for (const [i,link] of metrics.links.entries()) {
                   const rows=Object.values(link.lineText);
-                  const fullLabel=rows.join('')===link.label&&(rows.length===1||(link.label==='Schach-Treff'&&JSON.stringify(rows)===JSON.stringify(['Schach-','Treff']))||(link.path==='/spieltag'&&rows.length===2&&rows.map(s=>s.trim()).join(' ')===link.label));
+                  const fullLabel = hasCompleteLabel(link, rows);
                   assert.ok(link.left>=metrics.left&&link.right<=metrics.right&&link.lines>=1&&link.lines<=2&&!link.hidden&&fullLabel&&link.textOverflow==='clip'&&link.overflowWrap==='normal'&&link.textLeft>=link.left-1&&link.textRight<=link.right+1&&link.right-link.left>=44&&link.height>=44&&link.bottomInset>=6&&(i===0||link.left>=metrics.links[i-1].right-1),context+' '+JSON.stringify(link));
                 }
                 const geometry = await evaluate(`(()=>{
@@ -525,7 +530,7 @@ export async function checkOnlineTeamTournaments({ cdp, evaluate, wait }) {
             links.forEach((link, index) => {
               const buttonWidth = link.right - link.left;
               const rows = Object.values(link.lineText);
-              const fullLabel = rows.join('') === link.label && (rows.length === 1 || (link.label === 'Schach-Treff' && JSON.stringify(rows) === JSON.stringify(['Schach-','Treff'])));
+              const fullLabel = hasCompleteLabel(link, rows);
               const fits = link.left >= left && link.right <= right && link.lines >= 1 && link.lines <= 2 && !link.hidden && fullLabel &&
                 link.textOverflow === 'clip' && link.overflowWrap === 'normal' &&
                 link.textLeft >= link.left - 1 && link.textRight <= link.right + 1 &&
