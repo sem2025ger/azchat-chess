@@ -246,9 +246,19 @@ export async function checkOnlineTeamTournaments({ cdp, evaluate, wait }) {
       return [active.getAttribute('href'), style.backgroundColor, style.backgroundImage, style.boxShadow,
         style.animationName, frame.borderTopWidth, frame.borderTopColor, label.color, icon.color];
     })()`);
-    assert.deepEqual(palette, [path, 'rgb(30, 32, 35)', 'none', 'none', 'none',
-      '1px', 'rgba(190, 198, 208, 0.28)', 'rgb(232, 235, 238)', 'rgb(213, 218, 224)']);
+    const settings = path === '/settings';
+    if (settings) {
+      assert.equal(await evaluate("getComputedStyle(document.querySelector('[data-mobile-app-nav] a[aria-current=page] > div'), '::before').backgroundColor"), 'rgb(59, 61, 60)');
+    }
+    assert.deepEqual(palette, [path, settings ? 'rgba(0, 0, 0, 0)' : 'rgb(45, 41, 39)', 'none',
+      settings ? 'none' : 'rgb(62, 56, 53) 0px 0px 0px 1px inset', 'none',
+      '0px', 'rgb(229, 231, 235)', 'rgb(240, 241, 242)', 'rgb(237, 240, 242)']);
   };
+  const hasCompleteLabel = (link, rows) => rows.join('') === link.label && (
+    rows.length === 1 ||
+    (link.label === 'Schach-Treff' && JSON.stringify(rows) === JSON.stringify(['Schach-', 'Treff'])) ||
+    (link.path === '/spieltag' && rows.length === 2 && rows.map(row => row.trim()).join(' ') === link.label)
+  );
   const navMetrics = () => evaluate(`(() => {
     const nav = document.querySelector('[data-mobile-app-nav]');
     const bounds = nav.getBoundingClientRect();
@@ -353,7 +363,7 @@ export async function checkOnlineTeamTournaments({ cdp, evaluate, wait }) {
                 assert.ok(Math.abs((metrics.links[2].left+metrics.links[2].right)/2-width/2)<=2,context+' centered chat');
                 for (const [i,link] of metrics.links.entries()) {
                   const rows=Object.values(link.lineText);
-                  const fullLabel=rows.join('')===link.label&&(rows.length===1||(link.label==='Schach-Treff'&&JSON.stringify(rows)===JSON.stringify(['Schach-','Treff']))||(link.path==='/spieltag'&&rows.length===2&&rows.map(s=>s.trim()).join(' ')===link.label));
+                  const fullLabel = hasCompleteLabel(link, rows);
                   assert.ok(link.left>=metrics.left&&link.right<=metrics.right&&link.lines>=1&&link.lines<=2&&!link.hidden&&fullLabel&&link.textOverflow==='clip'&&link.overflowWrap==='normal'&&link.textLeft>=link.left-1&&link.textRight<=link.right+1&&link.right-link.left>=44&&link.height>=44&&link.bottomInset>=6&&(i===0||link.left>=metrics.links[i-1].right-1),context+' '+JSON.stringify(link));
                 }
                 const geometry = await evaluate(`(()=>{
@@ -363,18 +373,18 @@ export async function checkOnlineTeamTournaments({ cdp, evaluate, wait }) {
                 })()`);
                 assert.ok(!geometry.plaque&&Math.abs(geometry.titleCenter-width/2)<=2&&geometry.kingGap>=-2.5&&geometry.kingGap<=1&&geometry.titleLeft>=12&&geometry.titleRight>=12,context+' brand '+JSON.stringify(geometry));
                 assert.ok(geometry.boardWidth>=width-4&&Math.abs(geometry.boardWidth-geometry.boardHeight)<=1&&geometry.boardLeft>=-1&&geometry.boardLeft<=2&&geometry.boardRight>=-1&&geometry.boardRight<=2,context+' board '+JSON.stringify(geometry));
-                const expectedFont=Math.min(50.4,Math.max(39.6,width*.1305))*.95;
-                assert.ok(!geometry.duplicateChat&&!geometry.overflow&&geometry.topGap>=-1&&geometry.bottomGap>=-1&&Math.abs(geometry.topGap-geometry.bottomGap+17)<=24&&Math.abs(geometry.wordFont-expectedFont)<.1&&geometry.fontFamily.includes('Bodoni Moda')&&geometry.fontWeight==='700'&&geometry.fontLoaded&&Math.abs(geometry.kingWidth-(expectedFont*38/56+1.2825))<=1&&Math.abs(geometry.kingHeight-(expectedFont*76/56+2.565))<=1,context+' centered Home '+JSON.stringify(geometry));
-                // The mobile lift preserves the board-to-controls distance; the board moves one pixel more than the brand block.
+                const expectedFont=Math.min(50.4,Math.max(39.6,width*.1305))*.8645;
+                assert.ok(!geometry.duplicateChat&&!geometry.overflow&&geometry.topGap>=-1&&geometry.bottomGap>=-1&&Math.abs(geometry.topGap-geometry.bottomGap+17)<=24&&Math.abs(geometry.wordFont-expectedFont)<.1&&geometry.fontFamily.includes('Bodoni Moda')&&geometry.fontWeight==='700'&&geometry.fontLoaded&&Math.abs(geometry.kingWidth-(expectedFont*38/56+1.167075))<=1&&Math.abs(geometry.kingHeight-(expectedFont*76/56+2.33415))<=1,context+' centered Home '+JSON.stringify(geometry));
+                // The mobile lift preserves the board-to-controls distance; the board moves four pixels more than the brand block.
                 const lifted=height>=701;
-                assert.ok(Math.abs(geometry.logoBoardGap-(lifted?7:15))<=2&&Math.abs(geometry.boardPlayGap-(lifted?30:14))<=2,context+' spacing '+JSON.stringify(geometry));
+                assert.ok(Math.abs(geometry.logoBoardGap-(lifted?3:11))<=2&&Math.abs(geometry.boardPlayGap-(lifted?30:14))<=2,context+' spacing '+JSON.stringify(geometry));
                 assert.ok(geometry.domainColor==='rgb(226, 191, 160)'&&geometry.domainBackground==='linear-gradient(110deg, rgb(246, 226, 207), rgb(226, 191, 160) 45%, rgb(185, 140, 108))'&&Math.abs(geometry.dotFont-expectedFont*.69)<.1&&geometry.dotMargin<0,context+' rose champagne domain');
                 assert.equal(geometry.chatIconColor,'rgb(157, 166, 176)',context+' muted titanium chat icon');
                 assert.ok(geometry.sloganAbsent,context+' mobile slogan removed');
                 assert.equal(geometry.wave,false,context+' static wordmark');
                 assert.deepEqual(geometry.sheen,['sidebarKingSoftSheen','infinite','0s'],context);
                 assert.ok(geometry.navIcons.length===5&&geometry.navIcons.every((w,i)=>Math.abs(w-(i===2?19:16))<=1)&&geometry.knight&&!geometry.dot,context+' custom icon '+JSON.stringify(geometry));
-                assert.ok(geometry.labels.every((size,i)=>i===2||Math.abs(geometry.labels[2]-size-1)<.05),context+' chat label size');
+                assert.ok(geometry.labels.every((size,i)=>Math.abs(size-(width*.0265+(expected[i]==='/settings'?0:1)))<.05),context+' chat label size');
                 assert.ok(geometry.ring.includes('rgba(126, 137, 150, 0.48)'),context+' titanium edge');
                 assert.equal(geometry.highlight,'rgb(198, 205, 213)',context+' titanium chat label');
                 if(locale==='ru'&&zoom===100&&height!==640){
@@ -520,7 +530,7 @@ export async function checkOnlineTeamTournaments({ cdp, evaluate, wait }) {
             links.forEach((link, index) => {
               const buttonWidth = link.right - link.left;
               const rows = Object.values(link.lineText);
-              const fullLabel = rows.join('') === link.label && (rows.length === 1 || (link.label === 'Schach-Treff' && JSON.stringify(rows) === JSON.stringify(['Schach-','Treff'])));
+              const fullLabel = hasCompleteLabel(link, rows);
               const fits = link.left >= left && link.right <= right && link.lines >= 1 && link.lines <= 2 && !link.hidden && fullLabel &&
                 link.textOverflow === 'clip' && link.overflowWrap === 'normal' &&
                 link.textLeft >= link.left - 1 && link.textRight <= link.right + 1 &&

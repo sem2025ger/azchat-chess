@@ -60,6 +60,7 @@ function App() {
                     {import.meta.env.VITE_CLUBS_NRW_ENABLED === 'true' && <Route path="clubs-nrw" element={<ClubsNRWScreen />} />}
                     {import.meta.env.VITE_CLUBS_NRW_ENABLED === 'true' && <Route path="clubs-nrw/:slug" element={<ClubsNRWScreen />} />}
                   </Route>
+                  <Route path="*" element={<Navigate to="/home" replace />} />
                 </Routes>
             </BrowserRouter>
           </SocketProvider>

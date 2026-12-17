@@ -282,13 +282,13 @@ try {
         minLabelGap:Math.min(...labels.slice(1).map((label,i)=>label.left-labels[i].right))};
     })()`);
     assert.equal(geometry.brand,'Chessaz.de');
-    const font=Math.min(50.4,Math.max(39.6,width*.1305))*.95;
-    assert.ok(Math.abs(geometry.wordFont-font)<.1 && Math.abs(geometry.king-(font*38/56+1.2825))<1 && Math.abs(geometry.kingHeight-(font*76/56+2.565))<1,JSON.stringify(geometry));
+    const font=Math.min(50.4,Math.max(39.6,width*.1305))*.8645;
+    assert.ok(Math.abs(geometry.wordFont-font)<.1 && Math.abs(geometry.king-(font*38/56+1.167075))<1 && Math.abs(geometry.kingHeight-(font*76/56+2.33415))<1,JSON.stringify(geometry));
     assert.ok(geometry.homeNRWHidden && geometry.kingGap>=-2.5 && geometry.kingGap<=1 && geometry.titleLeft>=12 && geometry.titleRight>=12,JSON.stringify(geometry));
     // The approved Home lift preserves the board-to-controls distance.
     const lifted=height>=701;
     assert.ok(Math.abs(geometry.controlGap-(lifted?30:14))<=2,JSON.stringify(geometry));
-    assert.ok(geometry.headerHeight<=80 && Math.abs(geometry.boardGap-(lifted?7:15))<=2,JSON.stringify(geometry));
+    assert.ok(geometry.headerHeight<=80 && Math.abs(geometry.boardGap-(lifted?3:11))<=2,JSON.stringify(geometry));
     assert.ok(geometry.boardWidth>=width-4 && Math.abs(geometry.boardWidth-geometry.boardHeight)<1.5,JSON.stringify(geometry));
     assert.ok(geometry.playGap>=8 && geometry.noNRW,JSON.stringify(geometry));
     assert.ok(geometry.navCount===5 && geometry.minTarget>=44 && geometry.minIcon>=16 && geometry.minLabelGap>=4,JSON.stringify(geometry));
@@ -299,6 +299,12 @@ try {
     await evaluate('document.fonts.ready.then(() => true)');
     const analysisNav=await navGeometry();
     assert.ok(analysisNav.length===homeNav.length&&analysisNav.every((row,i)=>row.every((value,j)=>Math.abs(value-homeNav[i][j])<=1)),JSON.stringify({homeNav,analysisNav}));
+  }
+  // A stale link must resolve even when its feature is disabled in this build.
+  for (const path of ['/removed-page', '/spieltag']) {
+    await cdp('Page.navigate', {url:base+path});
+    await waitFor("location.pathname==='/home' && !!document.querySelector('.home-board:not(.home-board-frame) [data-square]')");
+    assert.equal(await evaluate("document.querySelectorAll('[data-mobile-app-nav] a').length"),5);
   }
   // These are diagnostics, not an artificial guarantee of zero-millisecond navigation.
   // Regression gate: the board must render on both navigation attempts.

@@ -208,8 +208,8 @@ try {
         getComputedStyle(active.querySelector('.site-nav-label')).color,
         getComputedStyle(active.querySelector('svg')).color];
     })()`);
-    assert.deepEqual(dockAppearance, ['rgb(30, 32, 35)', 'none', 'none', 'none',
-      'rgba(190, 198, 208, 0.28)', 'rgb(232, 235, 238)', 'rgb(213, 218, 224)']);
+    assert.deepEqual(dockAppearance, ['rgb(45, 41, 39)', 'none', 'rgb(62, 56, 53) 0px 0px 0px 1px inset', 'none',
+      'rgb(229, 231, 235)', 'rgb(240, 241, 242)', 'rgb(237, 240, 242)']);
     assert.ok(bounds.moves.top - bounds.board.bottom >= 12 && bounds.moves.top - bounds.board.bottom <= 16, 'Board and controls retain a 14px gap: ' + JSON.stringify(bounds));
     if (height > width) {
       assert.ok(bounds.moves.top >= 0 && bounds.moves.bottom <= bounds.dock.top && bounds.details.bottom <= bounds.board.top,
@@ -293,7 +293,7 @@ try {
   await evaluate("document.querySelector('[data-mobile-tool=position]').click()");
   assert.equal(await evaluate("document.querySelector('.mobile-analysis-actions-dialog').open"), false, 'Overflow closes before the editor opens');
   await waitFor("!!document.querySelector('[data-main-position-editor]')");
-  await evaluate("[...document.querySelectorAll('.mobile-position-tools button')].find(button=>button.textContent==='Очистить доску').click()");
+  await evaluate("document.querySelector('.mobile-position-tools [data-mobile-editor-action=clear][aria-label=\"Очистить доску\"]').click()");
   const invalid = await evaluate(`(() => {
     const footer = document.querySelector('.mobile-position-tools footer');
     const status = footer.querySelector('[role=status]');
