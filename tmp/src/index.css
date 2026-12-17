@@ -727,15 +727,19 @@
     overflow: visible;
   }
   .home-screen-root .mobile-home-engraving-line {
-    width: var(--engraving-line);
+    width: var(--engraving-rest);
     height: 1px;
     transform-box: fill-box;
   }
+  /* Resting tips track the brand at its responsive font sizes:
+     left above the middle of “Che”, right just before the king. */
   .home-screen-root .mobile-home-engraving-left {
-    x: 0;
+    --engraving-rest: clamp(31px, calc(16.6vw - 17.2px), 47.6px);
+    x: calc(var(--engraving-line) - var(--engraving-rest));
     transform-origin: right center;
   }
   .home-screen-root .mobile-home-engraving-right {
+    --engraving-rest: clamp(34px, calc(18.7vw - 20.5px), 52.4px);
     x: calc(100% - var(--engraving-line));
     transform-origin: left center;
   }
@@ -838,12 +842,12 @@
   @keyframes mobileHomeEngravingDraw {
     from { width: 0; }
     48%, 63% { width: calc(50vw - 28.14215px); }
-    to { width: var(--engraving-line); }
+    to { width: var(--engraving-rest); }
   }
   @keyframes mobileHomeEngravingLeftAnchor {
     from { x: var(--engraving-line); }
     48%, 63% { x: calc(var(--engraving-line) - (50vw - 28.14215px)); }
-    to { x: 0; }
+    to { x: calc(var(--engraving-line) - var(--engraving-rest)); }
   }
 }
 @media (max-width: 767px) and (prefers-reduced-motion: reduce) {
@@ -2239,24 +2243,29 @@ aside nav{padding-top:20px!important}
   [data-mobile-app-nav] .site-nav-link[aria-current="page"]:not([href="/chat"]) {
     position: relative;
     background: none;
-    color: #D5DAE0;
+    color: #EDF0F2;
     box-shadow: none;
     animation: none;
     transition: none;
   }
-  [data-mobile-app-nav] .site-nav-link[aria-current="page"]:not([href="/chat"])::before {
+  [data-mobile-app-nav] .site-nav-link[aria-current="page"]:not([href="/chat"]) > div {
+    isolation: isolate;
+  }
+  [data-mobile-app-nav] .site-nav-link[aria-current="page"]:not([href="/chat"]) > div::before {
     content: '';
     position: absolute;
-    inset-inline: 0;
-    bottom: 3px;
-    width: 16px;
-    margin-inline: auto;
-    border-bottom: 2px solid currentColor;
-    border-radius: 2px;
+    top: 50%;
+    left: 50%;
+    width: 36px;
+    height: 23px;
+    transform: translate(-50%, -50%);
+    border-radius: 8px;
+    background: #3B3D3C;
+    z-index: -1;
     pointer-events: none;
   }
   [data-mobile-app-nav] .site-nav-link[aria-current="page"]:not([href="/chat"]) .site-nav-label {
-    color: #E8EBEE;
+    color: #F0F1F2;
   }
   [data-mobile-app-nav] .site-nav-link[aria-current="page"]:not([href="/chat"]):focus-visible {
     outline: 2px solid #C3CBD5;
