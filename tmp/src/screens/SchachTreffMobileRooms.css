@@ -425,7 +425,9 @@
 }
 @media(max-width:767px){
   #root :has(> main > [data-route-scroll] > .st-mobile-v2){display:flex;flex-direction:column}
-  #root :has(> main > [data-route-scroll] > .st-mobile-v2)>[data-mobile-app-nav]{position:static;order:2;flex:0 0 auto;height:var(--mobile-app-nav-height);min-height:var(--mobile-app-nav-height);align-items:center}
+  /* The in-flow dock must reserve the full height of enlarged two-line labels. */
+  #root :has(> main > [data-route-scroll] > .st-mobile-v2)>[data-mobile-app-nav]{position:static;order:2;flex:0 0 auto;height:auto;min-height:var(--mobile-app-nav-height);align-items:stretch}
+  #root :has(> main > [data-route-scroll] > .st-mobile-v2)>[data-mobile-app-nav] .site-nav-link{height:auto;max-height:none;grid-template-rows:20px minmax(29px, auto)}
   #root :has(> main > [data-route-scroll] > .st-mobile-v2[data-st-keyboard])>[data-mobile-app-nav]{display:none}
   .st-mobile-v2:not([data-st-keyboard]) .schach-treff.st-v2 .st-columns>.st-chat{padding-bottom:8px}
   #root main:has(> [data-route-scroll] > .st-mobile-v2){order:1;flex:1 1 0}

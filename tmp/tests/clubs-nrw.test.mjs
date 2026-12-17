@@ -15,6 +15,24 @@ test('all NRW flags off preserves the main routing and navigation entry points',
  const tournamentGate="("+spieltagGate+" || import.meta.env.VITE_TEAM_TOURNAMENTS_ENABLED === 'true')";
  for(const path of ['src/App.tsx',layoutPath,'src/routeLoaders.ts','scripts/buildQaPreview.mjs']){
   let current=readFileSync(path,'utf8');
+  // Undo only the exact World Chat integration before comparing the historical NRW baseline.
+  const restore=(fragment,original='')=>{
+   assert.equal(current.split(fragment).length,2,path+' World Chat integration changed');
+   current=current.replace(fragment,original);
+  };
+  if(path==='src/App.tsx'){
+   restore("import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';\n","import { BrowserRouter, Routes, Route } from 'react-router-dom';\n");
+   restore("const WorldChatScreen = lazy(routeLoaders.worldChat);\n");
+   restore("                    <Route path=\"world-chat\" element={import.meta.env.VITE_WORLD_CHAT_ENABLED === 'true' ? <WorldChatScreen /> : <Navigate to=\"/home\" replace />} />\n");
+  }
+  if(path==='src/components/Layout.tsx'){
+   restore("            {desktop && import.meta.env.VITE_WORLD_CHAT_ENABLED === 'true' && <NavItem to=\"/world-chat\" icon={<MessageSquare size={20} />} label={t(\"world.title\")} themeColor=\"theme-violet\" />}\n","            {desktop && import.meta.env.VITE_SPIELER_V1_ENABLED === 'true' && <NavItem to=\"/spieler\" icon={<User size={20} />} label={t(\"nav.spieler\")} themeColor=\"theme-blue\" />}\n");
+  }
+  if(path==='src/routeLoaders.ts'){
+   restore("  const queue = ['/game', '/play', '/profile', '/settings', '/chat', '/spieltag', '/region/nrw']\n","  const queue = ['/game', '/play', '/profile', '/settings', '/chat', '/spieler', '/spieltag', '/region/nrw']\n");
+   restore("  worldChat: cacheImport(() => import('./screens/WorldChatScreen')),\n");
+   restore("  ...(import.meta.env.VITE_WORLD_CHAT_ENABLED === 'true' ? { '/world-chat': routeLoaders.worldChat } : {}),\n");
+  }
   if(path===layoutPath){
    const sharedGate = "  const showSpieltag = " + spieltagGate + " ||\n    import.meta.env.VITE_TEAM_TOURNAMENTS_ENABLED === 'true';\n";
    const mobileLink = '        {showSpieltag && <MobileNavItem to="/spieltag" icon={<CalendarDays size={20} />}\n' +
@@ -138,7 +156,25 @@ test('all NRW flags off preserves the main routing and navigation entry points',
  const disabledHome=currentHome.replace(m3Import,'');
  const disabledStart=disabledHome.indexOf(m3Start);
  const disabledFinish=disabledHome.indexOf(m3End,disabledStart);
- const withoutM3=disabledHome.slice(0,disabledStart)+disabledHome.slice(disabledFinish+m3End.length);
+ let withoutM3=disabledHome.slice(0,disabledStart)+disabledHome.slice(disabledFinish+m3End.length);
+ // Reverse only the exact mobile ornament markup and its measurement hook.
+ const mobileRevision=execFileSync('git',['show','e80bad4766f9239a7f8da3fd500b3111c8a2591a:tmp/'+home],{encoding:'utf8'});
+ const original=execFileSync('git',['show','b86fbca5:tmp/'+home],{encoding:'utf8'});
+ for(const [startToken,endToken] of [
+  ['import { useEffect,', '\n'],
+  ['  const homeChessComPieces =', '  // Independent desktop Home move history'],
+  ['          <div ref={mobileEngravingRef}', '          {/* Premium Dashboard Card */}'],
+  ['            <h1 ref={mobileBrandRef}', '\n'],
+ ]){
+  const block=(source,token)=>{
+   const from=source.indexOf(token),to=source.indexOf(endToken,from);
+   assert.ok(from>=0&&to>from);
+   return source.slice(from,to);
+  };
+  const fragment=block(mobileRevision,startToken);
+  assert.equal(withoutM3.split(fragment).length,2,'mobile Home fragment changed: '+startToken);
+  withoutM3=withoutM3.replace(fragment,()=>block(original,startToken.replace(' ref={mobileEngravingRef}',' className="mobile-home-engraving').replace(' ref={mobileBrandRef}',' className="chess-arena-reference-title')));
+ }
  // Owner-approved mobile brand replacement; normalize only the exact heading.
  const approvedMobileBrand = "            <h1 className=\"chess-arena-reference-title md:hidden\" aria-label=\"Chessaz.de\">\n              <span className=\"mobile-home-wordmark whitespace-nowrap\">\n                <span className=\"mobile-home-brand-name\">Chessaz</span><span className=\"mobile-home-brand-domain\"><span className=\"mobile-home-brand-dot\">.</span>de</span>\n              </span>\n              <span className=\"mobile-home-king relative shrink-0\" aria-hidden=\"true\">\n                <img src=\"/brand/sidebar-king.svg\" alt=\"\" width=\"38\" height=\"76\" className=\"absolute inset-0 h-full w-full object-fill\" />\n                <span className=\"sidebar-king-sheen pointer-events-none absolute inset-0\" />\n              </span>\n            </h1>";
  const originalMobileHeading = "            <h1 className=\"chess-arena-reference-title md:hidden text-[2.2rem] text-center leading-[0.95] tracking-[-0.03em]\">\n              Chess Arena\n            </h1>";

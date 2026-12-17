@@ -31,7 +31,7 @@ async function copyMap(path,name){
 }
 const fixedCopy={...await copyMap('../src/i18n/sectionCopy.ts','sectionCopy'),...await copyMap('../src/i18n/regionalCopy.ts','regionalCopy'),...await copyMap('../src/screens/SpieltagScreen.tsx','matchdayText')};
 const fixture=String.raw`
-import '/src/index.css';import {ThemeProvider} from '/src/context/ThemeContext.tsx';import React from 'react';import{createRoot}from'react-dom/client';import {LanguageProvider,useLanguage} from '/src/context/LanguageContext.tsx';localStorage.setItem('app-language','de');import Screen from '/src/screens/SpieltagScreen.tsx';import{MemoryRouter,Routes,Route,useNavigate}from'react-router-dom';import Preparation from '/src/screens/VorbereitungScreen.tsx';import Spieler from '/src/screens/SpielerScreen.tsx';import{loadAnalysisSession}from'/src/utils/analysisSession.ts';
+import '/src/index.css';import {ThemeProvider} from '/src/context/ThemeContext.tsx';import React from 'react';import{createRoot}from'react-dom/client';import {LanguageProvider,useLanguage} from '/src/context/LanguageContext.tsx';localStorage.setItem('app-language','de');import Screen from '/src/screens/SpieltagScreen.tsx';import{BrowserRouter,Routes,Route,useNavigate}from'react-router-dom';import Preparation from '/src/screens/VorbereitungScreen.tsx';import Spieler from '/src/screens/SpielerScreen.tsx';import{loadAnalysisSession}from'/src/utils/analysisSession.ts';
 
 window.fixtureSession={access_token:'captain-test-only'};window.fixtureCalls=[];
 const team='11111111-1111-4111-8111-111111111111',match='22222222-2222-4222-8222-222222222222';
@@ -55,7 +55,7 @@ window.fetch=async(url,options={})=>{
  else data={matches};
  return new Response(JSON.stringify(data),{status:options.method==='POST'?201:200,headers:{'content-type':'application/json'}});
 };
-function Shell(){window.fixtureNavigate=useNavigate();return <Routes><Route path='/' element={<Screen/>}/><Route path='/vorbereitung' element={<Preparation/>}/><Route path='/spieler' element={<Spieler/>}/><Route path='/game' element={<p id='analysis-landed'>Analyse</p>}/></Routes>;}function LocaleControls(){const {setLanguage}=useLanguage();return <nav data-test-languages>{['en','de','az','tr','ua','ru'].map(lang=><button key={lang} data-test-locale={lang} onClick={()=>setLanguage(lang)}>{lang}</button>)}</nav>;}function App(){return <MemoryRouter><LocaleControls/><Shell/></MemoryRouter>;}window.fixtureAnalysis=()=>loadAnalysisSession()?.moveHistory;window.fixtureAnalysisPly=()=>loadAnalysisSession()?.viewMoveIndex;window.changeSession=value=>{window.fixtureSession=value?{access_token:value}:null;window.dispatchEvent(new Event('fixture-auth'));};
+function Shell(){window.fixtureNavigate=useNavigate();return <Routes><Route path='/' element={<Screen/>}/><Route path='/vorbereitung' element={<Preparation/>}/><Route path='/spieler' element={<Spieler/>}/><Route path='/game' element={<p id='analysis-landed'>Analyse</p>}/></Routes>;}function LocaleControls(){const {setLanguage}=useLanguage();return <nav data-test-languages>{['en','de','az','tr','ua','ru'].map(lang=><button key={lang} data-test-locale={lang} onClick={()=>setLanguage(lang)}>{lang}</button>)}</nav>;}function App(){return <BrowserRouter basename="/spieltag-fixture"><LocaleControls/><Shell/></BrowserRouter>;}window.fixtureAnalysis=()=>loadAnalysisSession()?.moveHistory;window.fixtureAnalysisPly=()=>loadAnalysisSession()?.viewMoveIndex;window.changeSession=value=>{window.fixtureSession=value?{access_token:value}:null;window.dispatchEvent(new Event('fixture-auth'));};
 createRoot(document.getElementById('root')).render(<ThemeProvider><LanguageProvider><App/></LanguageProvider></ThemeProvider>);
 
 `;
@@ -171,9 +171,36 @@ try{
  for(const width of [390,1280]){await cdp('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:width===390});await pause();assert.ok(await evaluate('document.documentElement.scrollWidth<=innerWidth+1'));}
  await click('In ChessAZ analysieren');await wait(`document.getElementById('analysis-landed')`);assert.equal(await evaluate('window.fixtureAnalysisPly()'),4);assert.equal((await evaluate('window.fixtureAnalysis()')).length,6);
  await evaluate(`window.fixtureNavigate('/')`);await wait(`document.querySelector('[role="tablist"]')`);await click('Gegner');await click('Lichess-Konto vorbereiten');
- await wait(`document.querySelector('.spieler-search input')?.value==='target_user'`);await wait(`document.querySelector('.vorbereitung-secondary')?.innerText.includes('Najdorf')`);
+ const username=".vorbereitung-secondary form input";
+ await wait(`document.querySelector('${username}')?.value==='target_user'`);
+ await click('Partien laden');await wait(`document.querySelector('.vorbereitung-secondary')?.innerText.includes('Najdorf')`);
  await checkLocales('.vorbereitung-secondary .vorbereitung-colors h2',['Mit Weiß','Mit Schwarz']);
- await evaluate(`window.changeSession('member-test-only')`);await wait(`document.querySelector('.spieler-search input')?.value===''&&!document.querySelector('.vorbereitung-secondary')`);assert.equal(await evaluate(`document.body.innerText.includes('Najdorf')`),false);await evaluate(`window.changeSession('captain-test-only')`);await pause();await click('Lichess-Benutzername');await fill('Lichess-Benutzername','target_user');await click('Suchen');await wait(`document.querySelector('.vorbereitung-secondary')?.innerText.includes('Najdorf')`);
+ const checkIsolation=async source=>{
+  const assertEmpty=async stage=>{
+   await wait(`document.querySelector('.vorbereitung-page.section-page .vorbereitung-secondary form input')`);
+   const state=await evaluate(`(()=>{
+    const page=document.querySelector('.vorbereitung-page.section-page');
+    return {inputs:[...page.querySelectorAll('input')].map(el=>el.value),
+      games:!!page.querySelector('.vorbereitung-games,.vorbereitung-colors,.preparation-results-panel'),
+      old:/Najdorf|target_user|Guest player|13404431|2 importierte Partien/.test(page.textContent)};
+   })()`);
+   assert.deepEqual(state,{inputs:['','',''],games:false,old:false},source+' '+stage+' '+JSON.stringify(state));
+  };
+  await evaluate("window.oldPreparation=document.querySelector('.vorbereitung-page.section-page');window.changeSession('member-test-only')");
+  await wait(`!window.oldPreparation.isConnected&&!document.querySelector('.vorbereitung-games')`);
+  await assertEmpty('session change');
+  await evaluate("window.fixtureNavigate('/game')");await wait(`document.getElementById('analysis-landed')`);
+  await evaluate('history.back()');await assertEmpty('browser Back');
+  await evaluate("window.changeSession('captain-test-only')");await pause();
+  console.log('PASS isolation',source);
+ };
+ await checkIsolation('Lichess');
+ await evaluate("window.fixtureNavigate('/')");await wait(`document.querySelector('[role="tablist"]')`);
+ await click('Gegner');await click('Vorbereitung');await wait(`document.body.innerText.includes('2 importierte Partien')`);
+ assert.deepEqual(await evaluate(`[...document.querySelectorAll('.named-preparation form input')].map(el=>el.value)`),['Guest player','13404431','']);
+ await checkIsolation('player name and FIDE ID');
+ await evaluate("document.querySelector('.vorbereitung-secondary-source summary').click()");
+ await fill('Lichess-Benutzername','target_user');await click('Partien laden');await wait(`document.querySelector('.vorbereitung-secondary')?.innerText.includes('Najdorf')`);
  // Scope secondary filters so their values cannot leak into the primary search.
  const fillSecondary=(value)=>evaluate(`(()=>{const el=document.querySelector('.vorbereitung-secondary input[placeholder="Najdorf oder B90"]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el,${JSON.stringify(value)});el.dispatchEvent(new Event('input',{bubbles:true}));})()`);
  await fillSecondary('Najdorf');await wait(`document.querySelector('.vorbereitung-secondary').innerText.includes('1 passende Partien')`);await fillSecondary('B90');await wait(`document.querySelector('.vorbereitung-secondary').innerText.includes('1 passende Partien')`);
