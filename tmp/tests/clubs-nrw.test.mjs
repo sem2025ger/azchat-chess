@@ -21,6 +21,7 @@ test('all NRW flags off preserves the main routing and navigation entry points',
    current=current.replace(fragment,original);
   };
   if(path==='src/App.tsx'){
+   restore("                  <Route path=\"*\" element={<Navigate to=\"/home\" replace />} />\n");
    restore("import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';\n","import { BrowserRouter, Routes, Route } from 'react-router-dom';\n");
    restore("const WorldChatScreen = lazy(routeLoaders.worldChat);\n");
    restore("                    <Route path=\"world-chat\" element={import.meta.env.VITE_WORLD_CHAT_ENABLED === 'true' ? <WorldChatScreen /> : <Navigate to=\"/home\" replace />} />\n");

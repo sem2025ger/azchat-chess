@@ -300,6 +300,12 @@ try {
     const analysisNav=await navGeometry();
     assert.ok(analysisNav.length===homeNav.length&&analysisNav.every((row,i)=>row.every((value,j)=>Math.abs(value-homeNav[i][j])<=1)),JSON.stringify({homeNav,analysisNav}));
   }
+  // A stale link must resolve even when its feature is disabled in this build.
+  for (const path of ['/removed-page', '/spieltag']) {
+    await cdp('Page.navigate', {url:base+path});
+    await waitFor("location.pathname==='/home' && !!document.querySelector('.home-board:not(.home-board-frame) [data-square]')");
+    assert.equal(await evaluate("document.querySelectorAll('[data-mobile-app-nav] a').length"),5);
+  }
   // These are diagnostics, not an artificial guarantee of zero-millisecond navigation.
   // Regression gate: the board must render on both navigation attempts.
   assert.ok(cold.ms < 5_000 && warm.ms < 5_000, 'Analysis route failed to paint within 5 seconds');
