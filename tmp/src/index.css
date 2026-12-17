@@ -2238,7 +2238,7 @@ aside nav{padding-top:20px!important}
   [data-mobile-app-nav] .site-nav-link:not([aria-current="page"]):not([href="/chat"]):not(:hover) { color: #AAAAAA; }
   [data-mobile-app-nav] .site-nav-link[aria-current="page"]:not([href="/chat"]) {
     position: relative;
-    background: #1E2023;
+    background: none;
     color: #D5DAE0;
     box-shadow: none;
     animation: none;
@@ -2247,9 +2247,12 @@ aside nav{padding-top:20px!important}
   [data-mobile-app-nav] .site-nav-link[aria-current="page"]:not([href="/chat"])::before {
     content: '';
     position: absolute;
-    inset: 0;
-    border: 1px solid rgba(190, 198, 208, .28);
-    border-radius: inherit;
+    inset-inline: 0;
+    bottom: 3px;
+    width: 16px;
+    margin-inline: auto;
+    border-bottom: 2px solid currentColor;
+    border-radius: 2px;
     pointer-events: none;
   }
   [data-mobile-app-nav] .site-nav-link[aria-current="page"]:not([href="/chat"]) .site-nav-label {
