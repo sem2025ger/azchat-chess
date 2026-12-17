@@ -821,7 +821,7 @@
 @media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
   .home-screen-root .mobile-home-engraving-diamond { animation: mobileHomeEngravingReveal 600ms ease-out both; }
   .home-screen-root .mobile-home-engraving-line { animation: mobileHomeEngravingDraw 4000ms ease-in-out 600ms both; }
-  .home-screen-root .mobile-home-engraving-left { animation-name: mobileHomeEngravingDraw, mobileHomeEngravingLeftAnchor; }
+  .home-screen-root .mobile-home-engraving-left { animation-name: mobileHomeEngravingDrawLeft; }
   .home-screen-root .mobile-home-engraving-sheen { animation: mobileHomeEngravingHighlight 1200ms ease-in-out 2s both; }
   .home-screen-root .mobile-home-engraving-tip { animation: mobileHomeEngravingTip 4000ms ease-in-out 600ms both; }
   .home-screen-root .mobile-home-engraving-glint { animation: mobileHomeEngravingGlint 30s ease-in-out both; }
@@ -844,10 +844,10 @@
     48%, 63% { width: calc(50vw - 28.14215px); }
     to { width: var(--engraving-rest); }
   }
-  @keyframes mobileHomeEngravingLeftAnchor {
-    from { x: var(--engraving-line); }
-    48%, 63% { x: calc(var(--engraving-line) - (50vw - 28.14215px)); }
-    to { x: calc(var(--engraving-line) - var(--engraving-rest)); }
+  @keyframes mobileHomeEngravingDrawLeft {
+    from { x: var(--engraving-line); width: 0; }
+    48%, 63% { x: calc(var(--engraving-line) - (50vw - 28.14215px)); width: calc(50vw - 28.14215px); }
+    to { x: calc(var(--engraving-line) - var(--engraving-rest)); width: var(--engraving-rest); }
   }
 }
 @media (max-width: 767px) and (prefers-reduced-motion: reduce) {
@@ -2238,8 +2238,34 @@ aside nav{padding-top:20px!important}
 /* Mobile touch targets grow to fit localized text without clipping. */
 [data-mobile-app-nav] .site-nav-link{flex:1 1 0;min-width:44px;box-sizing:border-box;padding-inline:1px}
 [data-mobile-app-nav] .site-nav-link .site-nav-label{display:block;min-width:0;width:auto;max-width:none;font-size:clamp(9.5px,2.65vw,.85rem);line-height:1.2;text-align:center;white-space:nowrap;overflow:visible;text-overflow:clip;overflow-wrap:normal;word-break:normal;hyphens:manual}
+/* Inlined Inter subsets keep mobile navigation labels from swapping faces on load. */
+@font-face {
+  font-family: 'ChessAZ Nav Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: block;
+  src: url('./assets/mobile-nav-font/inter-nav-latin.woff?inline') format('woff');
+  unicode-range: U+0020,U+0041,U+0048,U+004D,U+004F,U+0050,U+0053,U+0061,U+0063,U+0064,U+0065,U+0066,U+0067,U+0068,U+0069,U+006C,U+006D,U+006E,U+006F,U+0070,U+0072,U+0073,U+0074,U+0075,U+0079,U+007A,U+00E7,U+00FC;
+}
+@font-face {
+  font-family: 'ChessAZ Nav Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: block;
+  src: url('./assets/mobile-nav-font/inter-nav-latin-ext.woff?inline') format('woff');
+  unicode-range: U+0259;
+}
+@font-face {
+  font-family: 'ChessAZ Nav Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: block;
+  src: url('./assets/mobile-nav-font/inter-nav-cyrillic.woff?inline') format('woff');
+  unicode-range: U+0406,U+0410,U+0413,U+0418,U+041F,U+0430,U+0432,U+0433,U+0434,U+0435,U+0437,U+0438,U+0439,U+043B,U+043D,U+043E,U+0440,U+0444,U+044C,U+044F,U+0456;
+}
 @media (max-width: 767px) {
   [data-mobile-app-nav] .site-nav-link:is([href="/"], [href="/home"], [href="/game"], [href="/spieltag"], [href="/profile"]) .site-nav-label {
+    font-family: "ChessAZ Nav Inter", Inter, system-ui, sans-serif;
     font-size: calc(clamp(9.5px, 2.65vw, .85rem) + 1px);
   }
   [data-mobile-app-nav] .site-nav-link:not([aria-current="page"]):not([href="/chat"]):not(:hover) { color: #AAAAAA; }

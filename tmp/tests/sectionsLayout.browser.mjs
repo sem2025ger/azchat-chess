@@ -180,7 +180,7 @@ export async function checkSectionLayouts(options={}){
      await evaluate("document.head.lastElementChild.remove()");
      await cdp('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'no-preference'}]});
      const motion=await evaluate(`(()=>{const o=document.querySelector('.mobile-home-engraving'),a=getComputedStyle(o.querySelector('.mobile-home-engraving-line')),b=getComputedStyle(o.querySelector('.mobile-home-engraving-diamond')),c=getComputedStyle(o.querySelector('.mobile-home-engraving-sheen'));return {line:a.animationDuration,lineNames:a.animationName,delay:a.animationDelay,diamond:b.animationDuration,sheen:c.animationDuration,sheenDelay:c.animationDelay,iterations:[a.animationIterationCount,b.animationIterationCount,c.animationIterationCount]};})()`);
-     assert.deepEqual(motion,{line:'4s',lineNames:'mobileHomeEngravingDraw, mobileHomeEngravingLeftAnchor',delay:'0.6s',diamond:'0.6s',sheen:'1.2s',sheenDelay:'2s',iterations:['1','1','1']});
+     assert.deepEqual(motion,{line:'4s',lineNames:'mobileHomeEngravingDrawLeft',delay:'0.6s',diamond:'0.6s',sheen:'1.2s',sheenDelay:'2s',iterations:['1','1','1']});
      await pause(4750);await capture('home-entrance-complete',width,height);
      await cdp('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
     }
