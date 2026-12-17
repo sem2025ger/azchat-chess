@@ -441,3 +441,29 @@ test('individual voice supplies ChessAZ vocabulary in all six languages without 
   await voice(service, 'ru', false);
   assert.equal(calls[6].prompt, null);
 });
+
+test('individual QA diagnostics classify upstream failures without recording private data', async t => {
+  const cases = [
+    { mock: () => new Response('private-upstream-body', { status: 429 }),
+      expected: { outcome: 'provider_unavailable', stage: 'provider_http', providerStatus: 429 } },
+    { mock: () => Response.json({status:'incomplete', incomplete_details:{reason:'max_output_tokens'}}),
+      expected: { outcome: 'provider_unavailable', stage: 'provider_output', providerStatus: 200, providerOutcome:'incomplete', incompleteReason:'max_output_tokens' } },
+    { mock: () => { throw new DOMException('private-error', 'TimeoutError'); },
+      expected: { outcome: 'timeout', stage: 'provider_request' } },
+  ];
+  for (const {mock, expected} of cases) {
+    const logs = [];
+    const {post} = await serve(t, {individualEnabled:true, fetchImpl:mock, logIndividualPlan: row => logs.push(row)});
+    assert.deepEqual(await post('/plan?kind=individual', {language:'ru',messages:[{role:'user',text:'private-name'}]}),
+      {status:502,body:{code:'provider_unavailable'}});
+    assert.equal(logs.length, 1);
+    const {elapsedMs, ...row} = logs[0];
+    assert.ok(Number.isInteger(elapsedMs) && elapsedMs >= 0);
+    assert.deepEqual(row, {...expected,status:502});
+    assert.doesNotMatch(JSON.stringify(logs), /private|mock-key|valid/);
+  }
+  const logs = [];
+  const {post} = await serve(t, {logIndividualPlan: row => logs.push(row)});
+  assert.equal((await post()).status, 200);
+  assert.deepEqual(logs, []);
+});

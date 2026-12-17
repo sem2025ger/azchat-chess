@@ -178,8 +178,9 @@ async function providerJson(response) {
 }
 
 async function generatePlan(value, memory, {
-  openaiApiKey, openaiModel = DEFAULT_OPENAI_MODEL, fetchImpl = fetch, now = Date.now(), signal, onlineEnabled = false, individual = false,
+  openaiApiKey, openaiModel = DEFAULT_OPENAI_MODEL, fetchImpl = fetch, now = Date.now(), signal, onlineEnabled = false, individual = false, trace,
 } = {}) {
+  if (trace) trace.stage = 'provider_config';
   if (!openaiApiKey || !validModel(openaiModel)) throw failure(503, 'provider_not_configured');
   const required = individual ? INDIVIDUAL_FIELDS : REQUIRED_FIELDS;
   const fields = individual ? INDIVIDUAL_FIELDS : onlineEnabled ? [...FIELDS, 'time_control'] : FIELDS;
@@ -218,6 +219,7 @@ async function generatePlan(value, memory, {
     },
   };
   const deadline = AbortSignal.timeout(20000);
+  if (trace) trace.stage = 'provider_request';
   const response = await fetchImpl('https://api.openai.com/v1/responses', {
     method: 'POST', redirect: 'error', signal: signal ? AbortSignal.any([signal, deadline]) : deadline, headers: {
       Authorization: 'Bearer ' + openaiApiKey, 'Content-Type': 'application/json',
@@ -230,13 +232,24 @@ async function generatePlan(value, memory, {
       text: { format: { type: 'json_schema', name: 'chessaz_tournament_draft', strict: true,
         schema: responseSchema } } }),
   });
+  if (trace) {
+    trace.providerStatus = Number.isInteger(response.status) && response.status >= 100 && response.status <= 599 ? response.status : null;
+    trace.stage = response.ok ? 'provider_body' : 'provider_http';
+  }
   const body = await providerJson(response);
+  if (trace) {
+    trace.stage = 'provider_output';
+    trace.providerOutcome = ['completed', 'failed', 'incomplete', 'queued', 'in_progress', 'cancelled'].includes(body?.status) ? body.status : null;
+    const reason = body?.incomplete_details?.reason;
+    trace.incompleteReason = ['max_output_tokens', 'content_filter'].includes(reason) ? reason : null;
+  }
   if (body.status !== 'completed' || !Array.isArray(body.output)) throw failure(502, 'provider_unavailable');
   const content = body.output.filter(item => item.type === 'message' && item.role === 'assistant')
     .flatMap(item => item.content || []);
   const texts = content.filter(item => item.type === 'output_text');
   if (texts.length !== 1 || typeof texts[0].text !== 'string' ||
       content.some(item => item.type === 'refusal')) throw failure(502, 'provider_unavailable');
+  if (trace) trace.stage = 'draft_validation';
   const json = JSON.parse(texts[0].text);
   if (!only(json, ['draft', 'missing', 'question', 'assistant_text']) ||
       !only(json.draft, fields) || !fields.every(field => Object.hasOwn(json.draft, field)) ||
@@ -259,7 +272,7 @@ const DAY = 24 * 60 * 60000;
 
 function installAiOrganizer(app, {
   enabled = false, m3Enabled = false, individualEnabled = false, openCreate = false, onlineEnabled = false, verifyToken = async () => null, commandClient,
-  openaiApiKey = null, openaiModel = DEFAULT_OPENAI_MODEL, fetchImpl = fetch, now = Date.now,
+  openaiApiKey = null, openaiModel = DEFAULT_OPENAI_MODEL, fetchImpl = fetch, now = Date.now, logIndividualPlan,
 } = {}) {
   if (!enabled || (!m3Enabled && !individualEnabled)) return null;
   const router = express.Router();
@@ -314,6 +327,10 @@ function installAiOrganizer(app, {
     next();
   });
   router.post('/plan', express.json({ limit: '16kb' }), async (req, res) => {
+    const trace = req.aiIndividual && logIndividualPlan ? { stage: 'validation' } : undefined;
+    const started = trace ? performance.now() : 0;
+    let outcome = 'ok';
+    let status = 200;
     try {
       const individual = req.aiIndividual;
       validateRequest(req.body, individual ? INDIVIDUAL_FIELDS : onlineEnabled ? [...FIELDS, 'time_control'] : FIELDS);
@@ -331,13 +348,13 @@ function installAiOrganizer(app, {
       if (req.aiLimited && dailyExceeded(actor, 'plan')) throw failure(429, 'daily_limit');
       active.add(actor);
       const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 20000);
+      const timeout = setTimeout(() => controller.abort(new DOMException('Deadline reached', 'TimeoutError')), 20000);
       const cancel = () => controller.abort();
       res.once('close', cancel);
       try {
         const memory = individual ? [] : await lastTournaments(commandClient, actor);
         res.json(await generatePlan(req.body, memory, {
-          openaiApiKey, openaiModel, fetchImpl, now: time, signal: controller.signal, onlineEnabled, individual,
+          openaiApiKey, openaiModel, fetchImpl, now: time, signal: controller.signal, onlineEnabled, individual, trace,
         }));
       } finally {
         clearTimeout(timeout); res.off('close', cancel); active.delete(actor);
@@ -346,9 +363,17 @@ function installAiOrganizer(app, {
       if (!res.headersSent) {
         const code = ['invalid_input', 'provider_not_configured', 'rate_limited', 'daily_limit', 'storage_unavailable']
           .includes(error.code) ? error.code : 'provider_unavailable';
-        const status = error.code === 'invalid_input' ? 400 : ['rate_limited', 'daily_limit'].includes(error.code) ? 429 :
+        status = error.code === 'invalid_input' ? 400 : ['rate_limited', 'daily_limit'].includes(error.code) ? 429 :
           error.code === 'provider_not_configured' || error.code === 'storage_unavailable' ? 503 : 502;
-        res.status(status).json({ code });
+        outcome = error.name === 'TimeoutError' ? 'timeout' :
+          error.name === 'AbortError' ? 'cancelled' : code;
+        if (!res.destroyed) res.status(status).json({ code });
+      }
+    } finally {
+      if (trace) {
+        try {
+          logIndividualPlan({ ...trace, outcome, status, elapsedMs: Math.round(performance.now() - started) });
+        } catch { /* Diagnostics do not change the response. */ }
       }
     }
   });
@@ -400,6 +425,10 @@ function installAiOrganizerFromEnv(app, verifyToken, env = process.env, factory 
     }) : null,
     openaiApiKey: env.OPENAI_API_KEY || null,
     openaiModel: env.OPENAI_ORGANIZER_MODEL || DEFAULT_OPENAI_MODEL,
+    // Hard scope: never enable this diagnostic on production or another QA service.
+    logIndividualPlan: env.RENDER_SERVICE_ID === 'srv-dbcktr0473hc739d5qn0'
+      ? metrics => console.info('[neo-individual-plan]', JSON.stringify(metrics))
+      : undefined,
   });
 }
 
