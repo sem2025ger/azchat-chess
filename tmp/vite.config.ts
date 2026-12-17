@@ -10,7 +10,7 @@ export default defineConfig({
       if (process.env.VERCEL_ENV !== 'preview' ||
           process.env.VERCEL_GIT_COMMIT_REF !== 'qa/mobile-integrated') return;
       const required = ['VITE_SPIELTAG_ENABLED', 'VITE_PROFILE_V2', 'VITE_HOME_UNIFIED_CARD',
-        'VITE_SCHACH_TREFF_V2', 'VITE_SCHACH_TREFF_VOICE_REVIEW', 'VITE_SCHACH_TREFF_CLUB_BOARD'];
+        'VITE_SCHACH_TREFF_V2', 'VITE_SCHACH_TREFF_VOICE_REVIEW', 'VITE_SCHACH_TREFF_CLUB_BOARD', 'VITE_SCHACH_TREFF_MODERATION_ENABLED'];
       const missing = required.filter(key => config.env[key] !== 'true');
       if (missing.length) throw new Error('Incomplete mobile QA: ' + missing.join(', '));
     },

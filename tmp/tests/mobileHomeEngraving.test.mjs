@@ -45,7 +45,7 @@ test('mobile Home refinement lifts brand and board without changing board geomet
   execFileSync('git',['worktree','add','--detach',desktop,'cc72eecd568944183ecb3933562fc4a10b564d56'],{stdio:'pipe'});desktopAdded=true;
   await symlink(resolve('node_modules'),join(desktop,'tmp','node_modules'),'dir');
   await mkdir(desktopShots,{recursive:true});
-  await checkHomeLayoutPair({baselineRoot:join(desktop,'tmp'),captureRoot:desktopShots,historicalHomeGap:false});
+  await checkHomeLayoutPair({baselineRoot:join(desktop,'tmp'),captureRoot:desktopShots,historicalHomeGap:false,desktopReferenceOnly:true});
   for(const size of ['768x1024','1440x900']){
    const a=await readFile(join(size==='1440x900'?desktopShots:captureRoot,'before-home-'+size+'.png')),b=await readFile(join(size==='1440x900'?desktopShots:captureRoot,'after-home-'+size+'.png'));
    assert.ok(a.equals(b),'Home '+size+' differs from baseline');

@@ -25,12 +25,12 @@ async function withSectionBrowser(capture,args=[]){
   }
 }
 
-export function checkHomeLayoutPair({baselineRoot,captureRoot,homeControlsOnly=false,exactHomeBaseline=false,historicalHomeGap=true}){
+export function checkHomeLayoutPair({baselineRoot,captureRoot,homeControlsOnly=false,exactHomeBaseline=false,historicalHomeGap=true,desktopReferenceOnly=false}){
  // Share the browser and page, not the origins: each worktree still serves its own fixture.
  // Restrict screenshot paint to one sRGB software raster path for the full-frame PNG check.
  return withSectionBrowser(async browserPage=>{
-  const before=await checkSectionLayouts({root:baselineRoot,captureRoot,phase:'before',verify:false,homePolishOnly:!homeControlsOnly,homeControlsOnly,exactHomeBaseline,browserPage});
-  const after=await checkSectionLayouts({captureRoot,historicalHomeGap,homePolishOnly:!homeControlsOnly,homeControlsOnly,exactHomeBaseline,browserPage});
+  const before=await checkSectionLayouts({root:baselineRoot,captureRoot,phase:'before',verify:false,homePolishOnly:!homeControlsOnly,homeControlsOnly,exactHomeBaseline,desktopReferenceOnly,browserPage});
+  const after=await checkSectionLayouts({captureRoot,historicalHomeGap,homePolishOnly:!homeControlsOnly,homeControlsOnly,exactHomeBaseline,desktopReferenceOnly,browserPage});
   return {before,after};
  },[
   '--disable-gpu-compositing','--disable-gpu-rasterization',
@@ -158,6 +158,8 @@ export async function checkSectionLayouts(options={}){
    await wait("location.href==='about:blank'");
    // Paint desktop before any mobile resize or animation changes the compositor history.
    for(const [width,height]of[[1440,900],[768,1024],[360,640],[430,640],[430,701],[767,844],[360,780],[375,780],[390,844],[393,700],[393,723],[412,780],[430,932],[360,580]]){
+    // The second reference commit covers desktop only. Mobile and tablet use the first reference.
+    if(options.desktopReferenceOnly && width<1280)continue;
     const mobile=width<768;
     await cdp('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile});
     await cdp('Page.navigate',{url:fixtureUrl});
