@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Chess } from 'chess.js';
 import '@fontsource/bodoni-moda/700.css';
@@ -13,6 +13,40 @@ export default function HomeScreen() {
   useAuth();
   const homeUnifiedCard = import.meta.env.VITE_HOME_UNIFIED_CARD === 'true';
   const homeChessComPieces = import.meta.env.VITE_HOME_CHESSCOM_PIECES === 'true';
+
+  const mobileBrandRef = useRef<HTMLHeadingElement>(null);
+  const mobileEngravingRef = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    const brand = mobileBrandRef.current;
+    const engraving = mobileEngravingRef.current;
+    const name = brand?.querySelector('.mobile-home-brand-name')?.firstChild;
+    const king = brand?.querySelector('.mobile-home-king');
+    if (!brand || !engraving || !name || name.nodeType !== Node.TEXT_NODE || !king) return;
+
+    const initial = document.createRange();
+    initial.setStart(name, 0);
+    initial.setEnd(name, 1);
+
+    const alignTips = () => {
+      const strip = engraving.getBoundingClientRect();
+      if (!strip.width || !brand.getClientRects().length) return;
+      const letter = initial.getBoundingClientRect();
+      const kingBox = king.getBoundingClientRect();
+      const center = strip.left + strip.width / 2;
+      const innerGap = 28.14215; // Same center-to-line distance as the SVG sweep.
+      const left = center - innerGap - letter.left;
+      const right = kingBox.right - (center + innerGap);
+      engraving.style.setProperty('--engraving-left-rest', `${Math.max(0, left)}px`);
+      engraving.style.setProperty('--engraving-right-rest', `${Math.max(0, right)}px`);
+    };
+
+    alignTips();
+    const observer = new ResizeObserver(alignTips);
+    observer.observe(brand);
+    observer.observe(engraving);
+    return () => observer.disconnect();
+  }, []);
 
   // Independent desktop Home move history; mobile board state stays untouched.
   const [desktopReview, setDesktopReview] = useState<HomeBoardReview>({ moves: [], index: 0 });
@@ -432,18 +466,29 @@ export default function HomeScreen() {
              <span className="desktop-home-slogan-text hidden">{t('home.slogan')}</span>
           </div>
 
-          <div className="mobile-home-engraving hidden" aria-hidden="true">
+          <div ref={mobileEngravingRef} className="mobile-home-engraving hidden" aria-hidden="true">
             <svg className="mobile-home-engraving-art" width="100%" height="30" focusable="false">
               <defs>
-                <linearGradient id="home-engraving-left">
-                  <stop stopColor="#3A2B1C" stopOpacity="0" /><stop offset=".3" stopColor="#3A2B1C" /><stop offset=".75" stopColor="#B98C6C" /><stop offset="1" stopColor="#E2BFA0" />
+                <linearGradient id="home-engraving-line-metal">
+                  <stop className="mobile-home-engraving-tip" stopColor="#9A805D" stopOpacity=".14" />
+                  <stop offset=".19" stopColor="#333231" stopOpacity=".48" />
+                  <stop offset=".3" stopColor="#655846" />
+                  <stop offset=".45" stopColor="#9A805D" />
+                  <stop offset=".58" stopColor="#363532" />
+                  <stop offset=".74" stopColor="#292827" />
+                  <stop offset=".88" stopColor="#8B7456" />
+                  <stop offset="1" stopColor="#B29A73" />
                 </linearGradient>
-                <linearGradient id="home-engraving-right" x1="100%" x2="0%">
-                  <stop stopColor="#3A2B1C" stopOpacity="0" /><stop offset=".3" stopColor="#3A2B1C" /><stop offset=".75" stopColor="#B98C6C" /><stop offset="1" stopColor="#E2BFA0" />
+                <linearGradient id="home-engraving-line-metal-mirror" href="#home-engraving-line-metal" x1="100%" x2="0%" />
+                <linearGradient id="home-engraving-fill" x1="0%" y1="63%" x2="100%" y2="37%">
+                  <stop stopColor="#090c13" /><stop offset=".27" stopColor="#19202b" /><stop offset=".51" stopColor="#332719" /><stop offset=".74" stopColor="#171827" /><stop offset="1" stopColor="#0a0d15" />
                 </linearGradient>
                 <linearGradient id="home-engraving-metal" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop stopColor="#5A4130" /><stop offset=".5" stopColor="#E2BFA0" /><stop offset="1" stopColor="#2E2A26" />
+                  <stop stopColor="#B8B8B8" /><stop offset=".26" stopColor="#959595" /><stop offset=".63" stopColor="#747474" /><stop offset="1" stopColor="#575757" />
                 </linearGradient>
+                <radialGradient id="home-engraving-glint">
+                  <stop stopColor="#F6E2CF" /><stop offset="1" stopColor="#E2BFA0" stopOpacity="0" />
+                </radialGradient>
                 <linearGradient id="home-engraving-highlight">
                   <stop offset=".43" stopColor="#F6E2CF" stopOpacity="0" /><stop offset=".5" stopColor="#F6E2CF" stopOpacity=".55" /><stop offset=".57" stopColor="#F6E2CF" stopOpacity="0" />
                 </linearGradient>
@@ -452,17 +497,21 @@ export default function HomeScreen() {
                 </mask>
               </defs>
               <g id="home-engraving-shapes">
-                <rect className="mobile-home-engraving-line mobile-home-engraving-left" y="14.5" height="1" fill="url(#home-engraving-left)" />
+                <rect className="mobile-home-engraving-line mobile-home-engraving-left" y="14.5" height="1" fill="url(#home-engraving-line-metal)" />
                 <svg x="50%" y="15" width="1" height="1" overflow="visible">
-                  <g transform="rotate(45)">
-                    <path className="mobile-home-engraving-diamond" fill="url(#home-engraving-metal)" fillRule="evenodd" d="M-10 -10H10V10H-10Z M-8.5 -8.5H8.5V8.5H-8.5Z M-8.5 -8.5H0V0H-8.5Z M0 0H8.5V8.5H0Z" />
+                  <g className="mobile-home-engraving-diamond" transform="rotate(45)">
+                    <path fill="url(#home-engraving-metal)" fillRule="evenodd" d="M-10 -10H10V10H-10Z M-8.5 -8.5H8.5V8.5H-8.5Z" />
+                    <path fill="url(#home-engraving-fill)" d="M-8.5 -8.5H0V0H-8.5Z M0 0H8.5V8.5H0Z" />
                   </g>
                 </svg>
-                <rect className="mobile-home-engraving-line mobile-home-engraving-right" y="14.5" height="1" fill="url(#home-engraving-right)" />
+                <rect className="mobile-home-engraving-line mobile-home-engraving-right" y="14.5" height="1" fill="url(#home-engraving-line-metal-mirror)" />
               </g>
               <g mask="url(#home-engraving-mask)">
                 <rect className="mobile-home-engraving-sheen" width="100%" height="30" fill="url(#home-engraving-highlight)" />
               </g>
+              <svg x="50%" y="15" width="1" height="1" overflow="visible">
+                <circle className="mobile-home-engraving-glint" cx="0" cy="0" r="2.5" fill="url(#home-engraving-glint)" />
+              </svg>
             </svg>
           </div>
 
@@ -486,7 +535,7 @@ export default function HomeScreen() {
             <h1 className="hidden md:block text-[2.2rem] md:text-[2.5rem] xl:text-[2.9rem] font-black text-glow-cycle leading-[0.95] tracking-[-0.03em] italic">
               Chess<span className="text-chess-active"> Arena</span>
             </h1>
-            <h1 className="chess-arena-reference-title md:hidden" aria-label="Chessaz.de">
+            <h1 ref={mobileBrandRef} className="chess-arena-reference-title md:hidden" aria-label="Chessaz.de">
               <span className="mobile-home-wordmark whitespace-nowrap">
                 <span className="mobile-home-brand-name">Chessaz</span><span className="mobile-home-brand-domain"><span className="mobile-home-brand-dot">.</span>de</span>
               </span>

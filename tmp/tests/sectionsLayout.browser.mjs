@@ -25,12 +25,12 @@ async function withSectionBrowser(capture,args=[]){
   }
 }
 
-export function checkHomeLayoutPair({baselineRoot,captureRoot,homeControlsOnly=false}){
+export function checkHomeLayoutPair({baselineRoot,captureRoot,homeControlsOnly=false,exactHomeBaseline=false}){
  // Share the browser and page, not the origins: each worktree still serves its own fixture.
  // Restrict screenshot paint to one sRGB software raster path for the full-frame PNG check.
  return withSectionBrowser(async browserPage=>{
-  const before=await checkSectionLayouts({root:baselineRoot,captureRoot,phase:'before',verify:false,homePolishOnly:!homeControlsOnly,homeControlsOnly,browserPage});
-  const after=await checkSectionLayouts({captureRoot,homePolishOnly:!homeControlsOnly,homeControlsOnly,browserPage});
+  const before=await checkSectionLayouts({root:baselineRoot,captureRoot,phase:'before',verify:false,homePolishOnly:!homeControlsOnly,homeControlsOnly,exactHomeBaseline,browserPage});
+  const after=await checkSectionLayouts({captureRoot,homePolishOnly:!homeControlsOnly,homeControlsOnly,exactHomeBaseline,browserPage});
   return {before,after};
  },[
   '--disable-gpu-compositing','--disable-gpu-rasterization',
@@ -41,7 +41,7 @@ export function checkHomeLayoutPair({baselineRoot,captureRoot,homeControlsOnly=f
 
 export async function checkSectionLayouts(options={}){
  if(!options.browserPage)return withSectionBrowser(browserPage=>checkSectionLayouts({...options,browserPage}));
- const {root=process.cwd(),captureRoot,phase='after',verify=true,playOnly=false,homePolishOnly=false,homeControlsOnly=false,browserPage}=options;
+ const {root=process.cwd(),captureRoot,phase='after',verify=true,playOnly=false,homePolishOnly=false,homeControlsOnly=false,exactHomeBaseline=false,browserPage}=options;
  const server=await createServer({root,configFile:false,cacheDir:join(tmpdir(),'chessaz-sections-vite-'+process.pid+'-'+phase),optimizeDeps:{include:['react','react-dom/client','react-router-dom','chess.js','lucide-react'],noDiscovery:true},plugins:[sectionsFixturePlugin({play:playOnly}),react()],server:{host:'127.0.0.1',port:0,hmr:false,fs:{strict:false}},define:Object.fromEntries([
   ['VITE_SERVER_URL','https://sections-fixture.invalid'],...['VITE_SPIELER_V1_ENABLED','VITE_CLUBS_NRW_ENABLED','VITE_SPIELTAG_ENABLED','VITE_VORBEREITUNG_ENABLED'].map(k=>[k,'true'])
  ].map(([k,v])=>['import.meta.env.'+k,JSON.stringify(v)]))});
@@ -69,14 +69,14 @@ export async function checkSectionLayouts(options={}){
    // These historical mobile milestones compare the old desktop control
    // position byte-for-byte. Normalize only the approved 12→7 px gap here;
    // homeControlsOnly measures and captures the real, unmodified layout.
-   const historicalDesktopHome=verify&&phase==='after'&&width>=1280&&name==='home';
+   const historicalDesktopHome=!exactHomeBaseline&&verify&&phase==='after'&&width>=1280&&name==='home';
    if(historicalDesktopHome)await evaluate("(()=>{const s=document.createElement('style');s.id='historical-home-gap';s.textContent='.home-screen-root .home-desktop-controls{top:0!important}';document.head.append(s)})()");
    let image;
    try{image=await cdp('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});}
    finally{if(historicalDesktopHome)await evaluate("document.getElementById('historical-home-gap').remove()");}
    await writeFile(join(captureRoot,phase+'-'+key+'.png'),Buffer.from(image.data,'base64'));
    // Desktop search is a newly covered state with no historical screenshot.
-   if(width<1280 || name==='play-desktop-search' || name==='home-round4')return;
+   if(exactHomeBaseline || width<1280 || name==='play-desktop-search' || name==='home-round4')return;
    const metrics=await evaluate(`(()=>{
     const brand=document.querySelector('aside [aria-label="Chessaz.de"]');
     const spans=[...brand.children],word=spans.find(e=>e.getClientRects().length&&e.querySelector('.sidebar-brand-silver')),king=spans.find(e=>e.querySelector('img[src="/brand/sidebar-king.svg"]'));
@@ -157,7 +157,7 @@ export async function checkSectionLayouts(options={}){
    await cdp('Page.navigate',{url:'about:blank'});
    await wait("location.href==='about:blank'");
    // Paint desktop before any mobile resize or animation changes the compositor history.
-   for(const [width,height]of[[1440,900],[768,1024],[360,780],[375,780],[390,844],[393,700],[393,723],[412,780],[430,932],[360,580]]){
+   for(const [width,height]of[[1440,900],[768,1024],[360,640],[430,640],[430,701],[767,844],[360,780],[375,780],[390,844],[393,700],[393,723],[412,780],[430,932],[360,580]]){
     const mobile=width<768;
     await cdp('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile});
     await cdp('Page.navigate',{url:fixtureUrl});
@@ -172,16 +172,16 @@ export async function checkSectionLayouts(options={}){
     measurements.push(metric);
     if(verify){
      assert.equal(metric.visible,height>580);assert.equal(metric.hidden,'true');assert.ok(metric.overflow<=1&&metric.documentWidth<=width+1,JSON.stringify(metric));
-     if(metric.visible){assert.ok(metric.distance>=14&&metric.distance<=20,JSON.stringify(metric));assert.equal(metric.diamondSize,20);assert.equal(metric.lineWidth,width<=375?88:120);assert.equal(metric.lineHeight,1);assert.equal(metric.animation,'none');assert.equal(metric.diamondAnimation,'none');assert.equal(metric.sheenAnimation,'none');}
+     if(metric.visible){assert.ok(metric.distance>=14&&metric.distance<=(exactHomeBaseline?23:20),JSON.stringify(metric));assert.equal(metric.diamondSize,20);assert.equal(metric.lineWidth,width<=375?80:90);assert.equal(metric.lineHeight,1);assert.equal(metric.animation,'none');assert.equal(metric.diamondAnimation,'none');assert.equal(metric.sheenAnimation,'none');}
     }
     await evaluate("document.documentElement.setAttribute('data-schach-treff-unread','')");
     await capture('home-unread',width,height);
     if(verify&&height>580&&width!==375){
      await evaluate("document.head.lastElementChild.remove()");
      await cdp('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'no-preference'}]});
-     const motion=await evaluate(`(()=>{const o=document.querySelector('.mobile-home-engraving'),a=getComputedStyle(o.querySelector('.mobile-home-engraving-line')),b=getComputedStyle(o.querySelector('.mobile-home-engraving-diamond')),c=getComputedStyle(o.querySelector('.mobile-home-engraving-sheen'));return {line:a.animationDuration,delay:a.animationDelay,diamond:b.animationDuration,sheen:c.animationDuration,sheenDelay:c.animationDelay,iterations:[a.animationIterationCount,b.animationIterationCount,c.animationIterationCount]};})()`);
-     assert.deepEqual(motion,{line:'1.4s',delay:'0.6s',diamond:'0.6s',sheen:'1.2s',sheenDelay:'2s',iterations:['1','1','1']});
-     await pause(3300);await capture('home-entrance-complete',width,height);
+     const motion=await evaluate(`(()=>{const o=document.querySelector('.mobile-home-engraving'),a=getComputedStyle(o.querySelector('.mobile-home-engraving-line')),b=getComputedStyle(o.querySelector('.mobile-home-engraving-diamond')),c=getComputedStyle(o.querySelector('.mobile-home-engraving-sheen'));return {line:a.animationDuration,lineNames:a.animationName,delay:a.animationDelay,diamond:b.animationDuration,sheen:c.animationDuration,sheenDelay:c.animationDelay,iterations:[a.animationIterationCount,b.animationIterationCount,c.animationIterationCount]};})()`);
+     assert.deepEqual(motion,{line:'4s',lineNames:'mobileHomeEngravingDrawLeft',delay:'0.6s',diamond:'0.6s',sheen:'1.2s',sheenDelay:'2s',iterations:['1','1','1']});
+     await pause(4750);await capture('home-entrance-complete',width,height);
      await cdp('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
     }
    }

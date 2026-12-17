@@ -711,7 +711,7 @@
     background: none;
   }
   .home-screen-root .mobile-home-engraving {
-    --engraving-line: 120px;
+    --engraving-line: 90px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -727,15 +727,19 @@
     overflow: visible;
   }
   .home-screen-root .mobile-home-engraving-line {
-    width: var(--engraving-line);
+    width: var(--engraving-rest);
     height: 1px;
     transform-box: fill-box;
   }
+  /* Resting tips track the brand at its responsive font sizes:
+     at the outer edges of the “C” and the king. */
   .home-screen-root .mobile-home-engraving-left {
-    x: 0;
+    --engraving-rest: var(--engraving-left-rest, 42px);
+    x: calc(var(--engraving-line) - var(--engraving-rest));
     transform-origin: right center;
   }
   .home-screen-root .mobile-home-engraving-right {
+    --engraving-rest: var(--engraving-right-rest, 47px);
     x: calc(100% - var(--engraving-line));
     transform-origin: left center;
   }
@@ -743,6 +747,7 @@
     opacity: 0;
     transform-box: fill-box;
   }
+  .home-screen-root .mobile-home-engraving-glint { opacity: 0; }
   .home-screen-root .mobile-home-arena .chess-arena-reference-title {
     isolation: isolate;
   }
@@ -764,7 +769,7 @@
     position: relative;
     flex: none;
     font: inherit;
-    font-size: .95em;
+    font-size: .8645em;
     letter-spacing: inherit;
   }
   .home-screen-root .mobile-home-brand-name {
@@ -787,9 +792,9 @@
     }
   }
   .home-screen-root .mobile-home-king {
-    font-size: .95em;
-    width: calc(.67857143em + 1.2825px);
-    height: calc(1.35714286em + 2.565px);
+    font-size: .8645em;
+    width: calc(.67857143em + 1.167075px);
+    height: calc(1.35714286em + 2.33415px);
     margin-left: -.03em;
     transform: translateY(-.11em);
   }
@@ -811,18 +816,39 @@
   }
 }
 @media (max-width: 375px) {
-  .home-screen-root .mobile-home-engraving { --engraving-line: 88px; }
+  .home-screen-root .mobile-home-engraving { --engraving-line: 80px; }
 }
 @media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
   .home-screen-root .mobile-home-engraving-diamond { animation: mobileHomeEngravingReveal 600ms ease-out both; }
-  .home-screen-root .mobile-home-engraving-line { animation: mobileHomeEngravingDraw 1400ms cubic-bezier(.22,.61,.36,1) 600ms both; }
+  .home-screen-root .mobile-home-engraving-line { animation: mobileHomeEngravingDraw 4000ms ease-in-out 600ms both; }
+  .home-screen-root .mobile-home-engraving-left { animation-name: mobileHomeEngravingDrawLeft; }
   .home-screen-root .mobile-home-engraving-sheen { animation: mobileHomeEngravingHighlight 1200ms ease-in-out 2s both; }
+  .home-screen-root .mobile-home-engraving-tip { animation: mobileHomeEngravingTip 4000ms ease-in-out 600ms both; }
+  .home-screen-root .mobile-home-engraving-glint { animation: mobileHomeEngravingGlint 30s ease-in-out both; }
+  @keyframes mobileHomeEngravingTip {
+    0%, 63% { stop-opacity: .92; }
+    100% { stop-opacity: .14; }
+  }
+  /* A soft 550ms rise, 850ms fade and a quiet gap in each two-second beat. */
+  @keyframes mobileHomeEngravingGlint {
+    0%, 15.3333%, 20%, 22%, 26.6667%, 28.6667%, 33.3333%, 35.3333%, 40%, 42%, 46.6667%, 48.6667%, 53.3333%, 55.3333%, 60%, 62%, 66.6667%, 68.6667%, 73.3333%, 75.3333%, 80%, 82%, 86.6667%, 88.6667%, 93.3333%, 95.3333%, 100% { opacity: 0; }
+    17.1667%, 23.8333%, 30.5%, 37.1667%, 43.8333%, 50.5%, 57.1667%, 63.8333%, 70.5%, 77.1667%, 83.8333%, 90.5%, 97.1667% { opacity: .73; }
+  }
   @keyframes mobileHomeEngravingHighlight {
     from { opacity: 1; transform: translateX(-100%); }
     to { opacity: 1; transform: translateX(100%); }
   }
   @keyframes mobileHomeEngravingReveal { from { opacity: 0; } to { opacity: 1; } }
-  @keyframes mobileHomeEngravingDraw { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+  @keyframes mobileHomeEngravingDraw {
+    from { width: 0; }
+    48%, 63% { width: calc(50vw - 28.14215px); }
+    to { width: var(--engraving-rest); }
+  }
+  @keyframes mobileHomeEngravingDrawLeft {
+    from { x: var(--engraving-line); width: 0; }
+    48%, 63% { x: calc(var(--engraving-line) - (50vw - 28.14215px)); width: calc(50vw - 28.14215px); }
+    to { x: calc(var(--engraving-line) - var(--engraving-rest)); width: var(--engraving-rest); }
+  }
 }
 @media (max-width: 767px) and (prefers-reduced-motion: reduce) {
   .home-screen-root .mobile-home-arena .sidebar-king-sheen { animation: none; opacity: 0; }
@@ -900,12 +926,21 @@
 
 /* Mobile Home: lift the brand and move the board and controls together. */
 @media (max-width: 767px) and (min-height: 581px) {
+  .home-screen-root [data-mobile-home-stack] {
+    /* Ease out the extra lift when the board fills the available height. */
+    --mobile-home-extra-lift: clamp(0px, (100cqh - 100vw - 186px) * .5, 10px);
+  }
   .home-screen-root [data-mobile-home-stack] > .home-dashboard-column {
     position: relative;
-    inset-block-start: -8px;
+    inset-block-start: calc(-8px - var(--mobile-home-extra-lift));
   }
   .home-screen-root [data-mobile-home-stack] > .home-board-column {
-    inset-block-start: -9px;
+    inset-block-start: calc(-9px - var(--mobile-home-extra-lift) * 1.4);
+  }
+}
+@media (max-width: 767px) and (min-height: 701px) {
+  .home-screen-root [data-mobile-home-stack] {
+    --mobile-home-extra-lift: clamp(0px, (100cqh - 100vw - 205px) * .5, 10px);
   }
 }
 
@@ -2203,26 +2238,67 @@ aside nav{padding-top:20px!important}
 /* Mobile touch targets grow to fit localized text without clipping. */
 [data-mobile-app-nav] .site-nav-link{flex:1 1 0;min-width:44px;box-sizing:border-box;padding-inline:1px}
 [data-mobile-app-nav] .site-nav-link .site-nav-label{display:block;min-width:0;width:auto;max-width:none;font-size:clamp(9.5px,2.65vw,.85rem);line-height:1.2;text-align:center;white-space:nowrap;overflow:visible;text-overflow:clip;overflow-wrap:normal;word-break:normal;hyphens:manual}
+/* Inlined Inter subsets keep mobile navigation labels from swapping faces on load. */
+@font-face {
+  font-family: 'ChessAZ Nav Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: block;
+  src: url('./assets/mobile-nav-font/inter-nav-latin.woff?inline') format('woff');
+  unicode-range: U+0020,U+0041,U+0048,U+004D,U+004F,U+0050,U+0053,U+0061,U+0063,U+0064,U+0065,U+0066,U+0067,U+0068,U+0069,U+006C,U+006D,U+006E,U+006F,U+0070,U+0072,U+0073,U+0074,U+0075,U+0079,U+007A,U+00E7,U+00FC;
+}
+@font-face {
+  font-family: 'ChessAZ Nav Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: block;
+  src: url('./assets/mobile-nav-font/inter-nav-latin-ext.woff?inline') format('woff');
+  unicode-range: U+0259;
+}
+@font-face {
+  font-family: 'ChessAZ Nav Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: block;
+  src: url('./assets/mobile-nav-font/inter-nav-cyrillic.woff?inline') format('woff');
+  unicode-range: U+0406,U+0410,U+0413,U+0418,U+041F,U+0430,U+0432,U+0433,U+0434,U+0435,U+0437,U+0438,U+0439,U+043B,U+043D,U+043E,U+0440,U+0444,U+044C,U+044F,U+0456;
+}
 @media (max-width: 767px) {
+  [data-mobile-app-nav] .site-nav-link:is([href="/"], [href="/home"], [href="/game"], [href="/spieltag"], [href="/profile"]) .site-nav-label {
+    font-family: "ChessAZ Nav Inter", Inter, system-ui, sans-serif;
+    font-size: calc(clamp(9.5px, 2.65vw, .85rem) + 1px);
+  }
   [data-mobile-app-nav] .site-nav-link:not([aria-current="page"]):not([href="/chat"]):not(:hover) { color: #AAAAAA; }
   [data-mobile-app-nav] .site-nav-link[aria-current="page"]:not([href="/chat"]) {
     position: relative;
-    background: #1E2023;
-    color: #D5DAE0;
+    background: none;
+    color: #EDF0F2;
     box-shadow: none;
     animation: none;
     transition: none;
   }
-  [data-mobile-app-nav] .site-nav-link[aria-current="page"]:not([href="/chat"])::before {
+  [data-mobile-app-nav] .site-nav-link[aria-current="page"]:is([href="/"], [href="/home"], [href="/game"], [href="/spieltag"], [href="/profile"]) {
+    background: #2D2927;
+    box-shadow: inset 0 0 0 1px #3E3835;
+  }
+  [data-mobile-app-nav] .site-nav-link[aria-current="page"][href="/settings"] > div {
+    isolation: isolate;
+  }
+  [data-mobile-app-nav] .site-nav-link[aria-current="page"][href="/settings"] > div::before {
     content: '';
     position: absolute;
-    inset: 0;
-    border: 1px solid rgba(190, 198, 208, .28);
-    border-radius: inherit;
+    top: 50%;
+    left: 50%;
+    width: 36px;
+    height: 23px;
+    transform: translate(-50%, -50%);
+    border-radius: 8px;
+    background: #3B3D3C;
+    z-index: -1;
     pointer-events: none;
   }
   [data-mobile-app-nav] .site-nav-link[aria-current="page"]:not([href="/chat"]) .site-nav-label {
-    color: #E8EBEE;
+    color: #F0F1F2;
   }
   [data-mobile-app-nav] .site-nav-link[aria-current="page"]:not([href="/chat"]):focus-visible {
     outline: 2px solid #C3CBD5;
