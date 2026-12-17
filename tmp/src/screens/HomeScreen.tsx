@@ -484,7 +484,7 @@ export default function HomeScreen() {
                   <stop stopColor="#090c13" /><stop offset=".27" stopColor="#19202b" /><stop offset=".51" stopColor="#332719" /><stop offset=".74" stopColor="#171827" /><stop offset="1" stopColor="#0a0d15" />
                 </linearGradient>
                 <linearGradient id="home-engraving-metal" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop stopColor="#8B98A8" /><stop offset=".26" stopColor="#697A8E" /><stop offset=".63" stopColor="#4A5768" /><stop offset="1" stopColor="#343E4C" />
+                  <stop stopColor="#B8B8B8" /><stop offset=".26" stopColor="#959595" /><stop offset=".63" stopColor="#747474" /><stop offset="1" stopColor="#575757" />
                 </linearGradient>
                 <radialGradient id="home-engraving-glint">
                   <stop stopColor="#F6E2CF" /><stop offset="1" stopColor="#E2BFA0" stopOpacity="0" />
