@@ -24,19 +24,19 @@ export default function HomeScreen() {
     const king = brand?.querySelector('.mobile-home-king');
     if (!brand || !engraving || !name || name.nodeType !== Node.TEXT_NODE || !king) return;
 
-    const che = document.createRange();
-    che.setStart(name, 0);
-    che.setEnd(name, 3);
+    const initial = document.createRange();
+    initial.setStart(name, 0);
+    initial.setEnd(name, 1);
 
     const alignTips = () => {
       const strip = engraving.getBoundingClientRect();
       if (!strip.width || !brand.getClientRects().length) return;
-      const letters = che.getBoundingClientRect();
-      const kingLeft = king.getBoundingClientRect().left;
+      const letter = initial.getBoundingClientRect();
+      const kingBox = king.getBoundingClientRect();
       const center = strip.left + strip.width / 2;
       const innerGap = 28.14215; // Same center-to-line distance as the SVG sweep.
-      const left = center - innerGap - (letters.left + letters.right) / 2;
-      const right = kingLeft - 2 - (center + innerGap);
+      const left = center - innerGap - letter.left;
+      const right = kingBox.right - (center + innerGap);
       engraving.style.setProperty('--engraving-left-rest', `${Math.max(0, left)}px`);
       engraving.style.setProperty('--engraving-right-rest', `${Math.max(0, right)}px`);
     };
@@ -471,7 +471,7 @@ export default function HomeScreen() {
               <defs>
                 <linearGradient id="home-engraving-line-metal">
                   <stop className="mobile-home-engraving-tip" stopColor="#9A805D" stopOpacity=".14" />
-                  <stop offset=".13" stopColor="#333231" />
+                  <stop offset=".19" stopColor="#333231" stopOpacity=".48" />
                   <stop offset=".3" stopColor="#655846" />
                   <stop offset=".45" stopColor="#9A805D" />
                   <stop offset=".58" stopColor="#363532" />
