@@ -96,3 +96,63 @@ test('lobby: matching respects chosen clocks and direct challenges restrict reci
     await new Promise(resolve => server.close(resolve));
   }
 });
+
+test('1+0 waits for both clients, replays a lost match only to its owner and never resets clocks', async () => {
+  setTokenVerifier(async id => ({ id }));
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const sockets = [];
+  async function phone(id) {
+    const peer = await client(server.address().port,id);
+    sockets.push(peer);
+    return peer;
+  }
+  try {
+    const a = await phone('android'), b = await phone('iphone');
+    const first = {timeControl:'1+0', searchId:crypto.randomUUID()};
+    const second = {timeControl:'1+0', searchId:crypto.randomUUID()};
+    a.on('queue_ready', (id, ack) => ack(id === first.searchId));
+    const waiting = new Promise(resolve => b.once('queue_ready', (id,ack) => resolve(ack)));
+    const found = once(a,'match_found');
+    a.emit('join_queue',first);
+    b.emit('join_queue',second);
+    const ready = await waiting;
+    assert.equal(activeRooms.size,0);
+    const before = Date.now();
+    ready(true);
+    const {roomId,color} = await found;
+    const room = activeRooms.get(roomId);
+    assert.ok(room.lastMoveTimestamp >= before);
+    assert.equal(room.whiteTimeMs,60000);
+    assert.equal(room.blackTimeMs,60000);
+    const start = room.lastMoveTimestamp;
+    b.disconnect();
+    const replacement = await phone('iphone');
+    const replay = once(replacement,'match_found');
+    replacement.emit('join_queue',second);
+    const match = await replay;
+    assert.equal(match.roomId,roomId);
+    assert.notEqual(match.color,color);
+    const sync = once(replacement,'reconnect_success');
+    replacement.emit('reconnect_game',{roomId});
+    assert.equal((await sync).color,match.color);
+    assert.equal(room.lastMoveTimestamp,start);
+    assert.equal(activeRooms.size,1);
+    const other = await phone('third');
+    const denied = once(other,'reconnect_failed');
+    other.emit('reconnect_game',{roomId});
+    assert.equal((await denied).reason,'not_a_player');
+    cleanupRoom(roomId,room);
+    const c = await phone('cancel'), d = await phone('waiting');
+    c.once('queue_ready',(_,ack)=>{c.emit('cancel_matchmaking');ack(true);});
+    d.once('queue_ready',(_,ack)=>ack(true));
+    const failure = once(d,'join_failed');
+    c.emit('join_queue',first);
+    d.emit('join_queue',second);
+    assert.equal((await failure).reason,'player_unavailable');
+    assert.equal(activeRooms.size,0);
+  } finally {
+    for (const socket of sockets) socket.disconnect();
+    for (const [id,room] of activeRooms) cleanupRoom(id,room);
+    await new Promise(resolve => server.close(resolve));
+  }
+});
