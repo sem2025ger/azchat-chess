@@ -173,8 +173,11 @@ async function run(mode) {
           const room=el.querySelector('.st-room-list>a[href*="club="]');
           const heading=el.querySelector('.st-room-list h2');
           const general=el.querySelector('.st-mobile-picker-general');
-          return room && heading && general && general.getBoundingClientRect().bottom < heading.getBoundingClientRect().top
-            && heading.nextElementSibling===room && getComputedStyle(heading).borderInlineStartWidth==='3px';
+          const name=room?.querySelector('.st-mobile-club-name');
+          if (!name || !heading || !general) return false;
+          const g=general.getBoundingClientRect(), h=heading.getBoundingClientRect(), n=name.getBoundingClientRect();
+          return g.bottom < h.top && g.width > h.width && h.width > n.width
+            && h.width-n.width>=20 && heading.nextElementSibling===room && getComputedStyle(heading).borderInlineStartWidth==='3px';
         }),'General first, then the framed My Clubs heading immediately followed by club names');
         await shot('mobile-clubs-first');
         assert.equal(await generalChoice.getAttribute('aria-current'),'page');
@@ -200,7 +203,7 @@ async function run(mode) {
         await roomGeneral.getByText('Общий чат',{exact:true}).waitFor();
         const clubsHeading=roomPicker.getByRole('heading',{name:'Мои клубы',exact:true});
         await clubsHeading.waitFor();
-        assert.equal(await clubsHeading.evaluate(el=>getComputedStyle(el).borderInlineStartWidth),'2px');
+        assert.equal(await clubsHeading.evaluate(el=>getComputedStyle(el).borderInlineStartWidth),'3px');
         assert.equal(await roomPicker.getByRole('button',{name:'Мои клубы',exact:true}).count(),0,
           'The room menu uses a heading for its already-visible club list, not a second button');
         assert.equal(await roomGeneral.getAttribute('aria-current'),null);
