@@ -353,7 +353,7 @@ function ChessBoard({
     window.matchMedia('(max-width: 767px)').matches && !!element.closest('[data-mobile-play]');
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    handledTouch.current = e.pointerType === 'touch' && mobilePlayTouch(e.currentTarget);
+    handledTouch.current = !readOnly && !pendingPromotion && e.pointerType === 'touch' && mobilePlayTouch(e.currentTarget);
     if ((!window.matchMedia('(min-width: 1280px)').matches && !handledTouch.current) ||
         e.button !== 0 || !e.isPrimary || readOnly || pendingPromotion) return;
     const bounds = e.currentTarget.getBoundingClientRect();
