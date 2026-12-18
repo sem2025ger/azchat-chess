@@ -49,11 +49,11 @@ export default function ClubRooms({ currentClubId, heading }: { currentClubId: s
     {error && <p role="alert">{error}</p>}
   </div>;
 }
-export function RoomTitle({ clubId, fallback, desktopUserId }: { clubId: string | null; fallback?: string; desktopUserId?: string | null }) {
+export function RoomTitle({ clubId, fallback, viewerId }: { clubId: string | null; fallback?: string; viewerId?: string | null }) {
   const t=useSchachTreffCopy();
   const [room,setRoom]=useState<{id:string;name:string}|null>(null);
   useEffect(() => {
-    if (!clubId || desktopUserId === null) return;
+    if (!clubId || viewerId === null) return;
     let current=true;
     // Use the same membership-filtered room list as the sidebar, so identical
     // names receive the same stable marker in the header and the room list.
@@ -71,6 +71,6 @@ export function RoomTitle({ clubId, fallback, desktopUserId }: { clubId: string 
       }
     });
     return () => { current=false; };
-  },[clubId,desktopUserId]);
-  return <>{desktopUserId !== null && room?.id===clubId ? room.name : (fallback ?? t.general)}</>;
+  },[clubId,viewerId]);
+  return <>{viewerId !== null && room?.id===clubId ? room.name : (fallback ?? t.general)}</>;
 }

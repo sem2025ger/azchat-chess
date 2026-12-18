@@ -101,18 +101,37 @@ async function run(mode) {
         await page.close();continue;
       }
       if(width<1024){
-        for(const target of [url,room]){
-          await goto(target+'&boardFeed=1');
-          await page.locator('.st-composer').first().waitFor();
-          await page.locator('.st-mobile-room-trigger').getByText(target===room?'Schachverein':'Общий чат',{exact:true}).waitFor();
-          assert.equal(await page.locator('.kb, .kb-dialog, .st-mobile-general-back').count(),0);
-          assert.equal(await page.getByText(/белый ферзь на h6/).count(),0);
-          assert.equal(calls,0,'The Club Board must not request state on mobile');
-        }
-        await page.locator('.st-mobile-room-trigger').click();
-        await page.getByRole('dialog',{name:'Куда пишем?'}).locator('.st-mobile-rooms a[href="/chat"]').click();
+        await goto(url+'&boardFeed=1');
+        await page.locator('.st-composer').first().waitFor();
+        const entry=page.locator('.st-mobile-clubs-entry');
+        await entry.getByText('Мои клубы',{exact:true}).waitFor();
+        assert.equal(await entry.getAttribute('aria-expanded'),'false');
+        assert.equal(await page.locator('.st-mobile-general-back').count(),0);
+        assert.equal(await page.getByText(/белый ферзь на h6/).count(),0);
+        await entry.tap();
+        assert.equal(await entry.getAttribute('aria-expanded'),'true');
+        await page.getByRole('dialog',{name:'Куда пишем?'}).locator('.st-mobile-rooms a[href*="club=22222222"]').tap();
+        await page.waitForURL(/club=22222222/);
+        const clubTitle=page.locator('.st-mobile-room-trigger strong').getByText('Schachverein',{exact:true});
+        await clubTitle.waitFor();
+        assert.ok(await clubTitle.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'Club name must be readable on narrow phones');
+        const back=page.getByRole('link',{name:'Общий чат',exact:true});
+        await back.waitFor();
+        const rect=await back.boundingBox();
+        assert.ok(rect.height>=44&&rect.x>=0&&rect.x+rect.width<=width);
+        assert.equal(await page.locator('.kb, .kb-dialog').count(),0);
+        assert.equal(await page.getByText(/белый ферзь на h6/).count(),0);
+        assert.equal(calls,0,'The Club Board must not request state on mobile');
+        await shot('mobile-club-navigation');
+        await back.tap();
         await page.waitForURL(/\/chat$/);
         assert.equal(calls,0);
+        if(width===375){
+          await goto(url+'&club=44444444-4444-4444-8444-444444444444');
+          await page.locator('.st-mobile-room-trigger strong').getByText('Maksim',{exact:true}).waitFor();
+          assert.equal(await page.locator('.st-mobile-general-back, .kb').count(),0);
+          await goto(url);
+        }
         if(width===1023){
           state={teams:[],total:21};
           await page.setViewportSize({width:1024,height:900});

@@ -486,3 +486,24 @@
   }
   .st-mobile-v2 .st-mobile-feed-position-jump:focus-visible{outline:2px solid #C3CBD5;outline-offset:-2px}
 }
+
+@media(max-width:1023px){
+  .st-mobile-v2 .st-mobile-clubs-entry{border-color:#b8916a66}
+  .st-mobile-v2 .st-mobile-general-back{
+    grid-column:2;justify-self:start;display:inline-flex;align-items:center;gap:6px;max-width:100%;
+    box-sizing:border-box;min-height:44px;padding:6px 11px;border:1px solid #82755d;border-radius:12px;
+    background:#222019;color:#f4e9d4;font-size:13px;font-weight:650;text-decoration:none;
+  }
+  .st-mobile-v2 .st-mobile-general-back svg{flex:none}
+  .st-mobile-v2 .st-mobile-general-back:focus-visible,
+  .st-mobile-v2 .st-mobile-clubs-entry:focus-visible{outline:2px solid #eed9b2;outline-offset:2px}
+}
+
+@media(max-width:380px){
+  .st-mobile-v2 .st-mobile-v2-row[data-st-active-club] .st-mobile-room-trigger{gap:4px;padding-inline:8px}
+  .st-mobile-v2 .st-mobile-v2-row[data-st-active-club] .st-mobile-room-trigger svg{width:14px;height:14px}
+  .st-mobile-v2 .st-mobile-v2-row[data-st-active-club] .st-mobile-play{
+    box-sizing:border-box;align-self:center;min-width:44px;height:44px;gap:4px;padding:4px 5px;
+    font-size:.8125rem;white-space:nowrap;
+  }
+}
