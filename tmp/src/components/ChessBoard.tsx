@@ -348,8 +348,13 @@ function ChessBoard({
     e.preventDefault();
   };
 
+  const handledTouch = useRef(false);
+  const mobilePlayTouch = (element: HTMLElement) =>
+    window.matchMedia('(max-width: 767px)').matches && !!element.closest('[data-mobile-play]');
+
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!window.matchMedia('(min-width: 1280px)').matches ||
+    handledTouch.current = e.pointerType === 'touch' && mobilePlayTouch(e.currentTarget);
+    if ((!window.matchMedia('(min-width: 1280px)').matches && !handledTouch.current) ||
         e.button !== 0 || !e.isPrimary || readOnly || pendingPromotion) return;
     const bounds = e.currentTarget.getBoundingClientRect();
     const square = squareAtPoint(e.clientX, e.clientY, bounds, orientation);
@@ -405,7 +410,8 @@ function ChessBoard({
   };
 
   const handleClick = (e: React.MouseEvent<HTMLDivElement>) => {
-    // pointerdown already handled desktop input; keep click/tap behaviour below 1280px.
+    // Touch pointerdown already selected the square. Keep keyboard clicks.
+    if (handledTouch.current && (e.detail !== 0 || (e.nativeEvent as PointerEvent).pointerType === 'touch')) return;
     if (window.matchMedia('(min-width: 1280px)').matches && e.detail !== 0) return;
     const square = (e.target as Element).closest<HTMLElement>('[data-square]')?.dataset.square;
     if (square) onSquareClick(square);
@@ -442,6 +448,7 @@ function ChessBoard({
       <div className="aspect-square w-full rounded-sm overflow-hidden relative shadow-2xl border border-black/40">
         <div
           className="grid grid-cols-8 grid-rows-8 w-full h-full relative z-0 xl:touch-none"
+          data-play-grid=""
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}

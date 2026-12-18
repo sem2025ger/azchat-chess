@@ -2607,3 +2607,16 @@ aside .site-nav-link--schach-treff .schach-treff-chat-dot {display:none}
     margin-left: -10px;
   }
 }
+
+/* Keep Safari's viewport out of play gestures. Short lobbies and panels
+   retain their own scrolling, including at enlarged text sizes. */
+@media (max-width: 767px) {
+  html[data-mobile-play], [data-mobile-play] body {
+    overflow: hidden;
+    overscroll-behavior-y: none;
+  }
+  [data-mobile-play] body { position: fixed; inset: 0; }
+  [data-mobile-play] [data-route-scroll] { overflow: hidden; }
+  [data-mobile-play] .play-lobby-screen { overscroll-behavior-y: none; }
+  [data-mobile-play] [data-play-grid] { position: absolute; inset: 0; touch-action: pinch-zoom; }
+}
