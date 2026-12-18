@@ -561,12 +561,18 @@ export default function SchachTreffDesktop({ hideRooms = false, worldChat = fals
   const mobileGeneralBack = mobileClubRoom && <a className="st-mobile-general-back" href="/chat"><ArrowLeft size={17} aria-hidden="true" />{t.general}</a>;
   return <section className={v2Enabled ? 'schach-treff st-v2' : 'schach-treff'} lang={language==="ua"?"uk":language} data-schach-treff-desktop data-world-chat={worldChat || undefined}>
     <ChallengeProvider clubId={clubId} me={user?.id ?? ''} people={profiles} enabled={member} finished={finishedChallenges} mobileV2={mobileV2} activeIds={activeIds}>
-    {mobileV2 ? <div className="st-mobile-v2-top">
+    {mobileV2 ? <div className="st-mobile-v2-top" data-st-split-nav={mobileGeneralRoom || undefined}>
+      {mobileGeneralRoom && <div className="st-mobile-chat-tabs">
+        <a className="st-mobile-active-general" href="/chat" aria-current="page">{t.general}</a>
+        <button type="button" className="st-mobile-room-trigger st-mobile-clubs-entry" aria-haspopup="dialog" aria-expanded={mobileSheet==='rooms'} onClick={() => setMobileSheet('rooms')}>
+          <span><strong>{copy1.myClubs}</strong></span><ChevronDown size={16} aria-hidden="true" />
+        </button>
+      </div>}
       <div className="st-mobile-v2-title"><h1>{mobileGeneralRoom ? t.general : title}</h1><button type="button" className="st-mobile-v2-more" aria-label={t.more} aria-haspopup="dialog" onClick={() => setMobileSheet('menu')}>⋯</button></div>
       <div className="st-mobile-v2-row" data-st-active-club={mobileClubRoom || undefined} data-st-feed-toolbar={!isClub || undefined}>
-        <button type="button" className={mobileGeneralRoom ? "st-mobile-room-trigger st-mobile-clubs-entry" : "st-mobile-room-trigger"} aria-haspopup="dialog" aria-expanded={mobileSheet==='rooms'} onClick={() => setMobileSheet('rooms')}>
-          <span><strong>{roomName}</strong>{!mobileGeneralRoom && !mobileClubRoom && <small>{dmChat ? copy2.directChat : isClub ? copy1.myClubs : subtitle}</small>}</span><ChevronDown size={18} aria-hidden="true" />
-        </button>
+        {!mobileGeneralRoom && <button type="button" className="st-mobile-room-trigger" aria-haspopup="dialog" aria-expanded={mobileSheet==='rooms'} onClick={() => setMobileSheet('rooms')}>
+          <span><strong>{roomName}</strong>{!mobileClubRoom && <small>{dmChat ? copy2.directChat : isClub ? copy1.myClubs : subtitle}</small>}</span><ChevronDown size={18} aria-hidden="true" />
+        </button>}
          {!isClub && !thread && member && !loading && !isLoading && feedPositionJump && <button type="button" className="st-mobile-feed-position-jump"
            aria-label={copy1.jumpToPosition} title={copy1.jumpToPosition}
            onPointerDown={event => { if (document.activeElement === mobileInput.current) event.preventDefault(); }}

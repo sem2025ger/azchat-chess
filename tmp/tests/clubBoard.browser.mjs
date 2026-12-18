@@ -104,9 +104,11 @@ async function run(mode) {
         await goto(url+'&boardFeed=1');
         await page.locator('.st-composer').first().waitFor();
         const entry=page.locator('.st-mobile-clubs-entry');
-        const generalTitle=entry.getByText('Общий чат',{exact:true});
+        const generalTitle=page.locator('.st-mobile-active-general[aria-current=page]').getByText('Общий чат',{exact:true});
         await generalTitle.waitFor();
-        assert.equal((await entry.innerText()).trim(),'Общий чат');
+        assert.equal((await entry.innerText()).trim(),'Мои клубы');
+        const tabs=await Promise.all([generalTitle.boundingBox(),entry.boundingBox()]);
+        assert.ok(tabs.every(r=>r?.height>=44)&&tabs[0].x+tabs[0].width<tabs[1].x&&tabs[0].y===tabs[1].y);
         assert.equal(await entry.locator('small').count(),0);
         assert.equal(await entry.getAttribute('aria-expanded'),'false');
         assert.equal(await page.locator('.st-mobile-general-back').count(),0);
