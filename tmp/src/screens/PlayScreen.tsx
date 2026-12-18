@@ -15,6 +15,7 @@ import MobileOpponentSearchOverlay from '../components/MobileOpponentSearchOverl
 import PlayWaitingContent from '../components/PlayWaitingContent';
 import { reviewLayout } from '../utils/reviewLayout';
 
+const longSearchSeconds = 30;
 const desktopPlayQuery = '(min-width:1024px)';
 const isDesktopPlay = () => window.matchMedia(desktopPlayQuery).matches;
 function subscribeToDesktopPlay(update: () => void) {
@@ -285,7 +286,7 @@ export default function PlayScreen() {
             {isSearching && (
               <MobileOpponentSearchOverlay
                 title={t('play.searching')}
-                description={t('play.searchingDesc')}
+                hint={isConnected && !waitingForSocket && searchTime >= longSearchSeconds ? t('play.longSearchHint') : undefined}
                 elapsed={formatTime(searchTime)}
                 cancelLabel={t('play.cancel')}
                 onCancel={cancelMatchmaking}
