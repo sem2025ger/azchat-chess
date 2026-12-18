@@ -560,7 +560,7 @@ export default function SchachTreffDesktop({ hideRooms = false, worldChat = fals
   </>;
   const mobileClubNavigation = mobileClubRoom && <div className="st-mobile-club-navigation">
     <a className="st-mobile-general-back" href="/chat"><ArrowLeft size={17} aria-hidden="true" />{t.general}</a>
-    <button type="button" className="st-mobile-clubs-back" aria-haspopup="dialog" aria-expanded={mobileSheet==='clubs'} onClick={() => setMobileSheet('clubs')}>
+    <button type="button" className="st-mobile-clubs-back" data-st-current-section aria-haspopup="dialog" aria-expanded={mobileSheet==='clubs'} onClick={() => setMobileSheet('clubs')}>
       {copy1.myClubs}<ChevronDown size={16} aria-hidden="true" />
     </button>
   </div>;
@@ -568,8 +568,8 @@ export default function SchachTreffDesktop({ hideRooms = false, worldChat = fals
     <ChallengeProvider clubId={clubId} me={user?.id ?? ''} people={profiles} enabled={member} finished={finishedChallenges} mobileV2={mobileV2} activeIds={activeIds}>
     {mobileV2 ? <div className="st-mobile-v2-top" data-st-split-nav={mobileGeneralRoom || undefined}>
       {mobileGeneralRoom && <div className="st-mobile-chat-tabs">
-        <a className="st-mobile-active-general" href="/chat" aria-current="page">{t.general}</a>
-        <button type="button" className="st-mobile-room-trigger st-mobile-clubs-entry" aria-haspopup="dialog" aria-expanded={mobileSheet==='rooms'} onClick={() => setMobileSheet('rooms')}>
+        <a className="st-mobile-active-general" href="/chat" aria-current="page" data-st-current-section={mobileSheet !== 'rooms' || undefined}>{t.general}</a>
+        <button type="button" className="st-mobile-room-trigger st-mobile-clubs-entry" data-st-current-section={mobileSheet==='rooms' || undefined} aria-haspopup="dialog" aria-expanded={mobileSheet==='rooms'} onClick={() => setMobileSheet('rooms')}>
           <span><strong>{copy1.myClubs}</strong></span><ChevronDown size={16} aria-hidden="true" />
         </button>
       </div>}
@@ -585,7 +585,7 @@ export default function SchachTreffDesktop({ hideRooms = false, worldChat = fals
          <ChallengeButton targetUserId={dmChat?.partnerId} disabled={!member || iBlocked} play />
        </div>
       {member && mobileOnline.length > 0 && <div className="st-mobile-online"><div className="st-mobile-online-label"><span className="st2-online-dot" aria-hidden="true" />{onlineIds === null ? copy1.activeNow : copy1.onlineNow} · {mobileOnline.length}</div><div className="st-mobile-online-list">{mobileOnline.slice(0,12).map(person => <button type="button" key={person.id} aria-label={person.username} onClick={() => setPlayer(person)}><span className="st-mobile-online-avatar" style={nameStyle(person.id)}>{Array.from(person.username)[0]?.toLocaleUpperCase()}</span><span>{person.username}</span></button>)}{mobileOnline.length > 12 && <button type="button" aria-label={t.members} onClick={() => setPanel('members')}>+{mobileOnline.length-12}</button>}</div></div>}
-      {(mobileSheet === 'rooms' || mobileSheet === 'clubs') && <MobileSheet title={mobileGeneralRoom || mobileSheet === 'clubs' ? copy1.myClubs : copy2.roomSwitcher} closeLabel={t.close} onClose={() => setMobileSheet(null)}>
+      {(mobileSheet === 'rooms' || mobileSheet === 'clubs') && <MobileSheet title={mobileGeneralRoom || mobileSheet === 'clubs' ? copy1.myClubs : copy2.roomSwitcher} clubList={mobileGeneralRoom || mobileSheet === 'clubs'} closeLabel={t.close} onClose={() => setMobileSheet(null)}>
         <aside className="st-mobile-rooms">{generalLink(worldChat ? 'st-mobile-general' : 'st-mobile-general st-mobile-picker-general')}<ClubRooms currentClubId={isClub ? clubId : null} heading={copy1.myClubs} showHeading={!mobileGeneralRoom && mobileSheet !== 'clubs'} /><DirectList currentClubId={clubId} /></aside>
       </MobileSheet>}
       {mobileSheet === 'menu' && <MobileSheet title={roomName} closeLabel={t.close} onClose={() => setMobileSheet(null)}>
@@ -747,10 +747,10 @@ function WorldChatShare({ label, copied }: { label: string; copied: string }) {
   </div>;
 }
 
-function MobileSheet({ title, closeLabel, onClose, children, messageActions = false }: { title: ReactNode; closeLabel: string; onClose: () => void; children: ReactNode; messageActions?: boolean }) {
+function MobileSheet({ title, closeLabel, onClose, children, messageActions = false, clubList = false }: { title: ReactNode; closeLabel: string; onClose: () => void; children: ReactNode; messageActions?: boolean; clubList?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => { const dialog = ref.current; dialog?.showModal(); return () => { dialog?.close(); }; }, []);
-  return <dialog ref={ref} className={messageActions ? 'st-mobile-sheet st-mobile-message-sheet' : 'st-mobile-sheet'} aria-labelledby="st-mobile-sheet-title" onCancel={onClose} onClose={event => { if (!event.currentTarget.open) onClose(); }}
+  return <dialog ref={ref} data-st-club-list={clubList || undefined} className={messageActions ? 'st-mobile-sheet st-mobile-message-sheet' : 'st-mobile-sheet'} aria-labelledby="st-mobile-sheet-title" onCancel={onClose} onClose={event => { if (!event.currentTarget.open) onClose(); }}
     onClick={event => {
       if (!messageActions || event.target !== event.currentTarget) return;
       const rect = event.currentTarget.getBoundingClientRect();

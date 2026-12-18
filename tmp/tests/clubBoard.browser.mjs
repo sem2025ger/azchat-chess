@@ -105,7 +105,11 @@ async function run(mode) {
         await page.locator('.st-composer').first().waitFor();
         const entry=page.locator('.st-mobile-clubs-entry');
         const generalTitle=page.locator('.st-mobile-active-general[aria-current=page]').getByText('Общий чат',{exact:true});
+        const isHighlighted=el=>el.hasAttribute('data-st-current-section')
+          && getComputedStyle(el).boxShadow.includes('inset');
         await generalTitle.waitFor();
+        assert.equal(await generalTitle.evaluate(isHighlighted),true);
+        assert.equal(await entry.evaluate(isHighlighted),false);
         assert.equal((await entry.innerText()).trim(),'Мои клубы');
         const tabs=await Promise.all([generalTitle.boundingBox(),entry.boundingBox()]);
         assert.ok(tabs.every(r=>r?.height>=44)&&tabs[0].x+tabs[0].width<tabs[1].x&&tabs[0].y===tabs[1].y);
@@ -115,6 +119,8 @@ async function run(mode) {
         assert.equal(await page.getByText(/белый ферзь на h6/).count(),0);
         await entry.tap();
         assert.equal(await entry.getAttribute('aria-expanded'),'true');
+        assert.equal(await generalTitle.evaluate(isHighlighted),false);
+        assert.equal(await entry.evaluate(isHighlighted),true);
         const sheet=page.getByRole('dialog',{name:'Мои клубы',exact:true});
         const generalChoice=sheet.locator('a.st-mobile-general[href="/chat"]');
         await generalChoice.getByText('Общий чат',{exact:true}).waitFor();
@@ -144,7 +150,10 @@ async function run(mode) {
         await sheet.locator('.st-mobile-rooms a[href*="club=22222222"]').tap();
         await clubTitle.waitFor();
         const clubsBack=page.locator('.st-chat-header').getByRole('button',{name:'Мои клубы',exact:true});
+        assert.equal(await clubsBack.evaluate(isHighlighted),true);
+        assert.equal(await page.locator('.st-mobile-general-back').evaluate(isHighlighted),false);
         await clubsBack.tap();
+        assert.equal(await sheet.getAttribute('data-st-club-list'),'true');
         await sheet.locator('.st-mobile-rooms a[href*="club=22222222"][aria-current="page"]').waitFor();
         assert.match(page.url(),/club=22222222/,'Opening My Clubs does not leave the current room');
         await sheet.getByRole('button',{name:'Закрыть',exact:true}).tap();
@@ -166,6 +175,7 @@ async function run(mode) {
         await back.tap();
         await page.waitForURL(/\/chat$/);
         await generalTitle.waitFor();
+        assert.equal(await generalTitle.evaluate(isHighlighted),true);
         assert.equal(calls,0);
         if(width===375){
           await goto(url+'&club=44444444-4444-4444-8444-444444444444');
