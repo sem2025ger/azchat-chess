@@ -96,7 +96,14 @@ export default function ClubRooms({ currentClubId, heading, showHeading = true, 
   return <div className="st-room-list">{(available || mobilePicker) && showHeading && <h2 className="st-club-heading"><LockKeyhole size={16} aria-hidden="true" />{heading ?? t.clubs}</h2>}
     {loading && <p role="status">{t.loading}</p>}
     {readFailed && <div role="alert"><p>{t.roomListError}</p><button type="button" className="st-create-room" onClick={() => void load()}>{t.retryRoomList}</button></div>}
-    {rooms.map(room => <a key={room.id} href={'/chat?club='+room.id} aria-current={currentClubId===room.id ? 'page' : undefined}>{roomDisplayLabel(room,rooms)}{moderationEnabled && <UnreadBadge clubId={room.id} />}</a>)}
+    {rooms.map(room => {
+      const label=roomDisplayLabel(room,rooms);
+      const marker=label.slice(room.name.length);
+      return <a key={room.id} href={'/chat?club='+room.id} aria-current={currentClubId===room.id ? 'page' : undefined}>
+        {mobilePicker ? <span className="st-mobile-club-name">{room.name}{marker && <small>{marker}</small>}</span> : label}
+        {moderationEnabled && <UnreadBadge clubId={room.id} />}
+      </a>;
+    })}
     {available && rooms.length === 0 && <p className="st-club-empty">{t.clubEmpty}</p>}
     {available && <button type="button" className="st-create-room" onClick={() => setForm(!form)}>{t.createClub}</button>}
     {form && (mobilePicker ? <form className="st-mobile-club-create" autoComplete="off" onSubmit={event => { event.preventDefault(); void create(); }}>

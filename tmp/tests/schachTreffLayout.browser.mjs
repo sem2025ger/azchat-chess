@@ -127,6 +127,12 @@ export const supabase = {
       },
       then(resolve,reject) {
         let rows=[];
+        if(roomReadSignal && table==='chess_clubs' && columns==='id,dm_key' && filters.get('kind')==='dm'){
+          window.fixtureDirectListRequests=(window.fixtureDirectListRequests??0)+1;
+          if(window.fixtureDirectListRequests===1 && new URLSearchParams(location.search).has('clubDirectSlow')){
+            return new Promise(done=>{window.releaseDirectList=()=>done({data:[{id:dm,dm_key:uid+':'+guest}],error:null});}).then(resolve,reject);
+          }
+        }
         if(roomReadSignal && table==='chess_clubs' && columns==='id,name' && filters.get('kind')==='room'){
           window.fixtureClubListRequests=(window.fixtureClubListRequests??0)+1;
           if(window.fixtureClubListRequests===1 && new URLSearchParams(location.search).has('clubListFailOnce')){

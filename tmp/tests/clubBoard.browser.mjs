@@ -101,7 +101,7 @@ async function run(mode) {
         await page.close();continue;
       }
       if(width<1024){
-        await goto(url+'&boardFeed=1&clubListFailOnce=1');
+        await goto(url+'&boardFeed=1&clubListFailOnce=1&clubDirectSlow=1');
         await page.locator('.st-composer').first().waitFor();
         const entry=page.locator('.st-mobile-clubs-entry');
         const generalTitle=page.locator('.st-mobile-active-general[aria-current=page]').getByText('Общий чат',{exact:true});
@@ -127,12 +127,18 @@ async function run(mode) {
         await sheet.getByText('Загрузка…',{exact:true}).waitFor();
         const sheetBounds=()=>sheet.evaluate(el=>{const r=el.getBoundingClientRect();return {top:r.top,height:r.height,bottom:r.bottom};});
         const initialSheet=await sheetBounds();
+        await page.waitForFunction(()=>typeof window.releaseDirectList==='function');
         await page.evaluate(()=>window.finishClubListFailure());
+        await sheet.locator('.st-mobile-picker-loading').waitFor();
+        assert.equal(await sheet.locator('.st-room-list, .st2-direct').count(),0,'No partially revealed picker while direct chats are loading');
+        await page.evaluate(()=>window.releaseDirectList());
         await sheet.getByText('Не удалось загрузить список клубов.',{exact:true}).waitFor();
         assert.deepEqual(await sheetBounds(),initialSheet,'Club sheet must not change height during failure');
         const retry=sheet.getByRole('button',{name:'Повторить попытку',exact:true});
         await retry.tap();
         await sheet.locator('.st-mobile-rooms a[href*="club=22222222"]').waitFor();
+        assert.equal(await sheet.getByRole('heading',{name:'Личные сообщения',exact:true}).isVisible(),true,
+          'The ready picker contains rooms and direct chats in the same render');
         assert.equal(await retry.count(),0,'A successful retry clears the previous read error');
         assert.deepEqual(await sheetBounds(),initialSheet,'Club sheet must not move when data arrives');
         await sheet.getByRole('button',{name:'+ Создать чат клуба',exact:true}).tap();
@@ -177,6 +183,7 @@ async function run(mode) {
         assert.equal(await sheet.count(),0);
         await entry.tap();
         assert.equal(await page.evaluate(()=>window.fixtureClubListRequests),2,'Reopening uses the ready list, not another request');
+        assert.equal(await page.evaluate(()=>window.fixtureDirectListRequests),1,'Reopening does not fetch private chats again');
         const readyRoom=sheet.locator('.st-mobile-rooms a[href*="club=22222222"]');
         assert.equal(await readyRoom.isVisible(),true,'The prefetched name is visible on first render');
         assert.ok(await readyRoom.evaluate(el=>{const style=getComputedStyle(el);return style.animationName==='none'&&style.transform==='none';}));
@@ -210,7 +217,13 @@ async function run(mode) {
         assert.equal(await page.locator('.st-mobile-general-back').evaluate(isHighlighted),false);
         await clubsBack.tap();
         assert.equal(await sheet.getAttribute('data-st-club-list'),'true');
-        await sheet.locator('.st-mobile-rooms a[href*="club=22222222"][aria-current="page"]').waitFor();
+        const selectedRoom=sheet.locator('.st-mobile-rooms a[href*="club=22222222"][aria-current="page"]');
+        await selectedRoom.waitFor();
+        assert.ok(await selectedRoom.evaluate(row=>{
+          const label=row.querySelector('.st-mobile-club-name'), r=row.getBoundingClientRect(), l=label.getBoundingClientRect();
+          return r.height>=44 && l.height<r.height && l.width<r.width && getComputedStyle(label).boxShadow.includes('inset');
+        }),'Selected club has a compact visible mark and a full-size touch target');
+        await shot('mobile-selected-club');
         assert.match(page.url(),/club=22222222/,'Opening My Clubs does not leave the current room');
         await sheet.getByRole('button',{name:'Закрыть',exact:true}).tap();
         const back=page.locator('.st-chat-header').getByRole('link',{name:'Общий чат',exact:true});
@@ -244,6 +257,14 @@ async function run(mode) {
           await dmGeneral.tap();
           await generalTitle.waitFor();
 
+          await goto(url+'&duplicate=1');
+          await entry.tap();
+          const duplicateNames=sheet.locator('.st-mobile-club-name');
+          await duplicateNames.first().waitFor();
+          assert.deepEqual(await duplicateNames.allTextContents(),['Schachverein · #222222','Schachverein · #333333']);
+          assert.ok(await duplicateNames.first().evaluate(label =>
+            parseFloat(getComputedStyle(label.querySelector('small')).fontSize) < parseFloat(getComputedStyle(label).fontSize)));
+          await sheet.getByRole('button',{name:'Закрыть',exact:true}).tap();
           await goto(url);
         }
         if(width===1023){

@@ -168,14 +168,14 @@ export default function SchachTreffDesktop({ hideRooms = false, worldChat = fals
       void supabase.removeChannel(channel);
     };
   }, [clubId, member, user?.id, v2Enabled]);
-  const direct = useDirectChats(v2Enabled ? user?.id : undefined);
+  const desktop = useDesktop();
+  const mobileV2 = v2Enabled && !desktop && hideRooms;
+  const direct = useDirectChats(v2Enabled ? user?.id : undefined, mobileV2 && !worldChat);
   const dmChat = v2Enabled ? direct.chats.find(chat => chat.clubId === clubId) : undefined;
   const block = useBlock(dmChat?.partnerId);
   const dmOpen = useOpenDirectChat();
   // World Chat never accepts a foreign room ID from the URL. Private room and DM links use /chat.
   const isClub = !worldChat && new URLSearchParams(window.location.search).has('club');
-  const desktop = useDesktop();
-  const mobileV2 = v2Enabled && !desktop && hideRooms;
   const prepareMobileRooms = mobileV2 && (!worldChat || mobileSheet === 'rooms' || mobileSheet === 'clubs');
   const mobileRoomList = useMobileClubRoomList(prepareMobileRooms ? user?.id ?? null : null);
   const seekInRooms = v2Enabled && desktop && !hideRooms && !isClub;
@@ -612,8 +612,12 @@ export default function SchachTreffDesktop({ hideRooms = false, worldChat = fals
       {(mobileSheet === 'rooms' || mobileSheet === 'clubs') && <MobileSheet title={copy2.roomSwitcher} clubList={mobileGeneralRoom || mobileSheet === 'clubs'} closeLabel={t.close} onClose={() => setMobileSheet(null)}>
         <aside className="st-mobile-rooms">
           {generalLink(worldChat ? 'st-mobile-general' : 'st-mobile-general st-mobile-picker-general')}
-          <ClubRooms currentClubId={isClub ? clubId : null} heading={copy1.myClubs} key={user?.id ?? 'guest'} mobileList={mobileRoomList} />
-          <DirectList currentClubId={clubId} />
+          {!worldChat && user && (mobileRoomList.phase === 'loading' || direct.loading)
+            ? <p className="st-mobile-picker-loading" role="status">{t.loading}</p>
+            : <>
+              <ClubRooms currentClubId={isClub ? clubId : null} heading={copy1.myClubs} key={user?.id ?? 'guest'} mobileList={mobileRoomList} />
+              <DirectList currentClubId={clubId} prepared={worldChat ? undefined : direct} />
+            </>}
         </aside>
       </MobileSheet>}
       {mobileSheet === 'menu' && <MobileSheet title={roomName} closeLabel={t.close} onClose={() => setMobileSheet(null)}>
