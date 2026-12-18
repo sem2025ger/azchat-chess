@@ -176,7 +176,11 @@ async function run(mode) {
           const name=room?.querySelector('.st-mobile-club-name');
           if (!name || !heading || !general) return false;
           const g=general.getBoundingClientRect(), h=heading.getBoundingClientRect(), n=name.getBoundingClientRect();
-          return g.bottom < h.top && g.width > h.width && h.width > n.width
+          const head=el.querySelector('.st-mobile-sheet-head');
+          const h2=head?.querySelector('h2'), close=head?.querySelector('button');
+          const x=close?.getBoundingClientRect();
+          return general.parentElement===head && h2?.classList.contains('st2-sr-only') && x && x.left>g.right
+            && g.bottom < h.top && g.width > h.width && h.width > n.width
             && h.width-n.width>=20 && heading.nextElementSibling===room && getComputedStyle(heading).borderInlineStartWidth==='3px';
         }),'General first, then the framed My Clubs heading immediately followed by club names');
         await shot('mobile-clubs-first');
