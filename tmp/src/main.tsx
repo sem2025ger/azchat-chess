@@ -26,9 +26,19 @@ if (window.location.pathname !== '/update-password' &&
 
 // QA preview HTML marks entry CSS as nonblocking so the static boot UI can paint.
 const qaEntryStyles = Array.from(document.querySelectorAll<HTMLLinkElement>('link[data-qa-boot-style]'));
+function hasReadableQaSheet(link: HTMLLinkElement): boolean {
+  if (!link.sheet) return false;
+  try {
+    // These QA assets are same-origin. A failed request can still leave an unreadable sheet.
+    void link.sheet.cssRules;
+    return true;
+  } catch {
+    return false;
+  }
+}
 const qaStylesReady = qaEntryStyles.length ? Promise.all(qaEntryStyles.map(link => new Promise<boolean>(resolve => {
-  if (link.sheet) { resolve(true); return; }
-  link.addEventListener('load', () => resolve(true), { once: true });
+  if (link.sheet) { resolve(hasReadableQaSheet(link)); return; }
+  link.addEventListener('load', () => resolve(hasReadableQaSheet(link)), { once: true });
   link.addEventListener('error', () => resolve(false), { once: true });
 }))) : null;
 

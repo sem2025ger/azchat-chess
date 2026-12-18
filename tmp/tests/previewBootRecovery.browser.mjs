@@ -166,6 +166,31 @@ try {
         await context.close();
       }
     }
+    // Chromium can expose an unreadable CSSStyleSheet even for a request that
+    // failed before the app installed its load/error handlers.
+    {
+      const { context, page } = await phone();
+      let releaseEntry;
+      const holdEntry = new Promise(resolve => { releaseEntry = resolve; });
+      const broken = qaCss.at(-1);
+      const failed = page.waitForEvent('requestfailed', { predicate: r => new URL(r.url()).pathname === broken });
+      await page.route('**/*', async route => {
+        const url = new URL(route.request().url());
+        if (url.origin !== origin || url.pathname === broken) return route.abort('failed');
+        if (url.pathname === entry) await holdEntry;
+        return route.continue().catch(() => undefined);
+      });
+      try {
+        await page.goto(origin + '/chat', { waitUntil: 'commit' });
+        await failed;
+        releaseEntry();
+        await page.getByRole('button', { name: 'Перезагрузить' }).waitFor({ timeout: 12_000 });
+        assert.equal(await page.locator('[data-mobile-app-nav]').count(), 0, 'An already-failed sheet must not mount the app');
+      } finally {
+        releaseEntry();
+        await context.close();
+      }
+    }
     console.log('PASS: first contentful paint before delayed entry CSS; failed CSS shows manual recovery');
   } else if (process.env.REQUIRE_QA_BOOT_CSS === 'true') {
     throw new Error('Expected marked QA entry CSS in the fixture build');

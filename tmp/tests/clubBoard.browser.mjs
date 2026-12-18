@@ -180,6 +180,11 @@ async function run(mode) {
         const roomPicker=page.getByRole('dialog',{name:'Куда пишем?',exact:true});
         const roomGeneral=roomPicker.locator('.st-mobile-picker-general');
         await roomGeneral.getByText('Общий чат',{exact:true}).waitFor();
+        const clubsHeading=roomPicker.getByRole('heading',{name:'Мои клубы',exact:true});
+        await clubsHeading.waitFor();
+        assert.equal(await clubsHeading.evaluate(el=>getComputedStyle(el).borderInlineStartWidth),'2px');
+        assert.equal(await roomPicker.getByRole('button',{name:'Мои клубы',exact:true}).count(),0,
+          'The room menu uses a heading for its already-visible club list, not a second button');
         assert.equal(await roomGeneral.getAttribute('aria-current'),null);
         assert.ok(await roomGeneral.evaluate(el=>el.getBoundingClientRect().height>=48
           && getComputedStyle(el).borderTopStyle==='solid' && getComputedStyle(el,'::after').content!== 'none'));

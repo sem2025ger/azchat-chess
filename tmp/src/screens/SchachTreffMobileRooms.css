@@ -549,6 +549,11 @@
   .st-mobile-v2 .st-mobile-sheet[data-st-club-list] .st-mobile-sheet-head h2{
     border-inline-start:2px solid #c69e68;padding-inline-start:10px;color:#fff4dc;
   }
+  .st-mobile-v2 .st-mobile-sheet .st-mobile-rooms .st-club-heading{
+    margin:10px 0 4px;padding:2px 0;padding-inline-start:8px;
+    border:0;border-inline-start:2px solid #a69e90;
+    color:#e4ddd1;font-size:.875rem;font-weight:700;line-height:1.35;
+  }
   .st-mobile-v2 .st-mobile-sheet .st-room-list>a[aria-current=page]{
     background:#292319;box-shadow:inset 3px 0 0 #c69e68;
   }
