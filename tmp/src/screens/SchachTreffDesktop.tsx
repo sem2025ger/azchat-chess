@@ -126,6 +126,7 @@ export default function SchachTreffDesktop({ hideRooms = false, worldChat = fals
   const [body, setBody] = useState('');
   const [menu, setMenu] = useState(false);
   const [mobileSheet, setMobileSheet] = useState<'rooms' | 'clubs' | 'menu' | null>(null);
+  const [mobileClubFormOwner, setMobileClubFormOwner] = useState<string | null>(null);
   const [panel, setPanel] = useState<Panel | null>(null);
   const [player, setPlayer] = useState<Profile | null>(null);
   const [notify, setNotify] = useState(false);
@@ -582,6 +583,7 @@ export default function SchachTreffDesktop({ hideRooms = false, worldChat = fals
     {canInvite && clubId && <RoomInvite key={clubId + '-' + inviteRevision} clubId={clubId} />}
     {v2Enabled && !dmChat && !hideRooms && <SeekButton />}
   </>;
+  const mobileClubForm = !!user && mobileClubFormOwner === user.id;
   const mobileClubNavigation = mobileClubRoom && <div className="st-mobile-club-navigation">
     <a className="st-mobile-general-back" href="/chat"><ArrowLeft size={17} aria-hidden="true" />{t.general}</a>
     <button type="button" className="st-mobile-clubs-back" data-st-current-section aria-haspopup="dialog" aria-expanded={mobileSheet==='clubs'} onClick={() => setMobileSheet('clubs')}>
@@ -609,15 +611,15 @@ export default function SchachTreffDesktop({ hideRooms = false, worldChat = fals
          <ChallengeButton targetUserId={dmChat?.partnerId} disabled={!member || iBlocked} play />
        </div>
       {member && mobileOnline.length > 0 && <div className="st-mobile-online"><div className="st-mobile-online-label"><span className="st2-online-dot" aria-hidden="true" />{onlineIds === null ? copy1.activeNow : copy1.onlineNow} · {mobileOnline.length}</div><div className="st-mobile-online-list">{mobileOnline.slice(0,12).map(person => <button type="button" key={person.id} aria-label={person.username} onClick={() => setPlayer(person)}><span className="st-mobile-online-avatar" style={nameStyle(person.id)}>{Array.from(person.username)[0]?.toLocaleUpperCase()}</span><span>{person.username}</span></button>)}{mobileOnline.length > 12 && <button type="button" aria-label={t.members} onClick={() => setPanel('members')}>+{mobileOnline.length-12}</button>}</div></div>}
-      {(mobileSheet === 'rooms' || mobileSheet === 'clubs') && <MobileSheet title={copy2.roomSwitcher} clubList={mobileGeneralRoom || mobileSheet === 'clubs'}
-        headerAction={!worldChat ? generalLink('st-mobile-general st-mobile-picker-general') : undefined}
-        closeLabel={t.close} onClose={() => setMobileSheet(null)}>
+      {(mobileSheet === 'rooms' || mobileSheet === 'clubs') && <MobileSheet title={mobileClubForm ? t.createClub.replace(/^\+\s*/, '') : copy2.roomSwitcher} clubList={mobileGeneralRoom || mobileSheet === 'clubs'}
+        headerAction={!worldChat && !mobileClubForm ? generalLink('st-mobile-general st-mobile-picker-general') : undefined}
+        closeLabel={t.close} onClose={() => { setMobileClubFormOwner(null); setMobileSheet(null); }}>
         <aside className="st-mobile-rooms" data-st-mobile-picker={!worldChat || undefined}>
           {worldChat && generalLink('st-mobile-general')}
           {!worldChat && user && (mobileRoomList.phase === 'loading' || direct.loading)
             ? <p className="st-mobile-picker-loading" role="status">{t.loading}</p>
             : <>
-              <ClubRooms currentClubId={isClub ? clubId : null} heading={copy1.myClubs} key={user?.id ?? 'guest'} mobileList={mobileRoomList} />
+              <ClubRooms currentClubId={isClub ? clubId : null} heading={copy1.myClubs} key={user?.id ?? 'guest'} mobileList={mobileRoomList} mobileForm={!worldChat ? { open: mobileClubForm, setOpen: open => setMobileClubFormOwner(open ? user?.id ?? null : null) } : undefined} />
               <DirectList currentClubId={clubId} prepared={worldChat ? undefined : direct} />
             </>}
         </aside>

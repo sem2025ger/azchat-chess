@@ -56,6 +56,16 @@
   .st-mobile-page .schach-treff.st-v2 .st-mobile-members .st2-members{overflow:visible}
   .st-mobile-page .schach-treff .st-messages{min-width:0;max-width:100%;overflow-y:auto;overflow-x:auto;scrollbar-width:thin}
   .st-mobile-page .schach-treff .st-message-group,.st-mobile-page .schach-treff .st-message-content,.st-mobile-page .schach-treff .st-challenge-card,.st-mobile-page .schach-treff .st2-game-main{min-width:0;max-width:100%;overflow-wrap:anywhere}
+  .st-mobile-v2 .schach-treff:not([data-world-chat]) .st2-game-card{
+    display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px 12px
+  }
+  .st-mobile-v2 .schach-treff:not([data-world-chat]) .st2-game-main{grid-column:1 / -1}
+  .st-mobile-v2 .schach-treff:not([data-world-chat]) .st2-game-main p>span[style]{
+    display:inline-block;max-width:100%;vertical-align:top;overflow-wrap:anywhere
+  }
+  .st-mobile-v2 .schach-treff:not([data-world-chat]) .st2-game-card>.st2-secondary{
+    justify-self:end;min-height:44px;min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere
+  }
   .st-mobile-page .schach-treff .st-message-group{grid-template-columns:minmax(0,1fr)}
   .st-mobile-page .schach-treff .st2-tools{max-width:100%;flex-wrap:wrap}
   .st-mobile-page .schach-treff .st2-position .st2-board{max-width:100%;height:auto!important;aspect-ratio:1}

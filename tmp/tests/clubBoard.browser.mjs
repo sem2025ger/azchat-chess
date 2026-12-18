@@ -18,7 +18,10 @@ async function run(mode) {
   mock.load = (id) =>
     id !== '\0room-db'
       ? load(id)
-      : load(id) +
+      : load(id).replace("if(name==='club_chat_game_results') return ok([]);", `if(name==='club_chat_game_results') {
+  if(!new URLSearchParams(location.search).has('resultCardFixture')) return ok([]);
+  return ok([{challenge_id:'fixture-challenge',message_id:'fixture-message',match_id:'fixture-match',white_id:uid,black_id:'fixture-black',white_name:'resi_1fe10ff2',black_name:'LongPlayerNameWithoutSpaces0123456789',result:'1-0',time_control:'5+0',completed_at:new Date().toISOString(),pgn:'1. e4 e5 1-0'}]);
+ }`) +
         `
  supabase.auth={getSession:async()=>({data:{session:{access_token:'stub'}}})}
  window.postPiece=piece=>feed.unshift({id:'piece',kind:'club_board',author_id:uid,created_at:new Date().toISOString(),body:JSON.stringify(piece)})
@@ -88,6 +91,29 @@ async function run(mode) {
         await route.fulfill({json,headers:{'Access-Control-Allow-Origin':'*'}});
       });
       const room=url+'&club=22222222-2222-4222-8222-222222222222';
+      if (mode === 'on' && width < 1024) {
+        await goto(room+'&resultCardFixture=1');
+        const result=page.locator('.st2-game-card');
+        await result.waitFor();
+        await page.evaluate(()=>document.fonts.ready);
+        assert.ok(await result.evaluate(card=>{
+          const main=card.querySelector('.st2-game-main').getBoundingClientRect();
+          const name=card.querySelector('.st2-game-main p span');
+          const line=parseFloat(getComputedStyle(name.parentElement).lineHeight);
+          const score=card.querySelector('.st2-game-score').getBoundingClientRect();
+          const watch=card.querySelector('button').getBoundingClientRect();
+          return getComputedStyle(card).display==='grid'
+            && name.getBoundingClientRect().height <= line+1
+            && score.top>=main.bottom && watch.top>=main.bottom && watch.height>=44
+            && card.scrollWidth<=card.clientWidth+1;
+        }), 'Mobile result names keep the full card width; score and action stay below');
+        await result.scrollIntoViewIfNeeded();
+        await shot('mobile-game-result');
+        await result.getByRole('button',{name:'Смотреть партию'}).tap();
+        await page.locator('dialog[open]').waitFor();
+        await page.keyboard.press('Escape');
+        await page.locator('dialog[open]').waitFor({state:'hidden'});
+      }
       await goto(room);
       await page.locator('.st-composer').first().waitFor();
       await page.evaluate(()=>document.fonts.ready);
@@ -142,7 +168,10 @@ async function run(mode) {
         assert.equal(await retry.count(),0,'A successful retry clears the previous read error');
         assert.deepEqual(await sheetBounds(),initialSheet,'Club sheet must not move when data arrives');
         await sheet.getByRole('button',{name:'+ Создать чат клуба',exact:true}).tap();
-        const form=sheet.locator('form.st-mobile-club-create');
+        const createSheet=page.getByRole('dialog',{name:'Создать чат клуба',exact:true});
+        const form=createSheet.locator('form.st-mobile-club-create');
+        assert.equal(await createSheet.getByRole('heading',{name:'Создать чат клуба',exact:true}).isVisible(),true);
+        assert.equal(await createSheet.locator('.st-mobile-picker-general').count(),0);
         const titleInput=form.getByRole('textbox',{name:'Название клуба',exact:true});
         assert.equal(await form.getAttribute('autocomplete'),'off');
         assert.equal(await titleInput.getAttribute('autocomplete'),'off');
@@ -166,7 +195,7 @@ async function run(mode) {
         await cancel.tap();
         await page.setViewportSize({width,height:844});
         await page.waitForFunction(()=>!document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard'));
-        assert.equal(await form.count(),0);
+        assert.equal(await createSheet.count(),0);
         const generalChoice=sheet.locator('a.st-mobile-general[href="/chat"]');
         await generalChoice.getByText('Общий чат',{exact:true}).waitFor();
         assert.ok(await sheet.evaluate(el=>{

@@ -48,14 +48,16 @@ export function useMobileClubRoomList(owner: string | null) {
   return {rooms:current?.rooms??[],available:current?.available??false,phase:current?.phase??'loading',reload};
 }
 
-export default function ClubRooms({ currentClubId, heading, showHeading = true, mobileList }: { currentClubId: string | null; heading?: string; showHeading?: boolean; mobileList?: ReturnType<typeof useMobileClubRoomList> }) {
+export default function ClubRooms({ currentClubId, heading, showHeading = true, mobileList, mobileForm }: { currentClubId: string | null; heading?: string; showHeading?: boolean; mobileList?: ReturnType<typeof useMobileClubRoomList>; mobileForm?: { open: boolean; setOpen: (open: boolean) => void } }) {
   const t=useSchachTreffCopy();
   const {user}=useAuth();
   const [desktopRooms,setRooms]=useState<Room[]>([]), [desktopAvailable,setAvailable]=useState(false);
-  const [name,setName]=useState(''), [form,setForm]=useState(false), [busy,setBusy]=useState(false), [error,setError]=useState('');
+  const [name,setName]=useState(''), [desktopForm,setDesktopForm]=useState(false), [busy,setBusy]=useState(false), [error,setError]=useState('');
   const [link,setLink]=useState(''), [copied,setCopied]=useState(false);
   const warned=useRef(false), requestVersion=useRef(0);
   const mobilePicker=Boolean(mobileList);
+  const form=mobileForm?.open ?? desktopForm;
+  const setForm=mobileForm?.setOpen ?? setDesktopForm;
   const rooms=mobileList?.rooms??desktopRooms;
   const available=mobileList?.available??desktopAvailable;
   const loadDesktop=useCallback(async () => {
