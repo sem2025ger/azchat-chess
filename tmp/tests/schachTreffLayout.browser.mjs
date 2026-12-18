@@ -102,9 +102,11 @@ export const supabase = {
   },
   from(table) {
     let single=false, columns='', deleting=false;
+    let roomReadSignal;
     const filters=new Map();
     const q={not(){return q},is(){return q},select(v){columns=v;return q},eq(k,v){filters.set(k,v);return q},in(){return q},gte(){return q},order(){return q},limit(){return q},
       maybeSingle(){single=true;return q},delete(){deleting=true;return q},
+      abortSignal(signal){roomReadSignal=signal;return q},
       insert(row) {
         if(worldFixture && table==='chess_club_members') {
           if(row.club_id!==world || row.user_id!==uid || row.role!=='member') throw Error('Wrong World Chat join target');
@@ -125,6 +127,10 @@ export const supabase = {
       },
       then(resolve,reject) {
         let rows=[];
+        if(roomReadSignal && table==='chess_clubs' && columns==='id,name' && filters.get('kind')==='room' && window.fixtureRejectClubListOnce){
+          window.fixtureRejectClubListOnce=false;
+          return new Promise(done=>{window.finishClubListFailure=()=>done({data:null,error:{code:'',message:'fixture transport failure'},status:0});}).then(resolve,reject);
+        }
         if(mobileFixture && table==='chess_club_message_reactions' && deleting){
           window.fixtureReaction={action:'delete',...Object.fromEntries(filters)};
           const index=reactions.findIndex(row=>[...filters].every(([key,value])=>row[key]===value));

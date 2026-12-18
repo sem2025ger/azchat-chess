@@ -106,7 +106,8 @@ async function run(mode) {
         const entry=page.locator('.st-mobile-clubs-entry');
         const generalTitle=page.locator('.st-mobile-active-general[aria-current=page]').getByText('Общий чат',{exact:true});
         const isHighlighted=el=>el.hasAttribute('data-st-current-section')
-          && getComputedStyle(el).boxShadow.includes('inset');
+          && getComputedStyle(el).boxShadow.includes('inset')
+          && getComputedStyle(el).borderTopColor==='rgb(212, 204, 189)';
         await generalTitle.waitFor();
         assert.equal(await generalTitle.evaluate(isHighlighted),true);
         assert.equal(await entry.evaluate(isHighlighted),false);
@@ -117,11 +118,46 @@ async function run(mode) {
         assert.equal(await entry.getAttribute('aria-expanded'),'false');
         assert.equal(await page.locator('.st-mobile-general-back').count(),0);
         assert.equal(await page.getByText(/белый ферзь на h6/).count(),0);
+        await page.evaluate(()=>{window.fixtureRejectClubListOnce=true;});
         await entry.tap();
         assert.equal(await entry.getAttribute('aria-expanded'),'true');
         assert.equal(await generalTitle.evaluate(isHighlighted),false);
         assert.equal(await entry.evaluate(isHighlighted),true);
         const sheet=page.getByRole('dialog',{name:'Мои клубы',exact:true});
+        await sheet.getByText('Загрузка…',{exact:true}).waitFor();
+        await page.waitForFunction(()=>typeof window.finishClubListFailure==='function');
+        await page.evaluate(()=>window.finishClubListFailure());
+        await sheet.getByText('Не удалось загрузить список клубов.',{exact:true}).waitFor();
+        const retry=sheet.getByRole('button',{name:'Повторить попытку',exact:true});
+        await retry.tap();
+        await sheet.locator('.st-mobile-rooms a[href*="club=22222222"]').waitFor();
+        assert.equal(await retry.count(),0,'A successful retry clears the previous read error');
+        await sheet.getByRole('button',{name:'+ Создать чат клуба',exact:true}).tap();
+        const form=sheet.locator('form.st-mobile-club-create');
+        const titleInput=form.getByRole('textbox',{name:'Название клуба',exact:true});
+        assert.equal(await form.getAttribute('autocomplete'),'off');
+        assert.equal(await titleInput.getAttribute('autocomplete'),'off');
+        assert.equal(await titleInput.evaluate(el=>el.tagName),'TEXTAREA');
+        const submit=form.getByRole('button',{name:'Создать комнату',exact:true});
+        const cancel=form.getByRole('button',{name:'Отмена',exact:true});
+        assert.equal(await submit.isEnabled(),false);
+        await titleInput.fill('Тестовый клуб');
+        assert.equal(await submit.isEnabled(),true);
+        await titleInput.press('Enter');
+        assert.equal(await titleInput.inputValue(),'Тестовый клуб');
+        assert.equal(await form.count(),1,'Keyboard Done must not create a room');
+        await titleInput.focus();
+        await page.setViewportSize({width,height:290});
+        await page.waitForFunction(()=>document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard'));
+        for(const target of [submit,cancel]){
+          const rect=await target.boundingBox();
+          assert.ok(rect && rect.height>=44 && rect.y+rect.height<=290,'Room creation actions remain above the keyboard: '+JSON.stringify(rect));
+        }
+        await shot('mobile-create-club-keyboard');
+        await cancel.tap();
+        await page.setViewportSize({width,height:844});
+        await page.waitForFunction(()=>!document.querySelector('.st-mobile-v2').hasAttribute('data-st-keyboard'));
+        assert.equal(await form.count(),0);
         const generalChoice=sheet.locator('a.st-mobile-general[href="/chat"]');
         await generalChoice.getByText('Общий чат',{exact:true}).waitFor();
         assert.equal(await generalChoice.getAttribute('aria-current'),'page');

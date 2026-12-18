@@ -358,10 +358,18 @@ export default function SchachTreffDesktop({ hideRooms = false, worldChat = fals
     if(boardEnabled)setBoardRoom(clubData && !worldChat && clubData.slug!=='world-chat' && (clubData.kind==='room'||(clubData.kind==='community'&&clubData.slug==='chessaz-deutsch'))?clubData.id:null);
     setClubId(clubData?.id ?? null);
     setRoomIdentity(clubData?.kind && clubData.name ? {id:clubData.id, kind:clubData.kind, name:clubData.name} : null);
+    const readMembership = (id: string, userId: string) => supabase.from('chess_club_members')
+      .select('user_id,role').eq('club_id', id).eq('user_id', userId).maybeSingle();
+    let mobileMembership: Awaited<ReturnType<typeof readMembership>> | undefined;
     let pinnedAuthor: string | null = null;
     let pinMigrationAvailable = false;
     if (clubData) {
-      const pinInfo = await supabase.from('chess_clubs').select('pinned_body,pinned_by').eq('id',clubData.id).maybeSingle();
+      const pinQuery = supabase.from('chess_clubs').select('pinned_body,pinned_by').eq('id',clubData.id).maybeSingle();
+      const [pinInfo, membershipInfo] = mobileV2 && user
+        ? await Promise.all([pinQuery, readMembership(clubData.id, user.id)])
+        : [await pinQuery, undefined] as const;
+      mobileMembership = membershipInfo;
+      if (mobileV2 && version !== refreshVersion.current) return false;
       if (pinInfo.error) {
         const code = pinInfo.error.code;
         if (['42703','PGRST204','PGRST205'].includes(code)) {
@@ -373,7 +381,7 @@ export default function SchachTreffDesktop({ hideRooms = false, worldChat = fals
     } else setPin(null);
     setPinAvailable(pinMigrationAvailable);
     if (!user || !clubData) { setModerator(false); setPrivateAdmin(false); setCanInvite(false); setCanPin(false); setMember(false); setMessages([]); setProfiles([]); setV2Data(null); return false; }
-    const membership = await supabase.from('chess_club_members').select('user_id,role').eq('club_id', clubData.id).eq('user_id', user.id).maybeSingle();
+    const membership = mobileMembership ?? await readMembership(clubData.id, user.id);
     if (membership.error) throw membership.error;
     if (moderationEnabled && version !== refreshVersion.current) return false;
     if (moderationEnabled) {
@@ -418,7 +426,7 @@ export default function SchachTreffDesktop({ hideRooms = false, worldChat = fals
     setProfiles(people.data ?? []); setRoster(members.data.map(m => m.user_id));
     setMessages(([...feed.data].reverse() as ClubMessage[]).filter(m => (voice || m.kind !== 'voice') && (boardEnabled || m.kind !== 'club_board')));
     return true;
-  }, [user, worldChat, v2Enabled, voiceEnabled]);
+  }, [user, worldChat, v2Enabled, voiceEnabled, mobileV2]);
   useEffect(() => {
     let active = true;
     const update = async () => {
@@ -600,7 +608,7 @@ export default function SchachTreffDesktop({ hideRooms = false, worldChat = fals
        </div>
       {member && mobileOnline.length > 0 && <div className="st-mobile-online"><div className="st-mobile-online-label"><span className="st2-online-dot" aria-hidden="true" />{onlineIds === null ? copy1.activeNow : copy1.onlineNow} · {mobileOnline.length}</div><div className="st-mobile-online-list">{mobileOnline.slice(0,12).map(person => <button type="button" key={person.id} aria-label={person.username} onClick={() => setPlayer(person)}><span className="st-mobile-online-avatar" style={nameStyle(person.id)}>{Array.from(person.username)[0]?.toLocaleUpperCase()}</span><span>{person.username}</span></button>)}{mobileOnline.length > 12 && <button type="button" aria-label={t.members} onClick={() => setPanel('members')}>+{mobileOnline.length-12}</button>}</div></div>}
       {(mobileSheet === 'rooms' || mobileSheet === 'clubs') && <MobileSheet title={mobileGeneralRoom || mobileSheet === 'clubs' ? copy1.myClubs : copy2.roomSwitcher} clubList={mobileGeneralRoom || mobileSheet === 'clubs'} closeLabel={t.close} onClose={() => setMobileSheet(null)}>
-        <aside className="st-mobile-rooms">{generalLink(worldChat ? 'st-mobile-general' : 'st-mobile-general st-mobile-picker-general')}<ClubRooms currentClubId={isClub ? clubId : null} heading={copy1.myClubs} showHeading={!mobileGeneralRoom && mobileSheet !== 'clubs'} /><DirectList currentClubId={clubId} /></aside>
+        <aside className="st-mobile-rooms">{generalLink(worldChat ? 'st-mobile-general' : 'st-mobile-general st-mobile-picker-general')}<ClubRooms currentClubId={isClub ? clubId : null} heading={copy1.myClubs} showHeading={!mobileGeneralRoom && mobileSheet !== 'clubs'} key={user?.id ?? 'guest'} mobilePicker /><DirectList currentClubId={clubId} /></aside>
       </MobileSheet>}
       {mobileSheet === 'menu' && <MobileSheet title={roomName} closeLabel={t.close} onClose={() => setMobileSheet(null)}>
         <p className="st-mobile-sheet-meta">{copy1.memberCount(members.length)} · {mobileOnline.length} {onlineIds === null ? copy1.activeNow : copy1.onlineNow}</p>

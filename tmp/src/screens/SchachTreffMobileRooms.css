@@ -539,8 +539,8 @@
   }
   .st-mobile-v2 .st-mobile-club-navigation .st-mobile-clubs-back{background:#161816;border-color:#b8916a66}
   .st-mobile-v2 :is(.st-mobile-chat-tabs,.st-mobile-club-navigation) [data-st-current-section]{
-    border-color:#c69e68;background:#342b1e;color:#fff4dc;
-    box-shadow:inset 0 -2px 0 #c69e68;
+    border-color:#d4ccbd;background:#353331;color:#faf7f0;
+    box-shadow:inset 0 -2px 0 #c3bbac;
   }
   .st-mobile-v2 .st-mobile-sheet[data-st-club-list] .st-mobile-sheet-head h2{
     border-inline-start:2px solid #c69e68;padding-inline-start:10px;color:#fff4dc;
@@ -548,6 +548,29 @@
   .st-mobile-v2 .st-mobile-sheet .st-room-list>a[aria-current=page]{
     background:#292319;box-shadow:inset 3px 0 0 #c69e68;
   }
+
+  /* Keep the create-room task above the soft keyboard, independent of list length. */
+  .st-mobile-v2 .st-mobile-sheet .st-mobile-rooms:has(.st-mobile-club-create)>:not(.st-room-list),
+  .st-mobile-v2 .st-mobile-sheet .st-room-list:has(.st-mobile-club-create)>:not(.st-mobile-club-create):not([role=alert]){
+    display:none;
+  }
+  .st-mobile-v2[data-st-keyboard] .schach-treff.st-v2 dialog.st-mobile-sheet:has(.st-mobile-club-create){
+    inset:0 0 auto;max-height:var(--st-visible-height,100dvh);border-radius:0 0 18px 18px;
+  }
+  .st-mobile-v2 .st-mobile-sheet .st-mobile-club-create{display:grid;gap:10px}
+  .st-mobile-v2 .st-mobile-club-create label{display:grid;gap:6px;min-width:0}
+  .st-mobile-v2 .st-mobile-club-create textarea{
+    box-sizing:border-box;width:100%;min-width:0;min-height:44px;font-size:16px;padding:10px 12px;resize:none;
+    border:1px solid #82755d;border-radius:10px;background:#161816;color:#f4e9d4;font-family:inherit;
+  }
+  .st-mobile-v2 .st-mobile-club-create-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .st-mobile-v2 .st-mobile-club-create-actions>button{
+    min-height:44px;min-width:0;overflow-wrap:anywhere;margin:0;padding:7px;
+    border:1px solid #82755d;border-radius:10px;background:#1a1b19;color:#f4e9d4;
+  }
+  .st-mobile-v2 .st-mobile-club-create-actions>button[type=submit]{background:#353331;border-color:#aaa294;color:#faf7f0}
+  .st-mobile-v2 .st-mobile-club-create-actions>button:disabled{opacity:.55}
+
 
   .st-mobile-v2 .st-chat-header:has(>.st-mobile-club-navigation){align-items:center;flex-wrap:nowrap;gap:6px;padding-block:2px 6px}
   .st-mobile-v2 .st-mobile-club-navigation svg{flex:none}

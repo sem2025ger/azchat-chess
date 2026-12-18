@@ -95,7 +95,7 @@ export function MobileV2Viewport({ children }: { children?: ReactNode }) {
   useLayoutEffect(() => {
     const root = document.documentElement;
     const stop = observeEditingViewport(
-      active => Boolean(active.closest('.st-composer, .st2-thread-form, .st2-position-form') && page.current?.contains(active)),
+      active => Boolean(active.closest('.st-composer, .st2-thread-form, .st2-position-form, .st-mobile-club-create') && page.current?.contains(active)),
       (height, keyboard) => {
         const current = page.current;
         if (!current) return;

@@ -1,5 +1,7 @@
 import type { Language } from '../../translations';
 const fixedCopy: Record<string, Record<Language,string>> = {
+  "Die Vereinsliste konnte nicht geladen werden.": {"de":"Die Vereinsliste konnte nicht geladen werden.","en":"Could not load the club list.","az":"Klubların siyahısı yüklənmədi.","tr":"Kulüp listesi yüklenemedi.","ua":"Не вдалося завантажити список клубів.","ru":"Не удалось загрузить список клубов."},
+  "Erneut versuchen": {"de":"Erneut versuchen","en":"Try again","az":"Yenidən cəhd et","tr":"Tekrar dene","ua":"Спробувати ще раз","ru":"Повторить попытку"},
   'Sieg': {de:'Sieg',en:'Win',az:'Qələbə',tr:'Galibiyet',ua:'Перемога',ru:'Победа'},
   'Niederlage': {de:'Niederlage',en:'Loss',az:'Məğlubiyyət',tr:'Mağlubiyet',ua:'Поразка',ru:'Поражение'},
   'Remis': {de:'Remis',en:'Draw',az:'Heç-heçə',tr:'Beraberlik',ua:'Нічия',ru:'Ничья'},
