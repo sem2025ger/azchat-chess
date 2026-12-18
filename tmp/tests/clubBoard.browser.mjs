@@ -143,10 +143,18 @@ async function run(mode) {
         await entry.tap();
         await sheet.locator('.st-mobile-rooms a[href*="club=22222222"]').tap();
         await clubTitle.waitFor();
+        const clubsBack=page.locator('.st-chat-header').getByRole('button',{name:'Мои клубы',exact:true});
+        await clubsBack.tap();
+        await sheet.locator('.st-mobile-rooms a[href*="club=22222222"][aria-current="page"]').waitFor();
+        assert.match(page.url(),/club=22222222/,'Opening My Clubs does not leave the current room');
+        await sheet.getByRole('button',{name:'Закрыть',exact:true}).tap();
         const back=page.locator('.st-chat-header').getByRole('link',{name:'Общий чат',exact:true});
 
         await back.waitFor();
         const rect=await back.boundingBox();
+        const clubsRect=await clubsBack.boundingBox();
+        assert.ok(clubsRect && clubsRect.x>=rect.x+rect.width && Math.abs(clubsRect.y-rect.y)<1 && clubsRect.height>=44,
+          'Both club navigation actions are separate and visible in the same row');
         assert.ok(rect.height>=46&&rect.x>=0&&rect.x+rect.width<=width);
         const pin=await page.locator('.st-pin').boundingBox();
         const title=await clubTitle.boundingBox();

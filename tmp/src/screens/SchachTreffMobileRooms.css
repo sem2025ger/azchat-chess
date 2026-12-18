@@ -488,14 +488,20 @@
 }
 
 @media(max-width:1023px){
-  .st-mobile-v2 .st-mobile-chat-tabs{
-    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-column:1/-1;gap:6px;min-width:0;
+  .st-mobile-v2 [data-st-split-nav]{grid-template-columns:44px minmax(0,1fr) max-content}
+  .st-mobile-v2 [data-st-split-nav] .st-mobile-chat-tabs{
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-column:2;grid-row:1;gap:4px;min-width:0;
   }
-  .st-mobile-v2 [data-st-split-nav] .st-mobile-v2-row{min-height:44px;justify-content:flex-end;align-items:center}
+  .st-mobile-v2 [data-st-split-nav] .st-mobile-v2-title{grid-column:1;grid-row:1}
+  .st-mobile-v2 [data-st-split-nav] .st-mobile-v2-row{grid-column:3;grid-row:1;height:48px;min-height:0;justify-content:flex-end;align-items:center}
+  .st-mobile-v2[data-st-keyboard] [data-st-split-nav] .st-mobile-v2-row{height:44px}
+  .st-mobile-v2 [data-st-split-nav] .st-mobile-feed-position-jump{height:44px;min-height:44px;align-self:center}
   .st-mobile-v2 .st-mobile-chat-tabs :is(.st-mobile-active-general,.st-mobile-clubs-entry){
-    box-sizing:border-box;min-height:44px;min-width:0;padding:5px 10px;border:1px solid #82755d;
-    border-radius:12px;line-height:1.15;overflow-wrap:anywhere;white-space:normal;
+    box-sizing:border-box;height:48px;min-height:44px;min-width:0;padding:3px 4px;border:1px solid #82755d;
+    border-radius:12px;line-height:1.12;overflow-wrap:anywhere;white-space:normal;
   }
+  .st-mobile-v2[data-st-keyboard] .st-mobile-chat-tabs :is(.st-mobile-active-general,.st-mobile-clubs-entry){height:44px}
+  .st-mobile-v2 .st-mobile-chat-tabs .st-mobile-clubs-entry{justify-content:center;text-align:center;gap:4px}
   .st-mobile-v2 .st-mobile-chat-tabs .st-mobile-clubs-entry strong{
     white-space:normal;text-overflow:clip;overflow-wrap:anywhere
   }
@@ -503,11 +509,11 @@
     display:flex;align-items:center;justify-content:center;text-align:center;
     border-color:#c49d68;background:#2c261a;color:#f4e9d4;font-weight:700;text-decoration:none;
   }
-  @media(min-width:520px){
-    .st-mobile-v2 [data-st-split-nav]{grid-template-columns:44px minmax(0,1fr) 156px}
-    .st-mobile-v2 [data-st-split-nav] .st-mobile-chat-tabs{grid-column:2;grid-row:1}
-    .st-mobile-v2 [data-st-split-nav] .st-mobile-v2-title{grid-column:1;grid-row:1}
-    .st-mobile-v2 [data-st-split-nav] .st-mobile-v2-row{grid-column:3;grid-row:1}
+  @media(max-width:430px){
+    .st-mobile-v2 .st-mobile-chat-tabs :is(.st-mobile-active-general,.st-mobile-clubs-entry){font-size:.75rem}
+    .st-mobile-v2 .st-mobile-chat-tabs .st-mobile-clubs-entry svg{display:none}
+    .st-mobile-v2 [data-st-split-nav] .st-mobile-feed-position-jump{flex-basis:64px;width:64px;min-width:64px}
+    .st-mobile-v2 [data-st-split-nav] .st-mobile-feed-jump-label{font-size:.625rem}
   }
   .st-mobile-v2 .st-mobile-clubs-entry{border-color:#b8916a66}
   .st-mobile-v2 .st-mobile-sheet .st-mobile-picker-general{
@@ -523,19 +529,29 @@
   .st-mobile-v2 .st-mobile-sheet .st-mobile-picker-general[aria-current=page]{border-color:#d9ae5b;background:#2c261a}
   .st-mobile-v2 .st-mobile-sheet .st-mobile-picker-general:focus-visible{outline:2px solid #eed9b2;outline-offset:2px}
 
-  .st-mobile-v2 .st-mobile-general-back{
-    margin-inline-end:auto;display:inline-flex;align-items:center;gap:8px;max-width:100%;
+  .st-mobile-v2 .st-mobile-club-navigation{
+    display:flex;gap:6px;flex:0 1 auto;min-width:0;margin-inline-end:auto;
+  }
+  .st-mobile-v2 .st-mobile-club-navigation :is(.st-mobile-general-back,.st-mobile-clubs-back){
+    display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:0;max-width:100%;
     box-sizing:border-box;min-height:46px;padding:7px 14px;border:1px solid #82755d;border-radius:12px;
     background:#222019;color:#f4e9d4;font-size:14px;font-weight:650;line-height:1.2;text-decoration:none;
   }
-  .st-mobile-v2 .st-chat-header:has(>.st-mobile-general-back){align-items:center;gap:6px;padding-block:2px 6px}
-  .st-mobile-v2 .st-mobile-general-back svg{flex:none}
+  .st-mobile-v2 .st-mobile-club-navigation .st-mobile-clubs-back{background:#161816;border-color:#b8916a66}
+  .st-mobile-v2 .st-chat-header:has(>.st-mobile-club-navigation){align-items:center;flex-wrap:nowrap;gap:6px;padding-block:2px 6px}
+  .st-mobile-v2 .st-mobile-club-navigation svg{flex:none}
+  .st-mobile-v2 .st-mobile-club-navigation :is(.st-mobile-general-back,.st-mobile-clubs-back){text-align:center;overflow-wrap:anywhere}
   .st-mobile-v2 .st-mobile-general-back:focus-visible,
+  .st-mobile-v2 .st-mobile-clubs-back:focus-visible,
   .st-mobile-v2 .st-mobile-active-general:focus-visible,
   .st-mobile-v2 .st-mobile-clubs-entry:focus-visible{outline:2px solid #eed9b2;outline-offset:2px}
 }
 
 @media(max-width:380px){
+  .st-mobile-v2 .st-mobile-club-navigation :is(.st-mobile-general-back,.st-mobile-clubs-back){
+    gap:4px;padding-inline:7px;font-size:.8125rem
+  }
+  .st-mobile-v2 .st-mobile-club-navigation svg{width:14px;height:14px}
   .st-mobile-v2 .st-mobile-v2-row[data-st-active-club] .st-mobile-room-trigger{gap:4px;padding-inline:8px}
   .st-mobile-v2 .st-mobile-v2-row[data-st-active-club] .st-mobile-room-trigger svg{width:14px;height:14px}
   .st-mobile-v2 .st-mobile-v2-row[data-st-active-club] .st-mobile-play{

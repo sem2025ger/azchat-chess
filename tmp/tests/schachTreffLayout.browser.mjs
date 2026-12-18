@@ -560,7 +560,7 @@ export async function checkRoomLayout(moderation = false, polish = false, worldF
      assert.ok(keyboard.visible<=keyboardHeight+1&&keyboard.visible<before.visible-120,'viewport actually shrank');
      assert.ok(keyboard.navHidden&&keyboard.atEnd&&keyboard.feed>before.feed-(before.visible-keyboard.visible),'keyboard hides navigation, recovers feed space and keeps the newest message visible');
      // The 44px Play button stays centered at enlarged text sizes with the keyboard open.
-     assert.ok(await evaluate("(()=>{const top=document.querySelector('.st-mobile-v2-top'),menu=top.querySelector('.st-mobile-v2-more').getBoundingClientRect(),room=top.querySelector('.st-mobile-room-trigger').getBoundingClientRect(),play=top.querySelector('.st-mobile-play').getBoundingClientRect();return Math.abs((menu.top+menu.height/2)-(play.top+play.height/2))<=2&&[menu,room,play].every(r=>r.height>=44&&r.width>=44)})()"),'keyboard leaves both navigation rows with accessible targets');
+     assert.ok(await evaluate("(()=>{const top=document.querySelector('.st-mobile-v2-top'),menu=top.querySelector('.st-mobile-v2-more').getBoundingClientRect(),room=top.querySelector('.st-mobile-room-trigger').getBoundingClientRect(),play=top.querySelector('.st-mobile-play').getBoundingClientRect();return Math.abs((menu.top+menu.height/2)-(play.top+play.height/2))<=2&&[menu,room,play].every(r=>r.height>=44&&r.width>=44)})()"),'keyboard leaves both navigation controls with accessible targets');
      await capture('keyboard-'+suffix);
      assert.ok(await evaluate("document.activeElement===document.querySelector('.st-composer textarea')&&getComputedStyle(document.querySelector('.st-mobile-online')).display==='none'"),'composer stays focused; presence strip compacts');
      await cdp('Emulation.setDeviceMetricsOverride',{width,height,screenWidth:width,screenHeight:844,deviceScaleFactor:1,mobile:true});
@@ -1168,7 +1168,7 @@ export async function checkRoomLayout(moderation = false, polish = false, worldF
        assert.ok(await evaluate(`(()=>{
          // One toolbar height with or without the board return; the 44px Play stays centred (8810c988), so compare centres.
          const items=[...document.querySelectorAll('.st-mobile-v2-top .st-mobile-v2-more,.st-mobile-v2-top .st-mobile-room-trigger,.st-mobile-v2-top .st-mobile-play,.st-mobile-feed-position-jump')];
-         const rects=items.map(e=>e.getBoundingClientRect());
+         const rects=items.map(e=>e.getBoundingClientRect()).sort((a,b)=>a.left-b.left);
          return items.length===4&&rects.every((r,i)=>r.width>=44&&r.height>=44&&r.right<=innerWidth+1&&(!i||r.top>=rects[i-1].bottom-1||r.bottom<=rects[i-1].top+1||r.left>=rects[i-1].right-1));
        })()`),'feed jump toolbar fits '+width+' '+lang);
        const expectedJumpLabel={de:'Zum Brett',en:'To board',az:'Mövqeyə',tr:'Konuma dön',ua:'До позиції',ru:'К позиции'}[lang];
