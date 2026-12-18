@@ -174,7 +174,6 @@ export default function SchachTreffDesktop({ hideRooms = false, worldChat = fals
   // World Chat never accepts a foreign room ID from the URL. Private room and DM links use /chat.
   const isClub = !worldChat && new URLSearchParams(window.location.search).has('club');
   const desktop = useDesktop();
-  const desktopRooms = useRef<HTMLElement>(null);
   const mobileV2 = v2Enabled && !desktop && hideRooms;
   const seekInRooms = v2Enabled && desktop && !hideRooms && !isClub;
   const feedRef = useRef<HTMLDivElement>(null);
@@ -576,7 +575,7 @@ export default function SchachTreffDesktop({ hideRooms = false, worldChat = fals
     </div></header>}
     {error && (v2Enabled ? <Toast message={error} closeLabel={t.close} onClose={() => setError('')} /> : <p role="alert">{error}</p>)}
     {(loading || isLoading) ? <p role="status">{t.loading}</p> : !clubId ? <p>{worldChat ? world('unavailable') : t.noClub}</p> : !member ? <div className="st-surface"><p>{worldChat ? world('joinHint') : t.joinHint}</p>{user ? <button disabled={busy} onClick={() => void perform(() => supabase.from('chess_club_members').insert({ club_id: clubId, user_id: user.id, role: 'member' }))}>{t.join}</button> : <Link to={worldChat ? "/profile?returnTo=%2Fworld-chat" : "/profile?returnTo=%2Fchat"}>{t.login}</Link>}</div> :
-    <div className={hideRooms && v2Enabled ? 'st-columns st2-no-rooms' : seekInRooms ? 'st-columns st2-seek-in-rooms' : 'st-columns'}>{!hideRooms && <aside ref={desktopRooms} className="st-surface st-rooms">{generalLink('st-general-link')}<ClubRooms currentClubId={clubId} heading={v2Enabled ? copy1.myClubs : undefined} />{v2Enabled && <DirectList currentClubId={clubId} />}{seekInRooms && <div className="st2-rooms-seek"><SeekButton /></div>}</aside>}
+    <div className={hideRooms && v2Enabled ? 'st-columns st2-no-rooms' : seekInRooms ? 'st-columns st2-seek-in-rooms' : 'st-columns'}>{!hideRooms && <aside className="st-surface st-rooms">{generalLink('st-general-link')}<ClubRooms currentClubId={clubId} heading={v2Enabled ? copy1.myClubs : undefined} />{v2Enabled && <DirectList currentClubId={clubId} />}{seekInRooms && <div className="st2-rooms-seek"><SeekButton /></div>}</aside>}
       <section className="st-surface st-chat" inert={mobileV2 && Boolean(thread && v2?.reactions)}>
         {(mobileV2 ? hasChatActions || Boolean(dmChat) || canInvite : isClub || hasChatActions || v2Enabled) && <div className={desktopClubRoom ? "st-chat-header st-club-board-header" : "st-chat-header"}>
           {/* The rooms column already says "General chat": the feed headline is the room's motto (owner, 13 Nov). */}
@@ -620,7 +619,7 @@ export default function SchachTreffDesktop({ hideRooms = false, worldChat = fals
         </div>}
         {desktop && boardEnabled && member && !dmChat && !worldChat && boardRoom===clubId && <Suspense fallback={<div style={{height:118,flex:'none'}}/>}>
           <ClubBoard key={clubId} club={clubId} lang={language} tick={messages} refresh={refresh} onChooseClub={!isClub && !hideRooms ? () => {
-            desktopRooms.current?.querySelector<HTMLElement>('.st-room-list a, .st-room-list .st-create-room')?.focus();
+            feedRef.current?.closest('.st-columns')?.querySelector<HTMLElement>('.st-rooms .st-room-list a, .st-rooms .st-room-list .st-create-room')?.focus();
           } : undefined} />
         </Suspense>}
         {pinAvailable && (pin || canPin) && (pinEdit && canPin ? <form onSubmit={savePin} className="st-pin-form">
