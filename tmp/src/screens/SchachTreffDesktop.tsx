@@ -38,7 +38,7 @@ import { DEFAULT_POSITION } from 'chess.js';
 import { loadV2Extras, type V2Extras } from '../components/schachTreff/v2/data';
 import { Toast } from '../components/schachTreff/v2/Toast';
 import { FeedbackButton, MembersPanel, MessageTools, ReactionBar, SeekButton, ThreadPanel, PositionTrigger, MiniBoardIcon, nameStyle } from '../components/schachTreff/v2/Parts';
-import { positionScrollTop, positionWithTailScrollTop, latestThreadBoard, threadBoardVisible, centerThreadBoard } from '../components/schachTreff/v2/positionScroll';
+import { positionScrollTop, positionWithTailScrollTop, latestThreadBoard, threadBoardJumpDirection, centerThreadBoard } from '../components/schachTreff/v2/positionScroll';
 
 const latestFeedMessage = '.st-message-group:last-of-type > .st-message:last-child';
 const feedBoardLimitProperty = '--st-feed-board-limit';
@@ -182,6 +182,7 @@ export default function SchachTreffDesktop({ hideRooms = false, worldChat = fals
   const followFeed = useRef(true);
   // Explicit board navigation survives a soft-keyboard resize, but not manual scrolling.
   const feedPositionAnchor = useRef<{ board: Element; layout: string; scrollTop: number } | null>(null);
+  const feedPositionRest = useRef<{ board: Element; layout: string; scrollTop: number } | null>(null);
   const [feedPositionJump, setFeedPositionJump] = useState<'up' | 'down' | null>(null);
   const [latestPositionMessage, setLatestPositionMessage] = useState<HTMLElement | null>(null);
   const feedPositionLayout = useRef<{ message: Element; feedHeight: number; messageHeight: number } | null>(null);
@@ -281,31 +282,42 @@ export default function SchachTreffDesktop({ hideRooms = false, worldChat = fals
     const feed = feedRef.current;
     if (!mobileV2 || isClub || thread || !feed || loading || isLoading || !member) {
       feedPositionAnchor.current = null;
+      feedPositionRest.current = null;
       setFeedPositionJump(null);
       return;
     }
     const board = latestThreadBoard(feed);
-    if (!board) { feedPositionAnchor.current = null; setFeedPositionJump(null); return; }
+    if (!board) {
+      feedPositionAnchor.current = null;
+      feedPositionRest.current = null;
+      setFeedPositionJump(null);
+      return;
+    }
     if (feedPositionAnchor.current?.board !== board) feedPositionAnchor.current = null;
+    if (feedPositionRest.current?.board !== board) feedPositionRest.current = null;
     const update = () => {
-      const anchor = feedPositionAnchor.current;
-      if (anchor?.board === board && feed.contains(board) && feed.clientHeight > 0) {
-        const layout = feedBoardLayout(feed, board);
-        if (layout !== anchor.layout) {
-          // Recompute against the new viewport and board dimensions, never
-          // reuse a scroll offset measured while the keyboard was open.
-          followFeed.current = false;
-          centerThreadBoard(feed, board);
-          anchor.layout = layout;
-          anchor.scrollTop = feed.scrollTop;
-        }
-      }
-      if (!feed.contains(board) || feed.clientHeight <= 0 || threadBoardVisible(feed, board)) {
+      if (!feed.contains(board) || feed.clientHeight <= 0) {
         setFeedPositionJump(null);
-      } else {
-        const top = feed.getBoundingClientRect().top + feed.clientTop;
-        setFeedPositionJump(board.getBoundingClientRect().top < top - 1 ? 'up' : 'down');
+        return;
       }
+      const layout = feedBoardLayout(feed, board);
+      const anchor = feedPositionAnchor.current;
+      if (anchor?.board === board && layout !== anchor.layout) {
+        // Recompute against the new viewport and board dimensions, never
+        // reuse a scroll offset measured while the keyboard was open.
+        followFeed.current = false;
+        centerThreadBoard(feed, board);
+        anchor.layout = layout;
+        anchor.scrollTop = feed.scrollTop;
+        feedPositionRest.current = { ...anchor };
+      }
+      const rest = feedPositionRest.current;
+      if (rest && rest.layout !== layout) feedPositionRest.current = null;
+      // After an explicit jump, a deliberate scroll can move the board away
+      // from its resting position before enough of it is clipped to hide.
+      const distance = rest?.layout === layout ? rest.scrollTop - feed.scrollTop : 0;
+      setFeedPositionJump(Math.abs(distance) >= 12 ? distance > 0 ? 'down' : 'up'
+        : threadBoardJumpDirection(feed, board));
     };
     const observer = new ResizeObserver(update);
     observer.observe(feed);
@@ -326,6 +338,8 @@ export default function SchachTreffDesktop({ hideRooms = false, worldChat = fals
     followFeed.current = false;
     centerThreadBoard(feed, board);
     feedPositionAnchor.current = { board, layout: feedBoardLayout(feed, board), scrollTop: feed.scrollTop };
+    feedPositionRest.current = { ...feedPositionAnchor.current };
+    setFeedPositionJump(null);
   }
 
   const dialog = useRef<HTMLDialogElement>(null);

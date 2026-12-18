@@ -1218,6 +1218,19 @@ export async function checkRoomLayout(moderation = false, polish = false, worldF
    assert.equal(restoredFeedBoard.pieces,tailAfterJump.pieces,'keyboard restoration retains the selected position');
    assert.equal(await evaluate("document.querySelector('.st-composer textarea').value"),'Unsent QA draft','keyboard restoration retains the draft');
    await capture('feed-return-to-position-keyboard-closed');
+   // Small intentional scrolls in either direction must restore the jump,
+   // even if the whole board is still visible after the first jump.
+   for (const delta of [-24, 24]) {
+     const baseline = (await jumpFeedGeometry()).scroll;
+     await evaluate(`document.querySelector('.st-messages').scrollTop += ${delta}`);
+     await wait("!!document.querySelector('.st-mobile-feed-position-jump')");
+     const moved=await jumpFeedGeometry();
+     assert.ok(moved.visible && Math.abs(moved.scroll - baseline) >= 12, JSON.stringify({delta, baseline, moved}));
+     assert.equal(await evaluate("Boolean(document.querySelector('.st-mobile-feed-jump-icons .lucide-arrow-down'))"),delta<0,'arrow points toward the resting board');
+     await tapFeedJump();
+     await wait("!document.querySelector('.st-mobile-feed-position-jump')");
+     assert.ok(Math.abs((await jumpFeedGeometry()).scroll - baseline)<=2,'repeat tap returns to the same position');
+   }
    // The board-return control must not change the toolbar height, otherwise the whole feed jumps.
    {const keep=await evaluate("document.querySelector('.st-messages').scrollTop");
     const toolbar=()=>evaluate("({row:document.querySelector('[data-st-feed-toolbar]').getBoundingClientRect().height,jump:!!document.querySelector('.st-mobile-feed-position-jump'),feed:document.querySelector('.st-messages').clientHeight})");
