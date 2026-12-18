@@ -84,6 +84,12 @@
   .st-mobile-v2-title{position:relative;align-items:stretch}
   .st-mobile-v2-title h1{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
   .st-mobile-v2-title h1::after{display:none}
+  .st-mobile-v2 .st-mobile-general-title{
+    grid-column:1/-1;margin:0;padding:2px 3px 4px;min-width:0;
+    color:#f2eee3;font:700 1.125rem/1.2 Inter,ui-sans-serif,system-ui,sans-serif;
+    overflow-wrap:anywhere;letter-spacing:-.01em
+  }
+  .st-mobile-v2 .st-mobile-general-title::after{display:none}
   .st-mobile-v2-title .st-mobile-v2-more,.st-mobile-v2 .st-mobile-sheet-head>button{display:grid;place-items:center;flex:none;width:44px;height:44px;min-height:44px;border:1px solid #ffffff22;border-radius:14px;background:#161816;color:#F2EEE3;padding:0}
   .st-mobile-v2-title .st-mobile-v2-more{box-sizing:border-box;width:44px;min-width:44px;height:auto;min-height:44px;align-self:stretch}
   .st-mobile-v2-row{gap:6px;align-items:stretch}

@@ -534,7 +534,7 @@ export default function SchachTreffDesktop({ hideRooms = false, worldChat = fals
   const mobileGeneralRoom = mobileV2 && !worldChat && !isClub;
   const clubRoomLabel = ({ru:'Клуб', en:'Club', de:'Klub', ua:'Клуб', az:'Klub', tr:'Kulüp'})[language] || 'Klub';
   const namedClubRoom = desktopClubRoom || mobileClubRoom;
-  const fallbackRoomName = mobileClubRoom && mobileRoomIdentity?.kind === 'room' ? mobileRoomIdentity.name : clubRoomLabel;
+  const fallbackRoomName = mobileClubRoom ? mobileRoomIdentity?.name || clubRoomLabel : clubRoomLabel;
   const roomName = isClub ? (dmChat ? dmChat.partnerName : <RoomTitle clubId={clubId} fallback={namedClubRoom ? fallbackRoomName : undefined} viewerId={namedClubRoom ? user?.id ?? null : undefined} />) : t.general;
   // A DM partner I blocked cannot receive messages: say so in the composer instead of letting a send fail.
   const iBlocked = Boolean(dmChat && block.blocked);
@@ -562,7 +562,8 @@ export default function SchachTreffDesktop({ hideRooms = false, worldChat = fals
   return <section className={v2Enabled ? 'schach-treff st-v2' : 'schach-treff'} lang={language==="ua"?"uk":language} data-schach-treff-desktop data-world-chat={worldChat || undefined}>
     <ChallengeProvider clubId={clubId} me={user?.id ?? ''} people={profiles} enabled={member} finished={finishedChallenges} mobileV2={mobileV2} activeIds={activeIds}>
     {mobileV2 ? <div className="st-mobile-v2-top">
-      <div className="st-mobile-v2-title"><h1>{mobileGeneralRoom ? t.general : title}</h1><button type="button" className="st-mobile-v2-more" aria-label={t.more} aria-haspopup="dialog" onClick={() => setMobileSheet('menu')}>⋯</button></div>
+      {mobileGeneralRoom && <h1 className="st-mobile-general-title">{t.general}</h1>}
+      <div className="st-mobile-v2-title">{!mobileGeneralRoom && <h1>{title}</h1>}<button type="button" className="st-mobile-v2-more" aria-label={t.more} aria-haspopup="dialog" onClick={() => setMobileSheet('menu')}>⋯</button></div>
       <div className="st-mobile-v2-row" data-st-active-club={mobileClubRoom || undefined} data-st-feed-toolbar={!isClub || undefined}>
         <button type="button" className={mobileGeneralRoom ? "st-mobile-room-trigger st-mobile-clubs-entry" : "st-mobile-room-trigger"} aria-haspopup="dialog" aria-expanded={mobileSheet==='rooms'} onClick={() => setMobileSheet('rooms')}>
           <span><strong>{mobileGeneralRoom ? copy1.myClubs : roomName}</strong>{!mobileGeneralRoom && !mobileClubRoom && <small>{dmChat ? copy2.directChat : isClub ? copy1.myClubs : subtitle}</small>}</span><ChevronDown size={18} aria-hidden="true" />
@@ -574,8 +575,8 @@ export default function SchachTreffDesktop({ hideRooms = false, worldChat = fals
          <ChallengeButton targetUserId={dmChat?.partnerId} disabled={!member || iBlocked} play />
        </div>
       {member && mobileOnline.length > 0 && <div className="st-mobile-online"><div className="st-mobile-online-label"><span className="st2-online-dot" aria-hidden="true" />{onlineIds === null ? copy1.activeNow : copy1.onlineNow} · {mobileOnline.length}</div><div className="st-mobile-online-list">{mobileOnline.slice(0,12).map(person => <button type="button" key={person.id} aria-label={person.username} onClick={() => setPlayer(person)}><span className="st-mobile-online-avatar" style={nameStyle(person.id)}>{Array.from(person.username)[0]?.toLocaleUpperCase()}</span><span>{person.username}</span></button>)}{mobileOnline.length > 12 && <button type="button" aria-label={t.members} onClick={() => setPanel('members')}>+{mobileOnline.length-12}</button>}</div></div>}
-      {mobileSheet === 'rooms' && <MobileSheet title={copy2.roomSwitcher} closeLabel={t.close} onClose={() => setMobileSheet(null)}>
-        <aside className="st-mobile-rooms">{generalLink('st-mobile-general')}<ClubRooms currentClubId={isClub ? clubId : null} heading={copy1.myClubs} /><DirectList currentClubId={clubId} /></aside>
+      {mobileSheet === 'rooms' && <MobileSheet title={worldChat || dmChat ? copy2.roomSwitcher : copy1.myClubs} closeLabel={t.close} onClose={() => setMobileSheet(null)}>
+        <aside className="st-mobile-rooms">{generalLink('st-mobile-general')}<ClubRooms currentClubId={isClub ? clubId : null} heading={copy1.myClubs} showHeading={Boolean(worldChat || dmChat)} /><DirectList currentClubId={clubId} /></aside>
       </MobileSheet>}
       {mobileSheet === 'menu' && <MobileSheet title={roomName} closeLabel={t.close} onClose={() => setMobileSheet(null)}>
         <p className="st-mobile-sheet-meta">{copy1.memberCount(members.length)} · {mobileOnline.length} {onlineIds === null ? copy1.activeNow : copy1.onlineNow}</p>

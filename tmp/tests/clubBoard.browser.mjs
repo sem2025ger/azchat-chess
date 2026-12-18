@@ -104,6 +104,12 @@ async function run(mode) {
         await goto(url+'&boardFeed=1');
         await page.locator('.st-composer').first().waitFor();
         const entry=page.locator('.st-mobile-clubs-entry');
+        const generalTitle=page.getByRole('heading',{name:'Общий чат',level:1,exact:true});
+        await generalTitle.waitFor();
+        const headRect=await generalTitle.boundingBox();
+        const entryRect=await entry.boundingBox();
+        assert.ok(headRect && headRect.width>80 && headRect.height>=20 && entryRect && headRect.y+headRect.height<=entryRect.y,
+          'General chat has a visible title, above and separate from My Clubs');
         await entry.getByText('Мои клубы',{exact:true}).waitFor();
         assert.equal((await entry.innerText()).trim(),'Мои клубы');
         assert.equal(await entry.getAttribute('aria-expanded'),'false');
@@ -111,10 +117,18 @@ async function run(mode) {
         assert.equal(await page.getByText(/белый ферзь на h6/).count(),0);
         await entry.tap();
         assert.equal(await entry.getAttribute('aria-expanded'),'true');
-        await page.getByRole('dialog',{name:'Куда пишем?'}).locator('.st-mobile-rooms a[href*="club=22222222"]').tap();
+        const sheet=page.getByRole('dialog',{name:'Мои клубы',exact:true});
+        const generalChoice=sheet.locator('a.st-mobile-general[href="/chat"]');
+        await generalChoice.getByText('Общий чат',{exact:true}).waitFor();
+        await generalChoice.tap();
+        await generalTitle.waitFor();
+        assert.equal(await sheet.count(),0);
+        await entry.tap();
+        await sheet.locator('.st-mobile-rooms a[href*="club=22222222"]').tap();
         await page.waitForURL(/club=22222222/);
         const clubTitle=page.locator('.st-mobile-room-trigger strong').getByText('Schachverein',{exact:true});
         await clubTitle.waitFor();
+        assert.equal(await generalTitle.count(),0);
         assert.ok(await clubTitle.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'Club name must be readable on narrow phones');
         assert.equal((await page.locator('.st-mobile-room-trigger').innerText()).trim(),'Schachverein');
         const back=page.locator('.st-chat-header').getByRole('link',{name:'Общий чат',exact:true});
@@ -130,6 +144,7 @@ async function run(mode) {
         await shot('mobile-club-navigation');
         await back.tap();
         await page.waitForURL(/\/chat$/);
+        await generalTitle.waitFor();
         assert.equal(calls,0);
         if(width===375){
           await goto(url+'&club=44444444-4444-4444-8444-444444444444');
