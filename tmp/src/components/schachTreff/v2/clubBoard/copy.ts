@@ -44,7 +44,7 @@ const guidance: Record<string, readonly string[]> = {
  az: ['Tapşırıqları həll edin və əfsanəvi partiyanın fiqurlarını üzə çıxarın.', 'Öz klubunu aç', 'Günün tapşırığını həll et', 'Açılan fiqurlar', 'Bu gün əlavə olundu', 'Klub lövhəsinə yeni fiqur əlavə edildi.', 'Tarixi partiyaya bax', 'Klubun mövqeyinə bax', 'Əvvəl fiqura, sonra onu aparmaq istədiyin xanaya toxun.', 'Klubların irəliləyişi'],
  tr: ['Soruları çöz ve efsanevi bir partinin taşlarını ortaya çıkar.', 'Kendi kulübünü aç', 'Günün sorusunu çöz', 'Açılan taşlar', 'Bugün eklenenler', 'Kulüp tahtasına yeni bir taş eklendi.', 'Tarihi partiyi izle', 'Kulüp konumuna bak', 'Önce taşa, sonra taşımak istediğin kareye dokun.', 'Kulüplerin ilerlemesi'],
 };
-export const mobileBoardCopy = (lang: string) => guidance[lang] || guidance.en;
+export const clubBoardCopy = (lang: string) => guidance[lang] || guidance.en;
 
 const solveFlow: Record<string, readonly [string, string, string, string, string, string]> = {
  en:['Solve without credit','Solved. This answer does not add a piece to this board.','Checking your move…','Your solutions count for a different club this month.','The club board starts empty. Eligible solutions reveal pieces one by one. Collect them all to uncover a position from a legendary game.', 'Your first credited solution locks in your club for the month.'],
@@ -54,4 +54,4 @@ const solveFlow: Record<string, readonly [string, string, string, string, string
  az:['Hesaba alınmadan həll et','Tapşırıq həll edildi. Bu klubun lövhəsinə fiqur əlavə olunmadı.','Gediş yoxlanılır…','Bu ay həllərin başqa klubun hesabına yazılır.','Klub lövhəsi əvvəlcə boş olur. Hesaba alınan həllərə görə fiqurlar bir-bir üzə çıxır. Bütün fiqurları toplayanda əfsanəvi partiyanın mövqeyi açılır.', 'Hesaba alınan ilk həllin ayın sonuna qədər bu klubun hesabına yazılır.'],
  tr:['Katkı sayılmadan çöz','Soru çözüldü. Bu kulübün tahtasına taş eklenmedi.','Hamle kontrol ediliyor…','Bu ay çözümlerin başka bir kulübe sayılıyor.','Kulüp tahtası başlangıçta boştur. Sayılan çözümlerle taşlar birer birer açılır. Tüm taşlar açıldığında efsanevi bir partinin konumu ortaya çıkar.', 'Sayılan ilk çözümün ay sonuna kadar katkını bu kulübe bağlar.'],
 };
-export const mobileSolveCopy = (lang: string) => solveFlow[lang] || solveFlow.en;
+export const clubSolveCopy = (lang: string) => solveFlow[lang] || solveFlow.en;

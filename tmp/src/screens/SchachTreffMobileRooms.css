@@ -486,16 +486,3 @@
   }
   .st-mobile-v2 .st-mobile-feed-position-jump:focus-visible{outline:2px solid #C3CBD5;outline-offset:-2px}
 }
-
-@media(max-width:1023px){
-  .st-mobile-v2 .st-mobile-general-back,
-  .st-mobile-v2 .st-mobile-rooms .st-mobile-general-option{
-    box-sizing:border-box;display:flex;align-items:center;gap:8px;min-height:44px;
-    padding:8px 12px;border:1px solid #82755d;border-radius:12px;
-    background:#222019;color:#f4e9d4;-webkit-text-fill-color:currentColor;
-    font-size:14px;font-weight:650;text-decoration:none;
-  }
-  .st-mobile-v2 .st-mobile-general-back{grid-column:2;justify-self:start;max-width:100%}
-  .st-mobile-v2 .st-mobile-general-back:focus-visible,
-  .st-mobile-v2 .st-mobile-general-option:focus-visible{outline:2px solid #eed9b2;outline-offset:2px}
-}

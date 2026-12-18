@@ -22,6 +22,7 @@ async function run(mode) {
         `
  supabase.auth={getSession:async()=>({data:{session:{access_token:'stub'}}})}
  window.postPiece=piece=>feed.unshift({id:'piece',kind:'club_board',author_id:uid,created_at:new Date().toISOString(),body:JSON.stringify(piece)})
+ if(new URLSearchParams(location.search).has('boardFeed'))window.postPiece({type:'q',color:'w',square:'h6',name:'Test'})
  `;
   const server = await createServer({
     root: mode === 'base' ? process.env.KB_BASE : process.cwd(),
@@ -47,9 +48,10 @@ async function run(mode) {
   });
   await server.listen();
   try {
-    for (const width of (process.env.KB_WIDTHS ? process.env.KB_WIDTHS.split(",").map(Number) : [1366, 320, 375, 430])) {
+    for (const width of (process.env.KB_WIDTHS ? process.env.KB_WIDTHS.split(",").map(Number) : [1366, 1024, 1023, 375, 430])) {
       const page = await browser.newPage({ viewport: { width, height: width < 1024 ? 844 : 900 }, hasTouch: width < 1024 });
-      page.setDefaultTimeout(7000);
+      page.setDefaultTimeout(12000);
+      const goto=target=>page.goto(target,{waitUntil:'domcontentloaded',timeout:30000});
       if(mode!=='on') await page.emulateMedia({reducedMotion:'reduce'});
       page.on('pageerror', (e) => console.error(e.message));
       let state={admin:true},calls=0,drillMoves=0,twoMoveFixture=false;
@@ -86,7 +88,7 @@ async function run(mode) {
         await route.fulfill({json,headers:{'Access-Control-Allow-Origin':'*'}});
       });
       const room=url+'&club=22222222-2222-4222-8222-222222222222';
-      await page.goto(room);
+      await goto(room);
       await page.locator('.st-composer').first().waitFor();
       await page.evaluate(()=>document.fonts.ready);
       await page.waitForTimeout(600);
@@ -98,9 +100,34 @@ async function run(mode) {
         else assert(png.equals(baseline.get(width)));
         await page.close();continue;
       }
+      if(width<1024){
+        for(const target of [url,room]){
+          await goto(target+'&boardFeed=1');
+          await page.locator('.st-composer').first().waitFor();
+          await page.locator('.st-mobile-room-trigger').getByText(target===room?'Schachverein':'Общий чат',{exact:true}).waitFor();
+          assert.equal(await page.locator('.kb, .kb-dialog, .st-mobile-general-back').count(),0);
+          assert.equal(await page.getByText(/белый ферзь на h6/).count(),0);
+          assert.equal(calls,0,'The Club Board must not request state on mobile');
+        }
+        await page.locator('.st-mobile-room-trigger').click();
+        await page.getByRole('dialog',{name:'Куда пишем?'}).locator('.st-mobile-rooms a[href="/chat"]').click();
+        await page.waitForURL(/\/chat$/);
+        assert.equal(calls,0);
+        if(width===1023){
+          state={teams:[],total:21};
+          await page.setViewportSize({width:1024,height:900});
+          await page.locator('.kb-over-title').waitFor();
+          assert.ok(calls>0);
+          await page.setViewportSize({width:1023,height:900});
+          await page.locator('.kb').waitFor({state:'detached'});
+        }
+        await shot('mobile-restored');
+        await page.close();
+        continue;
+      }
       const click=name=>page.getByRole('button',{name,exact:true}).first().click();
-      const puzzle=width<1024?'Решить задачу дня':'Задача дня';
-      const details=width<1024?'Посмотреть позицию клуба':'Доска клуба';
+      const puzzle='Решить задачу дня';
+      const details='Посмотреть позицию клуба';
       const solve=async()=>{
         await click(puzzle);
         await click('g6');await click('g7');
@@ -110,26 +137,26 @@ async function run(mode) {
       await click('Участвовать');
       await page.locator('.kb-mini').waitFor();
       await shot('joined');
-      if(width<1024){
+      {
         const header=page.locator('.kb-header');
         assert.equal(await header.getAttribute('aria-expanded'),'true');
-        await header.tap();
+        await header.click();
         assert.equal(await header.getAttribute('aria-expanded'),'false');
-        await header.tap();
+        await header.click();
         const cta=page.getByRole('button',{name:puzzle,exact:true});
-        assert.ok((await cta.boundingBox()).height>=44);
+        assert.ok((await cta.boundingBox()).height>=36);
       }
-      await click(puzzle);if(width<1024)await page.getByText(/Доска клуба сначала пуста/).waitFor();await click('g6');await page.getByText('Ход белых').waitFor();await shot('puzzle');
+      await click(puzzle);await page.getByText(/Доска клуба сначала пуста/).waitFor();await click('g6');await page.getByText('Ход белых').waitFor();await shot('puzzle');
       await click('h6');await page.getByText('Попробуй ещё раз').waitFor();await shot('retry');
       await click('g6');await click('g7');
       await page.locator('.st-message-group small').filter({hasText:'ферзь'}).first().waitFor();
       await page.waitForTimeout(550);
       await page.locator('.st-message-group small').filter({hasText:'· белый ферзь на h6'}).first().waitFor();
-      if(width<1024){
+      {
         const active=page.locator('dialog.kb-dialog[open]');
         await active.getByRole('status').filter({hasText:'На доске клуба появилась новая фигура.'}).waitFor();
         await shot('credited-result');
-        await active.getByRole('button',{name:'Закрыть'}).tap();
+        await active.getByRole('button',{name:'Закрыть'}).click();
         assert.equal(await page.locator('.kb .st2-toast').count(),0);
       }
       await shot('placed');
@@ -154,16 +181,16 @@ async function run(mode) {
         assert(cells.length && cells.every(ratio=>ratio>=.98));
       };
       state.board=partial.slice(0,9);
-      await page.goto(room);await page.locator('.kb-mini img').first().waitFor();
+      await goto(room);await page.locator('.kb-mini img').first().waitFor();
       await checkSize('.kb-mini');await shot('half');
       await click(details);await shot('half-detail');await page.keyboard.press('Escape');
       state.board=partial.slice();
-      await page.goto(room);
+      await goto(room);
       await page.emulateMedia({reducedMotion:'reduce'});
       await page.locator('.kb-mini').waitFor();
       state.game={players:'Test A · Test B',event:'Fixture',year:2000,ply:moves.length,moves,idea:{ru:'Тестовая позиция. Чёрные возвращают фигуру на d6.'}};
       await solve();
-      if(width<1024){
+      {
         await page.locator('dialog.kb-dialog[open] .kb-result').waitFor();
         await page.locator('dialog.kb-dialog[open]').getByRole('button',{name:'Закрыть',exact:true}).click();
         const replay=page.getByRole('button',{name:'Смотреть историческую партию',exact:true});
@@ -178,66 +205,66 @@ async function run(mode) {
       await page.locator('.kb-dialog summary').click();await click('Назад');await click('Вперёд');await click('Смотреть');
       await page.keyboard.press('Escape');await checkSize('.kb-mini');await shot('full');
       state={teams:Array.from({length:5},(_,i)=>({name:'Test '+i,board:pieces.slice(0,18-i*3)})),winners:['Test 0'],total:18};
-      await page.goto(url);await page.locator('.kb-team').first().waitFor();
+      await goto(url);await page.locator('.kb-team').first().waitFor();
       assert.equal(await page.locator('.kb-team').count(),4);await checkSize('.kb-over');await shot('leaders');
       console.log('overview bounds',await page.locator('.kb').evaluate(el=>[el.scrollHeight,el.clientHeight,el.scrollWidth,el.clientWidth]));
       assert(await page.locator('.kb').evaluate(el=>el.scrollHeight<=el.clientHeight&&el.scrollWidth<=el.clientWidth));
       await click('Показать все');await checkSize('.kb-dialog');await shot('all');
-      if(width<1024){
+      {
         await click('Закрыть');
         await page.getByText('Решайте задачи и открывайте фигуры из легендарной партии.',{exact:true}).waitFor();
         const openClub=page.getByRole('button',{name:'Открыть свой клуб',exact:true});
-        assert.ok((await openClub.boundingBox()).height>=44);
-        await openClub.tap();
-        await page.getByRole('dialog',{name:'Куда пишем?'}).waitFor();
-        const link=page.locator('.st-mobile-rooms a[href*="club="]').first();
-        await link.waitFor();
-        await link.tap();
+        assert.ok((await openClub.boundingBox()).height>=36);
+        await openClub.click();
+        const link=page.locator('.st-rooms .st-room-list a[href*="club="]').first();
+        assert.equal(await link.evaluate(el=>document.activeElement===el),true);
+        await page.keyboard.press('Enter');
         await page.waitForURL(/club=22222222/);
-        await page.getByRole('dialog',{name:'Куда пишем?'}).waitFor({state:'hidden'});
       }
-      if(width<1024){
+      {
         twoMoveFixture=true;
         for(const mode of ['practice','home']){
           state={board:[],mode,total:21,today:0,limit:3};
-          await page.goto(room);
-          const back=page.getByRole('link',{name:'Общий чат',exact:true});
-          await back.waitFor();
+          await goto(room);
+          const back=page.locator('.st-chat-header .st-back-club-board');
+          await back.getByText('Общий чат',{exact:true}).waitFor();
           const box=await back.boundingBox();
-          assert.ok(box.height>=44&&box.x>=0&&box.x+box.width<=width);
-          const roomTrigger=page.locator('.st-mobile-room-trigger');
-          await roomTrigger.locator('strong').getByText('Schachverein',{exact:true}).waitFor();
-          assert.equal(await roomTrigger.locator('small').textContent(),'Клуб');
-          await page.getByRole('button',{name:mode==='practice'?'Решить без зачёта':puzzle,exact:true}).tap();
+          assert.ok(box.height>=36&&box.x>=0&&box.x+box.width<=width);
+          const heading=page.locator('.st-chat-header h2').getByText('Schachverein',{exact:true});
+          await heading.waitFor();
+          assert.ok((await heading.boundingBox()).width>=75,'The club name must not collapse beside the controls');
+          const layout=await page.locator('.st-club-board-header').evaluate(e=>[e.scrollWidth,e.clientWidth]);
+          assert.ok(layout[0]<=layout[1]+1,'Desktop room controls must not overflow');
+          await page.getByRole('button',{name:mode==='practice'?'Решить без зачёта':puzzle,exact:true}).click();
           const modal=page.locator('dialog.kb-dialog[open]');
           await modal.getByText(mode==='practice'?'Твои решения в этом месяце идут в зачёт другого клуба.':/Доска клуба сначала пуста/).waitFor();
           assert.equal(await modal.getByText(/Нажми на фигуру/).count(),0);
           const square=name=>modal.getByRole('button',{name,exact:true});
-          await square('e2').tap();
+          await square('e2').click();
           assert.equal(await square('e2').getAttribute('aria-pressed'),'true');
-          await square('e4').tap();
+          await square('e4').click();
           await square('e5').locator('img').waitFor();
-          await square('g1').tap();
+          await square('g1').click();
           assert.equal(await square('g1').getAttribute('aria-pressed'),'true');
-          await square('f3').tap();
+          await square('f3').click();
           const status=modal.getByRole('status').filter({hasText:mode==='practice'?'Задача решена. Фигура на доске этого клуба не добавилась.':'На доске клуба появилась новая фигура.'});
           await status.waitFor();
           assert.equal(drillMoves,2);
           const finalBoard=modal.getByRole('img',{name:'Задача дня'});
           assert.equal(await finalBoard.locator(':scope > span').nth(45).locator('img').getAttribute('src'),'/pieces/classic/wN.svg');
           await page.getByText(new RegExp('Открыто фигур: '+(mode==='home'?1:0)+' / 21')).waitFor({state:'attached'});
-          await page.touchscreen.tap(3,3);
+          await page.mouse.click(3,3);
           assert.equal(await status.isVisible(),true);
           await shot(mode+'-result');
-          await modal.getByRole('button',{name:'Закрыть'}).tap();
-          await back.tap();
+          await modal.getByRole('button',{name:'Закрыть'}).click();
+          await back.click();
           await page.waitForURL(/\/chat$/);
           assert.equal(await page.locator('.st-mobile-general-back').count(),0);
         }
         twoMoveFixture=false;
       }
       state={available:false};
-      await page.goto(room);await page.getByText(/Сезон ещё не начался/).waitFor();
+      await goto(room);await page.getByText(/Сезон ещё не начался/).waitFor();
       assert.equal(await page.getByRole('button',{name:'Участвовать'}).count(),0);
       await shot('unavailable');
       await page.close();

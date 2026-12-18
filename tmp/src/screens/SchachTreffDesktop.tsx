@@ -174,6 +174,7 @@ export default function SchachTreffDesktop({ hideRooms = false, worldChat = fals
   // World Chat never accepts a foreign room ID from the URL. Private room and DM links use /chat.
   const isClub = !worldChat && new URLSearchParams(window.location.search).has('club');
   const desktop = useDesktop();
+  const desktopRooms = useRef<HTMLElement>(null);
   const mobileV2 = v2Enabled && !desktop && hideRooms;
   const seekInRooms = v2Enabled && desktop && !hideRooms && !isClub;
   const feedRef = useRef<HTMLDivElement>(null);
@@ -526,9 +527,9 @@ export default function SchachTreffDesktop({ hideRooms = false, worldChat = fals
   const onlineCount = onlineIds?.length ?? null;
   const activeIds = mobileV2 ? new Set(onlineIds ?? recentlyActive(messages, Date.now())) : undefined;
   const mobileOnline = mobileV2 ? members.filter(person => activeIds?.has(person.id)) : [];
+  const desktopClubRoom = boardEnabled && desktop && isClub && !dmChat;
   const clubRoomLabel = ({ru:'Клуб', en:'Club', de:'Klub', ua:'Клуб', az:'Klub', tr:'Kulüp'})[language] || 'Klub';
-  const mobileClubRoom = mobileV2 && isClub && !dmChat;
-  const roomName = isClub ? (dmChat ? dmChat.partnerName : <RoomTitle clubId={clubId} fallback={mobileClubRoom ? clubRoomLabel : undefined} mobileUserId={mobileClubRoom ? user?.id ?? null : undefined} />) : t.general;
+  const roomName = isClub ? (dmChat ? dmChat.partnerName : <RoomTitle clubId={clubId} fallback={desktopClubRoom ? clubRoomLabel : undefined} desktopUserId={desktopClubRoom ? user?.id ?? null : undefined} />) : t.general;
   // A DM partner I blocked cannot receive messages: say so in the composer instead of letting a send fail.
   const iBlocked = Boolean(dmChat && block.blocked);
   const finishedChallenges = new Set(v2Data?.results.map(result => result.challenge_id) ?? []);
@@ -542,24 +543,29 @@ export default function SchachTreffDesktop({ hideRooms = false, worldChat = fals
       return kind === 'bullet' ? copy2.bullet : kind === 'rapid' ? copy1.rapid : copy1.blitz;
     },
   } : undefined;
+  const visibleMessages = desktop ? messages : messages.filter(message => message.kind !== 'club_board');
   const timeline = v2 && v2Data?.results.length
-    ? mergeTimeline(messages, v2Data.results, result => ({ id: resultMessageId(result), author_id: '', body: null, created_at: result.completed_at } as ClubMessage))
-    : messages;
+    ? mergeTimeline(visibleMessages, v2Data.results, result => ({ id: resultMessageId(result), author_id: '', body: null, created_at: result.completed_at } as ClubMessage))
+    : visibleMessages;
+  const clubControls = <>
+    {dmChat && <button type="button" className="st2-block" disabled={block.busy} onClick={() => void block.toggle()}>{block.blocked ? copy2.unblock : copy2.block}</button>}
+    {canInvite && clubId && <RoomInvite key={clubId + '-' + inviteRevision} clubId={clubId} />}
+    {v2Enabled && !dmChat && !hideRooms && <SeekButton />}
+  </>;
   return <section className={v2Enabled ? 'schach-treff st-v2' : 'schach-treff'} lang={language==="ua"?"uk":language} data-schach-treff-desktop data-world-chat={worldChat || undefined}>
     <ChallengeProvider clubId={clubId} me={user?.id ?? ''} people={profiles} enabled={member} finished={finishedChallenges} mobileV2={mobileV2} activeIds={activeIds}>
     {mobileV2 ? <div className="st-mobile-v2-top">
       <div className="st-mobile-v2-title"><h1>{title}</h1><button type="button" className="st-mobile-v2-more" aria-label={t.more} aria-haspopup="dialog" onClick={() => setMobileSheet('menu')}>⋯</button></div>
-      <div className="st-mobile-v2-row" data-st-feed-toolbar={!isClub || undefined}><button type="button" className="st-mobile-room-trigger" aria-haspopup="dialog" onClick={() => setMobileSheet('rooms')}><span><strong>{roomName}</strong><small>{dmChat ? copy2.directChat : isClub ? (mobileClubRoom ? clubRoomLabel : copy1.myClubs) : subtitle}</small></span><ChevronDown size={18} aria-hidden="true" /></button>
+      <div className="st-mobile-v2-row" data-st-feed-toolbar={!isClub || undefined}><button type="button" className="st-mobile-room-trigger" aria-haspopup="dialog" onClick={() => setMobileSheet('rooms')}><span><strong>{roomName}</strong><small>{dmChat ? copy2.directChat : isClub ? copy1.myClubs : subtitle}</small></span><ChevronDown size={18} aria-hidden="true" /></button>
          {!isClub && !thread && member && !loading && !isLoading && feedPositionJump && <button type="button" className="st-mobile-feed-position-jump"
            aria-label={copy1.jumpToPosition} title={copy1.jumpToPosition}
            onPointerDown={event => { if (document.activeElement === mobileInput.current) event.preventDefault(); }}
            onClick={jumpToFeedPosition}><span className="st-mobile-feed-jump-icons" aria-hidden="true"><MiniBoardIcon />{feedPositionJump === 'up' ? <ArrowUp size={14} /> : <ArrowDown size={14} />}</span><span className="st-mobile-feed-jump-label">{copy1.jumpToPosition}</span></button>}
          <ChallengeButton targetUserId={dmChat?.partnerId} disabled={!member || iBlocked} play />
        </div>
-       {mobileClubRoom && <a className="st-mobile-general-back" href="/chat"><ArrowLeft size={16} aria-hidden="true" />{t.general}</a>}
-       {member && mobileOnline.length > 0 && <div className="st-mobile-online"><div className="st-mobile-online-label"><span className="st2-online-dot" aria-hidden="true" />{onlineIds === null ? copy1.activeNow : copy1.onlineNow} · {mobileOnline.length}</div><div className="st-mobile-online-list">{mobileOnline.slice(0,12).map(person => <button type="button" key={person.id} aria-label={person.username} onClick={() => setPlayer(person)}><span className="st-mobile-online-avatar" style={nameStyle(person.id)}>{Array.from(person.username)[0]?.toLocaleUpperCase()}</span><span>{person.username}</span></button>)}{mobileOnline.length > 12 && <button type="button" aria-label={t.members} onClick={() => setPanel('members')}>+{mobileOnline.length-12}</button>}</div></div>}
+      {member && mobileOnline.length > 0 && <div className="st-mobile-online"><div className="st-mobile-online-label"><span className="st2-online-dot" aria-hidden="true" />{onlineIds === null ? copy1.activeNow : copy1.onlineNow} · {mobileOnline.length}</div><div className="st-mobile-online-list">{mobileOnline.slice(0,12).map(person => <button type="button" key={person.id} aria-label={person.username} onClick={() => setPlayer(person)}><span className="st-mobile-online-avatar" style={nameStyle(person.id)}>{Array.from(person.username)[0]?.toLocaleUpperCase()}</span><span>{person.username}</span></button>)}{mobileOnline.length > 12 && <button type="button" aria-label={t.members} onClick={() => setPanel('members')}>+{mobileOnline.length-12}</button>}</div></div>}
       {mobileSheet === 'rooms' && <MobileSheet title={copy2.roomSwitcher} closeLabel={t.close} onClose={() => setMobileSheet(null)}>
-        <aside className="st-mobile-rooms">{generalLink(mobileClubRoom ? 'st-mobile-general st-mobile-general-option' : 'st-mobile-general')}<ClubRooms currentClubId={isClub ? clubId : null} heading={copy1.myClubs} /><DirectList currentClubId={clubId} /></aside>
+        <aside className="st-mobile-rooms">{generalLink('st-mobile-general')}<ClubRooms currentClubId={isClub ? clubId : null} heading={copy1.myClubs} /><DirectList currentClubId={clubId} /></aside>
       </MobileSheet>}
       {mobileSheet === 'menu' && <MobileSheet title={roomName} closeLabel={t.close} onClose={() => setMobileSheet(null)}>
         <p className="st-mobile-sheet-meta">{copy1.memberCount(members.length)} · {mobileOnline.length} {onlineIds === null ? copy1.activeNow : copy1.onlineNow}</p>
@@ -570,9 +576,9 @@ export default function SchachTreffDesktop({ hideRooms = false, worldChat = fals
     </div></header>}
     {error && (v2Enabled ? <Toast message={error} closeLabel={t.close} onClose={() => setError('')} /> : <p role="alert">{error}</p>)}
     {(loading || isLoading) ? <p role="status">{t.loading}</p> : !clubId ? <p>{worldChat ? world('unavailable') : t.noClub}</p> : !member ? <div className="st-surface"><p>{worldChat ? world('joinHint') : t.joinHint}</p>{user ? <button disabled={busy} onClick={() => void perform(() => supabase.from('chess_club_members').insert({ club_id: clubId, user_id: user.id, role: 'member' }))}>{t.join}</button> : <Link to={worldChat ? "/profile?returnTo=%2Fworld-chat" : "/profile?returnTo=%2Fchat"}>{t.login}</Link>}</div> :
-    <div className={hideRooms && v2Enabled ? 'st-columns st2-no-rooms' : seekInRooms ? 'st-columns st2-seek-in-rooms' : 'st-columns'}>{!hideRooms && <aside className="st-surface st-rooms">{generalLink('st-general-link')}<ClubRooms currentClubId={clubId} heading={v2Enabled ? copy1.myClubs : undefined} />{v2Enabled && <DirectList currentClubId={clubId} />}{seekInRooms && <div className="st2-rooms-seek"><SeekButton /></div>}</aside>}
+    <div className={hideRooms && v2Enabled ? 'st-columns st2-no-rooms' : seekInRooms ? 'st-columns st2-seek-in-rooms' : 'st-columns'}>{!hideRooms && <aside ref={desktopRooms} className="st-surface st-rooms">{generalLink('st-general-link')}<ClubRooms currentClubId={clubId} heading={v2Enabled ? copy1.myClubs : undefined} />{v2Enabled && <DirectList currentClubId={clubId} />}{seekInRooms && <div className="st2-rooms-seek"><SeekButton /></div>}</aside>}
       <section className="st-surface st-chat" inert={mobileV2 && Boolean(thread && v2?.reactions)}>
-        {(mobileV2 ? hasChatActions || Boolean(dmChat) || canInvite : isClub || hasChatActions || v2Enabled) && <div className="st-chat-header">
+        {(mobileV2 ? hasChatActions || Boolean(dmChat) || canInvite : isClub || hasChatActions || v2Enabled) && <div className={desktopClubRoom ? "st-chat-header st-club-board-header" : "st-chat-header"}>
           {/* The rooms column already says "General chat": the feed headline is the room's motto (owner, 13 Nov). */}
           {!mobileV2 && v2Enabled && !isClub && <div className="st2-general-heading">
             {worldChat ? <div className="st2-motto-block">
@@ -589,11 +595,9 @@ export default function SchachTreffDesktop({ hideRooms = false, worldChat = fals
             {!seekInRooms && <SeekButton />}
           </div>}
           {isClub && <>
-            {!mobileV2 && <><a className="st-back-general" href="/chat"><ArrowLeft size={16} aria-hidden="true" /><span>{t.general}</span></a>
-            <h2>{dmChat ? <span className="st2-dm-title" style={nameStyle(dmChat.partnerId)}>{dmChat.partnerName}</span> : <RoomTitle clubId={clubId} />}</h2></>}
-            {dmChat && <button type="button" className="st2-block" disabled={block.busy} onClick={() => void block.toggle()}>{block.blocked ? copy2.unblock : copy2.block}</button>}
-            {canInvite && <RoomInvite key={clubId + '-' + inviteRevision} clubId={clubId} />}
-            {v2Enabled && !dmChat && !hideRooms && <SeekButton />}
+            {!mobileV2 && <><a className={desktopClubRoom ? "st-back-general st-back-club-board" : "st-back-general"} href="/chat"><ArrowLeft size={16} aria-hidden="true" /><span>{t.general}</span></a>
+            <h2>{dmChat ? <span className="st2-dm-title" style={nameStyle(dmChat.partnerId)}>{dmChat.partnerName}</span> : roomName}</h2></>}
+            {desktopClubRoom ? <div className="st-club-board-actions">{clubControls}</div> : clubControls}
           </>}
           {hasChatActions && <div className="st-pin-menu" onKeyDown={event => {
             if (event.key === 'Escape' && pinMenu) {
@@ -614,7 +618,11 @@ export default function SchachTreffDesktop({ hideRooms = false, worldChat = fals
             </div>}
           </div>}
         </div>}
-        {boardEnabled && member && !dmChat && !worldChat && boardRoom===clubId && <Suspense fallback={<div style={{height:118,flex:'none'}}/>}><ClubBoard key={clubId} club={clubId} lang={language} tick={messages} refresh={refresh} mobile={mobileV2} onChooseClub={mobileV2&&!isClub?()=>setMobileSheet('rooms'):undefined}/></Suspense>}
+        {desktop && boardEnabled && member && !dmChat && !worldChat && boardRoom===clubId && <Suspense fallback={<div style={{height:118,flex:'none'}}/>}>
+          <ClubBoard key={clubId} club={clubId} lang={language} tick={messages} refresh={refresh} onChooseClub={!isClub && !hideRooms ? () => {
+            desktopRooms.current?.querySelector<HTMLElement>('.st-room-list a, .st-room-list .st-create-room')?.focus();
+          } : undefined} />
+        </Suspense>}
         {pinAvailable && (pin || canPin) && (pinEdit && canPin ? <form onSubmit={savePin} className="st-pin-form">
           <input autoFocus aria-label={t.pinned} value={pinDraft} maxLength={500} onChange={e => setPinDraft(e.target.value)} />
           <button disabled={busy}>{t.pinAction}</button>

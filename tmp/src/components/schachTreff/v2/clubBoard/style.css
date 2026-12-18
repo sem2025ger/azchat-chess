@@ -56,54 +56,41 @@
 .kb-dialog details{margin-top:14px;border-top:1px solid #b8916a55;text-align:left;line-height:1.75}
 .kb-dialog summary{padding:7px 0;color:var(--c);cursor:pointer}
 .kb-dialog summary:focus-visible{outline:2px solid #ffe4bb}
-@media(max-width:640px){
- .schach-treff .kb .st2-toast{top:calc(env(safe-area-inset-top,0px) + 10px);bottom:auto}
-}
-
-/* Mobile discovery: the whole title opens the card; play belongs to a club room. */
-.schach-treff .kb.kb-mobile {
+/* Keep the club tools compact above the desktop chat. */
+.schach-treff .kb.kb-desktop {
   display:block;height:auto;min-width:0;padding:0;overflow:visible;
 }
-.schach-treff .kb-mobile button.kb-header {
-  display:flex;align-items:center;justify-content:space-between;gap:12px;
-  width:100%;min-height:44px;padding:8px 12px;border:0;border-radius:inherit;
-  text-align:start;background:none;
+.schach-treff .kb-desktop button.kb-header {
+  display:flex;align-items:center;gap:12px;width:100%;min-height:40px;
+  padding:7px 12px;border:0;border-radius:inherit;text-align:start;background:none;
 }
-.kb-mobile .kb-header strong,.kb-mobile .kb-header small{display:block}
-.kb-mobile .kb-header strong{font-size:15px;line-height:1.35}
-.kb-mobile .kb-header small{color:#d8cab9;font-size:12px;line-height:1.35}
-.kb-mobile .kb-chevron{flex:none;color:var(--c);font-size:19px;line-height:1}
-.kb-mobile .kb-header[aria-expanded=true] .kb-chevron{transform:rotate(180deg)}
-.kb-mobile .kb-body:not([hidden]){
-  display:flex;align-items:center;gap:10px;padding:8px 10px 10px;border-top:1px solid #b8916a43;
+.kb-desktop .kb-header strong{font-size:15px;flex:none}
+.kb-desktop .kb-header small{color:#d8cab9;flex:1;min-width:0}
+.kb-desktop .kb-chevron{margin-inline-start:auto;color:var(--c);font-size:17px}
+.kb-desktop .kb-header[aria-expanded=true] .kb-chevron{transform:rotate(180deg)}
+.kb-desktop .kb-body:not([hidden]){
+  display:flex;align-items:center;gap:12px;padding:8px 12px;border-top:1px solid #b8916a43;
 }
-.kb-mobile .kb-body>.kb-over{min-width:0}
-.kb-mobile .kb-over .kb-grid{margin:2px 0 4px;gap:4px}
-.kb-mobile .kb-room-body{min-width:0;flex:1}
-.kb-mobile .kb-room-body strong{color:#eeeae4}
-.schach-treff .kb.kb-mobile button.kb-primary,
-.schach-treff .kb.kb-mobile .kb-over>button.kb-club-entry:not(.st2-board button) {
-  width:100%;height:auto;min-height:44px;padding:7px 8px;line-height:1.25;
+.kb-desktop .kb-room-body{min-width:0;flex:1}
+.kb-desktop .kb-progress{display:flex;flex-direction:column;gap:3px}
+.kb-desktop .kb-progress strong{color:#eeeae4}
+.kb-desktop .kb-mini{flex:none}
+.schach-treff .kb.kb-desktop button.kb-primary{height:auto;min-height:36px;margin:0;padding:7px 10px;line-height:1.25}
+.kb-desktop .kb-over{min-width:0;gap:6px 12px;grid-template-columns:minmax(0,1fr) auto}
+.kb-desktop .kb-over>strong{grid-area:1/1}
+.kb-desktop .kb-over>.kb-over-title{grid-area:2/1;text-align:start;color:#d8cab9}
+.kb-desktop .kb-over>.kb-grid{grid-area:3/1/4/-1;min-width:0}
+.schach-treff .kb.kb-desktop .kb-over>button.kb-club-entry{grid-area:2/2;min-height:36px;height:auto}
+.schach-treff .kb.kb-desktop .kb-over>.kb-all{grid-area:1/2}
+.kb-move-hint{margin:4px auto 8px;max-width:36ch;color:#d8cab9}
+.kb-dialog .kb-puzzle .st2-board-play>button{touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.kb-dialog .kb-puzzle .st2-board-play>button>img,
+.kb-dialog .kb-puzzle .st2-board-play>button>.st2-coordinate{pointer-events:none}
+.kb-dialog .kb-puzzle .st2-board-play>button[aria-pressed=true]{box-shadow:inset 0 0 0 3px #f4c888;outline:1px solid #332a1f;outline-offset:-4px}
+.kb-dialog .kb-result{margin:8px 0;padding:10px;border:1px solid #b8916a66;border-radius:10px;background:#282722;font-weight:650}
+.kb-desktop .kb-practice-hint{margin:4px 0 0;color:#ddd0ba;font-size:12px}
+.kb-dialog .kb-first-credit{display:block;color:#bfb5a4;font-size:.92em;margin-top:3px}
+@media(prefers-reduced-motion:no-preference){.kb-dialog .kb-puzzle img{animation-duration:.16s}}
+@media(prefers-reduced-motion:reduce){
+  .schach-treff.st-v2 dialog.kb-dialog,.kb-dialog .kb-puzzle img{animation:none}
 }
-.schach-treff .kb.kb-mobile button.kb-club-entry{grid-column:1/-1;grid-row:3}
-.kb-move-hint{margin:3px 0 7px;font-size:12px;color:#d8cab9}
-.kb-mobile .kb-over>small.kb-over-title{grid-column:1/-1;grid-row:auto;text-align:start;color:#d8cab9}
-.kb-mobile .kb-over>strong{grid-row:1;grid-column:1/-1}
-.kb-mobile .kb-over>small.kb-over-title{grid-row:2}
-.kb-mobile .kb-over>.kb-grid{grid-row:3}
-.schach-treff .kb.kb-mobile button.kb-club-entry{grid-row:4}
-.kb-mobile .kb-over>button:not(.kb-club-entry){grid-area:5/1/6/3}
-@media (prefers-reduced-motion: reduce){
-  .schach-treff.st-v2 dialog.kb-dialog{animation:none}
-}
-
-.kb-mobile-dialog .kb-puzzle .st2-board-play>button{touch-action:manipulation;user-select:none;-webkit-user-select:none}
-.kb-mobile-dialog .kb-puzzle .st2-board-play>button>img,
-.kb-mobile-dialog .kb-puzzle .st2-board-play>button>.st2-coordinate{pointer-events:none}
-.kb-mobile-dialog .kb-puzzle .st2-board-play>button[aria-pressed=true]{box-shadow:inset 0 0 0 3px #f4c888;outline:1px solid #332a1f;outline-offset:-4px}
-.kb-mobile-dialog .kb-result{margin:8px 0;padding:10px;border:1px solid #b8916a66;border-radius:10px;background:#282722;font-weight:650}
-.kb-mobile .kb-practice-hint{margin:4px 0 0;color:#ddd0ba;font-size:12px}
-@media(prefers-reduced-motion:no-preference){.kb-mobile-dialog .kb-puzzle img{animation-duration:.16s}}
-.kb-mobile-dialog .kb-first-credit{display:block;color:#bfb5a4;font-size:.92em;margin-top:3px}
-
-@media(prefers-reduced-motion:reduce){.kb-mobile-dialog .kb-puzzle img{animation:none}}
