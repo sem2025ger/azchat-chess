@@ -105,6 +105,7 @@ async function run(mode) {
         await page.locator('.st-composer').first().waitFor();
         const entry=page.locator('.st-mobile-clubs-entry');
         await entry.getByText('Мои клубы',{exact:true}).waitFor();
+        assert.equal((await entry.innerText()).trim(),'Мои клубы');
         assert.equal(await entry.getAttribute('aria-expanded'),'false');
         assert.equal(await page.locator('.st-mobile-general-back').count(),0);
         assert.equal(await page.getByText(/белый ферзь на h6/).count(),0);
@@ -115,10 +116,14 @@ async function run(mode) {
         const clubTitle=page.locator('.st-mobile-room-trigger strong').getByText('Schachverein',{exact:true});
         await clubTitle.waitFor();
         assert.ok(await clubTitle.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'Club name must be readable on narrow phones');
-        const back=page.getByRole('link',{name:'Общий чат',exact:true});
+        assert.equal((await page.locator('.st-mobile-room-trigger').innerText()).trim(),'Schachverein');
+        const back=page.locator('.st-chat-header').getByRole('link',{name:'Общий чат',exact:true});
         await back.waitFor();
         const rect=await back.boundingBox();
-        assert.ok(rect.height>=44&&rect.x>=0&&rect.x+rect.width<=width);
+        assert.ok(rect.height>=46&&rect.x>=0&&rect.x+rect.width<=width);
+        const pin=await page.locator('.st-pin').boundingBox();
+        const title=await clubTitle.boundingBox();
+        assert.ok(pin && title && rect.y>=title.y+title.height+8 && rect.y+rect.height<=pin.y, 'Return must be in the chat toolbar above the pin, separated from the title');
         assert.equal(await page.locator('.kb, .kb-dialog').count(),0);
         assert.equal(await page.getByText(/белый ферзь на h6/).count(),0);
         assert.equal(calls,0,'The Club Board must not request state on mobile');
