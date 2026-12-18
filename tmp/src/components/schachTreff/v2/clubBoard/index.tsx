@@ -1,9 +1,9 @@
-import {useEffect,useRef,useState,useMemo} from 'react';
+import {useEffect,useId,useRef,useState,useMemo} from 'react';
 import {Chess,type Square} from 'chess.js';
 import {MiniBoard} from '../Stage2';
 import {Toast} from '../Toast';
 import {supabase} from '../../../../services/supabase';
-import {boardLabels,copy,line,type Piece} from './copy';
+import {boardLabels,copy,line,mobileBoardCopy,type Piece} from './copy';
 import './style.css';
 
 type Game={players:string;event:string;year:number;moves:string[];ply:number;idea:Record<string,string>};
@@ -45,8 +45,9 @@ function Replay({game,lang}:{game:Game;lang:string}){
  <button disabled={ply===frames.length-1} onClick={()=>{play(false);seek(ply+1)}}>{t[13]}</button>
  </div></>;
 }
-export default function ClubBoard({club,lang,tick,refresh}:{club:string;lang:string;tick:unknown;refresh:()=>unknown}){
+export default function ClubBoard({club,lang,tick,refresh,mobile=false,onChooseClub}:{club:string;lang:string;tick:unknown;refresh:()=>unknown;mobile?:boolean;onChooseClub?:()=>void}){
  const t=copy(lang), key='kb:'+club;
+ const help=mobileBoardCopy(lang), bodyId=useId();
  const [white,black,history,unavailable]=boardLabels(lang);
  const [collapsed,fold]=useState(()=>{
   try{return localStorage.getItem(key)==='1'}catch{return false}
@@ -71,10 +72,14 @@ export default function ClubBoard({club,lang,tick,refresh}:{club:string;lang:str
   previous.current=board?.length;
   if(!board||prior===undefined||board.length<=prior)return;
   const p=board.at(-1)!;
-  const start=setTimeout(()=>{land(p.square);say(line(lang,JSON.stringify(p),p.name||''))},0);
-  const end=setTimeout(()=>{land('');if(game)open('detail')},470);
+  const start=setTimeout(()=>{
+   land(p.square);
+   const placement=line(lang,JSON.stringify(p),p.name||'');
+   say(mobile?placement+' · '+help[3]+': '+board.length+' / '+data?.total:placement);
+  },0);
+  const end=setTimeout(()=>{land('');if(game&&!mobile)open('detail')},470);
   return ()=>{clearTimeout(start);clearTimeout(end)};
- },[board?.length,lang]); // eslint-disable-line react-hooks/exhaustive-deps
+ },[board?.length,lang,mobile]); // eslint-disable-line react-hooks/exhaustive-deps
  useEffect(()=>{if(modal)dialog.current?.showModal();else dialog.current?.close()},[modal]);
  async function act(action:string,move?:string){
   if(busy)return;
@@ -89,7 +94,7 @@ export default function ClubBoard({club,lang,tick,refresh}:{club:string;lang:str
    pick('');
    if(next.wrong){warn(t[6]);return}
    if(next.outcome){
-    open('');say(t[({practice:5,participant:25,repeat:26} as Record<string,number>)[next.outcome]??7]);
+    open('');say(mobile&&next.outcome==='placed'?help[5]:t[({practice:5,participant:25,repeat:26} as Record<string,number>)[next.outcome]??7]);
     version.current++;set(await request<State>(club,'state'));void refresh();return;
    }
    index.current+=2;
@@ -113,25 +118,38 @@ export default function ClubBoard({club,lang,tick,refresh}:{club:string;lang:str
  const placements=board?.map(p=><div key={p.square}>{line(lang,JSON.stringify(p),p.name||'')}</div>);
  const target=step?.to&&step.from?(flipped?63-cell(step.to):cell(step.to)):0;
  const delta=step?.from?(flipped?-1:1):0;
- return <section className={'kb '+(collapsed?'kb-fold':'')} aria-label={t[0]}>
-  <button className="kb-toggle" aria-expanded={!collapsed} aria-label={t[collapsed?23:22]} onClick={toggle}>{collapsed?'＋':'−'}</button>
-  {collapsed?<strong>{t[0]} {progress}</strong>:!data?<span>{t[0]} · {t[21]}</span>:teams?<div className="kb-over">
+ const renderBoard=<button type="button" className={'kb-mini '+(landing&&game?'kb-glow':'')} aria-label={mobile?help[7]:t[0]} onClick={()=>open('detail')}>
+    <MiniBoard fen={diagram(board||[])} label={t[0]} size={78}/>
+ </button>;
+ const content=!data?<span>{t[0]} · {t[21]}</span>:teams?<div className="kb-over">
     {!!data.winners?.length&&<strong>{t[11]} · {data.winners.join(', ')}</strong>}
+    {mobile&&<small className="kb-over-title">{help[9]} · {help[3].toLocaleLowerCase()}</small>}
     <div className="kb-grid">{showTeams(false)}</div>
-    {teams.length>4?<button onClick={()=>open('all')}>{t[9]}</button>:<small>{t[0]}</small>}
-  </div>:data.available===false?<span role="status">{t[0]} · {unavailable}</span>:!board?<div><strong>{t[0]}</strong> · {t[2]} {data.admin&&<button disabled={busy} onClick={()=>act('join')}>{t[1]}</button>}</div>:
-  <><button className={'kb-mini '+(landing&&game?'kb-glow':'')} aria-label={t[0]} onClick={()=>open('detail')}>
-    <MiniBoard fen={diagram(board)} label={t[0]} size={78}/>
-   </button>
+    {teams.length>4?<button type="button" onClick={()=>open('all')}>{t[9]}</button>:!mobile&&<small>{t[0]}</small>}
+    {mobile&&onChooseClub&&<button type="button" className="kb-primary kb-club-entry" aria-haspopup="dialog" onClick={onChooseClub}>{help[1]}</button>}
+  </div>:data.available===false?<span role="status">{t[0]} · {unavailable}</span>:!board?<div><strong>{t[0]}</strong> · {t[2]} {data.admin&&<button type="button" disabled={busy} onClick={()=>act('join')}>{t[1]}</button>}</div>:
+  <>{renderBoard}
    {landing&&<style>{'.kb-mini .st2-board>span:nth-child('+(cell(landing)+1)+'){--kb-land:kb-land;--kb-ring:kb-ring}'}</style>}
-   <div><strong>{t[0]}</strong><div aria-live="polite">{progress} · {t[16]} {data.today} / {data.limit}</div>
-   <button className="kb-primary" disabled={busy} onClick={()=>act('start')}>{t[3]}</button></div></>}
+   <div className={mobile?'kb-room-body':undefined}>
+   {!mobile&&<strong>{t[0]}</strong>}
+   <div aria-live="polite">{mobile?<><strong>{help[3]}: {progress}</strong><div>{help[4]}: {data.today} / {data.limit}</div></>:<>{progress} · {t[16]} {data.today} / {data.limit}</>}</div>
+   {mobile&&game
+     ?<button type="button" className="kb-primary" onClick={()=>open('detail')}>{help[6]}</button>
+     :<button type="button" className="kb-primary" disabled={busy} onClick={()=>act('start')}>{mobile?help[2]:t[3]}</button>}
+   </div></>;
+ return <section className={'kb '+(collapsed?'kb-fold ':'')+(mobile?'kb-mobile':'')} aria-label={t[0]}>
+  {mobile?<><button type="button" className="kb-header" aria-expanded={!collapsed} aria-controls={bodyId} onClick={toggle}>
+    <span><strong>{t[0]}</strong><small>{collapsed&&board?help[3]+': '+progress:help[0]}</small></span><span className="kb-chevron" aria-hidden="true">⌄</span>
+  </button><div id={bodyId} className="kb-body" hidden={collapsed}>{!collapsed&&content}</div></>:
+  <><button type="button" className="kb-toggle" aria-expanded={!collapsed} aria-label={t[collapsed?23:22]} onClick={toggle}>{collapsed?'＋':'−'}</button>
+  {collapsed?<strong>{t[0]} {progress}</strong>:content}</>}
   {note&&<Toast message={note} tone="status" closeLabel={t[10]} onClose={()=>say('')}/>}
   <dialog ref={dialog} className="st2-player-dialog kb-dialog" aria-label={modal==='puzzle'?t[3]:t[0]} onCancel={()=>open('')} onClick={e=>{if(e.target===dialog.current)open('')}}>
    <article><header><strong>{modal==='puzzle'?t[3]:t[0]}</strong><button onClick={()=>open('')}>{t[10]}</button></header>
    {modal==='all'?<div className="kb-grid">{showTeams(true)}</div>:modal==='puzzle'&&step?
    <>{data?.mode!=='home'&&<p>{t[data?.mode==='first'?4:5]}</p>}
    <strong>{flipped?black:white}</strong>
+   {mobile&&<p className="kb-move-hint">{help[8]}</p>}
    <div className="kb-puzzle">{step.from&&<style>{'.kb-puzzle .st2-board>button:nth-child('+(target+1)+') img{--kb-reply:kb-reply;--dx:'+delta*(cell(step.from)%8-cell(step.to)%8)*114+'%;--dy:'+delta*(Math.floor(cell(step.from)/8)-Math.floor(cell(step.to)/8))*114+'%}'}</style>}
    <MiniBoard fen={step.fen} flipped={flipped} selected={selected} onSquare={square} size={size} label={t[3]} coordinates/></div>
    <div role="status">{error}</div>

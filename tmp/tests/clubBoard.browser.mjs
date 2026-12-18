@@ -48,7 +48,7 @@ async function run(mode) {
   await server.listen();
   try {
     for (const width of [1366, 375]) {
-      const page = await browser.newPage({ viewport: { width, height: width === 375 ? 844 : 900 } });
+      const page = await browser.newPage({ viewport: { width, height: width === 375 ? 844 : 900 }, hasTouch: width === 375 });
       page.setDefaultTimeout(7000);
       if(mode!=='on') await page.emulateMedia({reducedMotion:'reduce'});
       page.on('pageerror', (e) => console.error(e.message));
@@ -88,8 +88,10 @@ async function run(mode) {
         await page.close();continue;
       }
       const click=name=>page.getByRole('button',{name,exact:true}).first().click();
+      const puzzle=width===375?'Решить задачу дня':'Задача дня';
+      const details=width===375?'Посмотреть позицию клуба':'Доска клуба';
       const solve=async()=>{
-        await click('Задача дня');
+        await click(puzzle);
         await click('g6');await click('g7');
       };
       await page.getByRole('button',{name:'Участвовать',exact:true}).waitFor();
@@ -97,7 +99,16 @@ async function run(mode) {
       await click('Участвовать');
       await page.locator('.kb-mini').waitFor();
       await shot('joined');
-      await click('Задача дня');await click('g6');await page.getByText('Ход белых').waitFor();await shot('puzzle');
+      if(width===375){
+        const header=page.locator('.kb-header');
+        assert.equal(await header.getAttribute('aria-expanded'),'true');
+        await header.tap();
+        assert.equal(await header.getAttribute('aria-expanded'),'false');
+        await header.tap();
+        const cta=page.getByRole('button',{name:puzzle,exact:true});
+        assert.ok((await cta.boundingBox()).height>=44);
+      }
+      await click(puzzle);await click('g6');await page.getByText('Ход белых').waitFor();await shot('puzzle');
       await click('h6');await page.getByText('Попробуй ещё раз').waitFor();await shot('retry');
       await click('g6');await click('g7');
       await page.locator('.st-message-group small').filter({hasText:'ферзь'}).first().waitFor();
@@ -109,9 +120,9 @@ async function run(mode) {
         assert(toast && field && toast.y+toast.height<=field.y);
       }
       await shot('placed');
-      await click('Доска клуба');await shot('detail');await page.keyboard.press('Escape');
-      await click('Доска клуба');await click('Закрыть');
-      await click('Доска клуба');await page.mouse.click(2,2);
+      await click(details);await shot('detail');await page.keyboard.press('Escape');
+      await click(details);await click('Закрыть');
+      await click(details);await page.mouse.click(2,2);
       await page.locator('dialog.kb-dialog').waitFor({state:'hidden'});
       await page.evaluate(()=>window.setFixtureLanguage('en'));
       await page.getByText(/placed the white queen/).first().waitFor();await shot('english');
@@ -132,13 +143,19 @@ async function run(mode) {
       state.board=partial.slice(0,9);
       await page.goto(room);await page.locator('.kb-mini img').first().waitFor();
       await checkSize('.kb-mini');await shot('half');
-      await click('Доска клуба');await shot('half-detail');await page.keyboard.press('Escape');
+      await click(details);await shot('half-detail');await page.keyboard.press('Escape');
       state.board=partial.slice();
       await page.goto(room);
       await page.emulateMedia({reducedMotion:'reduce'});
       await page.locator('.kb-mini').waitFor();
       state.game={players:'Test A · Test B',event:'Fixture',year:2000,ply:moves.length,moves,idea:{ru:'Тестовая позиция. Чёрные возвращают фигуру на d6.'}};
       await solve();
+      if(width===375){
+        const replay=page.getByRole('button',{name:'Смотреть историческую партию',exact:true});
+        await replay.waitFor();
+        assert.equal(await page.locator('dialog.kb-dialog[open]').count(),0);
+        await replay.click();
+      }
       await page.getByText('Test A · Test B').waitFor();
       assert.equal(await page.locator('.kb-dialog').evaluate(el=>getComputedStyle(el).animationName),'none');
       assert.equal(await page.locator('.kb-dialog details').evaluate(el=>el.open),false);
@@ -151,6 +168,19 @@ async function run(mode) {
       console.log('overview bounds',await page.locator('.kb').evaluate(el=>[el.scrollHeight,el.clientHeight,el.scrollWidth,el.clientWidth]));
       assert(await page.locator('.kb').evaluate(el=>el.scrollHeight<=el.clientHeight&&el.scrollWidth<=el.clientWidth));
       await click('Показать все');await checkSize('.kb-dialog');await shot('all');
+      if(width===375){
+        await click('Закрыть');
+        await page.getByText('Решайте задачи и открывайте фигуры из легендарной партии.',{exact:true}).waitFor();
+        const openClub=page.getByRole('button',{name:'Открыть свой клуб',exact:true});
+        assert.ok((await openClub.boundingBox()).height>=44);
+        await openClub.tap();
+        await page.getByRole('dialog',{name:'Куда пишем?'}).waitFor();
+        const link=page.locator('.st-mobile-rooms a[href*="club="]').first();
+        await link.waitFor();
+        await link.tap();
+        await page.waitForURL(/club=22222222/);
+        await page.getByRole('dialog',{name:'Куда пишем?'}).waitFor({state:'hidden'});
+      }
       state={available:false};
       await page.goto(room);await page.getByText(/Сезон ещё не начался/).waitFor();
       assert.equal(await page.getByRole('button',{name:'Участвовать'}).count(),0);
@@ -159,4 +189,4 @@ async function run(mode) {
     }
   } finally {await server.close()}
 }
-try{for(const mode of ['on','base','off'])await run(mode)}finally{await browser.close()}
+try{for(const mode of process.env.KB_BASE?['on','base','off']:['on'])await run(mode)}finally{await browser.close()}

@@ -59,3 +59,40 @@
 @media(max-width:640px){
  .schach-treff .kb .st2-toast{top:calc(env(safe-area-inset-top,0px) + 10px);bottom:auto}
 }
+
+/* Mobile discovery: the whole title opens the card; play belongs to a club room. */
+.schach-treff .kb.kb-mobile {
+  display:block;height:auto;min-width:0;padding:0;overflow:visible;
+}
+.schach-treff .kb-mobile button.kb-header {
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  width:100%;min-height:44px;padding:8px 12px;border:0;border-radius:inherit;
+  text-align:start;background:none;
+}
+.kb-mobile .kb-header strong,.kb-mobile .kb-header small{display:block}
+.kb-mobile .kb-header strong{font-size:15px;line-height:1.35}
+.kb-mobile .kb-header small{color:#d8cab9;font-size:12px;line-height:1.35}
+.kb-mobile .kb-chevron{flex:none;color:var(--c);font-size:19px;line-height:1}
+.kb-mobile .kb-header[aria-expanded=true] .kb-chevron{transform:rotate(180deg)}
+.kb-mobile .kb-body:not([hidden]){
+  display:flex;align-items:center;gap:10px;padding:8px 10px 10px;border-top:1px solid #b8916a43;
+}
+.kb-mobile .kb-body>.kb-over{min-width:0}
+.kb-mobile .kb-over .kb-grid{margin:2px 0 4px;gap:4px}
+.kb-mobile .kb-room-body{min-width:0;flex:1}
+.kb-mobile .kb-room-body strong{color:#eeeae4}
+.schach-treff .kb.kb-mobile button.kb-primary,
+.schach-treff .kb.kb-mobile .kb-over>button.kb-club-entry:not(.st2-board button) {
+  width:100%;height:auto;min-height:44px;padding:7px 8px;line-height:1.25;
+}
+.schach-treff .kb.kb-mobile button.kb-club-entry{grid-column:1/-1;grid-row:3}
+.kb-move-hint{margin:3px 0 7px;font-size:12px;color:#d8cab9}
+.kb-mobile .kb-over>small.kb-over-title{grid-column:1/-1;grid-row:auto;text-align:start;color:#d8cab9}
+.kb-mobile .kb-over>strong{grid-row:1;grid-column:1/-1}
+.kb-mobile .kb-over>small.kb-over-title{grid-row:2}
+.kb-mobile .kb-over>.kb-grid{grid-row:3}
+.schach-treff .kb.kb-mobile button.kb-club-entry{grid-row:4}
+.kb-mobile .kb-over>button:not(.kb-club-entry){grid-area:5/1/6/3}
+@media (prefers-reduced-motion: reduce){
+  .schach-treff.st-v2 dialog.kb-dialog{animation:none}
+}

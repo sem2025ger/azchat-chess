@@ -35,3 +35,13 @@ const extra: Record<string,string[]> = {
  tr:['Hamle beyazda','Hamle siyahta','Yerleştirilen taşlar','Sezon henüz başlamadı']
 };
 export const boardLabels=(lang:string)=>extra[lang]||extra.en;
+
+const guidance: Record<string, readonly string[]> = {
+ en: ['Solve a puzzle and reveal a piece from a historic game.', 'Open your club', 'Solve today’s puzzle', 'Pieces revealed', 'Added today', 'New piece added to your club board.', 'Watch the historic game', 'See the club’s position', 'Choose a piece, then tap its destination square.', 'Club progress'],
+ de: ['Löse eine Aufgabe und decke eine Figur aus einer berühmten Partie auf.', 'Eigenen Klub öffnen', 'Aufgabe des Tages lösen', 'Aufgedeckte Figuren', 'Heute hinzugefügt', 'Eine neue Figur ist auf eurem Klubbrett.', 'Historische Partie ansehen', 'Klubstellung ansehen', 'Tippe auf eine Figur und dann auf ihr Zielfeld.', 'Fortschritt der Klubs'],
+ ru: ['Решайте задачи и открывайте фигуры из легендарной партии.', 'Открыть свой клуб', 'Решить задачу дня', 'Открыто фигур', 'Добавлено сегодня', 'На доске клуба появилась новая фигура.', 'Смотреть историческую партию', 'Посмотреть позицию клуба', 'Нажми на фигуру, затем на клетку, куда хочешь её поставить.', 'Прогресс клубов'],
+ ua: ['Розв’язуйте задачі й відкривайте фігури з легендарної партії.', 'Відкрити свій клуб', 'Розв’язати задачу дня', 'Відкрито фігур', 'Додано сьогодні', 'На дошці клубу з’явилася нова фігура.', 'Переглянути історичну партію', 'Переглянути позицію клубу', 'Торкнися фігури, а потім клітинки, на яку хочеш її поставити.', 'Прогрес клубів'],
+ az: ['Tapşırıqları həll edin və əfsanəvi partiyanın fiqurlarını üzə çıxarın.', 'Öz klubunu aç', 'Günün tapşırığını həll et', 'Açılan fiqurlar', 'Bu gün əlavə olundu', 'Klub lövhəsinə yeni fiqur əlavə edildi.', 'Tarixi partiyaya bax', 'Klubun mövqeyinə bax', 'Əvvəl fiqura, sonra onu aparmaq istədiyin xanaya toxun.', 'Klubların irəliləyişi'],
+ tr: ['Soruları çöz ve efsanevi bir partinin taşlarını ortaya çıkar.', 'Kendi kulübünü aç', 'Günün sorusunu çöz', 'Açılan taşlar', 'Bugün eklenenler', 'Kulüp tahtasına yeni bir taş eklendi.', 'Tarihi partiyi izle', 'Kulüp konumuna bak', 'Önce taşa, sonra taşımak istediğin kareye dokun.', 'Kulüplerin ilerlemesi'],
+};
+export const mobileBoardCopy = (lang: string) => guidance[lang] || guidance.en;

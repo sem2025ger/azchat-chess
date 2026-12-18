@@ -611,7 +611,7 @@ export default function SchachTreffDesktop({ hideRooms = false, worldChat = fals
             </div>}
           </div>}
         </div>}
-        {boardEnabled && member && !dmChat && !worldChat && boardRoom===clubId && <Suspense fallback={<div style={{height:118,flex:'none'}}/>}><ClubBoard key={clubId} club={clubId} lang={language} tick={messages} refresh={refresh}/></Suspense>}
+        {boardEnabled && member && !dmChat && !worldChat && boardRoom===clubId && <Suspense fallback={<div style={{height:118,flex:'none'}}/>}><ClubBoard key={clubId} club={clubId} lang={language} tick={messages} refresh={refresh} mobile={mobileV2} onChooseClub={mobileV2&&!isClub?()=>setMobileSheet('rooms'):undefined}/></Suspense>}
         {pinAvailable && (pin || canPin) && (pinEdit && canPin ? <form onSubmit={savePin} className="st-pin-form">
           <input autoFocus aria-label={t.pinned} value={pinDraft} maxLength={500} onChange={e => setPinDraft(e.target.value)} />
           <button disabled={busy}>{t.pinAction}</button>
