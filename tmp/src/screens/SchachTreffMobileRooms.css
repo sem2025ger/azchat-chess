@@ -542,6 +542,10 @@
     border-color:#d4ccbd;background:#353331;color:#faf7f0;
     box-shadow:inset 0 -2px 0 #c3bbac;
   }
+  /* Reserve the same space while the club list and direct chats arrive. */
+  .st-mobile-v2 .schach-treff.st-v2 dialog.st-mobile-sheet[data-st-club-list]:not(:has(.st-mobile-club-create)){
+    height:min(72dvh,var(--st-visible-height,100dvh));animation:none;transition:none;
+  }
   .st-mobile-v2 .st-mobile-sheet[data-st-club-list] .st-mobile-sheet-head h2{
     border-inline-start:2px solid #c69e68;padding-inline-start:10px;color:#fff4dc;
   }

@@ -129,6 +129,47 @@ try {
       await context.close();
     }
   }
+  const qaCss = [...index.matchAll(/<link[^>]+href="([^"]+)"[^>]+data-qa-boot-style/g)].map(match => match[1]);
+  if (qaCss.length) {
+    for (const failCss of [false, true]) {
+      const { context, page } = await phone();
+      let release;
+      const hold = new Promise(resolve => { release = resolve; });
+      const seen = new Set();
+      await page.route('**/*', async route => {
+        const url = new URL(route.request().url());
+        if (url.origin !== origin) return route.abort();
+        if (qaCss.includes(url.pathname)) {
+          seen.add(url.pathname);
+          await hold;
+          if (failCss) return route.abort('failed').catch(() => undefined);
+        }
+        return route.continue().catch(() => undefined);
+      });
+      try {
+        await page.goto(origin + '/chat', { waitUntil: 'domcontentloaded' });
+        await page.waitForFunction(() => performance.getEntriesByName('first-contentful-paint').length > 0);
+        await page.locator('[data-app-bootstrap]').waitFor();
+        assert.equal(await page.locator('[data-mobile-app-nav]').count(), 0, 'No unstyled app while CSS is held');
+        assert.equal(seen.size, qaCss.length, 'All entry sheets were requested');
+        release();
+        if (failCss) {
+          await page.getByRole('button', { name: 'Перезагрузить' }).waitFor({ timeout: 12_000 });
+          assert.equal(await page.locator('[data-mobile-app-nav]').count(), 0, 'Keep a readable recovery screen if CSS fails');
+        } else {
+          await page.locator('[data-mobile-app-nav]').waitFor({ timeout: 5000 });
+          assert.equal(await page.locator('[data-app-bootstrap]').count(), 0);
+          assert.equal(await page.locator('link[data-qa-boot-style][media=all]').count(), qaCss.length);
+        }
+      } finally {
+        release();
+        await context.close();
+      }
+    }
+    console.log('PASS: first contentful paint before delayed entry CSS; failed CSS shows manual recovery');
+  } else if (process.env.REQUIRE_QA_BOOT_CSS === 'true') {
+    throw new Error('Expected marked QA entry CSS in the fixture build');
+  }
   console.log('PASS: authenticated redirect, startup asset interruption, and stalled optional monitoring');
 } finally {
   await browser?.close();

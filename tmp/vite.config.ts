@@ -19,6 +19,19 @@ export default defineConfig({
       if (!commit || !/^[a-f0-9]{40}$/.test(commit)) return [];
       return [{ tag: 'meta', attrs: { name: 'chessaz-commit', content: commit }, injectTo: 'head' }];
     },
+  }, {
+    name: 'chessaz-qa-visible-first-paint',
+    apply: 'build',
+    transformIndexHtml: {
+      order: 'post',
+      handler(html) {
+        if (process.env.VERCEL_ENV !== 'preview' ||
+            process.env.VERCEL_GIT_COMMIT_REF !== 'fix/mobile-gameplay-20261218') return html;
+        // Inline boot UI can paint while generated entry styles fetch.
+        return html.replace(/<link rel="stylesheet" crossorigin href="\/assets\/[^"]+\.css">/g,
+          link => link.replace('>', ' media="print" data-qa-boot-style>'));
+      },
+    },
   }],
   base: '/',
 })

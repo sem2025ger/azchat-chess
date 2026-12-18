@@ -24,7 +24,26 @@ if (window.location.pathname !== '/update-password' &&
   window.history.replaceState(null, '', '/update-password' + window.location.search + window.location.hash);
 }
 
+// QA preview HTML marks entry CSS as nonblocking so the static boot UI can paint.
+const qaEntryStyles = Array.from(document.querySelectorAll<HTMLLinkElement>('link[data-qa-boot-style]'));
+const qaStylesReady = qaEntryStyles.length ? Promise.all(qaEntryStyles.map(link => new Promise<boolean>(resolve => {
+  if (link.sheet) { resolve(true); return; }
+  link.addEventListener('load', () => resolve(true), { once: true });
+  link.addEventListener('error', () => resolve(false), { once: true });
+}))) : null;
+
 function render(options?: RootOptions) {
+  if (qaStylesReady) {
+    // Don't show an unstyled app on a failed stylesheet; static boot offers reload.
+    void qaStylesReady.then(results => {
+      if (!results.every(Boolean)) return;
+      qaEntryStyles.forEach(link => { link.media = 'all'; });
+      mount(options);
+    });
+  } else mount(options);
+}
+
+function mount(options?: RootOptions) {
   createRoot(document.getElementById('root')!, options).render(
     <StrictMode>
       <AppRecoveryBoundary><App /></AppRecoveryBoundary>

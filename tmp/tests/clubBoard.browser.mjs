@@ -125,13 +125,17 @@ async function run(mode) {
         assert.equal(await entry.evaluate(isHighlighted),true);
         const sheet=page.getByRole('dialog',{name:'Мои клубы',exact:true});
         await sheet.getByText('Загрузка…',{exact:true}).waitFor();
+        const sheetBounds=()=>sheet.evaluate(el=>{const r=el.getBoundingClientRect();return {top:r.top,height:r.height,bottom:r.bottom};});
+        const initialSheet=await sheetBounds();
         await page.waitForFunction(()=>typeof window.finishClubListFailure==='function');
         await page.evaluate(()=>window.finishClubListFailure());
         await sheet.getByText('Не удалось загрузить список клубов.',{exact:true}).waitFor();
+        assert.deepEqual(await sheetBounds(),initialSheet,'Club sheet must not change height during failure');
         const retry=sheet.getByRole('button',{name:'Повторить попытку',exact:true});
         await retry.tap();
         await sheet.locator('.st-mobile-rooms a[href*="club=22222222"]').waitFor();
         assert.equal(await retry.count(),0,'A successful retry clears the previous read error');
+        assert.deepEqual(await sheetBounds(),initialSheet,'Club sheet must not move when data arrives');
         await sheet.getByRole('button',{name:'+ Создать чат клуба',exact:true}).tap();
         const form=sheet.locator('form.st-mobile-club-create');
         const titleInput=form.getByRole('textbox',{name:'Название клуба',exact:true});
