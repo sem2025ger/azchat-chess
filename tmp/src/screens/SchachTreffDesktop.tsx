@@ -526,7 +526,9 @@ export default function SchachTreffDesktop({ hideRooms = false, worldChat = fals
   const onlineCount = onlineIds?.length ?? null;
   const activeIds = mobileV2 ? new Set(onlineIds ?? recentlyActive(messages, Date.now())) : undefined;
   const mobileOnline = mobileV2 ? members.filter(person => activeIds?.has(person.id)) : [];
-  const roomName = isClub ? (dmChat ? dmChat.partnerName : <RoomTitle clubId={clubId} />) : t.general;
+  const clubRoomLabel = ({ru:'Клуб', en:'Club', de:'Klub', ua:'Клуб', az:'Klub', tr:'Kulüp'})[language] || 'Klub';
+  const mobileClubRoom = mobileV2 && isClub && !dmChat;
+  const roomName = isClub ? (dmChat ? dmChat.partnerName : <RoomTitle clubId={clubId} fallback={mobileClubRoom ? clubRoomLabel : undefined} mobileUserId={mobileClubRoom ? user?.id ?? null : undefined} />) : t.general;
   // A DM partner I blocked cannot receive messages: say so in the composer instead of letting a send fail.
   const iBlocked = Boolean(dmChat && block.blocked);
   const finishedChallenges = new Set(v2Data?.results.map(result => result.challenge_id) ?? []);
@@ -547,16 +549,17 @@ export default function SchachTreffDesktop({ hideRooms = false, worldChat = fals
     <ChallengeProvider clubId={clubId} me={user?.id ?? ''} people={profiles} enabled={member} finished={finishedChallenges} mobileV2={mobileV2} activeIds={activeIds}>
     {mobileV2 ? <div className="st-mobile-v2-top">
       <div className="st-mobile-v2-title"><h1>{title}</h1><button type="button" className="st-mobile-v2-more" aria-label={t.more} aria-haspopup="dialog" onClick={() => setMobileSheet('menu')}>⋯</button></div>
-      <div className="st-mobile-v2-row" data-st-feed-toolbar={!isClub || undefined}><button type="button" className="st-mobile-room-trigger" aria-haspopup="dialog" onClick={() => setMobileSheet('rooms')}><span><strong>{roomName}</strong><small>{dmChat ? copy2.directChat : isClub ? copy1.myClubs : subtitle}</small></span><ChevronDown size={18} aria-hidden="true" /></button>
+      <div className="st-mobile-v2-row" data-st-feed-toolbar={!isClub || undefined}><button type="button" className="st-mobile-room-trigger" aria-haspopup="dialog" onClick={() => setMobileSheet('rooms')}><span><strong>{roomName}</strong><small>{dmChat ? copy2.directChat : isClub ? (mobileClubRoom ? clubRoomLabel : copy1.myClubs) : subtitle}</small></span><ChevronDown size={18} aria-hidden="true" /></button>
          {!isClub && !thread && member && !loading && !isLoading && feedPositionJump && <button type="button" className="st-mobile-feed-position-jump"
            aria-label={copy1.jumpToPosition} title={copy1.jumpToPosition}
            onPointerDown={event => { if (document.activeElement === mobileInput.current) event.preventDefault(); }}
            onClick={jumpToFeedPosition}><span className="st-mobile-feed-jump-icons" aria-hidden="true"><MiniBoardIcon />{feedPositionJump === 'up' ? <ArrowUp size={14} /> : <ArrowDown size={14} />}</span><span className="st-mobile-feed-jump-label">{copy1.jumpToPosition}</span></button>}
          <ChallengeButton targetUserId={dmChat?.partnerId} disabled={!member || iBlocked} play />
        </div>
-      {member && mobileOnline.length > 0 && <div className="st-mobile-online"><div className="st-mobile-online-label"><span className="st2-online-dot" aria-hidden="true" />{onlineIds === null ? copy1.activeNow : copy1.onlineNow} · {mobileOnline.length}</div><div className="st-mobile-online-list">{mobileOnline.slice(0,12).map(person => <button type="button" key={person.id} aria-label={person.username} onClick={() => setPlayer(person)}><span className="st-mobile-online-avatar" style={nameStyle(person.id)}>{Array.from(person.username)[0]?.toLocaleUpperCase()}</span><span>{person.username}</span></button>)}{mobileOnline.length > 12 && <button type="button" aria-label={t.members} onClick={() => setPanel('members')}>+{mobileOnline.length-12}</button>}</div></div>}
+       {mobileClubRoom && <a className="st-mobile-general-back" href="/chat"><ArrowLeft size={16} aria-hidden="true" />{t.general}</a>}
+       {member && mobileOnline.length > 0 && <div className="st-mobile-online"><div className="st-mobile-online-label"><span className="st2-online-dot" aria-hidden="true" />{onlineIds === null ? copy1.activeNow : copy1.onlineNow} · {mobileOnline.length}</div><div className="st-mobile-online-list">{mobileOnline.slice(0,12).map(person => <button type="button" key={person.id} aria-label={person.username} onClick={() => setPlayer(person)}><span className="st-mobile-online-avatar" style={nameStyle(person.id)}>{Array.from(person.username)[0]?.toLocaleUpperCase()}</span><span>{person.username}</span></button>)}{mobileOnline.length > 12 && <button type="button" aria-label={t.members} onClick={() => setPanel('members')}>+{mobileOnline.length-12}</button>}</div></div>}
       {mobileSheet === 'rooms' && <MobileSheet title={copy2.roomSwitcher} closeLabel={t.close} onClose={() => setMobileSheet(null)}>
-        <aside className="st-mobile-rooms">{generalLink('st-mobile-general')}<ClubRooms currentClubId={isClub ? clubId : null} heading={copy1.myClubs} /><DirectList currentClubId={clubId} /></aside>
+        <aside className="st-mobile-rooms">{generalLink(mobileClubRoom ? 'st-mobile-general st-mobile-general-option' : 'st-mobile-general')}<ClubRooms currentClubId={isClub ? clubId : null} heading={copy1.myClubs} /><DirectList currentClubId={clubId} /></aside>
       </MobileSheet>}
       {mobileSheet === 'menu' && <MobileSheet title={roomName} closeLabel={t.close} onClose={() => setMobileSheet(null)}>
         <p className="st-mobile-sheet-meta">{copy1.memberCount(members.length)} · {mobileOnline.length} {onlineIds === null ? copy1.activeNow : copy1.onlineNow}</p>

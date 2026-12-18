@@ -96,3 +96,14 @@
 @media (prefers-reduced-motion: reduce){
   .schach-treff.st-v2 dialog.kb-dialog{animation:none}
 }
+
+.kb-mobile-dialog .kb-puzzle .st2-board-play>button{touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.kb-mobile-dialog .kb-puzzle .st2-board-play>button>img,
+.kb-mobile-dialog .kb-puzzle .st2-board-play>button>.st2-coordinate{pointer-events:none}
+.kb-mobile-dialog .kb-puzzle .st2-board-play>button[aria-pressed=true]{box-shadow:inset 0 0 0 3px #f4c888;outline:1px solid #332a1f;outline-offset:-4px}
+.kb-mobile-dialog .kb-result{margin:8px 0;padding:10px;border:1px solid #b8916a66;border-radius:10px;background:#282722;font-weight:650}
+.kb-mobile .kb-practice-hint{margin:4px 0 0;color:#ddd0ba;font-size:12px}
+@media(prefers-reduced-motion:no-preference){.kb-mobile-dialog .kb-puzzle img{animation-duration:.16s}}
+.kb-mobile-dialog .kb-first-credit{display:block;color:#bfb5a4;font-size:.92em;margin-top:3px}
+
+@media(prefers-reduced-motion:reduce){.kb-mobile-dialog .kb-puzzle img{animation:none}}

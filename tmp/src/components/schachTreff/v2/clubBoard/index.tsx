@@ -3,7 +3,7 @@ import {Chess,type Square} from 'chess.js';
 import {MiniBoard} from '../Stage2';
 import {Toast} from '../Toast';
 import {supabase} from '../../../../services/supabase';
-import {boardLabels,copy,line,mobileBoardCopy,type Piece} from './copy';
+import {boardLabels,copy,line,mobileBoardCopy,mobileSolveCopy,type Piece} from './copy';
 import './style.css';
 
 type Game={players:string;event:string;year:number;moves:string[];ply:number;idea:Record<string,string>};
@@ -47,7 +47,7 @@ function Replay({game,lang}:{game:Game;lang:string}){
 }
 export default function ClubBoard({club,lang,tick,refresh,mobile=false,onChooseClub}:{club:string;lang:string;tick:unknown;refresh:()=>unknown;mobile?:boolean;onChooseClub?:()=>void}){
  const t=copy(lang), key='kb:'+club;
- const help=mobileBoardCopy(lang), bodyId=useId();
+ const help=mobileBoardCopy(lang), [practiceButton,practiceDone,checking,practiceHint,goal,firstCredit]=mobileSolveCopy(lang), bodyId=useId();
  const [white,black,history,unavailable]=boardLabels(lang);
  const [collapsed,fold]=useState(()=>{
   try{return localStorage.getItem(key)==='1'}catch{return false}
@@ -59,14 +59,17 @@ export default function ClubBoard({club,lang,tick,refresh,mobile=false,onChooseC
  const [data,set]=useState<State>(),[modal,open]=useState(''),[note,say]=useState('');
  const [step,show]=useState<Step>(),[selected,pick]=useState(''),[promotion,promote]=useState('q');
  const [busy,wait]=useState(false),[landing,land]=useState(''),[error,warn]=useState('');
+ const [result,setResult]=useState('');
  const dialog=useRef<HTMLDialogElement>(null),version=useRef(0),index=useRef(1);
  const board=data?.board,game=data?.game;
+ const practice=data?.mode==='practice';
  useEffect(()=>{
   let active=true; const n=++version.current;
   request<State>(club,'state').then(next=>{if(active&&n===version.current)set(next)}).catch(()=>{if(active&&n===version.current)set(undefined)});
   return ()=>{active=false};
  },[club,tick]);
  const previous=useRef<number>(undefined);
+ const solving=useRef(false), pendingMove=useRef(false);
  useEffect(()=>{
   const prior=previous.current;
   previous.current=board?.length;
@@ -75,36 +78,45 @@ export default function ClubBoard({club,lang,tick,refresh,mobile=false,onChooseC
   const start=setTimeout(()=>{
    land(p.square);
    const placement=line(lang,JSON.stringify(p),p.name||'');
-   say(mobile?placement+' · '+help[3]+': '+board.length+' / '+data?.total:placement);
+   if(!(mobile&&solving.current))say(mobile?placement+' · '+help[3]+': '+board.length+' / '+data?.total:placement);
   },0);
   const end=setTimeout(()=>{land('');if(game&&!mobile)open('detail')},470);
   return ()=>{clearTimeout(start);clearTimeout(end)};
  },[board?.length,lang,mobile]); // eslint-disable-line react-hooks/exhaustive-deps
- useEffect(()=>{if(modal)dialog.current?.showModal();else dialog.current?.close()},[modal]);
+ useEffect(()=>{solving.current=modal==='puzzle';if(modal)dialog.current?.showModal();else dialog.current?.close()},[modal]);
  async function act(action:string,move?:string){
-  if(busy)return;
+  if(busy||(mobile&&pendingMove.current))return;
+  if(mobile)pendingMove.current=true;
   wait(true);warn('');
   try{
    if(action==='join'){version.current++;set(await request<State>(club,action));return}
    if(action==='start'){
     const first=await request<Step>(club,action);
-    first.black=first.fen.split(' ')[1]==='b';index.current=1;pick('');show(first);open('puzzle');return;
+    first.black=first.fen.split(' ')[1]==='b';index.current=1;setResult('');pick('');show(first);open('puzzle');return;
    }
    const next=await request<Step>(club,'move',{id:step?.id,index:index.current,move});
    pick('');
    if(next.wrong){warn(t[6]);return}
    if(next.outcome){
-    open('');say(mobile&&next.outcome==='placed'?help[5]:t[({practice:5,participant:25,repeat:26} as Record<string,number>)[next.outcome]??7]);
+    const message=t[({practice:5,participant:25,repeat:26} as Record<string,number>)[next.outcome]??7];
+    if(mobile){
+     if(step&&move){
+      const final=new Chess(step.fen);
+      try{const played=final.move(move);show({...step,fen:final.fen(),from:played.from,to:played.to})}catch{/* Keep the last known board if display cannot advance. */}
+     }
+     setResult(next.outcome==='practice'?practiceDone:next.outcome==='placed'?help[5]:message);
+    }else{open('');say(message)}
     version.current++;set(await request<State>(club,'state'));void refresh();return;
    }
    index.current+=2;
-   show({...step!,fen:next.fen});
-   await new Promise(resolve=>setTimeout(resolve,300));
+   show({...step!,fen:next.fen,from:mobile&&move?move.slice(0,2):step!.from,to:mobile&&move?move.slice(2,4):step!.to});
+   const pause=mobile?(window.matchMedia('(prefers-reduced-motion: reduce)').matches?0:180):300;
+   if(pause)await new Promise(resolve=>setTimeout(resolve,pause));
    show({...step!,fen:next.after,from:next.from,to:next.to});
-  }catch{if(modal)warn(t[21]);else say(t[21])}finally{wait(false)}
+  }catch{if(modal)warn(t[21]);else say(t[21])}finally{pendingMove.current=false;wait(false)}
  }
  function square(s:string){
-  if(!step||busy)return;
+  if(!step||busy||result||(mobile&&pendingMove.current))return;
   const chess=new Chess(step.fen),p=chess.get(s as Square);
   if(p?.color===chess.turn()){pick(selected===s?'':s);return}
   if(selected)void act('move',selected+s+(chess.get(selected as Square)?.type==='p'&&/[18]$/.test(s)?promotion:''));
@@ -118,6 +130,8 @@ export default function ClubBoard({club,lang,tick,refresh,mobile=false,onChooseC
  const placements=board?.map(p=><div key={p.square}>{line(lang,JSON.stringify(p),p.name||'')}</div>);
  const target=step?.to&&step.from?(flipped?63-cell(step.to):cell(step.to)):0;
  const delta=step?.from?(flipped?-1:1):0;
+ // Piece art occupies 88% of a square; one square is ~114% of the image.
+ const moveDistance=114;
  const renderBoard=<button type="button" className={'kb-mini '+(landing&&game?'kb-glow':'')} aria-label={mobile?help[7]:t[0]} onClick={()=>open('detail')}>
     <MiniBoard fen={diagram(board||[])} label={t[0]} size={78}/>
  </button>;
@@ -135,7 +149,8 @@ export default function ClubBoard({club,lang,tick,refresh,mobile=false,onChooseC
    <div aria-live="polite">{mobile?<><strong>{help[3]}: {progress}</strong><div>{help[4]}: {data.today} / {data.limit}</div></>:<>{progress} · {t[16]} {data.today} / {data.limit}</>}</div>
    {mobile&&game
      ?<button type="button" className="kb-primary" onClick={()=>open('detail')}>{help[6]}</button>
-     :<button type="button" className="kb-primary" disabled={busy} onClick={()=>act('start')}>{mobile?help[2]:t[3]}</button>}
+     :<button type="button" className="kb-primary" disabled={busy} onClick={()=>act('start')}>{mobile?(practice?practiceButton:help[2]):t[3]}</button>}
+   {mobile&&practice&&!game&&<p className="kb-practice-hint">{practiceHint}</p>}
    </div></>;
  return <section className={'kb '+(collapsed?'kb-fold ':'')+(mobile?'kb-mobile':'')} aria-label={t[0]}>
   {mobile?<><button type="button" className="kb-header" aria-expanded={!collapsed} aria-controls={bodyId} onClick={toggle}>
@@ -144,15 +159,15 @@ export default function ClubBoard({club,lang,tick,refresh,mobile=false,onChooseC
   <><button type="button" className="kb-toggle" aria-expanded={!collapsed} aria-label={t[collapsed?23:22]} onClick={toggle}>{collapsed?'＋':'−'}</button>
   {collapsed?<strong>{t[0]} {progress}</strong>:content}</>}
   {note&&<Toast message={note} tone="status" closeLabel={t[10]} onClose={()=>say('')}/>}
-  <dialog ref={dialog} className="st2-player-dialog kb-dialog" aria-label={modal==='puzzle'?t[3]:t[0]} onCancel={()=>open('')} onClick={e=>{if(e.target===dialog.current)open('')}}>
+  <dialog ref={dialog} className={'st2-player-dialog kb-dialog'+(mobile?' kb-mobile-dialog':'')} aria-label={modal==='puzzle'?t[3]:t[0]} onCancel={()=>open('')} onClick={e=>{if(e.target===dialog.current&&!(mobile&&modal==='puzzle'))open('')}}>
    <article><header><strong>{modal==='puzzle'?t[3]:t[0]}</strong><button onClick={()=>open('')}>{t[10]}</button></header>
    {modal==='all'?<div className="kb-grid">{showTeams(true)}</div>:modal==='puzzle'&&step?
-   <>{data?.mode!=='home'&&<p>{t[data?.mode==='first'?4:5]}</p>}
+   <>{!result&&<>{!mobile&&data?.mode!=='home'&&<p>{t[data?.mode==='first'?4:5]}</p>}
    <strong>{flipped?black:white}</strong>
-   {mobile&&<p className="kb-move-hint">{help[8]}</p>}
-   <div className="kb-puzzle">{step.from&&<style>{'.kb-puzzle .st2-board>button:nth-child('+(target+1)+') img{--kb-reply:kb-reply;--dx:'+delta*(cell(step.from)%8-cell(step.to)%8)*114+'%;--dy:'+delta*(Math.floor(cell(step.from)/8)-Math.floor(cell(step.to)/8))*114+'%}'}</style>}
-   <MiniBoard fen={step.fen} flipped={flipped} selected={selected} onSquare={square} size={size} label={t[3]} coordinates/></div>
-   <div role="status">{error}</div>
+   {mobile&&<p className="kb-move-hint">{practice?practiceHint:goal}{data?.mode==='first'&&<> <span className="kb-first-credit">{firstCredit}</span></>}</p>}</>}
+   <div className="kb-puzzle">{step.from&&<style>{'.kb-puzzle .st2-board>'+(mobile?':is(button,span)':'button')+':nth-child('+(target+1)+') img{--kb-reply:kb-reply;--dx:'+delta*(cell(step.from)%8-cell(step.to)%8)*moveDistance+'%;--dy:'+delta*(Math.floor(cell(step.from)/8)-Math.floor(cell(step.to)/8))*moveDistance+'%}'}</style>}
+   <MiniBoard fen={step.fen} flipped={flipped} selected={selected} onSquare={result?undefined:square} size={size} label={t[3]} coordinates/></div>
+   <div role="status" className={result?'kb-result':undefined}>{result||error||(mobile&&busy?checking:'')}</div>
    {selected&&new Chess(step.fen).get(selected as Square)?.type==='p'&&selected[1]===(flipped?'2':'7')&&<select aria-label={t[24]} value={promotion} onChange={e=>promote(e.target.value)}>{Array.from('qrbn',(p,i)=><option key={p} value={p}>{t[20].split(' ')[i+1]}</option>)}</select>}
    <small>Lichess · CC0</small></>:modal==='detail'&&board&&data?<>{game?<Replay game={game} lang={lang}/>:<MiniBoard fen={diagram(board)} size={size} label={t[0]} coordinates/>}
    {!game&&<p>{progress} · {t[8]} {data.total-board.length}</p>}

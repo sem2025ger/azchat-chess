@@ -1,5 +1,5 @@
 import { Chess } from 'chess.js';
-import { chromium } from '../../server/node_modules/playwright/index.mjs';
+import { chromium, webkit } from '../../server/node_modules/playwright/index.mjs';
 import { createServer } from 'vite';
 import react from '@vitejs/plugin-react';
 import { makePlugin } from './schachTreffLayout.browser.mjs';
@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 const out = process.env.SHOTS || '/tmp/kb-shots';
 await mkdir(out, { recursive: true });
-const browser = await chromium.launch({
+const browser = process.env.KB_BROWSER === 'webkit' ? await webkit.launch() : await chromium.launch({
   executablePath: process.env.CHROME_BIN || '/usr/bin/chromium',
   args: ['--no-sandbox'],
 });
@@ -47,12 +47,13 @@ async function run(mode) {
   });
   await server.listen();
   try {
-    for (const width of [1366, 375]) {
-      const page = await browser.newPage({ viewport: { width, height: width === 375 ? 844 : 900 }, hasTouch: width === 375 });
+    for (const width of (process.env.KB_WIDTHS ? process.env.KB_WIDTHS.split(",").map(Number) : [1366, 320, 375, 430])) {
+      const page = await browser.newPage({ viewport: { width, height: width < 1024 ? 844 : 900 }, hasTouch: width < 1024 });
       page.setDefaultTimeout(7000);
       if(mode!=='on') await page.emulateMedia({reducedMotion:'reduce'});
       page.on('pageerror', (e) => console.error(e.message));
-      let state={admin:true},calls=0;
+      let state={admin:true},calls=0,drillMoves=0,twoMoveFixture=false;
+      const drill=new Chess();
       let piece={type:'q',color:'w',square:'h6',name:'Test'};
       const url=server.resolvedUrls.local[0]+'chat?mobileFixture=1&role=admin&polish=1';
       const shot=async name=>page.screenshot({path:out+'/'+width+'-'+name+'.png',animations:'disabled'});
@@ -61,8 +62,18 @@ async function run(mode) {
         const {action,move}=route.request().postDataJSON();
         let json=state;
         if(action==='join')json=state={board:[],mode:'first',total:18,today:0,limit:3};
-        if(action==='start')json={fen:'7k/8/5KQ1/8/8/8/8/R7 w - - 0 1',id:'fake'};
-        if(action==='move'){
+        if(action==='start'&&twoMoveFixture){drill.reset();drillMoves=0;json={fen:drill.fen(),id:'practice'}}
+        else if(action==='start')json={fen:'7k/8/5KQ1/8/8/8/8/R7 w - - 0 1',id:'fake'};
+        if(action==='move'&&twoMoveFixture){
+          assert.equal(move,['e2e4','g1f3'][drillMoves]);
+          assert.equal(route.request().postDataJSON().index,[1,3][drillMoves]);
+          drill.move(move);
+          if(++drillMoves===1){const fen=drill.fen(),reply=drill.move('e5');json={fen,after:drill.fen(),from:reply.from,to:reply.to}}
+          else {
+            if(state.mode==='home'){state.board.push(piece);state.today++;}
+            json={outcome:state.mode==='home'?'placed':'practice'};
+          }
+        }else if(action==='move'){
           json={wrong:true};
           if(move==='g6g7'){
             state.board.push(piece);
@@ -88,8 +99,8 @@ async function run(mode) {
         await page.close();continue;
       }
       const click=name=>page.getByRole('button',{name,exact:true}).first().click();
-      const puzzle=width===375?'Решить задачу дня':'Задача дня';
-      const details=width===375?'Посмотреть позицию клуба':'Доска клуба';
+      const puzzle=width<1024?'Решить задачу дня':'Задача дня';
+      const details=width<1024?'Посмотреть позицию клуба':'Доска клуба';
       const solve=async()=>{
         await click(puzzle);
         await click('g6');await click('g7');
@@ -99,7 +110,7 @@ async function run(mode) {
       await click('Участвовать');
       await page.locator('.kb-mini').waitFor();
       await shot('joined');
-      if(width===375){
+      if(width<1024){
         const header=page.locator('.kb-header');
         assert.equal(await header.getAttribute('aria-expanded'),'true');
         await header.tap();
@@ -108,16 +119,18 @@ async function run(mode) {
         const cta=page.getByRole('button',{name:puzzle,exact:true});
         assert.ok((await cta.boundingBox()).height>=44);
       }
-      await click(puzzle);await click('g6');await page.getByText('Ход белых').waitFor();await shot('puzzle');
+      await click(puzzle);if(width<1024)await page.getByText(/Доска клуба сначала пуста/).waitFor();await click('g6');await page.getByText('Ход белых').waitFor();await shot('puzzle');
       await click('h6');await page.getByText('Попробуй ещё раз').waitFor();await shot('retry');
       await click('g6');await click('g7');
       await page.locator('.st-message-group small').filter({hasText:'ферзь'}).first().waitFor();
       await page.waitForTimeout(550);
       await page.locator('.st-message-group small').filter({hasText:'· белый ферзь на h6'}).first().waitFor();
-      if(width===375){
-        const toast=await page.locator('.kb .st2-toast').boundingBox();
-        const field=await page.locator('.st-composer').first().boundingBox();
-        assert(toast && field && toast.y+toast.height<=field.y);
+      if(width<1024){
+        const active=page.locator('dialog.kb-dialog[open]');
+        await active.getByRole('status').filter({hasText:'На доске клуба появилась новая фигура.'}).waitFor();
+        await shot('credited-result');
+        await active.getByRole('button',{name:'Закрыть'}).tap();
+        assert.equal(await page.locator('.kb .st2-toast').count(),0);
       }
       await shot('placed');
       await click(details);await shot('detail');await page.keyboard.press('Escape');
@@ -150,7 +163,9 @@ async function run(mode) {
       await page.locator('.kb-mini').waitFor();
       state.game={players:'Test A · Test B',event:'Fixture',year:2000,ply:moves.length,moves,idea:{ru:'Тестовая позиция. Чёрные возвращают фигуру на d6.'}};
       await solve();
-      if(width===375){
+      if(width<1024){
+        await page.locator('dialog.kb-dialog[open] .kb-result').waitFor();
+        await page.locator('dialog.kb-dialog[open]').getByRole('button',{name:'Закрыть',exact:true}).click();
         const replay=page.getByRole('button',{name:'Смотреть историческую партию',exact:true});
         await replay.waitFor();
         assert.equal(await page.locator('dialog.kb-dialog[open]').count(),0);
@@ -168,7 +183,7 @@ async function run(mode) {
       console.log('overview bounds',await page.locator('.kb').evaluate(el=>[el.scrollHeight,el.clientHeight,el.scrollWidth,el.clientWidth]));
       assert(await page.locator('.kb').evaluate(el=>el.scrollHeight<=el.clientHeight&&el.scrollWidth<=el.clientWidth));
       await click('Показать все');await checkSize('.kb-dialog');await shot('all');
-      if(width===375){
+      if(width<1024){
         await click('Закрыть');
         await page.getByText('Решайте задачи и открывайте фигуры из легендарной партии.',{exact:true}).waitFor();
         const openClub=page.getByRole('button',{name:'Открыть свой клуб',exact:true});
@@ -180,6 +195,46 @@ async function run(mode) {
         await link.tap();
         await page.waitForURL(/club=22222222/);
         await page.getByRole('dialog',{name:'Куда пишем?'}).waitFor({state:'hidden'});
+      }
+      if(width<1024){
+        twoMoveFixture=true;
+        for(const mode of ['practice','home']){
+          state={board:[],mode,total:21,today:0,limit:3};
+          await page.goto(room);
+          const back=page.getByRole('link',{name:'Общий чат',exact:true});
+          await back.waitFor();
+          const box=await back.boundingBox();
+          assert.ok(box.height>=44&&box.x>=0&&box.x+box.width<=width);
+          const roomTrigger=page.locator('.st-mobile-room-trigger');
+          await roomTrigger.locator('strong').getByText('Schachverein',{exact:true}).waitFor();
+          assert.equal(await roomTrigger.locator('small').textContent(),'Клуб');
+          await page.getByRole('button',{name:mode==='practice'?'Решить без зачёта':puzzle,exact:true}).tap();
+          const modal=page.locator('dialog.kb-dialog[open]');
+          await modal.getByText(mode==='practice'?'Твои решения в этом месяце идут в зачёт другого клуба.':/Доска клуба сначала пуста/).waitFor();
+          assert.equal(await modal.getByText(/Нажми на фигуру/).count(),0);
+          const square=name=>modal.getByRole('button',{name,exact:true});
+          await square('e2').tap();
+          assert.equal(await square('e2').getAttribute('aria-pressed'),'true');
+          await square('e4').tap();
+          await square('e5').locator('img').waitFor();
+          await square('g1').tap();
+          assert.equal(await square('g1').getAttribute('aria-pressed'),'true');
+          await square('f3').tap();
+          const status=modal.getByRole('status').filter({hasText:mode==='practice'?'Задача решена. Фигура на доске этого клуба не добавилась.':'На доске клуба появилась новая фигура.'});
+          await status.waitFor();
+          assert.equal(drillMoves,2);
+          const finalBoard=modal.getByRole('img',{name:'Задача дня'});
+          assert.equal(await finalBoard.locator(':scope > span').nth(45).locator('img').getAttribute('src'),'/pieces/classic/wN.svg');
+          await page.getByText(new RegExp('Открыто фигур: '+(mode==='home'?1:0)+' / 21')).waitFor({state:'attached'});
+          await page.touchscreen.tap(3,3);
+          assert.equal(await status.isVisible(),true);
+          await shot(mode+'-result');
+          await modal.getByRole('button',{name:'Закрыть'}).tap();
+          await back.tap();
+          await page.waitForURL(/\/chat$/);
+          assert.equal(await page.locator('.st-mobile-general-back').count(),0);
+        }
+        twoMoveFixture=false;
       }
       state={available:false};
       await page.goto(room);await page.getByText(/Сезон ещё не начался/).waitFor();
