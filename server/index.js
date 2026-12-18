@@ -197,6 +197,15 @@ function unregisterLobbySocket(id) {
   if (lobbyPresence.delete(id)) broadcastLobbyPresence();
 }
 
+// A replacement socket may arrive while the original pair is being persisted.
+const pendingBullet = new Map();
+async function confirmBullet(player) {
+  if (!player.data.searchId) return player.connected; // older clients
+  try {
+    return await player.timeout(5000).emitWithAck('queue_ready', player.data.searchId) === true;
+  } catch { return false; }
+}
+
 const activeRooms = new Map(); // roomId -> { game, players: [{ socket, color }] }
 const socketToRoom = new Map(); // socket.id -> roomId
 const durableEnabled = process.env.DURABLE_ACTIVE_GAMES === 'true';
@@ -901,12 +910,42 @@ io.on('connection', (socket) => {
     if (!durableGames.ready()) { socket.emit('join_failed', { reason: 'storage_unavailable' }); return; }
     if (socket.data.startingGame) return;
 
+    const searchId = selectedTime === '1+0' && typeof payload?.searchId === 'string' &&
+      /^[a-f0-9-]{36}$/i.test(payload.searchId) ? payload.searchId : null;
+    if (searchId) {
+      const pending = pendingBullet.get(userId);
+      if (pending) {
+        socket.data.searchId = searchId;
+        await pending;
+      }
+      if (!socket.connected || socket.data.cancelledSearch === searchId) return;
+      // Replay only this authenticated player's own match. GameScreen requests
+      // the normal authoritative snapshot, never a new initial clock.
+      for (const room of activeRooms.values()) {
+        if (room.status !== 'active' || room.timeControl !== '1+0' || room.isPrivate) continue;
+        const color = room.userIds.w === userId ? 'w' : room.userIds.b === userId ? 'b' : null;
+        if (!color) continue;
+        if (room.searchIds?.[color] === searchId) socket.emit('match_found', {roomId: room.roomId, color});
+        else socket.emit('join_failed', {reason: 'already_in_room'});
+        return;
+      }
+      const previous = waitingQueue.find(peer => peer.data.userId === userId);
+      if (previous && previous !== socket) {
+        if (previous.data.searchId !== searchId) {
+          socket.emit('join_failed', {reason:'already_in_room'});
+          return;
+        }
+        waitingQueue = waitingQueue.filter(peer => peer !== previous);
+      }
+    }
+
     // Prevent duplicate entries by socket.id or authenticated userId
     if (waitingQueue.some(s => s.id === socket.id || (userId && s.data?.userId === userId))) {
       return;
     }
     if (socketToRoom.has(socket.id)) return;
 
+    socket.data.searchId = searchId;
     socket.data.matchTimeControl = selectedTime;
     waitingQueue.push(socket);
     setLobbyReady(socket, false);
@@ -929,6 +968,30 @@ io.on('connection', (socket) => {
         player1.data.startingGame = true;
         player2.data.startingGame = true;
 
+        const pair = [player1, player2];
+        const checkReady = pair.some(peer => peer.data.searchId);
+        let release;
+        if (checkReady) {
+          const pending = new Promise(resolve => { release = resolve; });
+          for (const peer of pair) pendingBullet.set(peer.data.userId, pending);
+        }
+        const finishPairing = () => {
+          for (const peer of pair) {
+            peer.data.startingGame = false;
+            if (checkReady) pendingBullet.delete(peer.data.userId);
+          }
+          release?.();
+        };
+        if (checkReady) {
+          const ready = await Promise.all(pair.map(confirmBullet));
+          if (!ready.every(Boolean) || pair.some(peer => !peer.connected ||
+              (peer.data.searchId && peer.data.cancelledSearch === peer.data.searchId))) {
+            finishPairing();
+            for (const peer of pair) peer.emit('join_failed', {reason:'player_unavailable'});
+            return;
+          }
+        }
+
         const roomId = crypto.randomUUID();
         const colors = Math.random() > 0.5 ? ['w', 'b'] : ['b', 'w'];
 
@@ -942,6 +1005,7 @@ io.on('connection', (socket) => {
           game: new Chess(),
           status: 'active',
           drawOfferBy: null,
+          searchIds: { [colors[0]]: player1.data.searchId, [colors[1]]: player2.data.searchId },
           startedAt: new Date().toISOString(),
           timeControl: player1.data.matchTimeControl,
           initialTime,
@@ -974,7 +1038,7 @@ io.on('connection', (socket) => {
           player2.emit('join_failed', { reason: 'storage_unavailable' });
           return;
         } finally {
-          player1.data.startingGame = false; player2.data.startingGame = false;
+          finishPairing();
         }
         activeRooms.set(roomId, roomData);
         socketToRoom.set(player1.id, roomId);
@@ -1002,6 +1066,7 @@ io.on('connection', (socket) => {
   });
 
   socket.on('cancel_matchmaking', () => {
+    socket.data.cancelledSearch = socket.data.searchId;
     waitingQueue = waitingQueue.filter((waitingSocket) => waitingSocket.id !== socket.id);
     broadcastLobbyPresence();
 
