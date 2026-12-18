@@ -608,7 +608,14 @@ export default function SchachTreffDesktop({ hideRooms = false, worldChat = fals
        </div>
       {member && mobileOnline.length > 0 && <div className="st-mobile-online"><div className="st-mobile-online-label"><span className="st2-online-dot" aria-hidden="true" />{onlineIds === null ? copy1.activeNow : copy1.onlineNow} · {mobileOnline.length}</div><div className="st-mobile-online-list">{mobileOnline.slice(0,12).map(person => <button type="button" key={person.id} aria-label={person.username} onClick={() => setPlayer(person)}><span className="st-mobile-online-avatar" style={nameStyle(person.id)}>{Array.from(person.username)[0]?.toLocaleUpperCase()}</span><span>{person.username}</span></button>)}{mobileOnline.length > 12 && <button type="button" aria-label={t.members} onClick={() => setPanel('members')}>+{mobileOnline.length-12}</button>}</div></div>}
       {(mobileSheet === 'rooms' || mobileSheet === 'clubs') && <MobileSheet title={mobileGeneralRoom || mobileSheet === 'clubs' ? copy1.myClubs : copy2.roomSwitcher} clubList={mobileGeneralRoom || mobileSheet === 'clubs'} closeLabel={t.close} onClose={() => setMobileSheet(null)}>
-        <aside className="st-mobile-rooms">{generalLink(worldChat ? 'st-mobile-general' : 'st-mobile-general st-mobile-picker-general')}<ClubRooms currentClubId={isClub ? clubId : null} heading={copy1.myClubs} showHeading={!mobileGeneralRoom && mobileSheet !== 'clubs'} key={user?.id ?? 'guest'} mobilePicker /><DirectList currentClubId={clubId} /></aside>
+        <aside className="st-mobile-rooms">
+          {!mobileGeneralRoom && mobileSheet !== 'clubs' && generalLink(worldChat ? 'st-mobile-general' : 'st-mobile-general st-mobile-picker-general')}
+          <ClubRooms currentClubId={isClub ? clubId : null} heading={copy1.myClubs} showHeading={!mobileGeneralRoom && mobileSheet !== 'clubs'} key={user?.id ?? 'guest'} mobilePicker />
+          {(mobileGeneralRoom || mobileSheet === 'clubs') && <div className="st-mobile-club-list-return">
+            {generalLink('st-mobile-general st-mobile-picker-general')}
+          </div>}
+          <DirectList currentClubId={clubId} />
+        </aside>
       </MobileSheet>}
       {mobileSheet === 'menu' && <MobileSheet title={roomName} closeLabel={t.close} onClose={() => setMobileSheet(null)}>
         <p className="st-mobile-sheet-meta">{copy1.memberCount(members.length)} · {mobileOnline.length} {onlineIds === null ? copy1.activeNow : copy1.onlineNow}</p>

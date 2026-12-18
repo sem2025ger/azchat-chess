@@ -164,6 +164,12 @@ async function run(mode) {
         assert.equal(await form.count(),0);
         const generalChoice=sheet.locator('a.st-mobile-general[href="/chat"]');
         await generalChoice.getByText('Общий чат',{exact:true}).waitFor();
+        assert.ok(await sheet.evaluate(el=>{
+          const room=el.querySelector('.st-room-list>a[href*="club="]');
+          const general=el.querySelector('.st-mobile-club-list-return .st-mobile-picker-general');
+          return room && general && room.getBoundingClientRect().bottom < general.getBoundingClientRect().top;
+        }),'My Clubs lists club names before the separate General action');
+        await shot('mobile-clubs-first');
         assert.equal(await generalChoice.getAttribute('aria-current'),'page');
         await generalChoice.tap();
         await generalTitle.waitFor();
