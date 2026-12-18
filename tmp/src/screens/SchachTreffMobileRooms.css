@@ -38,7 +38,7 @@
   .st-mobile-page .st-mobile-rooms{position:absolute;top:calc(100% + 6px);left:0;width:min(440px,calc(100vw - 24px));box-sizing:border-box;z-index:32;margin:0;padding:10px;max-height:min(58dvh,480px);overflow-y:auto;overscroll-behavior:contain;box-shadow:0 12px 28px #0009}
   .st-mobile-page .st-mobile-rooms h2{margin:8px 0 4px;padding-top:8px}
   .st-mobile-page .st-mobile-rooms .st-room-list>a,.st-mobile-page .st-mobile-rooms .st2-direct>a{display:flex;align-items:center;gap:8px;min-height:44px;padding:7px 9px;margin:0;border-radius:9px;overflow-wrap:anywhere}
-  .st-mobile-page .st-mobile-rooms .st-unread-badge{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;align-self:center;min-width:22px;min-height:22px;width:auto;height:22px;padding:0 5px;margin-left:auto;border-radius:999px;line-height:1;font-size:11px}
+  .st-mobile-page :is(.st-mobile-rooms,.st-mobile-sheet-head) .st-unread-badge{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;align-self:center;min-width:22px;min-height:22px;width:auto;height:22px;padding:0 5px;margin-left:auto;border-radius:999px;line-height:1;font-size:11px}
   .st-mobile-page .st-mobile-rooms .st-create-room{margin-top:6px}
   .st-mobile-page .st-mobile-rooms .st2-settings-link{margin-top:6px}
   .st-mobile-page>.schach-treff{display:flex;flex-direction:column;flex:1 1 0;min-height:0;min-width:0;max-width:100%;width:100%}
@@ -184,7 +184,7 @@
 @media(max-width:1023px){
   .st-mobile-page .st-mobile-rooms .st-mobile-general{display:flex;align-items:center;gap:8px}
   /* The global aside [role=img] rule is intended for profile images, not unread counts. */
-  #root .st-mobile-page .st-mobile-rooms .st-unread-badge[role=img]{box-sizing:border-box;margin-top:0!important;min-height:22px!important;height:22px;max-height:22px;min-width:22px;width:auto;flex:0 0 auto;padding:0 5px;border-radius:999px;color:#241b10;-webkit-text-fill-color:#241b10}
+  #root .st-mobile-page :is(.st-mobile-rooms,.st-mobile-sheet-head) .st-unread-badge[role=img]{box-sizing:border-box;margin-top:0!important;min-height:22px!important;height:22px;max-height:22px;min-width:22px;width:auto;flex:0 0 auto;padding:0 5px;border-radius:999px;color:#241b10;-webkit-text-fill-color:#241b10}
   .st-mobile-page.st-mobile-v2 .schach-treff .st-chat .st-composer .st-send{white-space:nowrap}
   #root .st-mobile-v2 .st-mobile-sheet-head h2,#root .st-mobile-v2 .st-mobile-challenge>h2{font-family:'Bodoni Moda',Georgia,serif!important}
   .st-mobile-v2 .st-chat .st-message-content{min-width:0;max-width:100%}
