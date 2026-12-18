@@ -101,7 +101,7 @@ async function run(mode) {
         await page.close();continue;
       }
       if(width<1024){
-        await goto(url+'&boardFeed=1');
+        await goto(url+'&boardFeed=1&clubListFailOnce=1');
         await page.locator('.st-composer').first().waitFor();
         const entry=page.locator('.st-mobile-clubs-entry');
         const generalTitle=page.locator('.st-mobile-active-general[aria-current=page]').getByText('Общий чат',{exact:true});
@@ -118,16 +118,15 @@ async function run(mode) {
         assert.equal(await entry.getAttribute('aria-expanded'),'false');
         assert.equal(await page.locator('.st-mobile-general-back').count(),0);
         assert.equal(await page.getByText(/белый ферзь на h6/).count(),0);
-        await page.evaluate(()=>{window.fixtureRejectClubListOnce=true;});
+        await page.waitForFunction(()=>typeof window.finishClubListFailure==='function');
         await entry.tap();
         assert.equal(await entry.getAttribute('aria-expanded'),'true');
         assert.equal(await generalTitle.evaluate(isHighlighted),false);
         assert.equal(await entry.evaluate(isHighlighted),true);
-        const sheet=page.getByRole('dialog',{name:'Мои клубы',exact:true});
+        const sheet=page.getByRole('dialog',{name:'Куда пишем?',exact:true}).and(page.locator('[data-st-club-list]'));
         await sheet.getByText('Загрузка…',{exact:true}).waitFor();
         const sheetBounds=()=>sheet.evaluate(el=>{const r=el.getBoundingClientRect();return {top:r.top,height:r.height,bottom:r.bottom};});
         const initialSheet=await sheetBounds();
-        await page.waitForFunction(()=>typeof window.finishClubListFailure==='function');
         await page.evaluate(()=>window.finishClubListFailure());
         await sheet.getByText('Не удалось загрузить список клубов.',{exact:true}).waitFor();
         assert.deepEqual(await sheetBounds(),initialSheet,'Club sheet must not change height during failure');
@@ -166,16 +165,22 @@ async function run(mode) {
         await generalChoice.getByText('Общий чат',{exact:true}).waitFor();
         assert.ok(await sheet.evaluate(el=>{
           const room=el.querySelector('.st-room-list>a[href*="club="]');
-          const general=el.querySelector('.st-mobile-club-list-return .st-mobile-picker-general');
-          return room && general && room.getBoundingClientRect().bottom < general.getBoundingClientRect().top;
-        }),'My Clubs lists club names before the separate General action');
+          const heading=el.querySelector('.st-room-list h2');
+          const general=el.querySelector('.st-mobile-picker-general');
+          return room && heading && general && general.getBoundingClientRect().bottom < heading.getBoundingClientRect().top
+            && heading.nextElementSibling===room && getComputedStyle(heading).borderInlineStartWidth==='3px';
+        }),'General first, then the framed My Clubs heading immediately followed by club names');
         await shot('mobile-clubs-first');
         assert.equal(await generalChoice.getAttribute('aria-current'),'page');
-        await generalChoice.tap();
+        await sheet.getByRole('button',{name:'Закрыть',exact:true}).tap();
         await generalTitle.waitFor();
         assert.equal(await sheet.count(),0);
         await entry.tap();
-        await sheet.locator('.st-mobile-rooms a[href*="club=22222222"]').tap();
+        assert.equal(await page.evaluate(()=>window.fixtureClubListRequests),2,'Reopening uses the ready list, not another request');
+        const readyRoom=sheet.locator('.st-mobile-rooms a[href*="club=22222222"]');
+        assert.equal(await readyRoom.isVisible(),true,'The prefetched name is visible on first render');
+        assert.ok(await readyRoom.evaluate(el=>{const style=getComputedStyle(el);return style.animationName==='none'&&style.transform==='none';}));
+        await readyRoom.tap();
         await page.waitForURL(/club=22222222/);
         const clubTitle=page.locator('.st-mobile-room-trigger strong').getByText('Schachverein',{exact:true});
         await clubTitle.waitFor();

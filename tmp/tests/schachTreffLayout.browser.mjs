@@ -127,9 +127,11 @@ export const supabase = {
       },
       then(resolve,reject) {
         let rows=[];
-        if(roomReadSignal && table==='chess_clubs' && columns==='id,name' && filters.get('kind')==='room' && window.fixtureRejectClubListOnce){
-          window.fixtureRejectClubListOnce=false;
-          return new Promise(done=>{window.finishClubListFailure=()=>done({data:null,error:{code:'',message:'fixture transport failure'},status:0});}).then(resolve,reject);
+        if(roomReadSignal && table==='chess_clubs' && columns==='id,name' && filters.get('kind')==='room'){
+          window.fixtureClubListRequests=(window.fixtureClubListRequests??0)+1;
+          if(window.fixtureClubListRequests===1 && new URLSearchParams(location.search).has('clubListFailOnce')){
+            return new Promise(done=>{window.finishClubListFailure=()=>done({data:null,error:{code:'',message:'fixture transport failure'},status:0});}).then(resolve,reject);
+          }
         }
         if(mobileFixture && table==='chess_club_message_reactions' && deleting){
           window.fixtureReaction={action:'delete',...Object.fromEntries(filters)};

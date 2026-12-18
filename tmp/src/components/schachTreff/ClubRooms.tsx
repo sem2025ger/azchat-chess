@@ -6,50 +6,77 @@ import { useAuth } from '../../context/AuthContext';
 import { LockKeyhole } from 'lucide-react';
 import { roomDisplayLabel } from './roomIdentity';
 type Room = { id: string; name: string };
-export default function ClubRooms({ currentClubId, heading, showHeading = true, mobilePicker = false }: { currentClubId: string | null; heading?: string; showHeading?: boolean; mobilePicker?: boolean }) {
+type RoomListState = { owner: string; phase: 'loading'|'ready'|'failed'|'unavailable'; rooms: Room[]; available: boolean };
+
+// Keep the small membership list ready in this screen, never on disk or across accounts.
+export function useMobileClubRoomList(owner: string | null) {
+  const [state,setState]=useState<RoomListState|null>(null);
+  const liveOwner=useRef<string|null>(null);
+  const readAbort=useRef<AbortController|null>(null);
+  const reload=useCallback(async () => {
+    if (!owner || liveOwner.current !== owner) return;
+    readAbort.current?.abort();
+    const controller=new AbortController();
+    readAbort.current=controller;
+    setState(previous => previous?.owner===owner && previous.available
+      ? previous : {owner,phase:'loading',rooms:[],available:false});
+    const timeout=window.setTimeout(() => controller.abort(), 7000);
+    const isCurrent=() => liveOwner.current===owner && readAbort.current===controller;
+    const fail=() => setState(previous => previous?.owner===owner
+      ? {...previous,phase:'failed'} : {owner,phase:'failed',rooms:[],available:false});
+    try {
+      const result=await supabase.from('chess_clubs').select('id,name').eq('kind','room').order('created_at').abortSignal(controller.signal);
+      if (!isCurrent()) return;
+      if (result.error) {
+        if (['42703','PGRST204','PGRST205'].includes(result.error.code)) {
+          setState({owner,phase:'unavailable',rooms:[],available:false});
+        } else fail();
+      } else setState({owner,phase:'ready',rooms:result.data as Room[],available:true});
+    } catch {
+      if (isCurrent()) fail();
+    } finally {
+      window.clearTimeout(timeout);
+      if (readAbort.current===controller) readAbort.current=null;
+    }
+  },[owner]);
+  useEffect(() => {
+    liveOwner.current=owner;
+    void reload();
+    return () => { liveOwner.current=null; readAbort.current?.abort(); readAbort.current=null; };
+  },[owner,reload]);
+  const current=state?.owner===owner ? state : null;
+  return {rooms:current?.rooms??[],available:current?.available??false,phase:current?.phase??'loading',reload};
+}
+
+export default function ClubRooms({ currentClubId, heading, showHeading = true, mobileList }: { currentClubId: string | null; heading?: string; showHeading?: boolean; mobileList?: ReturnType<typeof useMobileClubRoomList> }) {
   const t=useSchachTreffCopy();
   const {user}=useAuth();
-  const [rooms,setRooms]=useState<Room[]>([]), [available,setAvailable]=useState(false);
+  const [desktopRooms,setRooms]=useState<Room[]>([]), [desktopAvailable,setAvailable]=useState(false);
   const [name,setName]=useState(''), [form,setForm]=useState(false), [busy,setBusy]=useState(false), [error,setError]=useState('');
   const [link,setLink]=useState(''), [copied,setCopied]=useState(false);
   const warned=useRef(false), requestVersion=useRef(0);
-  const [readState,setReadState]=useState<'loading'|'ready'|'failed'|'unavailable'>('loading');
-  const readAbort=useRef<AbortController|null>(null);
-  const load=useCallback(async () => {
+  const mobilePicker=Boolean(mobileList);
+  const rooms=mobileList?.rooms??desktopRooms;
+  const available=mobileList?.available??desktopAvailable;
+  const loadDesktop=useCallback(async () => {
     const version=++requestVersion.current;
     if (!user) { setAvailable(false); setRooms([]); setError(''); return; }
-    const query=supabase.from('chess_clubs').select('id,name').eq('kind','room').order('created_at');
-    const controller=mobilePicker ? new AbortController() : null;
-    if (controller) {
-      readAbort.current?.abort();
-      readAbort.current=controller;
-      setReadState('loading');
-    }
-    const timeout=controller ? window.setTimeout(() => controller.abort(), 7000) : undefined;
-    let result: Awaited<typeof query>;
-    try {
-      result=await (controller ? query.abortSignal(controller.signal) : query);
-    } catch (failure) {
-      if (!mobilePicker) throw failure;
-      if (version === requestVersion.current) setReadState('failed');
-      return;
-    } finally {
-      window.clearTimeout(timeout);
-      if (readAbort.current === controller) readAbort.current=null;
-    }
+    const result=await supabase.from('chess_clubs').select('id,name').eq('kind','room').order('created_at');
     if (version !== requestVersion.current) return;
     if (result.error) {
       if (['42703','PGRST204','PGRST205'].includes(result.error.code)) {
         if (!warned.current) { warned.current=true; console.warn('Schach-Treff rooms unavailable:',result.error.code); }
-        if (mobilePicker) { setReadState('unavailable'); setRooms([]); }
-      } else if (mobilePicker) { setReadState('failed'); return; }
-      else setError(t.error);
+      } else setError(t.error);
       setAvailable(false); return;
     }
-    if (mobilePicker) setReadState('ready');
     setAvailable(true); setRooms(result.data as Room[]);
-  },[user,mobilePicker]);
-  useEffect(() => { void load(); return () => { requestVersion.current++; readAbort.current?.abort(); }; },[load]);
+  },[user]);
+  useEffect(() => {
+    if (mobilePicker) return;
+    void loadDesktop();
+    return () => { requestVersion.current++; };
+  },[loadDesktop,mobilePicker]);
+  const load=mobileList?.reload??loadDesktop;
   async function create() {
     if (busy || name.trim().length<3) return;
     setBusy(true); setError(''); setLink('');
@@ -63,10 +90,10 @@ export default function ClubRooms({ currentClubId, heading, showHeading = true, 
     } catch (e) { setError(t.roomErrors[(e as {message?:string}).message as keyof typeof t.roomErrors] ?? t.error); }
     finally { setBusy(false); }
   }
-  const loading=mobilePicker && readState==='loading';
-  const readFailed=mobilePicker && readState==='failed';
+  const loading=mobileList?.phase==='loading';
+  const readFailed=mobileList?.phase==='failed';
   if (!user || (!available && !error && !loading && !readFailed)) return null;
-  return <div className="st-room-list">{available && showHeading && <h2 className="st-club-heading"><LockKeyhole size={16} aria-hidden="true" />{heading ?? t.clubs}</h2>}
+  return <div className="st-room-list">{(available || mobilePicker) && showHeading && <h2 className="st-club-heading"><LockKeyhole size={16} aria-hidden="true" />{heading ?? t.clubs}</h2>}
     {loading && <p role="status">{t.loading}</p>}
     {readFailed && <div role="alert"><p>{t.roomListError}</p><button type="button" className="st-create-room" onClick={() => void load()}>{t.retryRoomList}</button></div>}
     {rooms.map(room => <a key={room.id} href={'/chat?club='+room.id} aria-current={currentClubId===room.id ? 'page' : undefined}>{roomDisplayLabel(room,rooms)}{moderationEnabled && <UnreadBadge clubId={room.id} />}</a>)}
