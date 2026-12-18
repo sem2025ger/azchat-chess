@@ -104,14 +104,10 @@ async function run(mode) {
         await goto(url+'&boardFeed=1');
         await page.locator('.st-composer').first().waitFor();
         const entry=page.locator('.st-mobile-clubs-entry');
-        const generalTitle=page.getByRole('heading',{name:'Общий чат',level:1,exact:true});
+        const generalTitle=entry.getByText('Общий чат',{exact:true});
         await generalTitle.waitFor();
-        const headRect=await generalTitle.boundingBox();
-        const entryRect=await entry.boundingBox();
-        assert.ok(headRect && headRect.width>80 && headRect.height>=20 && entryRect && headRect.y+headRect.height<=entryRect.y,
-          'General chat has a visible title, above and separate from My Clubs');
-        await entry.getByText('Мои клубы',{exact:true}).waitFor();
-        assert.equal((await entry.innerText()).trim(),'Мои клубы');
+        assert.equal((await entry.innerText()).trim(),'Общий чат');
+        assert.equal(await entry.locator('small').count(),0);
         assert.equal(await entry.getAttribute('aria-expanded'),'false');
         assert.equal(await page.locator('.st-mobile-general-back').count(),0);
         assert.equal(await page.getByText(/белый ферзь на h6/).count(),0);
@@ -120,6 +116,7 @@ async function run(mode) {
         const sheet=page.getByRole('dialog',{name:'Мои клубы',exact:true});
         const generalChoice=sheet.locator('a.st-mobile-general[href="/chat"]');
         await generalChoice.getByText('Общий чат',{exact:true}).waitFor();
+        assert.equal(await generalChoice.getAttribute('aria-current'),'page');
         await generalChoice.tap();
         await generalTitle.waitFor();
         assert.equal(await sheet.count(),0);
@@ -131,7 +128,21 @@ async function run(mode) {
         assert.equal(await generalTitle.count(),0);
         assert.ok(await clubTitle.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'Club name must be readable on narrow phones');
         assert.equal((await page.locator('.st-mobile-room-trigger').innerText()).trim(),'Schachverein');
+        await page.locator('.st-mobile-room-trigger').tap();
+        const roomPicker=page.getByRole('dialog',{name:'Куда пишем?',exact:true});
+        const roomGeneral=roomPicker.locator('.st-mobile-picker-general');
+        await roomGeneral.getByText('Общий чат',{exact:true}).waitFor();
+        assert.equal(await roomGeneral.getAttribute('aria-current'),null);
+        assert.ok(await roomGeneral.evaluate(el=>el.getBoundingClientRect().height>=48
+          && getComputedStyle(el).borderTopStyle==='solid' && getComputedStyle(el,'::after').content!== 'none'));
+        await shot('mobile-club-picker');
+        await roomGeneral.tap();
+        await generalTitle.waitFor();
+        await entry.tap();
+        await sheet.locator('.st-mobile-rooms a[href*="club=22222222"]').tap();
+        await clubTitle.waitFor();
         const back=page.locator('.st-chat-header').getByRole('link',{name:'Общий чат',exact:true});
+
         await back.waitFor();
         const rect=await back.boundingBox();
         assert.ok(rect.height>=46&&rect.x>=0&&rect.x+rect.width<=width);
@@ -150,6 +161,13 @@ async function run(mode) {
           await goto(url+'&club=44444444-4444-4444-8444-444444444444');
           await page.locator('.st-mobile-room-trigger strong').getByText('Maksim',{exact:true}).waitFor();
           assert.equal(await page.locator('.st-mobile-general-back, .kb').count(),0);
+          await page.locator('.st-mobile-room-trigger').tap();
+          const dmGeneral=page.getByRole('dialog',{name:'Куда пишем?',exact:true}).locator('.st-mobile-picker-general');
+          await dmGeneral.getByText('Общий чат',{exact:true}).waitFor();
+          await shot('mobile-dm-picker');
+          await dmGeneral.tap();
+          await generalTitle.waitFor();
+
           await goto(url);
         }
         if(width===1023){
