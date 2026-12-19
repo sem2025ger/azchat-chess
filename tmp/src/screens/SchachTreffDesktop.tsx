@@ -7,7 +7,7 @@ import { VoiceButton } from '../components/schachTreff/v2/voice/VoiceButton';
 import { Recorder } from '../components/schachTreff/v2/voice/Recorder';
 import { Player } from '../components/schachTreff/v2/voice/Player';
 import {useRegionalCopy} from '../i18n/regionalCopy';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowDown, ArrowLeft, ArrowUp, Check, Link2, Pin, ChevronDown, Settings2, X } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -26,6 +26,7 @@ import ClubRooms, { RoomTitle, useMobileClubRoomList } from '../components/schac
 import GeneralRoomLink from '../components/schachTreff/GeneralRoomLink';
 import DachLine from '../components/schachTreff/v2/DachLine';
 import { useDesktop } from '../components/schachTreff/useDesktop';
+import { clearRoomSnapshots, getRoomSnapshot, getRoomSnapshotEpoch, setRoomSnapshot } from '../components/schachTreff/roomSnapshot';
 
 type Profile = { id: string; username: string };
 import { inviteCacheKey, MessageActions, ModerationDialog, type ClubMessage, type ModerationAction } from '../components/schachTreff/Moderation';
@@ -83,7 +84,21 @@ function latestFeedScrollTop(feed: HTMLElement, mobile: boolean) {
 
 type Panel = 'tournaments' | 'members' | 'ranking' | 'about';
 const warned = new Set<string>();
-export default function SchachTreffDesktop({ hideRooms = false, worldChat = false }: { hideRooms?: boolean; worldChat?: boolean } = {}) {
+type ScreenProps = { hideRooms?: boolean; worldChat?: boolean };
+export default function SchachTreffDesktop(props: ScreenProps = {}) {
+  const desktop = useDesktop();
+  const { user, isLoading } = useAuth();
+  const mobile = !desktop && props.hideRooms && (props.worldChat || schachTreffV2Enabled);
+  const mobileKey = mobile && user?.id
+    ? user.id + ':' + (props.worldChat ? 'world' : new URLSearchParams(window.location.search).get('club') ?? 'general')
+    : null;
+  return <SchachTreffRoom key={mobileKey ?? (mobile ? 'guest' : 'desktop')}
+    {...props} desktop={desktop} snapshotKey={isLoading ? null : mobileKey} />;
+}
+
+function SchachTreffRoom({ hideRooms = false, worldChat = false, desktop, snapshotKey }: ScreenProps & {
+  desktop: boolean; snapshotKey: string | null;
+}) {
  const regional=useRegionalCopy();
   const t=useSchachTreffCopy();
   const language=useOptionalLanguage()?.language||'de';
@@ -98,6 +113,8 @@ export default function SchachTreffDesktop({ hideRooms = false, worldChat = fals
     ? <Link to="/world-chat" className={className} aria-current="page"><span className="st-general-label">{t.general}</span></Link>
     : <GeneralRoomLink label={t.general} search={window.location.search} className={className} />;
   const { user, isLoading } = useAuth();
+  const [warmOnEntry] = useState(() => Boolean(snapshotKey && getRoomSnapshot(snapshotKey)));
+  const warmPending = useRef(warmOnEntry);
   const [clubId, setClubId] = useState<string | null>(null);
   const [roomIdentity, setRoomIdentity] = useState<{id: string; kind: string; name: string} | null>(null);
   const [pin, setPin] = useState<{ body: string; author: string | null } | null>(null);
@@ -110,7 +127,6 @@ export default function SchachTreffDesktop({ hideRooms = false, worldChat = fals
   const [moderationAction, setModerationAction] = useState<ModerationAction | null>(null);
   const [moderationNotice, setModerationNotice] = useState('');
   const [inviteRevision, setInviteRevision] = useState(0);
-  const refreshVersion = useRef(0);
   const chatMenuButton = useRef<HTMLButtonElement>(null);
   const [canInvite, setCanInvite] = useState(false);
   const [pinEdit, setPinEdit] = useState(false);
@@ -119,7 +135,9 @@ export default function SchachTreffDesktop({ hideRooms = false, worldChat = fals
   const [messages, setMessages] = useState<ClubMessage[]>([]);
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [roster, setRoster] = useState<string[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [initialLoading, setLoading] = useState(true);
+  const [showWarm, setShowWarm] = useState(false);
+  const loading = initialLoading && !showWarm;
   const [missing, setMissing] = useState(false);
   const [error, setError] = useState('');
   const [saving, setBusy] = useState(false);
@@ -139,6 +157,26 @@ export default function SchachTreffDesktop({ hideRooms = false, worldChat = fals
   const [threadScroll, setThreadScroll] = useState(false);
   const threadScrolled = useCallback(() => setThreadScroll(false), []);
   const [viewing, setViewing] = useState<ChatGameResult | null>(null);
+  // Only an authenticated mobile room owns the optional snapshot context.
+  // Refreshes without it have no cache dependency and keep the original read path.
+  const refreshVersion = useMemo(() => ({
+    current: 0,
+    snapshot: snapshotKey ? {
+      pending: warmPending,
+      read: () => getRoomSnapshot(snapshotKey),
+      epoch: getRoomSnapshotEpoch,
+      commit: (value: Parameters<typeof setRoomSnapshot>[1], epoch: number) => setRoomSnapshot(snapshotKey, value, epoch),
+      evict: () => clearRoomSnapshots({ key: snapshotKey }),
+      clearVisible: () => {
+        setShowWarm(false);
+        setMember(false); setModerator(false); setPrivateAdmin(false); setCanInvite(false); setCanPin(false);
+        setMessages([]); setProfiles([]); setRoster([]); setV2Data(null);
+        setPin(null); setPinAvailable(false); setPinEdit(false); setPinMenu(false);
+        setVoiceRoom(null); setBoardRoom(null); startVoice(null); setThread(null); setComposer(null);
+        setPlayer(null); setPanel(null); setViewing(null); setModerationAction(null);
+      },
+    } : undefined,
+  }), [snapshotKey]);
   const copy1 = useV2Copy();
   const subtitle = worldChat ? world('subtitle') : copy1.subtitle;
   const copy2 = useV2Copy2();
@@ -170,7 +208,6 @@ export default function SchachTreffDesktop({ hideRooms = false, worldChat = fals
       void supabase.removeChannel(channel);
     };
   }, [clubId, member, user?.id, v2Enabled]);
-  const desktop = useDesktop();
   const mobileV2 = v2Enabled && !desktop && hideRooms;
   const direct = useDirectChats(v2Enabled ? user?.id : undefined, mobileV2 && !worldChat);
   const dmChat = v2Enabled ? direct.chats.find(chat => chat.clubId === clubId) : undefined;
@@ -351,29 +388,84 @@ export default function SchachTreffDesktop({ hideRooms = false, worldChat = fals
   useEffect(() => { if (panel || player) dialog.current?.showModal(); else dialog.current?.close(); }, [panel, player]);
   const refresh = useCallback(async () => {
     const version = ++refreshVersion.current;
+    const cache = refreshVersion.snapshot;
+    const epoch = cache?.epoch() ?? 0;
+    const current = () => version === refreshVersion.current && (!cache || epoch === cache.epoch());
+    const snapshot = cache?.pending.current ? cache.read() : undefined;
+    const denyMobileAccess = () => {
+      if (!cache || !current()) return;
+      cache.evict();
+      cache.pending.current = false;
+      cache.clearVisible();
+    };
+    const readMembership = (id: string, userId: string) => supabase.from('chess_club_members')
+      .select('user_id,role').eq('club_id', id).eq('user_id', userId).maybeSingle();
+    // Start the one fresh membership query as soon as we know which cached room to verify.
+    // Observe rejection immediately, even if the club lookup later returns a different room.
+    const wrap = <T,>(read: PromiseLike<T>) =>
+      Promise.resolve(read).then(value => ({ value } as const), failure => ({ failure: failure as unknown } as const));
+    const earlierMembership = snapshot && user ? wrap(readMembership(snapshot.clubId, user.id)) : null;
     const requested = worldChat || typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('club');
     const query = moderationEnabled || boardEnabled || v2Enabled ? supabase.from('chess_clubs').select('id,kind,is_open,slug,name') : supabase.from('chess_clubs').select('id');
     const club = await (worldChat
       ? query.eq('slug', 'world-chat').eq('kind', 'community').eq('is_open', true)
       : requested && /^[0-9a-f-]{36}$/i.test(requested) ? query.eq('id',requested) : query.eq('slug','chessaz-deutsch')).maybeSingle();
-    if (club.error) throw club.error;
+    if ((moderationEnabled || mobileV2) && !current()) return false;
+    if (club.error) { denyMobileAccess(); throw club.error; }
     const clubData = club.data as { id: string; kind?: string; is_open?: boolean; slug?: string; name?: string } | null;
-    if (moderationEnabled && version !== refreshVersion.current) return false;
+    if (snapshot && snapshot.clubId !== clubData?.id) {
+      denyMobileAccess(); setClubId(null); setRoomIdentity(null);
+      return false;
+    }
     if(boardEnabled)setBoardRoom(clubData && !worldChat && clubData.slug!=='world-chat' && (clubData.kind==='room'||(clubData.kind==='community'&&clubData.slug==='chessaz-deutsch'))?clubData.id:null);
     setClubId(clubData?.id ?? null);
     setRoomIdentity(clubData?.kind && clubData.name ? {id:clubData.id, kind:clubData.kind, name:clubData.name} : null);
-    const readMembership = (id: string, userId: string) => supabase.from('chess_club_members')
-      .select('user_id,role').eq('club_id', id).eq('user_id', userId).maybeSingle();
     let mobileMembership: Awaited<ReturnType<typeof readMembership>> | undefined;
     let pinnedAuthor: string | null = null;
+    let freshPinValue: { body: string; author: string | null } | null = null;
     let pinMigrationAvailable = false;
     if (clubData) {
       const pinQuery = supabase.from('chess_clubs').select('pinned_body,pinned_by').eq('id',clubData.id).maybeSingle();
-      const [pinInfo, membershipInfo] = mobileV2 && user
-        ? await Promise.all([pinQuery, readMembership(clubData.id, user.id)])
-        : [await pinQuery, undefined] as const;
-      mobileMembership = membershipInfo;
-      if (mobileV2 && version !== refreshVersion.current) return false;
+      let pinInfo: Awaited<typeof pinQuery>;
+      if (cache && snapshot && earlierMembership && user) {
+        const earlierPin = wrap(pinQuery);
+        const authorized = await earlierMembership;
+        if (!current()) return false;
+        if ('failure' in authorized) { denyMobileAccess(); throw authorized.failure; }
+        mobileMembership = authorized.value;
+        if (mobileMembership.error || mobileMembership.data?.user_id !== user.id) {
+          denyMobileAccess();
+          if (mobileMembership.error) throw mobileMembership.error;
+          return false;
+        }
+        cache.pending.current = false;
+        // DMs retain their normal first-open path and independent partner/block checks.
+        if (clubData.kind !== 'dm') {
+          setMember(true);
+          setMessages(snapshot.messages); setProfiles(snapshot.profiles);
+          setRoster(snapshot.roster); setV2Data(snapshot.v2Data); setPin(snapshot.pin);
+          setPinAvailable(Boolean(snapshot.pin));
+          // The fresh pin replaces this value below; privileged controls never use cached roles.
+          // Do not start the existing catch-up poll ahead of the first full refresh.
+          setShowWarm(true);
+        } else cache.evict();
+        const pinResult = await earlierPin;
+        if (!current()) return false;
+        if ('failure' in pinResult) throw pinResult.failure;
+        pinInfo = pinResult.value;
+      } else {
+        const [freshPin, membershipInfo] = mobileV2 && user
+          ? await Promise.all([pinQuery, readMembership(clubData.id, user.id)])
+          : [await pinQuery, undefined] as const;
+        pinInfo = freshPin;
+        mobileMembership = membershipInfo;
+      }
+      if (mobileV2 && !current()) return false;
+      if (cache && user && mobileMembership && (mobileMembership.error || !mobileMembership.data)) {
+        denyMobileAccess();
+        if (mobileMembership.error) throw mobileMembership.error;
+        return false;
+      }
       if (pinInfo.error) {
         const code = pinInfo.error.code;
         if (['42703','PGRST204','PGRST205'].includes(code)) {
@@ -381,13 +473,18 @@ export default function SchachTreffDesktop({ hideRooms = false, worldChat = fals
           setPin(null);
           setPinEdit(false);
         } else throw pinInfo.error;
-      } else { pinMigrationAvailable = true; pinnedAuthor = pinInfo.data?.pinned_by ?? null; setPin(pinInfo.data?.pinned_body ? { body: pinInfo.data.pinned_body, author: pinnedAuthor } : null); }
+      } else {
+        pinMigrationAvailable = true;
+        pinnedAuthor = pinInfo.data?.pinned_by ?? null;
+        freshPinValue = pinInfo.data?.pinned_body ? { body: pinInfo.data.pinned_body, author: pinnedAuthor } : null;
+        setPin(freshPinValue);
+      }
     } else setPin(null);
     setPinAvailable(pinMigrationAvailable);
-    if (!user || !clubData) { setModerator(false); setPrivateAdmin(false); setCanInvite(false); setCanPin(false); setMember(false); setMessages([]); setProfiles([]); setV2Data(null); return false; }
+    if (!user || !clubData) { denyMobileAccess(); setModerator(false); setPrivateAdmin(false); setCanInvite(false); setCanPin(false); setMember(false); setMessages([]); setProfiles([]); setV2Data(null); return false; }
     const membership = mobileMembership ?? await readMembership(clubData.id, user.id);
-    if (membership.error) throw membership.error;
-    if (moderationEnabled && version !== refreshVersion.current) return false;
+    if ((moderationEnabled || mobileV2) && !current()) return false;
+    if (membership.error) { denyMobileAccess(); throw membership.error; }
     if (moderationEnabled) {
       setModerator(['admin', 'moderator'].includes(membership.data?.role ?? ''));
       setPrivateAdmin(membership.data?.role === 'admin' && clubData.kind === 'room' && !clubData.is_open && clubData.slug !== 'chessaz-deutsch');
@@ -395,7 +492,7 @@ export default function SchachTreffDesktop({ hideRooms = false, worldChat = fals
     setMember(Boolean(membership.data));
     setCanInvite(Boolean(requested) && ['admin','moderator'].includes(membership.data?.role ?? ''));
     setCanPin(pinMigrationAvailable && ['admin','moderator'].includes(membership.data?.role ?? ''));
-    if (!membership.data) { setMessages([]); setProfiles([]); setV2Data(null); return false; }
+    if (!membership.data) { denyMobileAccess(); setMessages([]); setProfiles([]); setV2Data(null); return false; }
     const voice = voiceEnabled && clubData.slug !== 'world-chat' && (clubData.kind === 'room' || clubData.slug === 'chessaz-deutsch');
     setVoiceRoom(voice ? clubData.id : null);
     const feedQuery = (threaded = false) => {
@@ -433,15 +530,26 @@ export default function SchachTreffDesktop({ hideRooms = false, worldChat = fals
     const [profiles, extras] = mobileV2 && !worldChat
       ? await Promise.all([readPeople(), readExtras()])
       : [await readPeople(), await readExtras()] as const;
-    if ((moderationEnabled || v2Enabled) && version !== refreshVersion.current) return false;
+    if ((moderationEnabled || v2Enabled) && !current()) return false;
+    const nextProfiles = profiles ?? [];
+    const nextRoster = members.data.map(m => m.user_id);
+    const nextMessages = ([...feed.data].reverse() as ClubMessage[]).filter(m => (voice || m.kind !== 'voice') && (boardEnabled || m.kind !== 'club_board'));
     setV2Data(extras);
-    setProfiles(profiles ?? []); setRoster(members.data.map(m => m.user_id));
-    setMessages(([...feed.data].reverse() as ClubMessage[]).filter(m => (voice || m.kind !== 'voice') && (boardEnabled || m.kind !== 'club_board')));
+    setProfiles(nextProfiles); setRoster(nextRoster); setMessages(nextMessages);
+    if (cache && clubData.kind !== 'dm' && membership.data.user_id === user.id) {
+      cache.commit({
+        clubId: clubData.id, pin: freshPinValue, messages: nextMessages.filter(m => m.kind !== 'club_board'),
+        profiles: nextProfiles, roster: nextRoster, v2Data: extras,
+      }, epoch);
+    }
     return true;
-  }, [user, worldChat, v2Enabled, voiceEnabled, mobileV2]);
+  }, [user, worldChat, v2Enabled, voiceEnabled, mobileV2, refreshVersion]);
   useEffect(() => {
     let active = true;
+    let warmRefreshing = false;
     const update = async () => {
+      if (warmRefreshing) return;
+      warmRefreshing = warmPending.current;
       try { await refresh(); if (active) setError(''); }
       catch (e) {
         const code = (e as { code?: string }).code;
@@ -449,17 +557,17 @@ export default function SchachTreffDesktop({ hideRooms = false, worldChat = fals
           setMissing(true);
           if (!warned.has(code)) { warned.add(code); console.warn('Schach-Treff unavailable:', code); }
         } else if (active) setError(t.error);
-      } finally { if (active) setLoading(false); }
+      } finally { warmRefreshing = false; if (active) setLoading(false); }
     };
     if (!isLoading) void update();
     const timer = window.setInterval(() => { if (!document.hidden && !isLoading) void update(); }, 12000);
-    return () => { active = false; if (moderationEnabled) refreshVersion.current++; window.clearInterval(timer); };
-  }, [refresh, isLoading]);
+    return () => { active = false; if (moderationEnabled || mobileV2) refreshVersion.current++; window.clearInterval(timer); };
+  }, [refresh, isLoading, mobileV2]);
   // Check only the newest visible message (including replies) between the regular
   // full refreshes. The normal Supabase reads still enforce room membership/RLS;
   // no message data or room activity is broadcast on the presence channel.
   useEffect(() => {
-    if (!v2Enabled || isLoading || loading || !clubId || !member || !user?.id) return;
+    if (!v2Enabled || isLoading || initialLoading || !clubId || !member || !user?.id) return;
     let active = true;
     let checking = false;
     let latest: string | null | undefined;
@@ -512,7 +620,7 @@ export default function SchachTreffDesktop({ hideRooms = false, worldChat = fals
       document.removeEventListener('visibilitychange', resume);
       window.removeEventListener('online', resume);
     };
-  }, [clubId, isLoading, loading, member, refresh, user?.id]);
+  }, [clubId, isLoading, initialLoading, member, refresh, user?.id]);
   async function perform(action: () => PromiseLike<{ error: unknown }>) {
     setBusy(true); setError('');
     try { const result = await action(); if (result.error) throw result.error; await refresh(); return true; }
@@ -641,7 +749,8 @@ export default function SchachTreffDesktop({ hideRooms = false, worldChat = fals
       {(v2Enabled || menu) && <nav hidden={!menu} aria-label={t.more}>{(['tournaments', 'members', 'ranking', 'about'] as const).map(key => <button key={key} onClick={() => { setPanel(key); setMenu(false); }}>{t[key]}{key === 'tournaments' && <small>{t.soon}</small>}</button>)}{v2Enabled && <FeedbackButton />}</nav>}
     </div></header>}
     {error && (v2Enabled ? <Toast message={error} closeLabel={t.close} onClose={() => setError('')} /> : <p role="alert">{error}</p>)}
-    {(isLoading || (loading && !(mobileV2 && !worldChat && !isClub && member && clubId))) ? <p role="status">{t.loading}</p> : !clubId ? <p>{worldChat ? world('unavailable') : t.noClub}</p> : !member ? <div className="st-surface">{mobileClubNavigation}<p>{worldChat ? world('joinHint') : t.joinHint}</p>{user ? <button disabled={busy} onClick={() => void perform(() => supabase.from('chess_club_members').insert({ club_id: clubId, user_id: user.id, role: 'member' }))}>{t.join}</button> : <Link to={worldChat ? "/profile?returnTo=%2Fworld-chat" : "/profile?returnTo=%2Fchat"}>{t.login}</Link>}</div> :
+    {warmOnEntry && loading && !isLoading && mobileClubNavigation}
+    {(isLoading || (loading && !(!warmOnEntry && mobileV2 && !worldChat && !isClub && member && clubId))) ? <p role="status">{t.loading}</p> : !clubId ? <p>{worldChat ? world('unavailable') : t.noClub}</p> : !member ? <div className="st-surface">{mobileClubNavigation}<p>{worldChat ? world('joinHint') : t.joinHint}</p>{user ? <button disabled={busy} onClick={() => void perform(() => supabase.from('chess_club_members').insert({ club_id: clubId, user_id: user.id, role: 'member' }))}>{t.join}</button> : <Link to={worldChat ? "/profile?returnTo=%2Fworld-chat" : "/profile?returnTo=%2Fchat"}>{t.login}</Link>}</div> :
     <div className={hideRooms && v2Enabled ? 'st-columns st2-no-rooms' : seekInRooms ? 'st-columns st2-seek-in-rooms' : 'st-columns'}>{!hideRooms && <aside className="st-surface st-rooms">{generalLink('st-general-link')}<ClubRooms currentClubId={clubId} heading={v2Enabled ? copy1.myClubs : undefined} />{v2Enabled && <DirectList currentClubId={clubId} />}{seekInRooms && <div className="st2-rooms-seek"><SeekButton /></div>}</aside>}
       <section className="st-surface st-chat" inert={mobileV2 && Boolean(thread && v2?.reactions)}>
         {(mobileV2 ? mobileClubRoom || hasChatActions || Boolean(dmChat) || canInvite : isClub || hasChatActions || v2Enabled) && <div className={desktopClubRoom ? "st-chat-header st-club-board-header" : "st-chat-header"}>

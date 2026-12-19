@@ -43,7 +43,17 @@ createRoot(document.querySelector('#root')).render(<LanguageProvider><ThemeProvi
 const mock = `
 const club = ${JSON.stringify(CLUB)};
 const people = ${JSON.stringify(people)};
-const account = new URLSearchParams(location.search).get('account');
+let account = new URLSearchParams(location.search).get('account');
+let lastWarmRoom = club;
+const warmRead = typeof snapshotAuth !== 'undefined' ? async (kind,room) => {
+  const query = new URLSearchParams({kind,room,account:account ?? ''});
+  const response = await fetch('/__sync_fixture_warm_read?'+query.toString());
+  if (!response.ok) throw new Error('Rejected warm fixture read: '+response.status);
+  const rows = await response.json();
+  if (kind === 'membership') window.fixtureMembershipResponseAt = performance.now();
+  if (kind === 'club') window.fixtureClubResponseAt = performance.now();
+  return rows;
+} : null;
 const membership = people.map(({ id }) => ({ user_id: id, role: 'member' }));
 const ok = data => ({ data, error: null });
 const json = async (rows = undefined) => {
@@ -55,6 +65,7 @@ const json = async (rows = undefined) => {
   return response.json();
 };
 export const supabase = {
+  ...(warmRead ? {auth:snapshotAuth()} : {}),
   channel() {
     const channel = {on: () => channel, subscribe(callback) {callback?.('SUBSCRIBED');return channel},
       track: async () => 'ok', presenceState: () => ({})};
@@ -64,16 +75,19 @@ export const supabase = {
   rpc: async () => ok([]),
   from(table) {
     const filters = [], order = [];
-    let take = Infinity, one = false;
+    let take = Infinity, one = false, columns;
+    const equals = {};
     const q = {
-      select: () => q,
-      eq(key, value) {filters.push(row => row[key] === value);return q},
+      select(value) {columns=value;return q},
+      eq(key, value) {equals[key]=value;filters.push(row => row[key] === value);return q},
       is(key, value) {filters.push(row => (row[key] ?? null) === value);return q},
       not(key, operator, value) {if(operator==='is')filters.push(row => (row[key] ?? null) !== value);return q},
       in(key, values) {filters.push(row => values.includes(row[key]));return q},
       limit(count) {take = count;return q},
       order(key, {ascending}={ascending:true}) {order.push([key,ascending]);return q},
       maybeSingle() {one=true;return q},
+      single() {one=true;return q},
+      abortSignal() {return q},
       async insert(row) {
         if (table !== 'chess_club_messages') throw new Error('Unexpected fixture write to ' + table);
         await json(row);return ok(null);
@@ -81,10 +95,24 @@ export const supabase = {
       then(resolve, reject) {
         const run = async () => {
           let rows = [];
-          if(table === 'chess_clubs') rows = [{id:club,kind:'community',slug:'chessaz-deutsch',is_open:true}];
-          if(table === 'chess_club_members') rows = membership.map(row => ({...row,club_id:club}));
-          if(table === 'profiles') rows = people;
-          if(table === 'chess_club_messages') rows = await json();
+          if (warmRead) {
+            if (table === 'chess_clubs') {
+              const directory = !one;
+              const room = equals.id ?? club;
+              rows = await warmRead(directory ? 'directory' : columns.includes('pinned_body') ? 'pin' : 'club',room);
+            }
+            if (table === 'chess_club_members') {
+              if (equals.club_id) lastWarmRoom = equals.club_id;
+              rows = equals.club_id ? await warmRead(one && equals.user_id ? 'membership' : 'roster',equals.club_id) : [];
+            }
+            if (table === 'profiles') rows = await warmRead('profiles',lastWarmRoom);
+            if (table === 'chess_club_messages') rows = await warmRead(columns.includes('body') && equals.club_id ? 'feed' : 'message',equals.club_id ?? lastWarmRoom);
+          } else {
+            if(table === 'chess_clubs') rows = [{id:club,kind:'community',slug:'chessaz-deutsch',is_open:true}];
+            if(table === 'chess_club_members') rows = membership.map(row => ({...row,club_id:club}));
+            if(table === 'profiles') rows = people;
+            if(table === 'chess_club_messages') rows = await json();
+          }
           rows = rows.filter(row => filters.every(filter => filter(row)));
           rows.sort((a,b) => {
             for(const [key,ascending] of order) {
@@ -110,7 +138,103 @@ const socket = { on() {}, off() {}, emit() {},
 export const useSocket = () => ({socket,isConnected:true});
 `;
 
-async function startFixture() {
+const PRIVATE_CLUB = '44444444-4444-4444-8444-444444444444';
+const GENERAL_BODY = 'Cached General message';
+const PRIVATE_BODY = 'Private room snapshot visible only to A';
+const NEW_BODY = 'New General message from B';
+
+const warmPage = `
+import React from 'react';
+import { createRoot } from 'react-dom/client';
+import { BrowserRouter, Link, Routes, Route } from 'react-router-dom';
+import { AuthProvider, useAuth } from '/src/context/AuthContext';
+import { LanguageProvider } from '/src/context/LanguageContext';
+import { ThemeProvider } from '/src/context/ThemeContext';
+import { supabase } from '/src/services/supabase';
+import Layout from '/src/components/Layout';
+import Chat from '/src/screens/ChessAZCommunityScreen';
+import '/src/index.css';
+localStorage.setItem('app-language','en');
+function FixtureControls() {
+  const { user, signOut } = useAuth();
+  return <div hidden>
+    <output id="fixture-identity">{user?.id ?? 'guest'}</output>
+    <button id="fixture-sign-out" onClick={() => void signOut()}>Sign out</button>
+    <button id="fixture-sign-in" onClick={() => void supabase.auth.signInWithPassword({email:'fixture-b@example.invalid',password:'synthetic'})}>Sign in as B</button>
+    <Link id="fixture-private-link" to="/chat?club=${PRIVATE_CLUB}">Private deep link</Link>
+  </div>;
+}
+createRoot(document.querySelector('#root')).render(<LanguageProvider><ThemeProvider>
+  <AuthProvider><BrowserRouter><FixtureControls/><Routes><Route element={<Layout/>}>
+    <Route path="/chat" element={<Chat/>}/><Route path="/home" element={<h1 id="fixture-home">Home</h1>}/>
+  </Route></Routes></BrowserRouter></AuthProvider>
+</ThemeProvider></LanguageProvider>);
+`;
+
+const warmAuth = `
+const authListeners = new Set();
+const mockSession = () => account ? {user:{id:account}} : null;
+const updateAccount = (event,id) => {
+  account = id;
+  for (const listener of authListeners) listener(event,mockSession());
+  return ok({session:mockSession()});
+};
+function snapshotAuth() { return {
+  getSession: async () => ({data:{session:mockSession()}}),
+  onAuthStateChange(listener) {
+    authListeners.add(listener);
+    return {data:{subscription:{unsubscribe:() => authListeners.delete(listener)}}};
+  },
+  signOut: async () => updateAccount('SIGNED_OUT',null),
+  signInWithPassword: async credentials => {
+    if(credentials.email !== 'fixture-b@example.invalid') throw new Error('Unexpected fixture sign-in');
+    return updateAccount('SIGNED_IN',${JSON.stringify(B)});
+  },
+}; }
+`;
+
+function startReadControls(rows) {
+  const joined = new Map([[CLUB, new Set([A,B])], [PRIVATE_CLUB, new Set([A])]]);
+  const rooms = [
+    {id:CLUB,kind:'community',slug:'chessaz-deutsch',is_open:true,name:'General chat'},
+    {id:PRIVATE_CLUB,kind:'room',slug:'fixture-private',is_open:false,name:'Fixture private room'},
+  ];
+  const gates = new Map(), reads = [];
+  const key = (account,room,kind) => [account,room,kind].join('/');
+  return {
+    reads,
+    joined,
+    hold(account,room,kind) {
+      const k = key(account,room,kind);
+      assert.ok(!gates.has(k),'Read gate is already active: '+k);
+      let resolve;
+      gates.set(k,new Promise(done => { resolve=done; }));
+      return () => { gates.delete(k);resolve(); };
+    },
+    async read(url) {
+      const account=url.searchParams.get('account'), room=url.searchParams.get('room');
+      const kind=url.searchParams.get('kind');
+      const entry={account,room,kind,complete:false};
+      reads.push(entry);
+      await gates.get(key(account,room,kind));
+      entry.complete=true;
+      switch(kind) {
+        case 'club':
+        case 'pin': return rooms;
+        case 'directory': return rooms.filter(({id}) => id===CLUB || joined.get(id)?.has(account));
+        case 'membership':
+        case 'roster':
+          return [...(joined.get(room) ?? [])].map(user_id => ({club_id:room,user_id,role:'member'}));
+        case 'profiles': return people;
+        case 'feed':
+        case 'message': return rows.filter(row => joined.get(row.club_id)?.has(account));
+        default: throw new Error('Unexpected fixture read: '+kind);
+      }
+    },
+  };
+}
+
+async function startFixture({warm = false} = {}) {
   const seed = (id, body, parent_id = null) => ({
     id, body, parent_id, club_id: CLUB, author_id: A, created_at: '2026-10-04T12:00:00Z',
   });
@@ -125,18 +249,20 @@ async function startFixture() {
       created_at: `2026-10-04T12:${String(i+7).padStart(2,'0')}:00Z`,
     })),
   ];
+  const control = warm ? startReadControls(rows) : null;
+  if (warm) rows.splice(0,rows.length,seed('cached-general',GENERAL_BODY), {...seed('private-only',PRIVATE_BODY),club_id:PRIVATE_CLUB});
   const asset = {
-    '/__sync_fixture.tsx': page,
+    '/__sync_fixture.tsx': warm ? warmPage : page,
     '\0sync-auth': auth,
     '\0sync-socket': socket,
-    '\0sync-db': mock,
+    '\0sync-db': warm ? mock + warmAuth : mock,
   };
   const plugin = {
     name: 'schach-treff-isolated-two-account-sync',
     enforce: 'pre',
     resolveId(id) {
       if (id === '/__sync_fixture.tsx') return id;
-      if (/context\/AuthContext(?:\.tsx)?$/.test(id)) return '\0sync-auth';
+      if (!warm && /context\/AuthContext(?:\.tsx)?$/.test(id)) return '\0sync-auth';
       if (/context\/SocketContext(?:\.tsx)?$/.test(id)) return '\0sync-socket';
       if (/services\/supabase(?:\.ts)?$/.test(id)) return '\0sync-db';
     },
@@ -149,6 +275,11 @@ async function startFixture() {
           res.end(await server.transformIndexHtml('/chat', '<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><div id="root"></div><script type="module" src="/__sync_fixture.tsx"></script>'));
           return;
         }
+        if (control && url.pathname === '/__sync_fixture_warm_read') {
+          res.setHeader('content-type','application/json');
+          res.end(JSON.stringify(await control.read(url)));
+          return;
+        }
         if (url.pathname !== '/__sync_fixture_messages') return next();
         const account = url.searchParams.get('account');
         if (![A, B].includes(account)) { res.statusCode = 403;res.end();return; }
@@ -156,7 +287,7 @@ async function startFixture() {
           let data = '';
           for await (const chunk of req) data += chunk;
           const row = JSON.parse(data);
-          if (row.club_id !== CLUB || row.author_id !== account
+          if ((control ? !control.joined.get(row.club_id)?.has(account) : row.club_id !== CLUB) || row.author_id !== account
               || (row.parent_id && !rows.some(parent => parent.id === row.parent_id))) {
             res.statusCode = 400;res.end();return;
           }
@@ -181,7 +312,7 @@ async function startFixture() {
     server: { host: '127.0.0.1', port: 0, hmr: false, fs: { strict: false } },
   });
   await server.listen();
-  return { server, rows, url: new URL('chat', server.resolvedUrls.local[0]) };
+  return { server, rows, control, url: new URL('chat', server.resolvedUrls.local[0]) };
 }
 
 async function startPhone(url, account) {
@@ -489,6 +620,175 @@ test('Schach-Treff: mobile position thread keeps the 4→5 reply count visible a
       'A taller viewport did not restore the full-sized position card');
   } finally {
     await Promise.allSettled([phone?.close(), desktop?.close()]);
+    await server.close();
+  }
+});
+
+test('Schach-Treff: warm mobile feeds wait for fresh access, revalidate, and never leak a revoked or signed-out room',
+  {timeout:60000}, async t => {
+  const {server,url,control,rows} = await startFixture({warm:true});
+  const releases = [];
+  let phone, peer;
+  const feed = text => bodyIn('.st-messages .st-mobile-message-line p',text);
+  const target = text => 'Array.from(document.querySelectorAll(".st-messages .st-mobile-message-line p"))'
+    + '.find(element=>element.textContent==='+quoted(text)+')';
+  const mobileNav = path => '[data-mobile-app-nav] a[href="'+path+'"]';
+  const sleepUntil = async (condition,label) => {
+    const end=performance.now()+8000;
+    while (!condition() && performance.now()<end) await sleep(15);
+    assert.ok(condition(),label);
+  };
+  const hold = (...key) => {
+    const release=control.hold(...key);
+    releases.push(release);
+    return release;
+  };
+  const readsFor = (from,account,room,kind) => control.reads.slice(from)
+    .filter(row=>row.account===account && row.room===room && row.kind===kind);
+  const installFeedTrace = async text => {
+    await phone.evaluate(`(() => {
+      window.fixtureTraceObserver?.disconnect();
+      window.fixtureMembershipResponseAt=null;
+      window.fixtureClubResponseAt=null;
+      window.fixtureFirstFeedAt=null;
+      const body=${quoted(text)};
+      const sample=records=>{
+        if (window.fixtureFirstFeedAt!==null) return;
+        const exists=Array.from(document.querySelectorAll(".st-messages .st-mobile-message-line p"))
+          .some(element=>element.textContent===body);
+        const inserted=records.some(record=>Array.from(record.addedNodes)
+          .some(node=>node.textContent?.includes(body)));
+        if (exists || inserted) window.fixtureFirstFeedAt=performance.now();
+      };
+      window.fixtureTraceObserver=new MutationObserver(sample);
+      window.fixtureTraceObserver.observe(document.querySelector("#root"),{childList:true,subtree:true,characterData:true});
+      sample([]);
+    })()`);
+  };
+  const noTracedMessage = async label => assert.equal(await phone.evaluate('window.fixtureFirstFeedAt'),null,label);
+  const openPrivate = async () => {
+    await click(phone,'.st-mobile-clubs-entry');
+    const room='.st-mobile-rooms .st-room-list a[href="/chat?club='+PRIVATE_CLUB+'"]';
+    await phone.wait('document.querySelector('+quoted(room)+')','My Clubs did not show the authorized private room');
+    await click(phone,room);
+    await phone.wait(feed(PRIVATE_BODY),'The authorized private room feed did not open');
+  };
+  const home = async () => {
+    await click(phone,mobileNav('/home'));
+    await phone.wait('location.pathname==="/home" && document.querySelector("#fixture-home") && !document.querySelector(".st-messages")',
+      'Home tab did not unmount the chat feed');
+  };
+  const assertAuthorizedWarm = async (open,label,{post=false,membershipFirst=false}={}) => {
+    const from=control.reads.length;
+    const completeClub=hold(A,CLUB,'club');
+    const completeMember=hold(A,CLUB,'membership');
+    const completeFeed=hold(A,CLUB,'feed');
+    const completeRoster=hold(A,CLUB,'roster');
+    const completeProfiles=hold(A,CLUB,'profiles');
+    await installFeedTrace(GENERAL_BODY);
+    await open();
+    await sleepUntil(()=>['club','membership'].every(kind=>readsFor(from,A,CLUB,kind).length===1),
+      label+': fresh membership did not start in parallel with the blocked club lookup');
+    await noTracedMessage(label+': exposed a cached feed before lookup or membership');
+    const first = membershipFirst ? 'membership' : 'club';
+    const last = membershipFirst ? 'club' : 'membership';
+    (membershipFirst ? completeMember : completeClub)();
+    await phone.wait('window.fixture'+(membershipFirst ? 'Membership' : 'Club')+'ResponseAt!==null',
+      label+': did not receive the '+first+' response');
+    // Check an intermediate paint with only half of the access gate confirmed.
+    await phone.evaluate('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))');
+    await noTracedMessage(label+': exposed a cached feed before '+last+' answered');
+    assert.equal(readsFor(from,A,CLUB,'membership').length,1,label+': extra membership request');
+    assert.equal(readsFor(from,A,CLUB,'feed').length,0,label+': started the feed read before access');
+    (membershipFirst ? completeClub : completeMember)();
+    await phone.wait(isVisible(target(GENERAL_BODY)),label+': cached General message did not render visibly after authorization');
+    const timing=await phone.evaluate('({response:Math.max(window.fixtureMembershipResponseAt,window.fixtureClubResponseAt),first:window.fixtureFirstFeedAt})');
+    assert.ok(Number.isFinite(timing.response) && timing.first>=timing.response && timing.first-timing.response<=150,
+      label+': cache was not displayed within 150 ms of authorization: '+JSON.stringify(timing));
+    assert.equal(await phone.evaluate('Boolean(document.querySelector(".st-messages [role=status],.schach-treff > p[role=status]"))'),
+      false,label+': showed feed loading over the authorized cached message');
+    assert.equal(readsFor(from,A,CLUB,'membership').length,1,label+': extra membership query during warm opening');
+    await sleepUntil(()=>['feed','roster'].every(kind=>readsFor(from,A,CLUB,kind).some(row=>!row.complete)),
+      label+': did not issue full fresh feed and roster revalidation');
+    assert.equal(readsFor(from,A,CLUB,'profiles').some(row=>row.complete),false,label+': fresh profiles resolved before the cached feed');
+    t.diagnostic(label+' authorized cache rendered in '+Math.round(timing.first-timing.response)+' ms while full data was held');
+    if(post) {
+      await send(peer,'.st-composer',NEW_BODY);
+      await peer.wait(feed(NEW_BODY),'B did not post the new General message');
+      assert.ok(rows.some(row=>row.body===NEW_BODY && row.author_id===B),'The fixture did not persist B’s message');
+      assert.equal(await phone.evaluate(feed(NEW_BODY)),false,'Held fresh feed somehow already contained the new message');
+    }
+    completeFeed();
+    completeRoster();
+    await sleepUntil(()=>readsFor(from,A,CLUB,'profiles').some(row=>!row.complete),label+': no fresh profile query');
+    assert.equal(await phone.evaluate(feed(GENERAL_BODY)),true,label+': cached feed disappeared during profile revalidation');
+    completeProfiles();
+    if(post) await phone.wait(feed(NEW_BODY),'A never rendered B’s newer message after revalidation');
+    // Leave the full render time to settle before the next navigation.
+    await phone.evaluate('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))');
+  };
+
+  try {
+    const [first,second]=await Promise.allSettled([startPhone(url,A),startPhone(url,B)]);
+    if(first.status==='fulfilled') phone=first.value;
+    if(second.status==='fulfilled') peer=second.value;
+    if(first.status==='rejected') throw first.reason;
+    if(second.status==='rejected') throw second.reason;
+    for (const browser of [phone,peer]) {
+      assert.equal(await browser.evaluate('innerWidth===390 && innerHeight===844'),true,'Test must use a 390×844 mobile viewport');
+      await browser.wait(feed(GENERAL_BODY),'General messages did not load');
+    }
+
+    await openPrivate();
+    await assertAuthorizedWarm(()=>click(phone,'.st-mobile-general-back'),'Club → General',{post:true});
+    await home();
+    await assertAuthorizedWarm(()=>click(phone,mobileNav('/chat')),'Home → Schach-Treff',{membershipFirst:true});
+
+    await openPrivate();
+    await home();
+    control.joined.get(PRIVATE_CLUB).delete(A);
+    const deniedFrom=control.reads.length;
+    const confirmRevoked=hold(A,PRIVATE_CLUB,'membership');
+    await installFeedTrace(PRIVATE_BODY);
+    await click(phone,'#fixture-private-link');
+    await sleepUntil(()=>readsFor(deniedFrom,A,PRIVATE_CLUB,'membership').length===1,'Revoked room did not check access');
+    await noTracedMessage('Revoked room flashed cached messages while membership was pending');
+    confirmRevoked();
+    await phone.wait('!document.querySelector(".st-messages") && Array.from(document.querySelectorAll(".schach-treff .st-surface button"))'
+      + '.some(button=>/join/i.test(button.textContent))','Revoked room did not display the existing Join/no-access state');
+    assert.equal(readsFor(deniedFrom,A,PRIVATE_CLUB,'feed').length,0,'Revoked room queried a feed after explicit denial');
+    await noTracedMessage('Revoked room exposed cached messages after denial');
+
+    await home();
+    control.joined.get(PRIVATE_CLUB).add(A);
+    const grantedFrom=control.reads.length;
+    const allowFreshPrivate=hold(A,PRIVATE_CLUB,'feed');
+    await installFeedTrace(PRIVATE_BODY);
+    await click(phone,'#fixture-private-link');
+    await sleepUntil(()=>readsFor(grantedFrom,A,PRIVATE_CLUB,'feed').some(row=>!row.complete),
+      'Regranted room did not start a fresh read after access');
+    await phone.evaluate('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))');
+    await noTracedMessage('The denied snapshot survived eviction and rendered on regrant');
+    allowFreshPrivate();
+    await phone.wait(feed(PRIVATE_BODY),'Regranted room did not render data from its fresh feed');
+    await home();
+
+    await installFeedTrace(PRIVATE_BODY);
+    await click(phone,'#fixture-sign-out');
+    await phone.wait('document.querySelector("#fixture-identity").textContent==="guest"','Real AuthProvider did not sign A out');
+    await click(phone,'#fixture-sign-in');
+    await phone.wait('document.querySelector("#fixture-identity").textContent==='+quoted(B),'Real AuthProvider did not sign B in');
+    const secondFrom=control.reads.length;
+    await click(phone,'#fixture-private-link');
+    await sleepUntil(()=>readsFor(secondFrom,B,PRIVATE_CLUB,'membership').some(row=>row.complete),
+      'Switched account did not check its own room access');
+    await phone.wait('!document.querySelector(".st-messages") && Array.from(document.querySelectorAll(".schach-treff .st-surface button"))'
+      + '.some(button=>/join/i.test(button.textContent))','B did not see the existing Join/no-access state in A’s private room');
+    await noTracedMessage('A’s private snapshot was rendered after sign-out or while B was signed in');
+    assert.equal(readsFor(secondFrom,B,PRIVATE_CLUB,'feed').length,0,'B queried a private feed it was not authorized to read');
+  } finally {
+    for(const release of releases) release();
+    await Promise.allSettled([phone?.close(),peer?.close()]);
     await server.close();
   }
 });
