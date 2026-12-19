@@ -65,6 +65,21 @@ test('Play isolates viewport gestures and keeps board input and route changes wo
     await page.locator('.play-lobby-screen').waitFor({state:'detached'});
     await grid.waitFor();
     await locked();
+    const live=page.locator('.live-page[data-live-active]');
+    await live.waitFor();
+    const piece=live.locator('[data-piece-square]').first();
+    const geometry=await live.evaluate(el=>{
+      const s=getComputedStyle(el);
+      return [parseFloat(s.paddingTop),parseFloat(s.rowGap),CSS.supports('-webkit-touch-callout','none')];
+    });
+    assert.deepEqual(geometry.slice(0,2),geometry[2]?[14,8]:[6,10]);
+    assert.equal(await piece.evaluate(el=>getComputedStyle(el).transitionDuration),'0s');
+    await page.emulateMedia({reducedMotion:'no-preference'});
+    assert.equal(await piece.evaluate(el=>getComputedStyle(el).transitionDuration),'0.1s');
+    const before=await grid.boundingBox();
+    await page.evaluate(()=>window.scrollBy(0,120));
+    await locked();
+    assert.ok(Math.abs((await grid.boundingBox()).y-before.y)<1);
     assert.deepEqual(errors,[]);
     await page.evaluate(()=>window.fixtureNavigate('/spieler'));
     await page.waitForFunction(()=>!document.querySelector('[data-mobile-play]'));
