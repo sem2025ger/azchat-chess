@@ -905,9 +905,9 @@ function SchachTreffRoom({ hideRooms = false, worldChat = false, desktop, snapsh
           {/* Desktop: Seek sits in the header (general chat and club rooms) so the input stays wide. The compact
               mobile room view (hideRooms) keeps its approved composer layout. DMs challenge the partner here. */}
           {!mobileV2 && (v2Enabled ? (dmChat ? <ChallengeButton composer targetUserId={dmChat.partnerId} disabled={iBlocked} /> : isClub && hideRooms ? <SeekButton /> : null) : <ChallengeButton composer />)}
-          {(!loading || loadingClubShell) && v2Enabled && <PositionTrigger label={copy2.sendPosition} disabled={loadingClubShell || iBlocked} onClick={() => setComposer({ fen: DEFAULT_POSITION, root: null })} />}
+          {(!loading || loadingClubShell) && v2Enabled && <PositionTrigger label={copy2.sendPosition} disabled={iBlocked} onClick={() => { if (!loadingClubShell) setComposer({ fen: DEFAULT_POSITION, root: null }); }} />}
           {!loading && voiceEnabled && voiceRoom === clubId && <VoiceButton onClick={()=>startVoice('')} />}
-          {mobileV2 ? <textarea ref={mobileInput} rows={1} aria-label={t.placeholder} name="chat-message" autoComplete="off" autoCorrect="on" spellCheck inputMode="text" enterKeyHint="send" placeholder={iBlocked ? copy2.composerBlocked : t.shortPlaceholder} value={body} onChange={e => setBody(e.target.value)} maxLength={1200} disabled={loadingClubShell || iBlocked}
+          {mobileV2 ? <textarea ref={mobileInput} rows={1} aria-label={t.placeholder} name="chat-message" autoComplete="off" autoCorrect="on" spellCheck inputMode="text" enterKeyHint="send" placeholder={iBlocked ? copy2.composerBlocked : t.shortPlaceholder} value={body} onChange={e => setBody(e.target.value)} maxLength={1200} disabled={iBlocked}
             onKeyDown={event => {
               if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing || event.keyCode === 229) return;
               event.preventDefault();

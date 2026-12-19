@@ -46,12 +46,16 @@ const people = ${JSON.stringify(people)};
 let account = new URLSearchParams(location.search).get('account');
 let lastWarmRoom = club;
 const warmRead = typeof snapshotAuth !== 'undefined' ? async (kind,room) => {
+  const trace = window.fixtureReadTrace;
   const query = new URLSearchParams({kind,room,account:account ?? ''});
   const response = await fetch('/__sync_fixture_warm_read?'+query.toString());
   if (!response.ok) throw new Error('Rejected warm fixture read: '+response.status);
   const rows = await response.json();
-  if (kind === 'membership') window.fixtureMembershipResponseAt = performance.now();
-  if (kind === 'club') window.fixtureClubResponseAt = performance.now();
+  // Ignore responses from the prior room or a refresh that started before this navigation.
+  if (trace && trace === window.fixtureReadTrace && trace.room === room) {
+    if (kind === 'membership') window.fixtureMembershipResponseAt = performance.now();
+    if (kind === 'club') window.fixtureClubResponseAt = performance.now();
+  }
   return rows;
 } : null;
 const membership = people.map(({ id }) => ({ user_id: id, role: 'member' }));
@@ -658,6 +662,7 @@ test('Schach-Treff: General opens instantly from memory, rooms load in parallel,
   const installFeedTrace = async text => {
     await phone.evaluate(`(() => {
       window.fixtureTraceObserver?.disconnect();
+      window.fixtureReadTrace={room:${quoted(text === GENERAL_BODY ? CLUB : PRIVATE_CLUB)}};
       window.fixtureMembershipResponseAt=null;
       window.fixtureClubResponseAt=null;
       window.fixtureFirstFeedAt=null;
@@ -853,6 +858,7 @@ test('Schach-Treff: mobile feed and position do not jump when a room finishes lo
     const started = performance.now(), samples = [];
     let firstBoard = null;
     const leaving = document.querySelector('.schach-treff');
+    window.fixtureReadTrace={room:${quoted(room)}};
     window.fixtureMembershipResponseAt=null;
     window.fixtureLayoutTrace = new Promise(resolve => {
       const sample = now => {
