@@ -1,14 +1,19 @@
+import { prioritizeTabs, rememberTab } from './mobileTab';
 import { primeAnalysisEngine } from './utils/analysisEngineSession';
 
-function cacheImport<T>(load: () => Promise<T>) {
+function cacheImport<T extends { default: import('react').ComponentType }>(load: () => Promise<T>) {
   let pending: Promise<T> | undefined;
-  return () => {
-    pending ??= load().catch(error => {
+  const cached = () => {
+    pending ??= load().then(screen => {
+      rememberTab(cached, screen);
+      return screen;
+    }).catch(error => {
       pending = undefined;
       throw error;
     });
     return pending;
   };
+  return cached;
 }
 
 // React.lazy and navigation prefetch share the same in-flight import.
@@ -61,6 +66,7 @@ export function scheduleNavigationPreload(currentPath: string) {
 
   const queue = ['/game', '/play', '/profile', '/settings', '/chat', '/spieltag', '/region/nrw']
     .filter(path => path !== currentPath);
+  prioritizeTabs(queue, currentPath);
   let cancelled = false;
   let idleHandle: number | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;

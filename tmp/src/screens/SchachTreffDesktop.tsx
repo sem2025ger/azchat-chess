@@ -421,12 +421,20 @@ export default function SchachTreffDesktop({ hideRooms = false, worldChat = fals
     if (feed.error) throw feed.error;
     if (members.error) throw members.error;
     const ids = [...new Set([...members.data.map(m => m.user_id), ...feed.data.map(m => m.author_id), ...(pinnedAuthor ? [pinnedAuthor] : [])])];
-    const people = ids.length ? await supabase.from('profiles').select('id,username').in('id', ids) : { data: [], error: null };
-    if (people.error) throw people.error;
-    const extras = threaded ? await loadV2Extras(clubData.id, feed.data.map(m => m.id), feed.data.length >= 50 ? feed.data.at(-1)?.created_at : undefined) : null;
+    const readPeople = async () => {
+      const people = ids.length ? await supabase.from('profiles').select('id,username').in('id', ids) : { data: [], error: null };
+      if (people.error) throw people.error;
+      return people.data;
+    };
+    const readExtras = () => threaded
+      ? loadV2Extras(clubData.id, feed.data.map(m => m.id), feed.data.length >= 50 ? feed.data.at(-1)?.created_at : undefined)
+      : null;
+    const [profiles, extras] = mobileV2 && !worldChat
+      ? await Promise.all([readPeople(), readExtras()])
+      : [await readPeople(), await readExtras()] as const;
     if ((moderationEnabled || v2Enabled) && version !== refreshVersion.current) return false;
     setV2Data(extras);
-    setProfiles(people.data ?? []); setRoster(members.data.map(m => m.user_id));
+    setProfiles(profiles ?? []); setRoster(members.data.map(m => m.user_id));
     setMessages(([...feed.data].reverse() as ClubMessage[]).filter(m => (voice || m.kind !== 'voice') && (boardEnabled || m.kind !== 'club_board')));
     return true;
   }, [user, worldChat, v2Enabled, voiceEnabled, mobileV2]);

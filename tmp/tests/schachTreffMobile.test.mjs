@@ -111,3 +111,53 @@ test('saving a pin cannot call the RPC when its migration is unavailable', async
   );
   assert.equal(attempted, false);
 });
+
+test('only mobile Schach-Treff overlaps profile and thread reads after membership approval', async () => {
+  const current = read('../src/screens/SchachTreffDesktop.tsx');
+  const source = current.split('const refresh = useCallback(async () => {')[1].split('\n  }, [')[0];
+  const wrapped = ts.transpileModule('async function fixture() {\n' + source + '\n}', {
+    compilerOptions: { target: ts.ScriptTarget.ESNext },
+  }).outputText;
+  const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
+  for (const [mobileV2, worldChat, member] of [[true,false,true], [false,false,true], [true,true,true], [true,false,false]]) {
+    const state = {};
+    let approved = false, profilesDone = false, overlap = false;
+    const supabase = { from(table) {
+      let columns;
+      const query = {
+        select(value) { columns = value; return query; },
+        eq() { return query; }, is() { return query; }, order() { return query; },
+        limit() { return query; }, in() { return query; }, maybeSingle() { return query; },
+        then(resolve) {
+          if (table === 'chess_clubs') return resolve({ data: { id: 'club' } });
+          if (columns.includes('role')) {
+            approved = member;
+            return resolve({ data: member ? { role: 'member' } : null });
+          }
+          assert.ok(approved);
+          if (table === 'chess_club_members') return resolve({ data: [{ user_id: 'user' }] });
+          if (table === 'chess_club_messages') return resolve({ data: [{ id: 'post', author_id: 'user' }] });
+          setImmediate(() => { profilesDone = true; resolve({ data: [{ id: 'user' }] }); });
+        },
+      };
+      return query;
+    } };
+    const inputs = { mobileV2, worldChat, supabase, user: { id: 'user' }, voiceEnabled: false,
+      boardEnabled: false, moderationEnabled: false, v2Enabled: true, refreshVersion: { current: 0 },
+      async loadV2Extras(club, ids) {
+        assert.ok(approved);
+        assert.equal(club, 'club');
+        assert.deepEqual(ids, ['post']);
+        overlap = !profilesDone;
+        return { newestId: 'post' };
+      },
+    };
+    for (const name of current.match(/set[A-Z]\w+(?=\()/g)) inputs[name] = value => { state[name] = value; };
+    const run = new AsyncFunction(...Object.keys(inputs), wrapped.slice(wrapped.indexOf('{') + 1, wrapped.lastIndexOf('}')));
+    assert.equal(await run(...Object.values(inputs)), member);
+    assert.equal(overlap, mobileV2 && !worldChat && member);
+    assert.equal(profilesDone, member);
+    assert.equal(state.setMessages[0]?.id, member ? 'post' : undefined);
+    assert.equal(state.setV2Data?.newestId, member ? 'post' : undefined);
+  }
+});
