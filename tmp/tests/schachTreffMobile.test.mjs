@@ -87,8 +87,9 @@ test('missing pin migration disables admin/moderator controls while chat still l
         };
         return query;
       } };
-      await new AsyncFunction('worldChat', 'voiceEnabled', 'boardEnabled', 'supabase', 'user', 'warned', 'console', 'moderationEnabled', 'refreshVersion', 'v2Enabled', 'mobileV2', 'isMissingSchema', 'loadV2Extras', ...setters, refreshBody)(
-        false, false, false, supabase, { id: 'user' }, new Set(), { warn() {} }, false, { current: 0 }, false, mobileV2, () => false, async () => null,
+      // No room id is known in advance here, so this exercises the lookup-first path.
+      await new AsyncFunction('worldChat', 'voiceEnabled', 'boardEnabled', 'supabase', 'user', 'warned', 'console', 'moderationEnabled', 'refreshVersion', 'v2Enabled', 'mobileV2', 'isMissingSchema', 'loadV2Extras', 'knownClubId', 'rememberClubId', ...setters, refreshBody)(
+        false, false, false, supabase, { id: 'user' }, new Set(), { warn() {} }, false, { current: 0 }, false, mobileV2, () => false, async () => null, () => undefined, () => {},
         ...setters.map(name => value => { state[name] = value; }),
       );
       assert.equal(state.setPinAvailable, code === null);
@@ -144,6 +145,7 @@ test('only mobile Schach-Treff overlaps profile and thread reads after membershi
     } };
     const inputs = { mobileV2, worldChat, supabase, user: { id: 'user' }, voiceEnabled: false,
       boardEnabled: false, moderationEnabled: false, v2Enabled: true, refreshVersion: { current: 0 },
+      knownClubId: () => undefined, rememberClubId() {},
       async loadV2Extras(club, ids) {
         assert.ok(approved);
         assert.equal(club, 'club');

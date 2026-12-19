@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  clearRoomSnapshots, getRoomSnapshot, getRoomSnapshotEpoch, setRoomSnapshot,
+  clearRoomSnapshots, getRoomSnapshot, getRoomSnapshotEpoch, knownClubId, rememberClubId, setRoomSnapshot,
 } from '../src/components/schachTreff/roomSnapshot.ts';
 
 const room = clubId => ({ clubId, pin: null, messages: [], profiles: [], roster: [], v2Data: null });
@@ -31,6 +31,24 @@ test('LRU keeps only 12 and read/write refresh recency', () => {
   clearRoomSnapshots({ key: 'alice:0' });
   assert.equal(getRoomSnapshot('alice:0'), undefined);
   assert.equal(getRoomSnapshot('alice:12')?.clubId, '12');
+  clearRoomSnapshots();
+});
+
+test('the first resolved session keeps in-flight reads valid; known club ids are dropped on identity change', () => {
+  // Runs before any identity is set in this module instance.
+  const before = getRoomSnapshotEpoch();
+  setRoomSnapshot('carol:general', room('community'));
+  setRoomSnapshot('dave:general', room('other-user'));
+  rememberClubId('chessaz-deutsch', 'community');
+  clearRoomSnapshots('carol');
+  assert.equal(getRoomSnapshotEpoch(), before, 'first session must not abort the first room refresh');
+  assert.equal(getRoomSnapshot('carol:general')?.clubId, 'community');
+  assert.equal(getRoomSnapshot('dave:general'), undefined, 'another user\'s room never survives');
+  assert.equal(knownClubId('chessaz-deutsch'), 'community');
+  clearRoomSnapshots('erin');
+  assert.ok(getRoomSnapshotEpoch() > before);
+  assert.equal(getRoomSnapshot('carol:general'), undefined);
+  assert.equal(knownClubId('chessaz-deutsch'), undefined);
   clearRoomSnapshots();
 });
 

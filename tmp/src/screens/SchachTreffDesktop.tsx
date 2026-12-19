@@ -26,7 +26,7 @@ import ClubRooms, { RoomTitle, useMobileClubRoomList } from '../components/schac
 import GeneralRoomLink from '../components/schachTreff/GeneralRoomLink';
 import DachLine from '../components/schachTreff/v2/DachLine';
 import { useDesktop } from '../components/schachTreff/useDesktop';
-import { clearRoomSnapshots, getRoomSnapshot, getRoomSnapshotEpoch, setRoomSnapshot } from '../components/schachTreff/roomSnapshot';
+import { clearRoomSnapshots, getRoomSnapshot, getRoomSnapshotEpoch, knownClubId, rememberClubId, setRoomSnapshot } from '../components/schachTreff/roomSnapshot';
 
 type Profile = { id: string; username: string };
 import { inviteCacheKey, MessageActions, ModerationDialog, type ClubMessage, type ModerationAction } from '../components/schachTreff/Moderation';
@@ -87,7 +87,9 @@ const warned = new Set<string>();
 type ScreenProps = { hideRooms?: boolean; worldChat?: boolean };
 export default function SchachTreffDesktop(props: ScreenProps = {}) {
   const desktop = useDesktop();
-  const { user, isLoading } = useAuth();
+  const { user, isLoading: authLoading } = useAuth();
+  // The chat needs only the session user, not the separately fetched profile row.
+  const isLoading = authLoading && !user;
   const mobile = !desktop && props.hideRooms && (props.worldChat || schachTreffV2Enabled);
   const mobileKey = mobile && user?.id
     ? user.id + ':' + (props.worldChat ? 'world' : new URLSearchParams(window.location.search).get('club') ?? 'general')
@@ -112,14 +114,20 @@ function SchachTreffRoom({ hideRooms = false, worldChat = false, desktop, snapsh
   const generalLink = (className: string) => worldChat
     ? <Link to="/world-chat" className={className} aria-current="page"><span className="st-general-label">{t.general}</span></Link>
     : <GeneralRoomLink label={t.general} search={window.location.search} className={className} />;
-  const { user, isLoading } = useAuth();
-  const [warmOnEntry] = useState(() => Boolean(snapshotKey && getRoomSnapshot(snapshotKey)));
+  const { user, isLoading: authLoading } = useAuth();
+  const isLoading = authLoading && !user;
+  const [entry] = useState(() => snapshotKey ? getRoomSnapshot(snapshotKey) : undefined);
+  const warmOnEntry = Boolean(entry);
+  // General Chat and World Chat are open communities any signed-in player may join, so their
+  // remembered feed is shown at once; the fresh membership check still runs and clears it on denial.
+  // Private rooms keep the fresh-access-first rule.
+  const openEntry = entry && snapshotKey && /:(general|world)$/.test(snapshotKey) ? entry : undefined;
   const warmPending = useRef(warmOnEntry);
-  const [clubId, setClubId] = useState<string | null>(null);
+  const [clubId, setClubId] = useState<string | null>(openEntry?.clubId ?? null);
   const [roomIdentity, setRoomIdentity] = useState<{id: string; kind: string; name: string} | null>(null);
-  const [pin, setPin] = useState<{ body: string; author: string | null } | null>(null);
+  const [pin, setPin] = useState<{ body: string; author: string | null } | null>(openEntry?.pin ?? null);
   const [canPin, setCanPin] = useState(false);
-  const [pinAvailable, setPinAvailable] = useState(false);
+  const [pinAvailable, setPinAvailable] = useState(Boolean(openEntry?.pin));
   const [pinExpanded, setPinExpanded] = useState(false);
   const [pinMenu, setPinMenu] = useState(false);
   const [moderator, setModerator] = useState(false);
@@ -131,12 +139,12 @@ function SchachTreffRoom({ hideRooms = false, worldChat = false, desktop, snapsh
   const [canInvite, setCanInvite] = useState(false);
   const [pinEdit, setPinEdit] = useState(false);
   const [pinDraft, setPinDraft] = useState('');
-  const [member, setMember] = useState(false);
-  const [messages, setMessages] = useState<ClubMessage[]>([]);
-  const [profiles, setProfiles] = useState<Profile[]>([]);
-  const [roster, setRoster] = useState<string[]>([]);
+  const [member, setMember] = useState(Boolean(openEntry));
+  const [messages, setMessages] = useState<ClubMessage[]>(openEntry?.messages ?? []);
+  const [profiles, setProfiles] = useState<Profile[]>(openEntry?.profiles ?? []);
+  const [roster, setRoster] = useState<string[]>(openEntry?.roster ?? []);
   const [initialLoading, setLoading] = useState(true);
-  const [showWarm, setShowWarm] = useState(false);
+  const [showWarm, setShowWarm] = useState(Boolean(openEntry));
   const loading = initialLoading && !showWarm;
   const [missing, setMissing] = useState(false);
   const [error, setError] = useState('');
@@ -149,7 +157,7 @@ function SchachTreffRoom({ hideRooms = false, worldChat = false, desktop, snapsh
   const [panel, setPanel] = useState<Panel | null>(null);
   const [player, setPlayer] = useState<Profile | null>(null);
   const [notify, setNotify] = useState(false);
-  const [v2Data, setV2Data] = useState<V2Extras | null>(null);
+  const [v2Data, setV2Data] = useState<V2Extras | null>(openEntry?.v2Data ?? null);
   const [thread, setThread] = useState<ClubMessage | null>(null);
   // One position composer: a new position (root null) or a reply that continues the position of a thread root.
   const [composer, setComposer] = useState<{ fen: string; root: ClubMessage | null; flipped?: boolean } | null>(null);
@@ -400,12 +408,36 @@ function SchachTreffRoom({ hideRooms = false, worldChat = false, desktop, snapsh
     };
     const readMembership = (id: string, userId: string) => supabase.from('chess_club_members')
       .select('user_id,role').eq('club_id', id).eq('user_id', userId).maybeSingle();
+    const feedQuery = (id: string, threaded: boolean, withVoice: boolean) => {
+      const query = (withVoice
+        ? supabase.from('chess_club_messages').select('id,author_id,body,created_at,kind,deleted_at,hidden_at,voice')
+        : moderationEnabled
+        ? supabase.from('chess_club_messages').select('id,author_id,body,created_at,kind,deleted_at,hidden_at')
+        : (boardEnabled || v2Enabled) && !worldChat ? supabase.from('chess_club_messages').select('id,author_id,body,created_at,kind')
+        : supabase.from('chess_club_messages').select('id,author_id,body,created_at')).eq('club_id', id);
+      // v2: thread replies are shown in the thread panel, not in the main feed.
+      return (threaded ? query.is('parent_id', null) : query).order('created_at', { ascending: false }).limit(50);
+    };
+    const rosterQuery = (id: string) => supabase.from('chess_club_members').select('user_id').eq('club_id', id).order('joined_at').limit(200);
     // Start the one fresh membership query as soon as we know which cached room to verify.
     // Observe rejection immediately, even if the club lookup later returns a different room.
     const wrap = <T,>(read: PromiseLike<T>) =>
       Promise.resolve(read).then(value => ({ value } as const), failure => ({ failure: failure as unknown } as const));
-    const earlierMembership = snapshot && user ? wrap(readMembership(snapshot.clubId, user.id)) : null;
     const requested = worldChat || typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('club');
+    const requestedId = requested && /^[0-9a-f-]{36}$/i.test(requested) ? requested : null;
+    const roomSlug = worldChat ? 'world-chat' : requestedId ? null : 'chessaz-deutsch';
+    // Mobile: when the room id is already known (URL, snapshot or an earlier lookup), start the
+    // membership, pin, feed and roster reads together with the club lookup instead of one after
+    // another. RLS still filters every read; nothing renders before membership is confirmed.
+    const knownId = mobileV2 && user ? snapshot?.clubId ?? requestedId ?? (roomSlug ? knownClubId(roomSlug) : undefined) ?? null : null;
+    const earlierMembership = knownId && user ? wrap(readMembership(knownId, user.id)) : null;
+    const speculativeVoice = voiceEnabled;
+    const early = knownId ? {
+      id: knownId,
+      pin: wrap(supabase.from('chess_clubs').select('pinned_body,pinned_by').eq('id', knownId).maybeSingle()),
+      feed: wrap(feedQuery(knownId, v2Enabled, speculativeVoice)),
+      members: wrap(rosterQuery(knownId)),
+    } : null;
     const query = moderationEnabled || boardEnabled || v2Enabled ? supabase.from('chess_clubs').select('id,kind,is_open,slug,name') : supabase.from('chess_clubs').select('id');
     const club = await (worldChat
       ? query.eq('slug', 'world-chat').eq('kind', 'community').eq('is_open', true)
@@ -413,6 +445,8 @@ function SchachTreffRoom({ hideRooms = false, worldChat = false, desktop, snapsh
     if ((moderationEnabled || mobileV2) && !current()) return false;
     if (club.error) { denyMobileAccess(); throw club.error; }
     const clubData = club.data as { id: string; kind?: string; is_open?: boolean; slug?: string; name?: string } | null;
+    if (clubData && roomSlug && clubData.slug === roomSlug) rememberClubId(roomSlug, clubData.id);
+    const sameRoom = Boolean(early && clubData && early.id === clubData.id);
     if (snapshot && snapshot.clubId !== clubData?.id) {
       denyMobileAccess(); setClubId(null); setRoomIdentity(null);
       return false;
@@ -425,10 +459,18 @@ function SchachTreffRoom({ hideRooms = false, worldChat = false, desktop, snapsh
     let freshPinValue: { body: string; author: string | null } | null = null;
     let pinMigrationAvailable = false;
     if (clubData) {
-      const pinQuery = supabase.from('chess_clubs').select('pinned_body,pinned_by').eq('id',clubData.id).maybeSingle();
-      let pinInfo: Awaited<typeof pinQuery>;
+      const pinQuery = () => supabase.from('chess_clubs').select('pinned_body,pinned_by').eq('id',clubData.id).maybeSingle();
+      let pinInfo: Awaited<ReturnType<typeof pinQuery>>;
+      const pinRead = async () => {
+        if (sameRoom && early) {
+          const result = await early.pin;
+          if ('failure' in result) throw result.failure;
+          return result.value;
+        }
+        return pinQuery();
+      };
       if (cache && snapshot && earlierMembership && user) {
-        const earlierPin = wrap(pinQuery);
+        const earlierPin = wrap(pinRead());
         const authorized = await earlierMembership;
         if (!current()) return false;
         if ('failure' in authorized) { denyMobileAccess(); throw authorized.failure; }
@@ -454,9 +496,17 @@ function SchachTreffRoom({ hideRooms = false, worldChat = false, desktop, snapsh
         if ('failure' in pinResult) throw pinResult.failure;
         pinInfo = pinResult.value;
       } else {
+        const membershipRead = async () => {
+          if (sameRoom && earlierMembership) {
+            const result = await earlierMembership;
+            if ('failure' in result) throw result.failure;
+            return result.value;
+          }
+          return readMembership(clubData.id, user!.id);
+        };
         const [freshPin, membershipInfo] = mobileV2 && user
-          ? await Promise.all([pinQuery, readMembership(clubData.id, user.id)])
-          : [await pinQuery, undefined] as const;
+          ? await Promise.all([pinRead(), membershipRead()])
+          : [await pinQuery(), undefined] as const;
         pinInfo = freshPin;
         mobileMembership = membershipInfo;
       }
@@ -495,26 +545,23 @@ function SchachTreffRoom({ hideRooms = false, worldChat = false, desktop, snapsh
     if (!membership.data) { denyMobileAccess(); setMessages([]); setProfiles([]); setV2Data(null); return false; }
     const voice = voiceEnabled && clubData.slug !== 'world-chat' && (clubData.kind === 'room' || clubData.slug === 'chessaz-deutsch');
     setVoiceRoom(voice ? clubData.id : null);
-    const feedQuery = (threaded = false) => {
-      const query = (voice
-        ? supabase.from('chess_club_messages').select('id,author_id,body,created_at,kind,deleted_at,hidden_at,voice')
-        : moderationEnabled
-        ? supabase.from('chess_club_messages').select('id,author_id,body,created_at,kind,deleted_at,hidden_at')
-        : (boardEnabled || v2Enabled) && !worldChat ? supabase.from('chess_club_messages').select('id,author_id,body,created_at,kind')
-        : supabase.from('chess_club_messages').select('id,author_id,body,created_at')).eq('club_id', clubData.id);
-      // v2: thread replies are shown in the thread panel, not in the main feed.
-      return (threaded ? query.is('parent_id', null) : query).order('created_at', { ascending: false }).limit(50);
-    };
     let threaded = v2Enabled;
-    const [firstFeed, members] = await Promise.all([
-      feedQuery(threaded),
-      supabase.from('chess_club_members').select('user_id').eq('club_id', clubData.id).order('joined_at').limit(200),
-    ]);
+    // An early feed is usable when it selected at least the columns this room needs.
+    const useEarly = sameRoom && early && (speculativeVoice || !voice);
+    const settled = async <T,>(read: Promise<{ value: T } | { failure: unknown }>) => {
+      const result = await read;
+      if ('failure' in result) throw result.failure;
+      return result.value;
+    };
+    const [firstFeed, members] = useEarly && early
+      ? await Promise.all([settled(early.feed), settled(early.members)])
+      : await Promise.all([feedQuery(clubData.id, threaded, voice), rosterQuery(clubData.id)]);
+    if ((moderationEnabled || mobileV2) && !current()) return false;
     let feed = firstFeed;
     if (threaded && feed.error && isMissingSchema(feed.error.code)) {
       threaded = false;
       if (!warned.has('v2-migration')) { warned.add('v2-migration'); console.warn('Schach-Treff v2 schema unavailable:', feed.error.code); }
-      feed = await feedQuery(false);
+      feed = await feedQuery(clubData.id, false, voice);
     }
     if (feed.error) throw feed.error;
     if (members.error) throw members.error;
@@ -749,7 +796,7 @@ function SchachTreffRoom({ hideRooms = false, worldChat = false, desktop, snapsh
       {(v2Enabled || menu) && <nav hidden={!menu} aria-label={t.more}>{(['tournaments', 'members', 'ranking', 'about'] as const).map(key => <button key={key} onClick={() => { setPanel(key); setMenu(false); }}>{t[key]}{key === 'tournaments' && <small>{t.soon}</small>}</button>)}{v2Enabled && <FeedbackButton />}</nav>}
     </div></header>}
     {error && (v2Enabled ? <Toast message={error} closeLabel={t.close} onClose={() => setError('')} /> : <p role="alert">{error}</p>)}
-    {warmOnEntry && loading && !isLoading && mobileClubNavigation}
+    {loading && !isLoading && (warmOnEntry || !direct.loading) && mobileClubNavigation}
     {(isLoading || (loading && !(!warmOnEntry && mobileV2 && !worldChat && !isClub && member && clubId))) ? <p role="status">{t.loading}</p> : !clubId ? <p>{worldChat ? world('unavailable') : t.noClub}</p> : !member ? <div className="st-surface">{mobileClubNavigation}<p>{worldChat ? world('joinHint') : t.joinHint}</p>{user ? <button disabled={busy} onClick={() => void perform(() => supabase.from('chess_club_members').insert({ club_id: clubId, user_id: user.id, role: 'member' }))}>{t.join}</button> : <Link to={worldChat ? "/profile?returnTo=%2Fworld-chat" : "/profile?returnTo=%2Fchat"}>{t.login}</Link>}</div> :
     <div className={hideRooms && v2Enabled ? 'st-columns st2-no-rooms' : seekInRooms ? 'st-columns st2-seek-in-rooms' : 'st-columns'}>{!hideRooms && <aside className="st-surface st-rooms">{generalLink('st-general-link')}<ClubRooms currentClubId={clubId} heading={v2Enabled ? copy1.myClubs : undefined} />{v2Enabled && <DirectList currentClubId={clubId} />}{seekInRooms && <div className="st2-rooms-seek"><SeekButton /></div>}</aside>}
       <section className="st-surface st-chat" inert={mobileV2 && Boolean(thread && v2?.reactions)}>

@@ -218,7 +218,7 @@ function startReadControls(rows) {
       reads.push(entry);
       await gates.get(key(account,room,kind));
       entry.complete=true;
-      switch(kind) {
+      const result=(() => { switch(kind) {
         case 'club':
         case 'pin': return rooms;
         case 'directory': return rooms.filter(({id}) => id===CLUB || joined.get(id)?.has(account));
@@ -227,9 +227,12 @@ function startReadControls(rows) {
           return [...(joined.get(room) ?? [])].map(user_id => ({club_id:room,user_id,role:'member'}));
         case 'profiles': return people;
         case 'feed':
-        case 'message': return rows.filter(row => joined.get(row.club_id)?.has(account));
+        case 'message': return rows.filter(row => joined.get(row.club_id)?.has(account) && (kind !== 'feed' || row.club_id === room));
         default: throw new Error('Unexpected fixture read: '+kind);
-      }
+      } })();
+      // Like RLS, the fixture filters by membership; record what each read actually returned.
+      entry.rows=result.length;
+      return result;
     },
   };
 }
@@ -624,7 +627,7 @@ test('Schach-Treff: mobile position thread keeps the 4→5 reply count visible a
   }
 });
 
-test('Schach-Treff: warm mobile feeds wait for fresh access, revalidate, and never leak a revoked or signed-out room',
+test('Schach-Treff: General opens instantly from memory, rooms load in parallel, and no revoked or signed-out room leaks',
   {timeout:60000}, async t => {
   const {server,url,control,rows} = await startFixture({warm:true});
   const releases = [];
@@ -678,7 +681,9 @@ test('Schach-Treff: warm mobile feeds wait for fresh access, revalidate, and nev
     await phone.wait('location.pathname==="/home" && document.querySelector("#fixture-home") && !document.querySelector(".st-messages")',
       'Home tab did not unmount the chat feed');
   };
-  const assertAuthorizedWarm = async (open,label,{post=false,membershipFirst=false}={}) => {
+  // General Chat is an open community: a remembered feed renders at once, while the
+  // fresh membership check and the full revalidation run in the background.
+  const assertInstantGeneral = async (open,label,{post=false}={}) => {
     const from=control.reads.length;
     const completeClub=hold(A,CLUB,'club');
     const completeMember=hold(A,CLUB,'membership');
@@ -687,46 +692,33 @@ test('Schach-Treff: warm mobile feeds wait for fresh access, revalidate, and nev
     const completeProfiles=hold(A,CLUB,'profiles');
     await installFeedTrace(GENERAL_BODY);
     await open();
-    await sleepUntil(()=>['club','membership'].every(kind=>readsFor(from,A,CLUB,kind).length===1),
-      label+': fresh membership did not start in parallel with the blocked club lookup');
-    await noTracedMessage(label+': exposed a cached feed before lookup or membership');
-    const first = membershipFirst ? 'membership' : 'club';
-    const last = membershipFirst ? 'club' : 'membership';
-    (membershipFirst ? completeMember : completeClub)();
-    await phone.wait('window.fixture'+(membershipFirst ? 'Membership' : 'Club')+'ResponseAt!==null',
-      label+': did not receive the '+first+' response');
-    // Check an intermediate paint with only half of the access gate confirmed.
-    await phone.evaluate('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))');
-    await noTracedMessage(label+': exposed a cached feed before '+last+' answered');
-    assert.equal(readsFor(from,A,CLUB,'membership').length,1,label+': extra membership request');
-    assert.equal(readsFor(from,A,CLUB,'feed').length,0,label+': started the feed read before access');
-    (membershipFirst ? completeClub : completeMember)();
-    await phone.wait(isVisible(target(GENERAL_BODY)),label+': cached General message did not render visibly after authorization');
-    const timing=await phone.evaluate('({response:Math.max(window.fixtureMembershipResponseAt,window.fixtureClubResponseAt),first:window.fixtureFirstFeedAt})');
-    assert.ok(Number.isFinite(timing.response) && timing.first>=timing.response && timing.first-timing.response<=150,
-      label+': cache was not displayed within 150 ms of authorization: '+JSON.stringify(timing));
+    await phone.wait(isVisible(target(GENERAL_BODY)),label+': remembered General feed did not render while every read was held');
+    assert.deepEqual(await phone.evaluate('[window.fixtureClubResponseAt,window.fixtureMembershipResponseAt]'),[null,null],
+      label+': General feed waited for a network response');
     assert.equal(await phone.evaluate('Boolean(document.querySelector(".st-messages [role=status],.schach-treff > p[role=status]"))'),
-      false,label+': showed feed loading over the authorized cached message');
-    assert.equal(readsFor(from,A,CLUB,'membership').length,1,label+': extra membership query during warm opening');
-    await sleepUntil(()=>['feed','roster'].every(kind=>readsFor(from,A,CLUB,kind).some(row=>!row.complete)),
-      label+': did not issue full fresh feed and roster revalidation');
-    assert.equal(readsFor(from,A,CLUB,'profiles').some(row=>row.complete),false,label+': fresh profiles resolved before the cached feed');
-    t.diagnostic(label+' authorized cache rendered in '+Math.round(timing.first-timing.response)+' ms while full data was held');
+      false,label+': showed feed loading over the remembered General feed');
+    assert.equal(await phone.evaluate('Boolean(document.querySelector(".st-mobile-chat-tabs .st-mobile-active-general") && document.querySelector(".st-mobile-chat-tabs .st-mobile-clubs-entry"))'),
+      true,label+': General Chat / My Clubs controls were not shown with the feed');
+    await sleepUntil(()=>['club','membership','feed','roster'].every(kind=>readsFor(from,A,CLUB,kind).some(row=>!row.complete)),
+      label+': lookup, membership, feed and roster were not requested together');
+    assert.equal(readsFor(from,A,CLUB,'membership').length,1,label+': extra membership request');
     if(post) {
       await send(peer,'.st-composer',NEW_BODY);
       await peer.wait(feed(NEW_BODY),'B did not post the new General message');
       assert.ok(rows.some(row=>row.body===NEW_BODY && row.author_id===B),'The fixture did not persist B’s message');
       assert.equal(await phone.evaluate(feed(NEW_BODY)),false,'Held fresh feed somehow already contained the new message');
     }
+    completeClub();
+    completeMember();
     completeFeed();
     completeRoster();
     await sleepUntil(()=>readsFor(from,A,CLUB,'profiles').some(row=>!row.complete),label+': no fresh profile query');
-    assert.equal(await phone.evaluate(feed(GENERAL_BODY)),true,label+': cached feed disappeared during profile revalidation');
+    assert.equal(await phone.evaluate(feed(GENERAL_BODY)),true,label+': remembered feed disappeared during revalidation');
     completeProfiles();
     if(post) await phone.wait(feed(NEW_BODY),'A never rendered B’s newer message after revalidation');
-    // Leave the full render time to settle before the next navigation.
     await phone.evaluate('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))');
   };
+  const fedRows = (from,account,room) => readsFor(from,account,room,'feed').reduce((sum,row)=>sum+(row.rows ?? 0),0);
 
   try {
     const [first,second]=await Promise.allSettled([startPhone(url,A),startPhone(url,B)]);
@@ -739,10 +731,49 @@ test('Schach-Treff: warm mobile feeds wait for fresh access, revalidate, and nev
       await browser.wait(feed(GENERAL_BODY),'General messages did not load');
     }
 
-    await openPrivate();
-    await assertAuthorizedWarm(()=>click(phone,'.st-mobile-general-back'),'Club → General',{post:true});
+    // First visit of a private room: the club id is in the URL, so membership, pin, feed and roster
+    // start together with the lookup. Navigation shows at once; messages only after membership.
+    {
+      const from=control.reads.length;
+      const completeClub=hold(A,PRIVATE_CLUB,'club');
+      const completeMember=hold(A,PRIVATE_CLUB,'membership');
+      await installFeedTrace(PRIVATE_BODY);
+      await click(phone,'.st-mobile-clubs-entry');
+      const room='.st-mobile-rooms .st-room-list a[href="/chat?club='+PRIVATE_CLUB+'"]';
+      await phone.wait('document.querySelector('+quoted(room)+')','My Clubs did not show the authorized private room');
+      await click(phone,room);
+      await sleepUntil(()=>['club','membership','feed','roster'].every(kind=>readsFor(from,A,PRIVATE_CLUB,kind).length===1),
+        'Cold private room did not request lookup, membership, feed and roster together');
+      await phone.wait('Boolean(document.querySelector(".st-mobile-club-navigation .st-mobile-general-back"))',
+        'Cold private room did not show its navigation while loading');
+      await noTracedMessage('Cold private room rendered messages before membership was confirmed');
+      completeClub();
+      await phone.evaluate('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))');
+      await noTracedMessage('Cold private room rendered messages before membership answered');
+      completeMember();
+      await phone.wait(feed(PRIVATE_BODY),'The authorized private room feed did not open');
+    }
+    await assertInstantGeneral(()=>click(phone,'.st-mobile-general-back'),'Club → General',{post:true});
     await home();
-    await assertAuthorizedWarm(()=>click(phone,mobileNav('/chat')),'Home → Schach-Treff',{membershipFirst:true});
+    await assertInstantGeneral(()=>click(phone,mobileNav('/chat')),'Home → Schach-Treff');
+
+    // An open room still re-checks membership: if A left General Chat, the remembered feed is cleared.
+    await home();
+    control.joined.get(CLUB).delete(A);
+    {
+      const from=control.reads.length;
+      const confirmLeft=hold(A,CLUB,'membership');
+      await click(phone,mobileNav('/chat'));
+      await sleepUntil(()=>readsFor(from,A,CLUB,'membership').length===1,'General did not re-check membership');
+      confirmLeft();
+      await phone.wait('!document.querySelector(".st-messages") && Array.from(document.querySelectorAll(".schach-treff .st-surface button"))'
+        + '.some(button=>/join/i.test(button.textContent))','General did not clear the remembered feed after membership ended');
+      assert.equal(fedRows(from,A,CLUB),0,'General returned messages to a non-member');
+    }
+    control.joined.get(CLUB).add(A);
+    await home();
+    await click(phone,mobileNav('/chat'));
+    await phone.wait(feed(GENERAL_BODY),'General did not load again after membership returned');
 
     await openPrivate();
     await home();
@@ -756,7 +787,7 @@ test('Schach-Treff: warm mobile feeds wait for fresh access, revalidate, and nev
     confirmRevoked();
     await phone.wait('!document.querySelector(".st-messages") && Array.from(document.querySelectorAll(".schach-treff .st-surface button"))'
       + '.some(button=>/join/i.test(button.textContent))','Revoked room did not display the existing Join/no-access state');
-    assert.equal(readsFor(deniedFrom,A,PRIVATE_CLUB,'feed').length,0,'Revoked room queried a feed after explicit denial');
+    assert.equal(fedRows(deniedFrom,A,PRIVATE_CLUB),0,'Revoked room received private messages');
     await noTracedMessage('Revoked room exposed cached messages after denial');
 
     await home();
@@ -785,7 +816,7 @@ test('Schach-Treff: warm mobile feeds wait for fresh access, revalidate, and nev
     await phone.wait('!document.querySelector(".st-messages") && Array.from(document.querySelectorAll(".schach-treff .st-surface button"))'
       + '.some(button=>/join/i.test(button.textContent))','B did not see the existing Join/no-access state in A’s private room');
     await noTracedMessage('A’s private snapshot was rendered after sign-out or while B was signed in');
-    assert.equal(readsFor(secondFrom,B,PRIVATE_CLUB,'feed').length,0,'B queried a private feed it was not authorized to read');
+    assert.equal(fedRows(secondFrom,B,PRIVATE_CLUB),0,'B received a private feed it was not authorized to read');
   } finally {
     for(const release of releases) release();
     await Promise.allSettled([phone?.close(),peer?.close()]);
