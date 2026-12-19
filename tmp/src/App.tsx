@@ -1,3 +1,4 @@
+import { mobileTab } from './mobileTab';
 import { lazy } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { ThemeProvider } from './context/ThemeContext';
@@ -11,17 +12,17 @@ const ClubInviteScreen = lazy(() => import('./screens/ClubInviteScreen'));
 import { routeLoaders } from './routeLoaders';
 
 // Lazy-loaded Screens for code-splitting and fast initial load
-const HomeScreen = lazy(routeLoaders.home);
+const HomeScreen = mobileTab(routeLoaders.home);
 const PlayRoute = lazy(routeLoaders.play);
-const GameRoute = lazy(routeLoaders.game);
-const ChatScreen = lazy(routeLoaders.chat);
+const GameRoute = mobileTab(routeLoaders.game);
+const ChatScreen = mobileTab(routeLoaders.chat);
 const WorldChatScreen = lazy(routeLoaders.worldChat);
-const ProfileScreen = lazy(routeLoaders.profile);
-const SettingsScreen = lazy(routeLoaders.settings);
+const ProfileScreen = mobileTab(routeLoaders.profile);
+const SettingsScreen = mobileTab(routeLoaders.settings);
 const UpdatePasswordScreen = lazy(routeLoaders.updatePassword);
 const ClubsNRWScreen = lazy(routeLoaders.clubsNrw);
 const RegionOverview = lazy(routeLoaders.regionNw);
-const SpieltagScreen = lazy(routeLoaders.spieltag);
+const SpieltagScreen = mobileTab(routeLoaders.spieltag);
 const VorbereitungScreen = lazy(routeLoaders.vorbereitung);
 const SpielerScreen = lazy(routeLoaders.spieler);
 

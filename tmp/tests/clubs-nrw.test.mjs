@@ -20,6 +20,20 @@ test('all NRW flags off preserves the main routing and navigation entry points',
    assert.equal(current.split(fragment).length,2,path+' World Chat integration changed');
    current=current.replace(fragment,original);
   };
+  // Normalize only the mobile tab loader changes for the historical routing comparison.
+  if(path==='src/App.tsx'){
+   restore("import { mobileTab } from './mobileTab';\n");
+   for(const key of ['home','game','chat','profile','settings','spieltag']){
+    restore(`mobileTab(routeLoaders.${key})`,`lazy(routeLoaders.${key})`);
+   }
+  }
+  if(path==='src/routeLoaders.ts'){
+   restore("import { prioritizeTabs, rememberTab } from './mobileTab';\n","");
+   restore("function cacheImport<T extends { default: import('react').ComponentType }>","function cacheImport<T>");
+   restore("  const cached = () => {\n    pending ??= load().then(screen => {\n      rememberTab(cached, screen);\n      return screen;\n    }).catch(error => {","  return () => {\n    pending ??= load().catch(error => {");
+   restore("    return pending;\n  };\n  return cached;","    return pending;\n  };");
+   restore("    .filter(path => path !== currentPath);\n  prioritizeTabs(queue, currentPath);","    .filter(path => path !== currentPath);");
+  }
   if(path==='src/App.tsx'){
    restore("                  <Route path=\"*\" element={<Navigate to=\"/home\" replace />} />\n");
    restore("import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';\n","import { BrowserRouter, Routes, Route } from 'react-router-dom';\n");
