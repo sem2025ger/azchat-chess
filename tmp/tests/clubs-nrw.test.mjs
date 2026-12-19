@@ -23,7 +23,7 @@ test('all NRW flags off preserves the main routing and navigation entry points',
   // Normalize only the mobile tab loader changes for the historical routing comparison.
   if(path==='src/App.tsx'){
    restore("import { mobileTab } from './mobileTab';\n");
-   for(const key of ['home','game','chat','profile','settings','spieltag']){
+   for(const key of ['home','play','game','chat','profile','settings','spieltag']){
     restore(`mobileTab(routeLoaders.${key})`,`lazy(routeLoaders.${key})`);
    }
   }

@@ -25,5 +25,6 @@ export function prioritizeTabs(queue: string[], current: string) {
     import.meta.env.VITE_TEAM_TOURNAMENTS_ENABLED === 'true';
   const tabs = ['/game', '/home', '/chat', day ? '/spieltag' : '/settings', '/profile']
     .filter(path => path !== (current === '/' ? '/home' : current));
+  if (current === '/' || current === '/home') tabs.splice(1, 0, '/play');
   queue.splice(0, queue.length, ...tabs, ...queue.filter(path => !tabs.includes(path)));
 }

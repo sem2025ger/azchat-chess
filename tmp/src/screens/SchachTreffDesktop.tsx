@@ -122,7 +122,8 @@ export default function SchachTreffDesktop({ hideRooms = false, worldChat = fals
   const [loading, setLoading] = useState(true);
   const [missing, setMissing] = useState(false);
   const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [saving, setBusy] = useState(false);
+  const busy = loading || saving;
   const [body, setBody] = useState('');
   const [menu, setMenu] = useState(false);
   const [mobileSheet, setMobileSheet] = useState<'rooms' | 'clubs' | 'menu' | null>(null);
@@ -640,7 +641,7 @@ export default function SchachTreffDesktop({ hideRooms = false, worldChat = fals
       {(v2Enabled || menu) && <nav hidden={!menu} aria-label={t.more}>{(['tournaments', 'members', 'ranking', 'about'] as const).map(key => <button key={key} onClick={() => { setPanel(key); setMenu(false); }}>{t[key]}{key === 'tournaments' && <small>{t.soon}</small>}</button>)}{v2Enabled && <FeedbackButton />}</nav>}
     </div></header>}
     {error && (v2Enabled ? <Toast message={error} closeLabel={t.close} onClose={() => setError('')} /> : <p role="alert">{error}</p>)}
-    {(loading || isLoading) ? <p role="status">{t.loading}</p> : !clubId ? <p>{worldChat ? world('unavailable') : t.noClub}</p> : !member ? <div className="st-surface">{mobileClubNavigation}<p>{worldChat ? world('joinHint') : t.joinHint}</p>{user ? <button disabled={busy} onClick={() => void perform(() => supabase.from('chess_club_members').insert({ club_id: clubId, user_id: user.id, role: 'member' }))}>{t.join}</button> : <Link to={worldChat ? "/profile?returnTo=%2Fworld-chat" : "/profile?returnTo=%2Fchat"}>{t.login}</Link>}</div> :
+    {(isLoading || (loading && !(mobileV2 && !worldChat && !isClub && member && clubId))) ? <p role="status">{t.loading}</p> : !clubId ? <p>{worldChat ? world('unavailable') : t.noClub}</p> : !member ? <div className="st-surface">{mobileClubNavigation}<p>{worldChat ? world('joinHint') : t.joinHint}</p>{user ? <button disabled={busy} onClick={() => void perform(() => supabase.from('chess_club_members').insert({ club_id: clubId, user_id: user.id, role: 'member' }))}>{t.join}</button> : <Link to={worldChat ? "/profile?returnTo=%2Fworld-chat" : "/profile?returnTo=%2Fchat"}>{t.login}</Link>}</div> :
     <div className={hideRooms && v2Enabled ? 'st-columns st2-no-rooms' : seekInRooms ? 'st-columns st2-seek-in-rooms' : 'st-columns'}>{!hideRooms && <aside className="st-surface st-rooms">{generalLink('st-general-link')}<ClubRooms currentClubId={clubId} heading={v2Enabled ? copy1.myClubs : undefined} />{v2Enabled && <DirectList currentClubId={clubId} />}{seekInRooms && <div className="st2-rooms-seek"><SeekButton /></div>}</aside>}
       <section className="st-surface st-chat" inert={mobileV2 && Boolean(thread && v2?.reactions)}>
         {(mobileV2 ? mobileClubRoom || hasChatActions || Boolean(dmChat) || canInvite : isClub || hasChatActions || v2Enabled) && <div className={desktopClubRoom ? "st-chat-header st-club-board-header" : "st-chat-header"}>
@@ -715,7 +716,7 @@ export default function SchachTreffDesktop({ hideRooms = false, worldChat = fals
           followFeed.current = feed.scrollHeight - feed.clientHeight - feed.scrollTop <= 64
             || (mobileV2 && Math.abs(feed.scrollTop - latestFeedScrollTop(feed, true)) <= 2);
         }}>
-          {!messages.length && !error && <p>{worldChat ? world('empty') : t.empty}</p>}
+          {loading ? <p role="status">{t.loading}</p> : !messages.length && !error && <p>{worldChat ? world('empty') : t.empty}</p>}
           <MessageItems messages={timeline} profiles={profiles} me={user?.id} onPlayer={setPlayer} stamp={stamp} moderator={moderator}
             openModeration={setModerationAction} v2={v2} mobileV2={mobileV2} positionRef={mobileV2 ? setLatestPositionMessage : undefined} />
         </div>
@@ -731,8 +732,8 @@ export default function SchachTreffDesktop({ hideRooms = false, worldChat = fals
           {/* Desktop: Seek sits in the header (general chat and club rooms) so the input stays wide. The compact
               mobile room view (hideRooms) keeps its approved composer layout. DMs challenge the partner here. */}
           {!mobileV2 && (v2Enabled ? (dmChat ? <ChallengeButton composer targetUserId={dmChat.partnerId} disabled={iBlocked} /> : isClub && hideRooms ? <SeekButton /> : null) : <ChallengeButton composer />)}
-          {v2Enabled && <PositionTrigger label={copy2.sendPosition} disabled={iBlocked} onClick={() => setComposer({ fen: DEFAULT_POSITION, root: null })} />}
-          {voiceEnabled && voiceRoom === clubId && <VoiceButton onClick={()=>startVoice('')} />}
+          {!loading && v2Enabled && <PositionTrigger label={copy2.sendPosition} disabled={iBlocked} onClick={() => setComposer({ fen: DEFAULT_POSITION, root: null })} />}
+          {!loading && voiceEnabled && voiceRoom === clubId && <VoiceButton onClick={()=>startVoice('')} />}
           {mobileV2 ? <textarea ref={mobileInput} rows={1} aria-label={t.placeholder} name="chat-message" autoComplete="off" autoCorrect="on" spellCheck inputMode="text" enterKeyHint="send" placeholder={iBlocked ? copy2.composerBlocked : t.shortPlaceholder} value={body} onChange={e => setBody(e.target.value)} maxLength={1200} disabled={iBlocked}
             onKeyDown={event => {
               if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing || event.keyCode === 229) return;

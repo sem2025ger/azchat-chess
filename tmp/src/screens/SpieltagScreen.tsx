@@ -1,4 +1,5 @@
 import { translateSectionCopy } from '../i18n/sectionCopy';
+import { mobileTab, rememberTab } from '../mobileTab';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Users } from 'lucide-react';
@@ -35,7 +36,13 @@ function NrwOverviewLink() {
   return import.meta.env.VITE_CLUBS_NRW_ENABLED==='true' ? <Link to="/region/nrw">{tr('NRW-Übersicht')}</Link> : null;
 }
 const TeamTournamentsTab = lazy(() => import('../components/teamTournaments/TeamTournamentsTab'));
-const IndividualTournamentCreate = lazy(() => import('../components/teamTournaments/IndividualTournamentCreate'));
+const loadIndividual = () => import('../components/teamTournaments/IndividualTournamentCreate');
+const IndividualTournamentCreate = mobileTab(loadIndividual);
+// Warm the nested launch screen along with the mobile route. No tournament data is fetched.
+if (import.meta.env.VITE_SPIELTAG_LAUNCH_PREVIEW === 'true' &&
+    typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches) {
+  void loadIndividual().then(screen => rememberTab(loadIndividual, screen)).catch(() => {});
+}
 
 function SpieltagTabs() {
   const { language } = useLanguage();

@@ -169,6 +169,9 @@ export const supabase = {
           else rows=columns==='parent_id'
             ? (longThreadFixture ? feed.filter(row=>row.parent_id) : mobileFixture ? [{parent_id:'message-27'}] : [])
             : feed.filter(row=>!row.parent_id).reverse();
+          if(mobileFixture && new URLSearchParams(location.search).has('delayFeed') && columns.includes('body') && !window.releaseFeed) {
+            return new Promise(done=>{window.releaseFeed=()=>done({data:rows,error:null});}).then(resolve,reject);
+          }
           if(longThreadFixture && filters.get('parent_id')==='message-27' && !window.releaseFixtureThread) {
             return new Promise(release=>{window.releaseFixtureThread=()=>release({data:rows,error:null});}).then(resolve,reject);
           }
@@ -254,6 +257,18 @@ export async function checkRoomLayout(moderation = false, polish = false, worldF
    // The first opening paints the root while replies are still being fetched.
    // A long thread needs a scrollbar as soon as the replies arrive.
    await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
+   await cdp('Page.navigate',{url:base+'&delayFeed=1'});
+   await wait("window.releaseFeed && document.querySelector('.st-composer textarea')");
+   await evaluate(`(()=>{
+     const field=document.querySelector('.st-composer textarea');
+     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(field,'draft');
+     field.dispatchEvent(new Event('input',{bubbles:true}));
+   })()`);
+   await settle();
+   assert.equal(await evaluate("document.querySelector('.st-composer .st-send').disabled"),true);
+   await evaluate("window.releaseFeed()");
+   await wait("document.querySelector('.st2-replies') && !document.querySelector('.st-composer .st-send').disabled");
+   assert.equal(await evaluate("document.querySelector('.st-composer textarea').value"),'draft');
    await cdp('Page.navigate',{url:base+'&longThreadFixture=1'});
    await wait("document.querySelector('.st2-replies')?.textContent.includes('27')");
    await waitForInter();

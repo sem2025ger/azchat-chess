@@ -13,7 +13,7 @@ import { routeLoaders } from './routeLoaders';
 
 // Lazy-loaded Screens for code-splitting and fast initial load
 const HomeScreen = mobileTab(routeLoaders.home);
-const PlayRoute = lazy(routeLoaders.play);
+const PlayRoute = mobileTab(routeLoaders.play);
 const GameRoute = mobileTab(routeLoaders.game);
 const ChatScreen = mobileTab(routeLoaders.chat);
 const WorldChatScreen = lazy(routeLoaders.worldChat);

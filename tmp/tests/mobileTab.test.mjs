@@ -28,6 +28,8 @@ test('ready phone tabs render without Suspense and preserve desktop lazy loading
   const home = ['/game', '/play', '/chat', '/profile'];
   prioritizeTabs(home, '/');
   assert.ok(!home.includes('/home'));
+  assert.deepEqual(home.slice(0, 3), ['/game', '/play', '/chat']);
+  assert.equal(home.filter(path => path === '/play').length, 1);
   mobile = false;
   const desktop = ['/game', '/play', '/chat', '/profile'];
   prioritizeTabs(desktop, '/settings');
