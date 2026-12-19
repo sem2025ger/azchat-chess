@@ -5,7 +5,7 @@ process.env.NODE_ENV = 'test';
 process.env.SUPABASE_URL ||= 'https://fake-test.supabase.co';
 process.env.SUPABASE_ANON_KEY ||= 'fake-anon-key';
 const { io: connect } = require('socket.io-client');
-const { server, activeRooms, setTokenVerifier, setMatchPersistenceAdapter, cleanupRoom, lobbyPresence } = require('./index');
+const { server, io, activeRooms, setTokenVerifier, setMatchPersistenceAdapter, cleanupRoom, lobbyPresence } = require('./index');
 
 function once(socket, name, timeout = 4000) {
   return new Promise((resolve, reject) => {
@@ -142,14 +142,69 @@ test('1+0 waits for both clients, replays a lost match only to its owner and nev
     other.emit('reconnect_game',{roomId});
     assert.equal((await denied).reason,'not_a_player');
     cleanupRoom(roomId,room);
-    const c = await phone('cancel'), d = await phone('waiting');
-    c.once('queue_ready',(_,ack)=>{c.emit('cancel_matchmaking');ack(true);});
-    d.once('queue_ready',(_,ack)=>ack(true));
-    const failure = once(d,'join_failed');
-    c.emit('join_queue',first);
-    d.emit('join_queue',second);
-    assert.equal((await failure).reason,'player_unavailable');
-    assert.equal(activeRooms.size,0);
+    for (const reason of ['cancel', 'not-ready', 'disconnect']) {
+      const c = await phone(reason), d = await phone('waiting-' + reason);
+      const e = await phone('next-' + reason);
+      const third = {timeControl:'1+0', searchId:crypto.randomUUID()};
+      const cReady = new Promise(resolve => c.once('queue_ready', (_,ack) => resolve(ack)));
+      let dAck;
+      const failures = [];
+      const dSearches = [];
+      d.on('join_failed', event => failures.push(event));
+      const dReady = new Promise(resolve => {
+        d.on('queue_ready', (id,ack) => {
+          dSearches.push(id);
+          if (reason === 'disconnect' && dSearches.length === 1) dAck = ack;
+          else ack(id === second.searchId);
+          resolve(id);
+        });
+      });
+      e.on('queue_ready', (id,ack) => ack(id === third.searchId));
+      c.emit('join_queue',first);
+      d.emit('join_queue',second);
+      const cAck = await cReady;
+      assert.equal(await dReady,second.searchId);
+      assert.equal(activeRooms.size,0);
+
+      const dMatch = once(d,'match_found');
+      const eMatch = once(e,'match_found');
+      if (reason !== 'not-ready') {
+        // e is already queued: the server must pair again without a new join.
+        const eQueued = once(e,'lobby_ready_state');
+        e.emit('join_queue',third);
+        await eQueued;
+      }
+      const failure = reason === 'disconnect' ? null : once(c,'join_failed');
+      if (reason === 'cancel') c.emit('cancel_matchmaking');
+      if (reason === 'disconnect') {
+        // Hold d's answer until the server has seen c disconnect after a true ack.
+        const cDisconnected = once(io.sockets.sockets.get(c.id),'disconnect');
+        const cAckDelivered = once(c,'lobby_ready_state');
+        cAck(true);
+        c.emit('lobby_ready_set',{ready:false});
+        await cAckDelivered;
+        c.disconnect();
+        await cDisconnected;
+        dAck(true);
+      } else cAck(reason === 'cancel');
+      if (failure) assert.equal((await failure).reason,'player_unavailable');
+      if (reason === 'not-ready') {
+        // d must remain queued even when the next player arrives later.
+        assert.equal(activeRooms.size,0);
+        e.emit('join_queue',third);
+      }
+      const [dm, em] = await Promise.all([dMatch,eMatch]);
+      assert.deepEqual(failures,[]);
+      assert.deepEqual(dSearches,[second.searchId,second.searchId]);
+      assert.equal(dm.roomId,em.roomId);
+      assert.notEqual(dm.color,em.color);
+      assert.equal(activeRooms.size,1);
+      const nextRoom = activeRooms.get(dm.roomId);
+      assert.equal(nextRoom.timeControl,'1+0');
+      assert.equal(nextRoom.searchIds[dm.color],second.searchId);
+      assert.equal(nextRoom.searchIds[em.color],third.searchId);
+      cleanupRoom(dm.roomId,nextRoom);
+    }
   } finally {
     for (const socket of sockets) socket.disconnect();
     for (const [id,room] of activeRooms) cleanupRoom(id,room);

@@ -950,12 +950,14 @@ io.on('connection', (socket) => {
     waitingQueue.push(socket);
     setLobbyReady(socket, false);
 
-    // Pair players when at least 2 are waiting with distinct user IDs
-    if (waitingQueue.length >= 2) {
+    // Pair players when at least 2 are waiting with distinct user IDs.
+    let retryBullet = false;
+    while (waitingQueue.length >= 2) {
       let p1Index = -1;
       let p2Index = -1;
       for (let i = 0; i < waitingQueue.length && p2Index === -1; i++) {
         const candidate = waitingQueue[i];
+        if (retryBullet && candidate.data.matchTimeControl !== '1+0') continue;
         const match = waitingQueue.findIndex((s, idx) => idx > i &&
           s.data.matchTimeControl === candidate.data.matchTimeControl &&
           s.data?.userId !== candidate.data?.userId);
@@ -984,11 +986,22 @@ io.on('connection', (socket) => {
         };
         if (checkReady) {
           const ready = await Promise.all(pair.map(confirmBullet));
-          if (!ready.every(Boolean) || pair.some(peer => !peer.connected ||
-              (peer.data.searchId && peer.data.cancelledSearch === peer.data.searchId))) {
+          const available = pair.map((peer, i) => ready[i] && peer.connected &&
+            (!peer.data.searchId || peer.data.cancelledSearch !== peer.data.searchId));
+          if (!available.every(Boolean)) {
             finishPairing();
-            for (const peer of pair) peer.emit('join_failed', {reason:'player_unavailable'});
-            return;
+            for (const [i, peer] of pair.entries()) {
+              if (!available[i]) {
+                peer.emit('join_failed', {reason:'player_unavailable'});
+              } else if (!waitingQueue.some(queued => queued.id === peer.id ||
+                  queued.data.userId === peer.data.userId)) {
+                waitingQueue.push(peer);
+              }
+            }
+            // Let reconnects already waiting on this pair reclaim their queue entry.
+            await Promise.resolve();
+            retryBullet = true;
+            continue;
           }
         }
 
@@ -1062,6 +1075,7 @@ io.on('connection', (socket) => {
           }
         }
       }
+      break;
     }
   });
 
