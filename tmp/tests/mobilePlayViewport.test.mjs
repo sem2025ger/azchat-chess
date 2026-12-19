@@ -92,6 +92,10 @@ test('Play isolates viewport gestures and keeps board input and route changes wo
     await page.evaluate(()=>window.scrollBy(0,120));
     await locked();
     assert.ok(Math.abs((await grid.boundingBox()).y-before.y)<1);
+    await page.evaluate(()=>window.fixtureSocketEvent('game_over',{roomId:'phone',reason:'timeout',winner:'w'}));
+    await page.locator('[data-live-result]').waitFor({timeout:5000});
+    assert.equal(await page.locator('[data-route-scroll]').evaluate(el=>getComputedStyle(el).overflowY),'auto');
+    assert.equal(await page.evaluate(()=>window.scrollY),0);
     assert.deepEqual(errors,[]);
     await page.evaluate(()=>window.fixtureNavigate('/spieler'));
     await page.waitForFunction(()=>!document.querySelector('[data-mobile-play]'));

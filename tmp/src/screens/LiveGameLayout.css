@@ -354,6 +354,10 @@
      Keep the same bottom clearance at the end of the scrollable game page. */
   main:has(> [data-route-scroll] > .live-page > .live-result) { padding-bottom: 0; }
   /* Keep the scrollport geometry, but don't paint game content through the dock. */
+  [data-mobile-play] [data-route-scroll]:has(> .live-page > .live-result) {
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+  }
   [data-route-scroll]:has(> .live-page > .live-result) {
     clip-path: inset(0 0 var(--mobile-app-nav-height) 0);
   }
