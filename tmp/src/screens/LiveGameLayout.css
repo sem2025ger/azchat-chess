@@ -365,3 +365,23 @@
     scroll-margin-bottom: var(--live-dock-height);
   }
 }
+
+/* Keep the four active-game gaps plus top inset within the same 46px budget. */
+@media (width < 768px) {
+  @supports (-webkit-touch-callout: none) {
+    .live-page {
+      padding-top: calc(14px + env(safe-area-inset-top, 0px));
+    }
+    .live-page[data-live-active] { --live-gap: 8px; }
+  }
+
+  /* Pointer drags still override transitions inline on each animation frame. */
+  .live-page[data-live-active] [data-piece-square] {
+    transition-property: left, top, transform, scale;
+    transition-duration: 100ms;
+    transition-timing-function: ease-out;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .live-page[data-live-active] [data-piece-square] { transition-duration: 0s; }
+  }
+}
