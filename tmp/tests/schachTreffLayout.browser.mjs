@@ -1262,6 +1262,18 @@ export async function checkRoomLayout(moderation = false, polish = false, worldF
    await click('.st-mobile-play');await wait("document.querySelector('.st-mobile-challenge[open] .st-mobile-opponents button[aria-pressed=true]')?.textContent==='Maksim'");
    assert.equal(await evaluate("document.querySelector('.st-mobile-challenge-kind button:nth-of-type(2)').getAttribute('aria-pressed')"),'true');await closeSheet();
    await cdp('Page.navigate',{url:base+'&emptyOnline=1'});await wait("document.querySelector('.st-mobile-play:not(:disabled)')&&document.querySelector('.st-composer')");assert.equal(await evaluate("Boolean(document.querySelector('.st-mobile-online'))"),false,'empty online strip is hidden');
+   // A full document navigation would discard the viewport and the existing feed.
+   await evaluate("window.chatViewport=document.querySelector('.st-mobile-v2');window.chatFeed=document.querySelector('.st-messages');window.chatTop=window.chatFeed.scrollTop;window.chatHistory=history.length");
+   await click('.st-mobile-active-general');
+   await settle();
+   assert.ok(await evaluate("window.chatFeed===document.querySelector('.st-messages') && window.chatFeed.scrollTop===window.chatTop && history.length===window.chatHistory"), 'reselect preserves feed, scroll and history');
+   await click('.st-mobile-clubs-entry');
+   await click('.st-mobile-sheet[open] .st-room-list>a');
+   await wait("location.search.includes('club=22222222') && document.querySelector('.st-mobile-general-back') && document.querySelector('.st-messages')");
+   assert.ok(await evaluate("window.chatViewport===document.querySelector('.st-mobile-v2') && window.chatFeed!==document.querySelector('.st-messages')"), 'room changes inside the same viewport');
+   await evaluate('history.back()');
+   await wait("document.querySelector('.st-mobile-active-general') && document.querySelector('.st-messages')");
+   assert.ok(await evaluate("window.chatViewport===document.querySelector('.st-mobile-v2') && !new URLSearchParams(location.search).has('club')"), 'back restores general chat without reloading');
    return;
  }
  if (polish) {
