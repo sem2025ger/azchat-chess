@@ -8,7 +8,7 @@ export default defineConfig({
     apply: 'build',
     configResolved(config) {
       if (process.env.VERCEL_ENV !== 'preview' ||
-          process.env.VERCEL_GIT_COMMIT_REF !== 'qa/mobile-integrated') return;
+          !['qa/mobile-integrated', 'fix/mobile-gameplay-20261218'].includes(process.env.VERCEL_GIT_COMMIT_REF ?? '')) return;
       const required = ['VITE_SPIELTAG_ENABLED', 'VITE_PROFILE_V2', 'VITE_HOME_UNIFIED_CARD',
         'VITE_SCHACH_TREFF_V2', 'VITE_SCHACH_TREFF_VOICE_REVIEW', 'VITE_SCHACH_TREFF_CLUB_BOARD', 'VITE_SCHACH_TREFF_MODERATION_ENABLED'];
       const missing = required.filter(key => config.env[key] !== 'true');
@@ -18,6 +18,19 @@ export default defineConfig({
       const commit = process.env.VERCEL_GIT_COMMIT_SHA;
       if (!commit || !/^[a-f0-9]{40}$/.test(commit)) return [];
       return [{ tag: 'meta', attrs: { name: 'chessaz-commit', content: commit }, injectTo: 'head' }];
+    },
+  }, {
+    name: 'chessaz-qa-visible-first-paint',
+    apply: 'build',
+    transformIndexHtml: {
+      order: 'post',
+      handler(html) {
+        if (process.env.VERCEL_ENV !== 'preview' ||
+            process.env.VERCEL_GIT_COMMIT_REF !== 'fix/mobile-gameplay-20261218') return html;
+        // Inline boot UI can paint while generated entry styles fetch.
+        return html.replace(/<link rel="stylesheet" crossorigin href="\/assets\/[^"]+\.css">/g,
+          link => link.replace('>', ' media="print" data-qa-boot-style>'));
+      },
     },
   }],
   base: '/',

@@ -1,3 +1,4 @@
+import RouteLoadingFallback from '../components/RouteLoadingFallback';
 import { displayPlayerName } from '../utils/displayPlayerName';
 import { useState, useEffect } from 'react';
 import MobilePlayerPassport, { type PassportRatings, type RecentGame } from '../components/profile/MobilePlayerPassport';
@@ -288,7 +289,7 @@ export default function ProfileScreen() {
     nrwReturnTo || clubReturnTo || (mobileReturnTo && (mobileReturnTo === '/play' || window.matchMedia('(max-width: 767px)').matches))
   ));
   if (redirectingAfterSignIn) {
-    return <span className="sr-only" role="status" aria-live="polite">{t('auth.signIn')}</span>;
+    return <div className="flex flex-1" role="status" aria-label={t('auth.signIn')}><RouteLoadingFallback /></div>;
   }
 
   if (isLoading) {

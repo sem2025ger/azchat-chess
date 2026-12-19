@@ -169,3 +169,17 @@
 .schach-treff .st-player-outcome[data-outcome=win]{color:#8FC7A5}
 .schach-treff .st-player-outcome[data-outcome=loss]{color:#E2A09A}
 .schach-treff .st-player-score{font-size:.75em;color:#A8B1AD;white-space:nowrap}
+
+@media(min-width:1024px){
+  .schach-treff .st-club-board-header{
+    display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;padding-block:4px;
+  }
+  .schach-treff .st-club-board-header h2{grid-area:1/1}
+  .schach-treff .st-club-board-header .st-back-club-board{grid-area:1/2;justify-self:end}
+  .schach-treff .st-club-board-actions{grid-area:2/1/3/-1;display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
+  .schach-treff .st-club-board-header:has(.st-pin-menu) .st-club-board-actions{grid-column:1}
+  .schach-treff .st-club-board-header .st-pin-menu{grid-area:2/2;justify-self:end}
+  .schach-treff .st-chat .st-back-club-board{border:1px solid #82755d;background:#25211a;padding-inline:10px}
+  .schach-treff .st-chat .st-back-club-board:hover{background:#332b21}
+  .schach-treff .st-chat .st-back-club-board:focus-visible{outline:2px solid #eed9b2;outline-offset:2px}
+}

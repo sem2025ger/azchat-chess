@@ -5,9 +5,22 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>ChessAZ</title>
+    <style>
+      .app-boot-state{box-sizing:border-box;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;background:#161512;color:#f2eee3;font:600 16px/1.5 system-ui,sans-serif}
+      .app-boot-state p{margin:0}
+      .app-boot-state button{min-height:44px;padding:8px 18px;border:1px solid #82755d;border-radius:12px;background:#28241b;color:#f2eee3;font:inherit;cursor:pointer}
+      .app-boot-state button:focus-visible{outline:2px solid #eed9b2;outline-offset:3px}
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <main class="app-boot-state" data-app-bootstrap>
+        <p role="status">ChessAZ…</p>
+        <button type="button" hidden>Reload</button>
+        <noscript>ChessAZ requires JavaScript.</noscript>
+      </main>
+    </div>
+    <script defer src="/boot-status.js"></script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

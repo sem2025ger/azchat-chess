@@ -354,6 +354,10 @@
      Keep the same bottom clearance at the end of the scrollable game page. */
   main:has(> [data-route-scroll] > .live-page > .live-result) { padding-bottom: 0; }
   /* Keep the scrollport geometry, but don't paint game content through the dock. */
+  [data-mobile-play] [data-route-scroll]:has(> .live-page > .live-result) {
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+  }
   [data-route-scroll]:has(> .live-page > .live-result) {
     clip-path: inset(0 0 var(--mobile-app-nav-height) 0);
   }
@@ -363,5 +367,25 @@
   }
   .live-page:has(> .live-result) > .live-postgame-analysis {
     scroll-margin-bottom: var(--live-dock-height);
+  }
+}
+
+/* Keep the four active-game gaps plus top inset within the same 46px budget. */
+@media (width < 768px) {
+  @supports (-webkit-touch-callout: none) {
+    .live-page {
+      padding-top: calc(14px + env(safe-area-inset-top, 0px));
+    }
+    .live-page[data-live-active] { --live-gap: 8px; }
+  }
+
+  /* Pointer drags still override transitions inline on each animation frame. */
+  .live-page[data-live-active] [data-piece-square] {
+    transition-property: left, top, transform, scale;
+    transition-duration: 100ms;
+    transition-timing-function: ease-out;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .live-page[data-live-active] [data-piece-square] { transition-duration: 0s; }
   }
 }

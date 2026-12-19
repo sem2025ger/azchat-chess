@@ -126,7 +126,7 @@ test('flag off keeps the existing Schach-Treff markup paths', () => {
   assert.match(source, /\{v2Enabled && <FeedbackButton \/>\}/);
   assert.match(source, /\{\(v2Enabled \|\| menu\) && <nav hidden=\{!menu\}/, 'feedback stays mounted in the collapsed header menu');
   assert.doesNotMatch(source, /<FeedbackButton \/>\}<div className="st-menu"/, 'no standalone feedback pill in the header');
-  assert.match(source, /\(mobileV2 \? hasChatActions \|\| Boolean\(dmChat\) \|\| canInvite : isClub \|\| hasChatActions \|\| v2Enabled\)/);
+  assert.match(source, /\(mobileV2 \? mobileClubRoom \|\| hasChatActions \|\| Boolean\(dmChat\) \|\| canInvite : isClub \|\| hasChatActions \|\| v2Enabled\)/);
   assert.match(source, /\{!mobileV2 && v2Enabled && !isClub && <div className="st2-general-heading">/);
   assert.match(source, /let threaded = v2Enabled;/);
   assert.match(source, /threaded \? query\.is\('parent_id', null\) : query/);

@@ -102,9 +102,11 @@ export const supabase = {
   },
   from(table) {
     let single=false, columns='', deleting=false;
+    let roomReadSignal;
     const filters=new Map();
     const q={not(){return q},is(){return q},select(v){columns=v;return q},eq(k,v){filters.set(k,v);return q},in(){return q},gte(){return q},order(){return q},limit(){return q},
       maybeSingle(){single=true;return q},delete(){deleting=true;return q},
+      abortSignal(signal){roomReadSignal=signal;return q},
       insert(row) {
         if(worldFixture && table==='chess_club_members') {
           if(row.club_id!==world || row.user_id!==uid || row.role!=='member') throw Error('Wrong World Chat join target');
@@ -125,6 +127,18 @@ export const supabase = {
       },
       then(resolve,reject) {
         let rows=[];
+        if(roomReadSignal && table==='chess_clubs' && columns==='id,dm_key' && filters.get('kind')==='dm'){
+          window.fixtureDirectListRequests=(window.fixtureDirectListRequests??0)+1;
+          if(window.fixtureDirectListRequests===1 && new URLSearchParams(location.search).has('clubDirectSlow')){
+            return new Promise(done=>{window.releaseDirectList=()=>done({data:[{id:dm,dm_key:uid+':'+guest}],error:null});}).then(resolve,reject);
+          }
+        }
+        if(roomReadSignal && table==='chess_clubs' && columns==='id,name' && filters.get('kind')==='room'){
+          window.fixtureClubListRequests=(window.fixtureClubListRequests??0)+1;
+          if(window.fixtureClubListRequests===1 && new URLSearchParams(location.search).has('clubListFailOnce')){
+            return new Promise(done=>{window.finishClubListFailure=()=>done({data:null,error:{code:'',message:'fixture transport failure'},status:0});}).then(resolve,reject);
+          }
+        }
         if(mobileFixture && table==='chess_club_message_reactions' && deleting){
           window.fixtureReaction={action:'delete',...Object.fromEntries(filters)};
           const index=reactions.findIndex(row=>[...filters].every(([key,value])=>row[key]===value));
@@ -483,7 +497,7 @@ export async function checkRoomLayout(moderation = false, polish = false, worldF
          if(zoom===100&&lang==='de')await checkUnreadDot();
          assert.ok(await evaluate(`(()=>{const p=document.querySelector('.st-mobile-v2'),top=p.querySelector('.st-mobile-v2-top'),chat=p.querySelector('.st-chat'),nav=document.querySelector('[data-mobile-app-nav] a[href=\"/chat\"]'),icon=nav.querySelector('div>svg'),label=nav.querySelector('.site-nav-label'),r=e=>e.getBoundingClientRect(),cx=e=>(r(e).left+r(e).right)/2;return r(top).top-r(p).top>=11&&r(top).top-r(p).top<=13&&r(chat).top-r(top).bottom>=-1&&r(chat).top-r(top).bottom<=5&&Math.abs(cx(icon)-cx(nav))<=1&&Math.abs(cx(label)-cx(nav))<=1})()`),'compact top and centered Schach-Treff icon/label');
          // 8810c988 fixes Play at 44px and centers it within the taller feed toolbar.
-          assert.ok(await evaluate("(()=>{const top=document.querySelector('.st-mobile-v2-top'),heading=top.querySelector('h1'),strip=top.querySelector('.st-mobile-online'),menu=top.querySelector('.st-mobile-v2-more').getBoundingClientRect(),room=top.querySelector('.st-mobile-room-trigger').getBoundingClientRect(),play=top.querySelector('.st-mobile-play').getBoundingClientRect();return heading.getBoundingClientRect().height<=1&&(!strip||(getComputedStyle(strip).display==='none'&&strip.getClientRects().length===0))&&Math.abs(menu.top-room.top)<=2&&Math.abs((menu.top+menu.height/2)-(play.top+play.height/2))<=2&&menu.right<=room.left&&room.right<=play.left&&[menu,room,play].every(r=>r.width>=44&&r.height>=44)})()"),'compact toolbar and no visible title or presence row in normal viewport');
+          assert.ok(await evaluate("(()=>{const top=document.querySelector('.st-mobile-v2-top'),heading=top.querySelector('h1'),strip=top.querySelector('.st-mobile-online'),menu=top.querySelector('.st-mobile-v2-more').getBoundingClientRect(),room=top.querySelector('.st-mobile-room-trigger').getBoundingClientRect(),play=top.querySelector('.st-mobile-play').getBoundingClientRect();return heading.getBoundingClientRect().height<=1&&top.querySelector('.st-mobile-active-general').textContent===heading.textContent&&(!strip||(getComputedStyle(strip).display==='none'&&strip.getClientRects().length===0))&&Math.abs((menu.top+menu.height/2)-(play.top+play.height/2))<=2&&[menu,room,play].every(r=>r.width>=44&&r.height>=44)})()"),'general chat shown in its own control, no presence row');
          const take=width===390&&zoom===125&&lang==='ru';if(take){await capture('chat');await capture('bottom-nav');}
          if(lang==='ru')await positionFits(width,height,take?'position-125':undefined);
          await click('.st-mobile-room-trigger');await wait("document.querySelector('.st-mobile-sheet[open] .st-room-list>a')");await fitsSheet(width,height);await wait("document.querySelector('.st-mobile-sheet[open] .st-unread-badge')");assert.ok(await evaluate("[...document.querySelectorAll('.st-mobile-sheet[open] .st-unread-badge')].every(e=>{const r=e.getBoundingClientRect();return r.height>0&&r.height<=24&&Math.abs(r.width-r.height)<=1})"),'single-digit unread counts are round');if(take)await capture('rooms');await closeSheet();
@@ -560,7 +574,7 @@ export async function checkRoomLayout(moderation = false, polish = false, worldF
      assert.ok(keyboard.visible<=keyboardHeight+1&&keyboard.visible<before.visible-120,'viewport actually shrank');
      assert.ok(keyboard.navHidden&&keyboard.atEnd&&keyboard.feed>before.feed-(before.visible-keyboard.visible),'keyboard hides navigation, recovers feed space and keeps the newest message visible');
      // The 44px Play button stays centered at enlarged text sizes with the keyboard open.
-     assert.ok(await evaluate("(()=>{const top=document.querySelector('.st-mobile-v2-top'),menu=top.querySelector('.st-mobile-v2-more').getBoundingClientRect(),room=top.querySelector('.st-mobile-room-trigger').getBoundingClientRect(),play=top.querySelector('.st-mobile-play').getBoundingClientRect();return Math.abs(menu.top-room.top)<=2&&Math.abs((menu.top+menu.height/2)-(play.top+play.height/2))<=2&&menu.right<=room.left&&room.right<=play.left&&[menu,room,play].every(r=>r.height>=44&&r.width>=44)})()"),'keyboard toolbar fits in a single row with accessible targets');
+     assert.ok(await evaluate("(()=>{const top=document.querySelector('.st-mobile-v2-top'),menu=top.querySelector('.st-mobile-v2-more').getBoundingClientRect(),room=top.querySelector('.st-mobile-room-trigger').getBoundingClientRect(),play=top.querySelector('.st-mobile-play').getBoundingClientRect();return Math.abs((menu.top+menu.height/2)-(play.top+play.height/2))<=2&&[menu,room,play].every(r=>r.height>=44&&r.width>=44)})()"),'keyboard leaves both navigation controls with accessible targets');
      await capture('keyboard-'+suffix);
      assert.ok(await evaluate("document.activeElement===document.querySelector('.st-composer textarea')&&getComputedStyle(document.querySelector('.st-mobile-online')).display==='none'"),'composer stays focused; presence strip compacts');
      await cdp('Emulation.setDeviceMetricsOverride',{width,height,screenWidth:width,screenHeight:844,deviceScaleFactor:1,mobile:true});
@@ -1168,8 +1182,8 @@ export async function checkRoomLayout(moderation = false, polish = false, worldF
        assert.ok(await evaluate(`(()=>{
          // One toolbar height with or without the board return; the 44px Play stays centred (8810c988), so compare centres.
          const items=[...document.querySelectorAll('.st-mobile-v2-top .st-mobile-v2-more,.st-mobile-v2-top .st-mobile-room-trigger,.st-mobile-v2-top .st-mobile-play,.st-mobile-feed-position-jump')];
-         const rects=items.map(e=>e.getBoundingClientRect());
-         return items.length===4&&rects.every((r,i)=>r.width>=44&&r.height>=44&&r.right<=innerWidth+1&&Math.abs((r.top+r.height/2)-(rects[0].top+rects[0].height/2))<=2&&(!i||r.left>=rects[i-1].right-1));
+         const rects=items.map(e=>e.getBoundingClientRect()).sort((a,b)=>a.left-b.left);
+         return items.length===4&&rects.every((r,i)=>r.width>=44&&r.height>=44&&r.right<=innerWidth+1&&(!i||r.top>=rects[i-1].bottom-1||r.bottom<=rects[i-1].top+1||r.left>=rects[i-1].right-1));
        })()`),'feed jump toolbar fits '+width+' '+lang);
        const expectedJumpLabel={de:'Zum Brett',en:'To board',az:'Mövqeyə',tr:'Konuma dön',ua:'До позиції',ru:'К позиции'}[lang];
        assert.ok(await evaluate(`(()=>{
@@ -1218,6 +1232,19 @@ export async function checkRoomLayout(moderation = false, polish = false, worldF
    assert.equal(restoredFeedBoard.pieces,tailAfterJump.pieces,'keyboard restoration retains the selected position');
    assert.equal(await evaluate("document.querySelector('.st-composer textarea').value"),'Unsent QA draft','keyboard restoration retains the draft');
    await capture('feed-return-to-position-keyboard-closed');
+   // Small intentional scrolls in either direction must restore the jump,
+   // even if the whole board is still visible after the first jump.
+   for (const delta of [-24, 24]) {
+     const baseline = (await jumpFeedGeometry()).scroll;
+     await evaluate(`document.querySelector('.st-messages').scrollTop += ${delta}`);
+     await wait("!!document.querySelector('.st-mobile-feed-position-jump')");
+     const moved=await jumpFeedGeometry();
+     assert.ok(moved.visible && Math.abs(moved.scroll - baseline) >= 12, JSON.stringify({delta, baseline, moved}));
+     assert.equal(await evaluate("Boolean(document.querySelector('.st-mobile-feed-jump-icons .lucide-arrow-down'))"),delta<0,'arrow points toward the resting board');
+     await tapFeedJump();
+     await wait("!document.querySelector('.st-mobile-feed-position-jump')");
+     assert.ok(Math.abs((await jumpFeedGeometry()).scroll - baseline)<=2,'repeat tap returns to the same position');
+   }
    // The board-return control must not change the toolbar height, otherwise the whole feed jumps.
    {const keep=await evaluate("document.querySelector('.st-messages').scrollTop");
     const toolbar=()=>evaluate("({row:document.querySelector('[data-st-feed-toolbar]').getBoundingClientRect().height,jump:!!document.querySelector('.st-mobile-feed-position-jump'),feed:document.querySelector('.st-messages').clientHeight})");
@@ -1235,6 +1262,18 @@ export async function checkRoomLayout(moderation = false, polish = false, worldF
    await click('.st-mobile-play');await wait("document.querySelector('.st-mobile-challenge[open] .st-mobile-opponents button[aria-pressed=true]')?.textContent==='Maksim'");
    assert.equal(await evaluate("document.querySelector('.st-mobile-challenge-kind button:nth-of-type(2)').getAttribute('aria-pressed')"),'true');await closeSheet();
    await cdp('Page.navigate',{url:base+'&emptyOnline=1'});await wait("document.querySelector('.st-mobile-play:not(:disabled)')&&document.querySelector('.st-composer')");assert.equal(await evaluate("Boolean(document.querySelector('.st-mobile-online'))"),false,'empty online strip is hidden');
+   // A full document navigation would discard the viewport and the existing feed.
+   await evaluate("window.chatViewport=document.querySelector('.st-mobile-v2');window.chatFeed=document.querySelector('.st-messages');window.chatTop=window.chatFeed.scrollTop;window.chatHistory=history.length");
+   await click('.st-mobile-active-general');
+   await settle();
+   assert.ok(await evaluate("window.chatFeed===document.querySelector('.st-messages') && window.chatFeed.scrollTop===window.chatTop && history.length===window.chatHistory"), 'reselect preserves feed, scroll and history');
+   await click('.st-mobile-clubs-entry');
+   await click('.st-mobile-sheet[open] .st-room-list>a');
+   await wait("location.search.includes('club=22222222') && document.querySelector('.st-mobile-general-back') && document.querySelector('.st-messages')");
+   assert.ok(await evaluate("window.chatViewport===document.querySelector('.st-mobile-v2') && window.chatFeed!==document.querySelector('.st-messages')"), 'room changes inside the same viewport');
+   await evaluate('history.back()');
+   await wait("document.querySelector('.st-mobile-active-general') && document.querySelector('.st-messages')");
+   assert.ok(await evaluate("window.chatViewport===document.querySelector('.st-mobile-v2') && !new URLSearchParams(location.search).has('club')"), 'back restores general chat without reloading');
    return;
  }
  if (polish) {

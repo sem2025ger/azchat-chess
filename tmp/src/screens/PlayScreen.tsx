@@ -15,6 +15,7 @@ import MobileOpponentSearchOverlay from '../components/MobileOpponentSearchOverl
 import PlayWaitingContent from '../components/PlayWaitingContent';
 import { reviewLayout } from '../utils/reviewLayout';
 
+const longSearchSeconds = 30;
 const desktopPlayQuery = '(min-width:1024px)';
 const isDesktopPlay = () => window.matchMedia(desktopPlayQuery).matches;
 function subscribeToDesktopPlay(update: () => void) {
@@ -51,6 +52,7 @@ export default function PlayScreen() {
   }, []);
 
   const [timeControl, setTimeControl] = useState('3 min.');
+  const searchId = useRef<string | null>(null);
   const [isSearching, setIsSearching] = useState(false);
   const [waitingForSocket, setWaitingForSocket] = useState(false);
   const [waitingForFriendSocket, setWaitingForFriendSocket] = useState(false);
@@ -128,6 +130,7 @@ export default function PlayScreen() {
   useEffect(() => {
     if (!socket) return;
     const onMatchFound = (data: any) => {
+      searchId.current = null;
       setIsSearching(false);
       setWaitingForSocket(false);
       setIsPrivateCreating(false);
@@ -141,6 +144,9 @@ export default function PlayScreen() {
     
     const onJoinFailed = (data: { reason: string }) => {
       setIsJoiningPrivate(false);
+      searchId.current = null;
+      setWaitingForSocket(false);
+      setIsSearching(false);
       if (data.reason === 'storage_unavailable') {
         setIsSearching(false);
         setIsPrivateCreating(false);
@@ -154,16 +160,31 @@ export default function PlayScreen() {
       setTimeout(() => setJoinError(null), 5000);
     };
 
+    const disconnected = () => {
+      if (searchId.current && toServerTimeControl(timeControl) === '1+0') setWaitingForSocket(true);
+    };
+    const rateLimited = ({ action }: { action: string }) => {
+      if (action === 'join_queue' && searchId.current) onJoinFailed({ reason: 'rate_limit' });
+    };
+    const ready = (id: string, ack: (ok: boolean) => void) => {
+      ack(searchId.current === id && !document.hidden);
+    };
+    socket.on('queue_ready', ready);
+    socket.on('disconnect', disconnected);
+    socket.on('rate_limit_exceeded', rateLimited);
     socket.on('match_found', onMatchFound);
     socket.on('private_room_created', onPrivateRoomCreated);
     socket.on('join_failed', onJoinFailed);
     
     return () => { 
+      socket.off('queue_ready', ready);
+      socket.off('disconnect', disconnected);
+      socket.off('rate_limit_exceeded', rateLimited);
       socket.off('match_found', onMatchFound); 
       socket.off('private_room_created', onPrivateRoomCreated);
       socket.off('join_failed', onJoinFailed);
     };
-  }, [socket, navigate]);
+  }, [socket, navigate, timeControl]);
 
   useEffect(() => {
     if (!roomParam || hasAutoJoinedRef.current) return;
@@ -187,6 +208,7 @@ export default function PlayScreen() {
 
   useEffect(() => {
     if (authError === 'unauthorized') {
+      searchId.current = null;
       setJoinError('Session expired. Please sign in again.');
       setIsSearching(false);
       setWaitingForSocket(false);
@@ -211,6 +233,24 @@ export default function PlayScreen() {
   // Queue exactly once after connection, unless the player cancels or times out.
   useEffect(() => {
     if (!waitingForSocket || !isConnected || !socket) return;
+    const id = searchId.current;
+    if (!id || socket.connected === false) return;
+    if (toServerTimeControl(timeControl) === '1+0') {
+      // Load the lazy live route before entering the one-minute pool.
+      let cancelled = false;
+      void import('./GameScreen').then(() => {
+        if (cancelled || id !== searchId.current || !socket.connected) return;
+        setWaitingForSocket(false);
+        socket.emit('join_queue', { timeControl: '1+0', searchId: id });
+      }, () => {
+        if (cancelled || id !== searchId.current) return;
+        searchId.current = null;
+        setWaitingForSocket(false);
+        setIsSearching(false);
+        setJoinError('Connection unavailable. Please try again shortly.');
+      });
+      return () => { cancelled = true; };
+    }
     setWaitingForSocket(false);
     socket.emit('join_queue', { timeControl: toServerTimeControl(timeControl) });
   }, [waitingForSocket, isConnected, socket, timeControl]);
@@ -218,6 +258,7 @@ export default function PlayScreen() {
   useEffect(() => {
     if (!waitingForSocket) return;
     const timer = setTimeout(() => {
+      searchId.current = null;
       setWaitingForSocket(false);
       setIsSearching(false);
       setJoinError('Connection unavailable. Please try again shortly.');
@@ -244,6 +285,7 @@ export default function PlayScreen() {
   }, [waitingForFriendSocket]);
 
   const cancelMatchmaking = () => {
+    searchId.current = null;
     if (socket && isConnected) socket.emit('cancel_matchmaking');
     setWaitingForSocket(false);
     setWaitingForFriendSocket(false);
@@ -285,7 +327,7 @@ export default function PlayScreen() {
             {isSearching && (
               <MobileOpponentSearchOverlay
                 title={t('play.searching')}
-                description={t('play.searchingDesc')}
+                hint={isConnected && !waitingForSocket && searchTime >= longSearchSeconds ? t('play.longSearchHint') : undefined}
                 elapsed={formatTime(searchTime)}
                 cancelLabel={t('play.cancel')}
                 onCancel={cancelMatchmaking}
@@ -343,18 +385,14 @@ export default function PlayScreen() {
               mobileInviteReset.current?.();
               if (authIsLoading) return;
               if (!session) { navigate('/profile?returnTo=%2Fplay'); return; }
-              if (!socket || !isConnected) {
-                if (authError === 'unauthorized') {
-                  setJoinError('Session expired. Please sign in again.');
-                  return;
-                }
-                setWaitingForSocket(true);
-                setIsSearching(true);
+              if (authError === 'unauthorized') {
+                setJoinError('Session expired. Please sign in again.');
                 return;
               }
-              setWaitingForSocket(false);
+              if (searchId.current) return;
+              searchId.current = crypto.randomUUID();
+              setWaitingForSocket(true);
               setIsSearching(true);
-              socket.emit('join_queue', { timeControl: toServerTimeControl(timeControl) });
             }}
             onFriend={() => {
               if (window.matchMedia('(max-width: 767px)').matches) {

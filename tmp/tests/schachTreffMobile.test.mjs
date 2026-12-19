@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
+import ts from 'typescript';
 const read = p => readFileSync(new URL(p, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 test('legacy community keeps the approved non-chat tabs and message composer', () => {
   const baseline = execFileSync('git', ['show', '4af51e5:tmp/src/screens/ChessAZCommunityScreen.tsx'], {encoding:'utf8'}).replace(/\r\n/g, '\n');
@@ -59,13 +60,14 @@ test('desktop ranking shows the upcoming-rating note without rating data or memb
 
 test('missing pin migration disables admin/moderator controls while chat still loads', async () => {
   const current = read('../src/screens/SchachTreffDesktop.tsx');
-  const refreshBody = current.split('const refresh = useCallback(async () => {')[1].split('}, [user, worldChat, v2Enabled, voiceEnabled]);')[0]
-    .replace('let pinnedAuthor: string | null', 'let pinnedAuthor')
-    .replace(/club.data as \{[^}]+\} \| null/, 'club.data')
-    .replace(' as ClubMessage[]', '');
+  const source = current.split('const refresh = useCallback(async () => {')[1].split('\n  }, [')[0];
+  const wrapped = ts.transpileModule('async function fixture() {\n' + source + '\n}', {
+    compilerOptions: { target: ts.ScriptTarget.ESNext },
+  }).outputText;
+  const refreshBody = wrapped.slice(wrapped.indexOf('{') + 1, wrapped.lastIndexOf('}'));
   const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
   for (const code of ['42703', 'PGRST204', 'PGRST205', null]) {
-    for (const role of ['admin', 'moderator', 'member']) {
+    for (const [role, mobileV2] of ['admin', 'moderator', 'member'].flatMap(role => [false, true].map(mobile => [role, mobile]))) {
       const state = {};
       const calls = [];
       const setters = [...new Set(current.match(/set[A-Z]\w+(?=\()/g))];
@@ -85,8 +87,8 @@ test('missing pin migration disables admin/moderator controls while chat still l
         };
         return query;
       } };
-      await new AsyncFunction('worldChat', 'voiceEnabled', 'boardEnabled', 'supabase', 'user', 'warned', 'console', 'moderationEnabled', 'refreshVersion', 'v2Enabled', 'isMissingSchema', 'loadV2Extras', ...setters, refreshBody)(
-        false, false, false, supabase, { id: 'user' }, new Set(), { warn() {} }, false, { current: 0 }, false, () => false, async () => null,
+      await new AsyncFunction('worldChat', 'voiceEnabled', 'boardEnabled', 'supabase', 'user', 'warned', 'console', 'moderationEnabled', 'refreshVersion', 'v2Enabled', 'mobileV2', 'isMissingSchema', 'loadV2Extras', ...setters, refreshBody)(
+        false, false, false, supabase, { id: 'user' }, new Set(), { warn() {} }, false, { current: 0 }, false, mobileV2, () => false, async () => null,
         ...setters.map(name => value => { state[name] = value; }),
       );
       assert.equal(state.setPinAvailable, code === null);
