@@ -233,9 +233,29 @@ async function startPhone(url, account) {
       if (exceptionDetails) throw Error(JSON.stringify(exceptionDetails));
       return result.value;
     };
+    await cdp('Page.enable');
+    await cdp('Page.setLifecycleEventsEnabled',{enabled:true});
+    const loadDocument = async (method, params) => {
+      const {frameTree:{frame:{id:frameId,loaderId}}} = await cdp('Page.getFrameTree');
+      let onLifecycle, timer;
+      const loaded = new Promise((resolve,reject) => {
+        onLifecycle = ({data}) => {
+          const message = JSON.parse(data);
+          const event = message.params;
+          if (message.method === 'Page.lifecycleEvent' && event.frameId === frameId &&
+              event.loaderId !== loaderId && event.name === 'load') resolve();
+        };
+        ws.addEventListener('message',onLifecycle);
+        timer = setTimeout(() => reject(Error('New document did not load after '+method)),15000);
+      });
+      // CDP acknowledges a navigation before replacing the old execution context.
+      // Wait for this main frame's new loader before evaluating the DOM again.
+      try { await Promise.all([cdp(method,params),loaded]); }
+      finally { clearTimeout(timer);ws.removeEventListener('message',onLifecycle); }
+    };
     await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
     const target = new URL(url);target.searchParams.set('account',account);
-    await cdp('Page.navigate',{url:target.toString()});
+    await loadDocument('Page.navigate',{url:target.toString()});
     const wait = async (expression, label, timeout=8000) => {
       const start = performance.now();
       do {
@@ -253,7 +273,7 @@ async function startPhone(url, account) {
     };
     const setViewport = (width,height,screenHeight=height) => cdp('Emulation.setDeviceMetricsOverride',
       {width,height,screenWidth:width,screenHeight,deviceScaleFactor:1,mobile:width<1024});
-    const reload = () => cdp('Page.reload', {ignoreCache:true});
+    const reload = () => loadDocument('Page.reload',{ignoreCache:true});
     return {evaluate,wait,close,setOffline,setViewport,reload};
   } catch (error) {await close();throw error;}
 }
