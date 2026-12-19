@@ -4,18 +4,23 @@ import {
   clearRoomSnapshots, getRoomSnapshot, getRoomSnapshotEpoch, knownClubId, rememberClubId, setRoomSnapshot,
 } from '../src/components/schachTreff/roomSnapshot.ts';
 
-const room = clubId => ({ clubId, pin: null, messages: [], profiles: [], roster: [], v2Data: null });
+const memberRoles = { moderator: false, canPin: false, privateAdmin: false, canInvite: false };
+const room = (clubId, roles = memberRoles) => ({ clubId, roles, pin: null, messages: [], profiles: [], roster: [], v2Data: null });
 
 test('room snapshots isolate user and room keys and can be cleared', () => {
-  const shax = room('shax');
+  const adminRoles = { moderator: true, canPin: true, privateAdmin: true, canInvite: true };
+  const shax = room('shax', adminRoles);
   setRoomSnapshot('alice:shax', shax);
   setRoomSnapshot('bob:shax', room('other'));
   assert.equal(getRoomSnapshot('alice:shax'), shax);
+  assert.deepEqual(getRoomSnapshot('alice:shax')?.roles, adminRoles);
+  assert.deepEqual(getRoomSnapshot('bob:shax')?.roles, memberRoles);
   assert.equal(getRoomSnapshot('bob:shax')?.clubId, 'other');
   assert.equal(getRoomSnapshot('alice:general'), undefined);
   clearRoomSnapshots();
   assert.equal(getRoomSnapshot('alice:shax'), undefined);
   assert.equal(getRoomSnapshot('bob:shax'), undefined);
+  assert.equal(getRoomSnapshot('alice:shax')?.roles, undefined);
 });
 
 test('LRU keeps only 12 and read/write refresh recency', () => {

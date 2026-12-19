@@ -193,7 +193,7 @@ function snapshotAuth() { return {
 }; }
 `;
 
-function startReadControls(rows) {
+function startReadControls(rows, roles = new Map()) {
   const joined = new Map([[CLUB, new Set([A,B])], [PRIVATE_CLUB, new Set([A])]]);
   const rooms = [
     {id:CLUB,kind:'community',slug:'chessaz-deutsch',is_open:true,name:'General chat'},
@@ -224,7 +224,7 @@ function startReadControls(rows) {
         case 'directory': return rooms.filter(({id}) => id===CLUB || joined.get(id)?.has(account));
         case 'membership':
         case 'roster':
-          return [...(joined.get(room) ?? [])].map(user_id => ({club_id:room,user_id,role:'member'}));
+          return [...(joined.get(room) ?? [])].map(user_id => ({club_id:room,user_id,role:roles.get(room)?.get(user_id) ?? 'member'}));
         case 'profiles': return people;
         case 'feed':
         case 'message': return rows.filter(row => joined.get(row.club_id)?.has(account) && (kind !== 'feed' || row.club_id === room));
@@ -237,7 +237,7 @@ function startReadControls(rows) {
   };
 }
 
-async function startFixture({warm = false} = {}) {
+async function startFixture({warm = false, positions = false} = {}) {
   const seed = (id, body, parent_id = null) => ({
     id, body, parent_id, club_id: CLUB, author_id: A, created_at: '2026-10-04T12:00:00Z',
   });
@@ -252,8 +252,15 @@ async function startFixture({warm = false} = {}) {
       created_at: `2026-10-04T12:${String(i+7).padStart(2,'0')}:00Z`,
     })),
   ];
-  const control = warm ? startReadControls(rows) : null;
-  if (warm) rows.splice(0,rows.length,seed('cached-general',GENERAL_BODY), {...seed('private-only',PRIVATE_BODY),club_id:PRIVATE_CLUB});
+  const roles = positions ? new Map([[CLUB, new Map([[A, 'admin']])]]) : undefined;
+  const control = warm ? startReadControls(rows, roles) : null;
+  if (warm && !positions) rows.splice(0,rows.length,seed('cached-general',GENERAL_BODY), {...seed('private-only',PRIVATE_BODY),club_id:PRIVATE_CLUB});
+  if (warm && positions) {
+    // Match the same four-reply position geometry in General and the private room.
+    const positionRows = rows.filter(row => row.id === COUNTER_ROOT_ID || row.parent_id === COUNTER_ROOT_ID);
+    rows.push(...positionRows.map(row => ({...row, club_id:PRIVATE_CLUB, id:'club-'+row.id,
+      parent_id:row.parent_id ? 'club-'+row.parent_id : null})));
+  }
   const asset = {
     '/__sync_fixture.tsx': warm ? warmPage : page,
     '\0sync-auth': auth,
@@ -820,6 +827,144 @@ test('Schach-Treff: General opens instantly from memory, rooms load in parallel,
   } finally {
     for(const release of releases) release();
     await Promise.allSettled([phone?.close(),peer?.close()]);
+    await server.close();
+  }
+});
+
+test('Schach-Treff: mobile feed and position do not jump when a room finishes loading',
+  {timeout:60000}, async t => {
+  const {server,url,control} = await startFixture({warm:true,positions:true});
+  const releases = [];
+  const failures = [];
+  let admin, member;
+  const mobileNav = path => '[data-mobile-app-nav] a[href="'+path+'"]';
+  const roomLink = '.st-mobile-rooms .st-room-list a[href="/chat?club='+PRIVATE_CLUB+'"]';
+  const board = '.st-messages .st2-position .st2-board';
+  const settings = '.st-chat-header .st-pin-menu button';
+  const verify = (condition,error) => { if (!condition) failures.push(error); };
+  const waitReads = async (after,account,room,kinds) => {
+    const pending = () => kinds.every(kind => control.reads.slice(after)
+      .some(read=>read.room===room && read.account===account && read.kind===kind && !read.complete));
+    const deadline=performance.now()+8000;
+    while (!pending() && performance.now()<deadline) await sleep(15);
+    assert.ok(pending(),'Expected blocked '+kinds.join(' and ')+' read(s) for '+room);
+  };
+  const installTrace = (phone, selector, room) => phone.evaluate(`(() => {
+    const started = performance.now(), samples = [];
+    let firstBoard = null;
+    const leaving = document.querySelector('.schach-treff');
+    window.fixtureMembershipResponseAt=null;
+    window.fixtureLayoutTrace = new Promise(resolve => {
+      const sample = now => {
+        const section = document.querySelector('.schach-treff');
+        if (section !== leaving && new URL(location.href).searchParams.get('club') === ${JSON.stringify(room === PRIVATE_CLUB ? room : null)} &&
+            location.pathname === '/chat') {
+          const board = document.querySelector(${quoted(board)});
+          const btn = document.querySelector(${quoted(settings)});
+          const nav = document.querySelector('.st-mobile-club-navigation');
+          const header = document.querySelector('.st-chat-header');
+          const feed = document.querySelector('.st-messages');
+          if (board && firstBoard === null) firstBoard = now;
+          samples.push({
+            t:Math.max(0,Math.round(now-started)),
+            width:board?.getBoundingClientRect().width ?? null,
+            feed:feed?.clientHeight ?? null,
+            online:!!document.querySelector('.st-mobile-online'),
+            header:!!header,
+            nav:nav ? (header?.contains(nav) ? 'header' : 'outside') : null,
+            navHeight:nav?.getBoundingClientRect().height ?? null,
+            settings:btn ? (btn.disabled || btn.closest('[inert]') ? 'inert' : 'active') : null,
+            roleRead: window.fixtureMembershipResponseAt!==null,
+          });
+        }
+        if ((firstBoard !== null && now-firstBoard>=1500) || now-started>=4200) resolve(samples);
+        else requestAnimationFrame(sample);
+      };
+      requestAnimationFrame(sample);
+    });
+    document.querySelector(${quoted(selector)}).click();
+  })()`);
+  const capture = async (phone, account, room, selector, label, {hasCachedBoard, hasSettings}={}) => {
+    const after=control.reads.length;
+    const releaseMember=control.hold(account,room,'membership');
+    const releaseFeed=control.hold(account,room,'feed');
+    releases.push(releaseMember,releaseFeed);
+    await installTrace(phone,selector,room);
+    await waitReads(after,account,room,['membership','feed']);
+    if (hasCachedBoard) await phone.wait('document.querySelector('+quoted(board)+')',label+': warm feed never rendered while reads were held');
+    else if (room===PRIVATE_CLUB && !label.includes('cold')) {
+      // Private snapshots are visible only after the new access check.
+      assert.equal(await phone.evaluate('!!document.querySelector('+quoted(board)+')'),false,
+        label+': cached position rendered before authorization');
+    }
+    await sleep(280);
+    releaseMember();
+    await sleep(160);
+    releaseFeed();
+    const samples=await phone.evaluate('window.fixtureLayoutTrace');
+    const firstBoard=samples.findIndex(({width})=>width>0);
+    const painted=firstBoard<0 ? [] : samples.slice(firstBoard);
+    const trace = samples.filter((entry,index) => index===0 || index===samples.length-1 ||
+      ['width','feed','online','header','nav','navHeight','settings','roleRead'].some(key=>entry[key]!==samples[index-1][key]));
+    t.diagnostic(label+' '+JSON.stringify(trace));
+    verify(painted.length>=2 && painted.at(-1)?.t-painted[0]?.t>=1499 &&
+      painted.every(({width,feed})=>width>0 && feed>0),label+': did not continuously sample 1.5 s of visible board frames');
+    const boardWidths=painted.map(row=>row.width);
+    const feedHeights=samples.flatMap(row=>row.feed===null ? [] : [row.feed]);
+    for (const [key, values] of [['width',boardWidths],['feed',feedHeights]]) {
+      verify(Math.max(...values)-Math.min(...values)<=1,label+': '+key+' changed from '+Math.min(...values)+' to '+Math.max(...values));
+    }
+    if (room===PRIVATE_CLUB) {
+      const navs=samples.filter(({nav})=>nav!==null);
+      verify(navs.some(({width})=>width===null) && navs.some(({width})=>width>0) && navs.every(({header,nav,navHeight})=>header && nav==='header' &&
+        Math.abs(navHeight-navs[0].navHeight)<=1),label+': navigation moved or changed height between loading and feed');
+    }
+    if (hasSettings) {
+      verify(painted[0]?.settings==='inert' && !painted[0].roleRead &&
+        painted.filter(({roleRead})=>!roleRead).every(({settings})=>settings==='inert'),
+      label+': cached settings were missing or enabled before the fresh role read');
+      verify(painted.at(-1)?.roleRead && painted.at(-1)?.settings==='active',
+        label+': fresh settings never became interactive');
+    } else verify(samples.every(({settings})=>settings===null),label+': a regular member saw a settings button');
+    await phone.wait(counter(COUNTER_ROOT,4),label+': expected the position with four replies');
+  };
+  const home = async phone => {
+    await click(phone,mobileNav('/home'));
+    await phone.wait('location.pathname==="/home" && !document.querySelector(".st-messages")','Home did not unmount the chat feed');
+  };
+  const openPicker = async phone => {
+    await click(phone,'.st-mobile-clubs-entry');
+    await phone.wait('document.querySelector('+quoted(roomLink)+')','My Clubs did not show the private room');
+  };
+  try {
+    member=await startPhone(url,B);
+    for (const [width,height] of [[390,700],[360,640]]) {
+      const viewport=width+'×'+height;
+      // Use a new document for each admin width so the private-room cold pass is real.
+      admin=await startPhone(url,A);
+      await admin.setViewport(width,height);
+      await member.setViewport(width,height);
+      for (const phone of [admin,member]) {
+        await phone.wait('innerWidth==='+width+' && innerHeight==='+height,'Expected the '+viewport+' mobile viewport');
+        await phone.wait(counter(COUNTER_ROOT,4),'General room initial position did not load');
+      }
+      await admin.wait('document.querySelector('+quoted(settings)+')','Admin’s initial fresh role had no settings');
+      await home(admin);
+      await capture(admin,A,CLUB,mobileNav('/chat'),viewport+' Home → General (admin)',{hasCachedBoard:true,hasSettings:true});
+      await home(member);
+      await capture(member,B,CLUB,mobileNav('/chat'),viewport+' Home → General (member)',{hasCachedBoard:true});
+      await openPicker(admin);
+      await capture(admin,A,PRIVATE_CLUB,roomLink,viewport+' My Clubs → private (cold)');
+      await capture(admin,A,CLUB,'.st-mobile-general-back',viewport+' private → General',{hasCachedBoard:true,hasSettings:true});
+      await openPicker(admin);
+      await capture(admin,A,PRIVATE_CLUB,roomLink,viewport+' My Clubs → private (warm)');
+      await admin.close();
+      admin=null;
+    }
+    assert.deepEqual(failures,[]);
+  } finally {
+    for(const release of releases) release();
+    await Promise.allSettled([admin?.close(),member?.close()]);
     await server.close();
   }
 });

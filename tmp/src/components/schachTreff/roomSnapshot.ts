@@ -4,6 +4,7 @@ import type { V2Extras } from './v2/data';
 type Profile = { id: string; username: string };
 export type RoomSnapshot = {
   clubId: string;
+  roles: { moderator: boolean; canPin: boolean; privateAdmin: boolean; canInvite: boolean };
   pin: { body: string; author: string | null } | null;
   messages: ClubMessage[];
   profiles: Profile[];
