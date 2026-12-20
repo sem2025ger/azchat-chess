@@ -195,6 +195,30 @@
 @media(prefers-reduced-motion:no-preference){.schach-treff .st2-thread{scroll-behavior:smooth}}
 .st2-thread .st2-position{display:flex;flex-direction:column;align-items:stretch;width:240px;max-width:100%;margin-top:10px;padding:0;border:0;background:transparent}
 .st2-thread .st2-board{width:100%!important;height:auto!important;aspect-ratio:1}
+/* Position cards and their composer only: match the mobile coordinate gutters. */
+.schach-treff :is(.st2-position,.st2-position-preview) .st2-board .st2-coordinate{font-size:9px}
+@media(min-width:1024px){
+  .schach-treff :is(.st2-position,.st2-position-preview) .st2-board{
+    --st2-coordinate-gutter:14px;
+    max-width:calc(100% - var(--st2-coordinate-gutter));
+    height:auto!important;aspect-ratio:1;
+    margin-left:var(--st2-coordinate-gutter);margin-bottom:8px;
+  }
+  .schach-treff .st2-position-preview{width:238px}
+  .schach-treff :is(.st2-position,.st2-position-preview) .st2-board:not(.st2-board-empty){overflow:visible}
+  .schach-treff :is(.st2-position,.st2-position-preview) .st2-board>:first-child{border-top-left-radius:6px}
+  .schach-treff :is(.st2-position,.st2-position-preview) .st2-board>:nth-child(8){border-top-right-radius:6px}
+  .schach-treff :is(.st2-position,.st2-position-preview) .st2-board>:nth-child(57){border-bottom-left-radius:6px}
+  .schach-treff :is(.st2-position,.st2-position-preview) .st2-board>:last-child{border-bottom-right-radius:6px}
+  .schach-treff :is(.st2-position,.st2-position-preview) .st2-board .st2-coordinate{color:var(--st2-muted,#9AA3A0)}
+  .schach-treff :is(.st2-position,.st2-position-preview) .st2-board .st2-rank{
+    top:50%;left:calc(-1 * var(--st2-coordinate-gutter));width:var(--st2-coordinate-gutter);
+    text-align:center;transform:translateY(-50%)
+  }
+  .schach-treff :is(.st2-position,.st2-position-preview) .st2-board .st2-file{
+    top:calc(100% + 3px);right:0;bottom:auto;left:0;text-align:center
+  }
+}
 .st2-thread .st2-card-actions{display:grid;grid-template-columns:1fr;gap:6px}
 .schach-treff .st2-thread .st2-card-actions button{min-height:36px;padding:6px 10px;font-size:13px}
 

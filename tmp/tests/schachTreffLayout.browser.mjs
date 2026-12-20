@@ -24,7 +24,8 @@ if(positionFixture) feed[27].fen=positionFen;
 const worldFeed=[
   {id:'world-1',author_id:guest,body:'Привет из World Chat! Кто сыграет блиц?',created_at:'2026-12-14T20:01:00Z'},
   {id:'world-2',author_id:uid,body:'Давайте сыграем 3 + 2, а потом разберём партию.',created_at:'2026-12-14T20:02:00Z'},
-  {id:'world-3',author_id:guest,body:'С удовольствием. Обсудим дебют здесь.',created_at:'2026-12-14T20:03:00Z'},
+  {id:'world-3',author_id:guest,body:'С удовольствием. Обсудим дебют здесь.',created_at:'2026-12-14T20:03:00Z',fen:positionFen},
+  {id:'world-reply',parent_id:'world-3',author_id:uid,body:'Существующий ответ позицией',created_at:'2026-12-14T20:04:00Z',fen:positionFen},
 ];
 if(longThreadFixture) {
   const polls = new Map();
@@ -163,7 +164,13 @@ export const supabase = {
           rows=[{id:uid,username:'Sofia'},{id:guest,username:'Maksim'}];
           if(new URLSearchParams(location.search).has('manyMembers')) rows.push(...Array.from({length:24},(_,i)=>({id:'55555555-5555-4555-8555-'+String(i).padStart(12,'0'),username:'Fixture player '+String(i+1)})));
         } else if(table==='chess_club_messages') {
-          if (worldFixture) rows=filters.get('club_id')===world && !['id,fen','parent_id'].includes(columns) && worldJoined ? [...worldFeed].reverse() : [];
+          if (worldFixture && worldJoined) {
+            if (columns==='id,fen') rows=worldFeed.filter(row=>row.fen && !row.parent_id);
+            else if (filters.get('club_id')!==world) rows=[];
+            else if (columns==='parent_id') rows=worldFeed.filter(row=>row.parent_id);
+            else if (filters.has('parent_id')) rows=worldFeed.filter(row=>row.parent_id===filters.get('parent_id'));
+            else rows=worldFeed.filter(row=>!row.parent_id).reverse();
+          } else if (worldFixture) rows=[];
           else if(mobileFixture && filters.has('parent_id')) {window.fixtureThreadRoot=filters.get('parent_id');rows=feed.filter(row=>row.parent_id===filters.get('parent_id'));}
           else if(positionFixture && columns==='id,fen') rows=feed.filter(row=>row.fen && !row.parent_id);
           else rows=columns==='parent_id'
@@ -228,6 +235,35 @@ export async function checkRoomLayout(moderation = false, polish = false, worldF
    await evaluate("document.querySelector('[data-world-chat] .st-composer').requestSubmit()");
    await wait("window.fixtureWorldPost?.body==='World fixture post'");
    await wait("document.querySelector('.st-messages')?.textContent.includes('World fixture post')");
+   const cardActions=selector=>evaluate(`[...document.querySelectorAll(${JSON.stringify(selector+' .st2-card-actions button')})].map(button=>button.textContent.trim())`);
+   const coordinatesOutside=selector=>evaluate(`(()=> {
+     const board=document.querySelector(${JSON.stringify(selector)}), rect=board.getBoundingClientRect();
+     const labels=css=>[...board.querySelectorAll(css)];
+     const ranks=labels('.st2-rank'), files=labels('.st2-file');
+     const small=label=>getComputedStyle(label).fontSize==='9px';
+     return {
+       ranks:ranks.map(e=>e.textContent).join(''), files:files.map(e=>e.textContent).join(''),
+       fits:ranks.every(e=>small(e)&&e.getBoundingClientRect().right<=rect.left+.1)
+         &&files.every(e=>small(e)&&e.getBoundingClientRect().top>=rect.bottom+2),
+       square:Math.abs(rect.width-rect.height)<1,
+     };
+   })()`);
+   const coordsWhite={ranks:'87654321',files:'abcdefgh',fits:true,square:true};
+   const coordsBlack={ranks:'12345678',files:'hgfedcba',fits:true,square:true};
+   assert.deepEqual(await coordinatesOutside('.st-messages .st2-position .st2-board'),coordsWhite);
+   await click('.st-messages .st2-position .st2-flip-board');
+   assert.deepEqual(await coordinatesOutside('.st-messages .st2-position .st2-board'),coordsBlack);
+
+   assert.deepEqual(await cardActions('.st-messages'),['Открыть в анализе']);
+   assert.ok(await evaluate("Boolean(document.querySelector('.st-composer button[aria-label=\"Отправить позицию\"]'))"));
+   await click('.st-messages .st2-replies');
+   await wait("document.querySelector('.st2-thread-list .st2-position')");
+   assert.deepEqual(await cardActions('.st2-thread'),['Открыть в анализе','Открыть в анализе']);
+   assert.deepEqual(await coordinatesOutside('.st2-thread .st2-position .st2-board'),coordsWhite);
+   await evaluate("document.querySelector('.st2-thread-form input').focus()");
+   await cdp('Input.insertText',{text:'World text reply'});
+   await evaluate("document.querySelector('.st2-thread-form').requestSubmit()");
+   await wait("window.fixtureWorldPost?.parent_id==='world-3' && window.fixtureWorldPost.body==='World text reply' && !window.fixtureWorldPost.fen && document.querySelector('.st2-thread-list')?.textContent.includes('World text reply')");
    await cdp('Page.navigate',{url:root+'world-chat?club=22222222-2222-4222-8222-222222222222'});
    await wait("document.querySelector('[data-world-chat] .st-surface button')");
    await click('[data-world-chat] .st-surface button');
@@ -237,9 +273,13 @@ export async function checkRoomLayout(moderation = false, polish = false, worldF
    await wait("document.querySelector('[data-world-chat]')?.textContent.includes('Мировой чат ещё не настроен')");
    await cdp('Page.navigate',{url:root+'world-chat?guest=1'});
    await wait("document.querySelector('[data-world-chat] a[href=\"/profile?returnTo=%2Fworld-chat\"]')");
-   await cdp('Page.navigate',{url:root+'chat'});
+   await cdp('Page.navigate',{url:root+'chat?positionFixture=1'});
    await wait("document.querySelectorAll('.st2-dach svg').length===3");
    assert.equal(await evaluate("Boolean(document.querySelector('[data-world-chat]'))"),false);
+   await wait("document.querySelector('.st-messages .st2-position')");
+   assert.deepEqual(await cardActions('.st-messages'),['Ответить позицией','Открыть в анализе']);
+   assert.deepEqual(await coordinatesOutside('.st-messages .st2-position .st2-board'),coordsWhite);
+   assert.equal(await evaluate("Boolean(document.querySelector('.st-club-board-header,.kb'))"),false);
    return;
  }
  if (moderation && polish) {

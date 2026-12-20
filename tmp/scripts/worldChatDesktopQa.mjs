@@ -7,7 +7,7 @@ export function worldChatDesktopQaConfig(env) {
   if (env.VITE_SUPABASE_URL !== 'https://iukmpcytsuofqhxsumbu.supabase.co') {
     throw new Error('World Chat QA Preview requires the QA Supabase endpoint.');
   }
-  // Match the accepted QA baseline's public flags; only World Chat is added.
+  // Match the accepted QA baseline except for World Chat and the temporary Club Board pause.
   const baseline = {
   "VITE_SPIELTAG_ENABLED": "true",
   "VITE_SPIELTAG_LAUNCH_PREVIEW": "true",
@@ -21,7 +21,7 @@ export function worldChatDesktopQaConfig(env) {
   "VITE_LIVE_CLOCK_V2": "true",
   "VITE_LIVE_MOVE_GUARD": "true",
   "VITE_AI_ORGANIZER_ENABLED": "true",
-  "VITE_SCHACH_TREFF_CLUB_BOARD": "true",
+  "VITE_SCHACH_TREFF_CLUB_BOARD": "false",
   "VITE_SCHACH_TREFF_VOICE_REVIEW": "true",
   "VITE_SCHACH_TREFF_V2": "true",
   "VITE_SCHACH_TREFF_MODERATION_ENABLED": "true",

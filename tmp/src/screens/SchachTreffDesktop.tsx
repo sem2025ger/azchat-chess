@@ -108,6 +108,7 @@ function SchachTreffRoom({ hideRooms = false, worldChat = false, desktop, snapsh
   const world = (key: string) => translations['world.' + key][language];
   const title = worldChat ? world('title') : t.title;
   const v2Enabled = worldChat || schachTreffV2Enabled;
+  const positionRepliesEnabled = !worldChat;
   const voiceEnabled = v2Enabled && moderationEnabled && !worldChat && import.meta.env.VITE_SCHACH_TREFF_VOICE_REVIEW === 'true';
   const [boardRoom,setBoardRoom]=useState<string|null>(null);
   const [voiceRoom, setVoiceRoom] = useState<string | null>(null);
@@ -757,6 +758,7 @@ function SchachTreffRoom({ hideRooms = false, worldChat = false, desktop, snapsh
     if (!user || !clubId || !member || !composer) return false;
     feedPositionAnchor.current = null;
     const root = composer.root;
+    if (root && !positionRepliesEnabled) return false;
     const sent = await perform(() => supabase.from('chess_club_messages').insert({ club_id: clubId, author_id: user.id, body, fen, ...(root ? { parent_id: root.id } : {}) }));
     // A reply lives in the thread of the original position: show it there.
     if (sent && root) { setThread(root); setThreadRevision(value => value + 1); setThreadScroll(true); }
@@ -798,7 +800,10 @@ function SchachTreffRoom({ hideRooms = false, worldChat = false, desktop, snapsh
     summary: summarizeReactions(v2Data.reactions, user?.id), replies: v2Data.replyCounts, reactions: v2Data.reactionsAvailable,
     toggle: (id: string, reaction: Reaction, mine: boolean) => void toggleReaction(id, reaction, mine), openThread: setThread,
     fens: v2Data.fens, results: new Map(v2Data.results.map(result => [resultMessageId(result), result])),
-    replyPosition: (message: ClubMessage, fen: string, flipped: boolean) => setComposer({ fen, root: message, flipped }), watch: setViewing,
+    replyPosition: positionRepliesEnabled
+      ? (message: ClubMessage, fen: string, flipped: boolean) => setComposer({ fen, root: message, flipped })
+      : undefined,
+    watch: setViewing,
     kindLabel: (control: string) => {
       const kind = SEEK_CONTROLS.find(item => item.value === control)?.kind;
       return kind === 'bullet' ? copy2.bullet : kind === 'rapid' ? copy1.rapid : copy1.blitz;
@@ -977,7 +982,7 @@ function SchachTreffRoom({ hideRooms = false, worldChat = false, desktop, snapsh
               setThread(null);
             }} onChanged={() => void refresh()}
             mobile={mobileV2} revision={threadRevision} rootFen={v2.fens.get(thread.id)} scrollToEnd={threadScroll} onScrolled={threadScrolled}
-            renderPosition={fen => <PositionMessage fen={fen} size={200} onReply={(fen, flipped) => setComposer({ fen, root: thread, flipped })} />} />
+            renderPosition={fen => <PositionMessage fen={fen} size={200} onReply={positionRepliesEnabled ? (fen, flipped) => setComposer({ fen, root: thread, flipped }) : undefined} />} />
         : mobileV2 ? null : hideRooms ? <details className="st-mobile-members" key={clubId}>
             <summary>{copy1.members}</summary>
             <MembersPanel members={members} messages={messages} me={user?.id} onlineIds={onlineIds} onPlayer={setPlayer}
@@ -991,7 +996,7 @@ function SchachTreffRoom({ hideRooms = false, worldChat = false, desktop, snapsh
           followFeed.current = true;
           setMessages(rows => rows.some(row => row.id === message.id) ? rows : [...rows, message].slice(-50));
         }} />}
-      {v2Enabled && composer && <PositionDialog onVoice={voiceEnabled && voiceRoom === clubId ? fen=>{setComposer(null);startVoice(fen)}:undefined} mobile={mobileV2} initialFen={composer.fen}
+      {v2Enabled && composer && (positionRepliesEnabled || !composer.root) && <PositionDialog onVoice={voiceEnabled && voiceRoom === clubId ? fen=>{setComposer(null);startVoice(fen)}:undefined} mobile={mobileV2} initialFen={composer.fen}
         initialFlipped={mobileV2 ? composer.flipped : undefined} reply={Boolean(composer.root)} onSend={sendPosition} onClose={() => setComposer(null)} />}
       {v2Enabled && viewing && <GameViewer game={viewing} onClose={() => setViewing(null)} />}
     </div>}
@@ -1033,7 +1038,7 @@ function MobileSheet({ title, closeLabel, onClose, children, headerAction, messa
 type V2Items = {
   summary: Map<string, ReactionSummary[]>; replies: Map<string, number>; reactions: boolean;
   toggle: (id: string, reaction: Reaction, mine: boolean) => void; openThread: (message: ClubMessage) => void;
-  fens: Map<string, string>; results: Map<string, ChatGameResult>; replyPosition: (message: ClubMessage, fen: string, flipped: boolean) => void;
+  fens: Map<string, string>; results: Map<string, ChatGameResult>; replyPosition?: (message: ClubMessage, fen: string, flipped: boolean) => void;
   watch: (game: ChatGameResult) => void; kindLabel: (control: string) => string;
 };
 function MessageItems({ messages, profiles, me, onPlayer, stamp, moderator, openModeration, v2, mobileV2 = false, positionRef }: {
@@ -1111,7 +1116,7 @@ function MessageItems({ messages, profiles, me, onPlayer, stamp, moderator, open
             </div> : moderationEnabled && message.deleted_at ? <p className="st-moderation-status">{t.deleted}</p> : <ChallengeMessage messageId={message.id} body={shownBody ?? ''} />}
             {review && !message.deleted_at && <Player review={review}/>}
             {moderationEnabled && message.hidden_at && <p className="st-moderation-status">{t.hiddenMessage}</p>}
-            {v2 && !message.deleted_at && v2.fens.get(message.id) && <PositionMessage fen={v2.fens.get(message.id)!} onReply={(fen, flipped) => v2.replyPosition(message, fen, flipped)} />}
+            {v2 && !message.deleted_at && v2.fens.get(message.id) && <PositionMessage fen={v2.fens.get(message.id)!} onReply={v2.replyPosition && ((fen, flipped) => v2.replyPosition?.(message, fen, flipped))} />}
             {v2 && social && <>
               <ReactionBar summary={summary} replies={v2.replies.get(message.id) ?? 0}
                 onToggle={(reaction, mine) => v2.toggle(message.id, reaction, mine)} onThread={() => v2.openThread(message)} />

@@ -184,6 +184,9 @@ test('stage 2 components render a read-only board, a position card and a finishe
     assert.match(board, /\/pieces\/classic\/wB\.svg/);
     const position = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(PositionMessage, { fen, onReply() {} })));
     for (const label of ['Schwarz am Zug', 'Mit Stellung antworten', 'In der Analyse öffnen']) assert.ok(position.includes(label), label);
+    const readOnlyPosition = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(PositionMessage, { fen })));
+    assert.match(readOnlyPosition, /In der Analyse öffnen/);
+    assert.doesNotMatch(readOnlyPosition, /Mit Stellung antworten/);
     const card = renderToStaticMarkup(createElement(GameResultCard, {
       kind: 'Blitz', onWatch() {},
       game: { challenge_id: 'c', white_id: 'w', black_id: 'b', white_name: 'Tim', black_name: 'Anna', result: '1-0', time_control: '3+2', pgn: '1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6 4. Qxf7# 1-0', completed_at: '2026-11-12T10:00:00Z', initial_fen: null },
@@ -254,8 +257,11 @@ test('position replies are stored as thread replies of the original message and 
   const source = readFileSync(new URL('../src/screens/SchachTreffDesktop.tsx', import.meta.url), 'utf8');
   assert.match(source, /insert\(\{ club_id: clubId, author_id: user\.id, body, fen, \.\.\.\(root \? \{ parent_id: root\.id \} : \{\}\) \}\)/);
   assert.match(source, /if \(sent && root\) \{ setThread\(root\); setThreadRevision\(value => value \+ 1\); setThreadScroll\(true\); \}/);
-  assert.match(source, /onReply=\{\(fen, flipped\) => v2\.replyPosition\(message, fen, flipped\)\}/);
-  assert.match(source, /onReply=\{\(fen, flipped\) => setComposer\(\{ fen, root: thread, flipped \}\)\}/, 'replies inside a thread keep the thread root as parent');
+  assert.match(source, /const positionRepliesEnabled = !worldChat;/);
+  assert.match(source, /if \(root && !positionRepliesEnabled\) return false;/);
+  assert.match(source, /replyPosition: positionRepliesEnabled\s+\? \(message: ClubMessage, fen: string, flipped: boolean\) => setComposer\(\{ fen, root: message, flipped \}\)\s+: undefined/);
+  assert.match(source, /onReply=\{v2\.replyPosition && \(\(fen, flipped\) => v2\.replyPosition\?\.\(message, fen, flipped\)\)\}/);
+  assert.match(source, /onReply=\{positionRepliesEnabled \? \(fen, flipped\) => setComposer\(\{ fen, root: thread, flipped \}\) : undefined\}/, 'replies inside a thread keep the thread root as parent when enabled');
   assert.equal((source.match(/<PositionDialog /g) ?? []).length, 1, 'a single composer');
   const parts = readFileSync(new URL('../src/components/schachTreff/v2/Parts.tsx', import.meta.url), 'utf8');
   assert.match(parts, /if \(renderPosition && result\.error && isMissingSchema\(result\.error\.code\)\) result = await select\(columns\);/);

@@ -68,7 +68,7 @@ export function useOpenAnalysis() {
   }, [navigate]);
 }
 
-export function PositionMessage({ fen, onReply, size }: { fen: string; onReply: (fen: string, flipped: boolean) => void; size?: number }) {
+export function PositionMessage({ fen, onReply, size }: { fen: string; onReply?: (fen: string, flipped: boolean) => void; size?: number }) {
   const copy = useV2Copy2();
   const open = useOpenAnalysis();
   const [flipped, setFlipped] = useState(false);
@@ -80,7 +80,7 @@ export function PositionMessage({ fen, onReply, size }: { fen: string; onReply: 
       <FlipPositionBoard flipped={flipped} onClick={() => setFlipped(value => !value)} />
     </div>
     <div className="st2-card-actions">
-      <button type="button" className="st2-secondary" onClick={() => onReply(fen, flipped)}>{copy.replyWithPosition}</button>
+      {onReply && <button type="button" className="st2-secondary" onClick={() => onReply(fen, flipped)}>{copy.replyWithPosition}</button>}
       <button type="button" className="st2-bronze-outline" onClick={() => open({ fen })}>{copy.openInAnalysis}</button>
     </div>
   </div>;
