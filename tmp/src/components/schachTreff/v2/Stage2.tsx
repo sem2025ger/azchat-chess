@@ -1,3 +1,4 @@
+import { VoiceButton } from './voice/VoiceButton';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowUpDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Crown, RotateCcw, Settings2, Undo2, X } from 'lucide-react';
@@ -67,7 +68,7 @@ export function useOpenAnalysis() {
   }, [navigate]);
 }
 
-export function PositionMessage({ fen, onReply, size }: { fen: string; onReply: (fen: string, flipped: boolean) => void; size?: number }) {
+export function PositionMessage({ fen, onReply, size }: { fen: string; onReply?: (fen: string, flipped: boolean) => void; size?: number }) {
   const copy = useV2Copy2();
   const open = useOpenAnalysis();
   const [flipped, setFlipped] = useState(false);
@@ -79,7 +80,7 @@ export function PositionMessage({ fen, onReply, size }: { fen: string; onReply: 
       <FlipPositionBoard flipped={flipped} onClick={() => setFlipped(value => !value)} />
     </div>
     <div className="st2-card-actions">
-      <button type="button" className="st2-secondary" onClick={() => onReply(fen, flipped)}>{copy.replyWithPosition}</button>
+      {onReply && <button type="button" className="st2-secondary" onClick={() => onReply(fen, flipped)}>{copy.replyWithPosition}</button>}
       <button type="button" className="st2-bronze-outline" onClick={() => open({ fen })}>{copy.openInAnalysis}</button>
     </div>
   </div>;
@@ -89,8 +90,8 @@ export function PositionMessage({ fen, onReply, size }: { fen: string; onReply: 
  * The one position composer: a new position (reply=false) or a reply to a shared position (reply=true).
  * A reply starts from the referenced position; the player continues it with legal moves and/or a comment.
  */
-export function PositionDialog({ initialFen, initialFlipped, reply = false, mobile = false, onSend, onClose }: {
-  initialFen: string; initialFlipped?: boolean; reply?: boolean; mobile?: boolean;
+export function PositionDialog({ onVoice, initialFen, initialFlipped, reply = false, mobile = false, onSend, onClose }: {
+  onVoice?: (fen:string)=>void; initialFen: string; initialFlipped?: boolean; reply?: boolean; mobile?: boolean;
   onSend: (fen: string, body: string) => Promise<boolean>; onClose: () => void;
 }) {
   const copy = useV2Copy2();
@@ -156,7 +157,7 @@ export function PositionDialog({ initialFen, initialFlipped, reply = false, mobi
         </div>
         <div className="st2-position-fields">
           {!reply && <>
-            <div className="st2-card-actions"><button type="button" className="st2-secondary" onClick={fromAnalysis}>{copy.fromAnalysis}</button></div>
+            <div className="st2-card-actions"><button type="button" className="st2-secondary" onClick={fromAnalysis}>{copy.fromAnalysis}</button>{onVoice && valid && <VoiceButton onClick={()=>onVoice(valid)} />}</div>
             {note && <p role="status" className="st2-note">{note}</p>}
             <label>{copy.fenLabel}{mobile ? <textarea name="position-fen" rows={1} value={fen} maxLength={100}
               autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} inputMode="text" enterKeyHint="done"
@@ -270,26 +271,55 @@ export function GameViewer({ game, onClose }: { game: ChatGameResult; onClose: (
 export type DirectChat = { clubId: string; partnerId: string; partnerName: string };
 
 /** Direct conversations of the signed-in player (two-member rooms of kind 'dm'). */
-export function useDirectChats(userId: string | undefined) {
-  const [chats, setChats] = useState<DirectChat[]>([]);
-  const [available, setAvailable] = useState(false);
+export function useDirectChats(userId: string | undefined, bounded = false) {
+  type Snapshot = { owner: string; chats: DirectChat[]; available: boolean; failed: boolean };
+  const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
+  const scope = useRef<{ owner: string; busy: boolean; controller?: AbortController } | null>(null);
   const load = useCallback(async () => {
-    if (!userId) { setChats([]); setAvailable(false); return; }
-    const rooms = await supabase.from('chess_clubs').select('id,dm_key').eq('kind', 'dm').order('created_at', { ascending: false }).limit(100);
-    if (rooms.error) { setAvailable(false); return; }
-    const rows = (rooms.data ?? []) as { id: string; dm_key: string | null }[];
-    const partners = rows.map(row => ({ clubId: row.id, partnerId: (row.dm_key ?? '').split(':').find(id => id && id !== userId) ?? '' })).filter(row => row.partnerId);
-    const names = partners.length ? await supabase.from('profiles').select('id,username').in('id', partners.map(row => row.partnerId)) : { data: [], error: null };
-    const byId = new Map(((names.data ?? []) as { id: string; username: string }[]).map(row => [row.id, row.username]));
-    setAvailable(true);
-    setChats(partners.map(row => ({ ...row, partnerName: byId.get(row.partnerId) ?? '…' })));
-  }, [userId]);
+    const run = scope.current;
+    if (!userId || !run || run.owner !== userId || run.busy) return;
+    run.busy = true;
+    const controller = bounded ? new AbortController() : undefined;
+    run.controller = controller;
+    const timeout = controller ? window.setTimeout(() => controller.abort(), 7000) : undefined;
+    const fail = (retryable: boolean) => {
+      if (scope.current !== run) return;
+      setSnapshot(previous => previous?.owner === userId && bounded && previous.available
+        ? previous : { owner: userId, chats: [], available: false, failed: retryable });
+    };
+    try {
+      const roomQuery = supabase.from('chess_clubs').select('id,dm_key').eq('kind', 'dm').order('created_at', { ascending: false }).limit(100);
+      const rooms = await (controller ? roomQuery.abortSignal(controller.signal) : roomQuery);
+      if (scope.current !== run) return;
+      if (rooms.error) {
+        fail(!['42703','42P01','PGRST204','PGRST205'].includes(rooms.error.code));
+        return;
+      }
+      const rows = (rooms.data ?? []) as { id: string; dm_key: string | null }[];
+      const partners = rows.map(row => ({ clubId: row.id, partnerId: (row.dm_key ?? '').split(':').find(id => id && id !== userId) ?? '' })).filter(row => row.partnerId);
+      const nameQuery = partners.length ? supabase.from('profiles').select('id,username').in('id', partners.map(row => row.partnerId)) : null;
+      const names = nameQuery ? await (controller ? nameQuery.abortSignal(controller.signal) : nameQuery) : { data: [], error: null };
+      if (scope.current !== run) return;
+      if (bounded && names.error) { fail(true); return; }
+      const byId = new Map(((names.data ?? []) as { id: string; username: string }[]).map(row => [row.id, row.username]));
+      setSnapshot({ owner: userId, chats: partners.map(row => ({ ...row, partnerName: byId.get(row.partnerId) ?? '…' })), available: true, failed: false });
+    } catch { fail(true); }
+    finally { window.clearTimeout(timeout); run.busy = false; run.controller = undefined; }
+  }, [userId, bounded]);
   useEffect(() => {
+    if (!userId) return;
+    const run = { owner: userId, busy: false } as NonNullable<typeof scope.current>;
+    scope.current = run;
     void load();
     const timer = window.setInterval(() => { if (!document.hidden) void load(); }, 30000);
-    return () => window.clearInterval(timer);
-  }, [load]);
-  return { chats, available, reload: load };
+    return () => {
+      window.clearInterval(timer);
+      if (scope.current === run) scope.current = null;
+      run.controller?.abort();
+    };
+  }, [load, userId]);
+  const current = snapshot?.owner === userId ? snapshot : null;
+  return { chats: current?.chats ?? [], available: current?.available ?? false, failed: current?.failed ?? false, loading: Boolean(userId && !current), reload: load };
 }
 
 export function refusalMessage(error: unknown, copy: ReturnType<typeof useV2Copy2>): string | null {
@@ -310,12 +340,18 @@ export function useOpenDirectChat() {
   return { open, error, clear: () => setError('') };
 }
 
-export function DirectList({ currentClubId }: { currentClubId: string | null }) {
+export function DirectList({ currentClubId, prepared }: { currentClubId: string | null; prepared?: ReturnType<typeof useDirectChats> }) {
   const copy = useV2Copy2();
+  const t = useSchachTreffCopy();
   const { user } = useAuth();
-  const { chats, available } = useDirectChats(user?.id);
+  const local = useDirectChats(prepared ? undefined : user?.id);
+  const { chats, available, failed, reload } = prepared ?? local;
   const [settings, setSettings] = useState(false);
-  if (!user || !available) return null;
+  if (!user) return null;
+  if (!available) return prepared && failed ? <div className="st2-direct">
+    <h2 className="st-club-heading">{copy.direct}</h2><p role="status">{t.error}</p>
+    <button type="button" className="st2-settings-link" onClick={() => void reload()}>{t.retryRoomList}</button>
+  </div> : null;
   return <div className="st2-direct">
     <h2 className="st-club-heading">{copy.direct}</h2>
     {chats.length === 0 && <p className="st-club-empty">{copy.directEmpty}</p>}

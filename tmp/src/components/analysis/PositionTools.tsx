@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { DEFAULT_POSITION } from 'chess.js';
-import { ArrowDown, ArrowUp, Eraser, RotateCcw, Trash2, Undo2 } from 'lucide-react';
+import { ArrowUp, Eraser, RotateCcw, Trash2, Undo2 } from 'lucide-react';
 import { useThemeContext } from '../../context/ThemeContext';
 import { pieceAssetSrc } from '../../lib/chessThemes';
 import { analysisFromFen, AnalysisInputError, positionDraftFen, validateAnalysisFen, type AnalysisInputErrorCode, type AnalysisLoad, type PositionDraft } from '../../utils/analysisWorkspace';
@@ -34,15 +34,12 @@ export default function PositionTools({
   const [fen, setFen] = useState(currentFen);
   const { pieceTheme } = useThemeContext();
   const scrollRef = useRef<HTMLDivElement>(null);
-  const boardRef = useRef<HTMLDivElement>(null);
-  const paletteRef = useRef<HTMLDivElement>(null);
   const mobileWords = mobileAnalysisCopy[language];
-  const scrollToSection = (target: HTMLDivElement | null) => {
+  const scrollToBoard = () => {
     const container = scrollRef.current;
-    if (!container || !target) return;
-    const top = target.getBoundingClientRect().top - container.getBoundingClientRect().top + container.scrollTop - 8;
+    if (!container) return;
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    container.scrollTo({ top: Math.max(0, top), behavior: reducedMotion ? 'auto' : 'smooth' });
+    container.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' });
   };
   const value = mode === 'fen' ? fen : positionDraftFen(draft);
   const error = useMemo(() => {
@@ -60,8 +57,27 @@ export default function PositionTools({
   };
   const reset = (next: string) => { setFen(next); onReset(next); };
 
+  const palette = (pieces: string[], side?: 'white' | 'black') => (
+    <div data-mobile-editor-palette={side} role={side ? 'group' : undefined} className={`mb-3 grid grid-cols-7 gap-1 ${mobile ? 'mobile-position-palette' : ''}`} aria-label={side ? `${words.choosePiece}: ${words[side]}` : words.choosePiece}>
+        {pieces.map(piece => <button key={piece || 'erase'} type="button" draggable={!mobile && !!piece}
+          onDragStart={event => { if (piece) { event.dataTransfer.effectAllowed = 'copy'; event.dataTransfer.setData('application/x-chessaz-piece', piece); } }}
+          title={piece ? pieceName(piece) : words.erase} aria-label={piece ? pieceName(piece) : words.erase} aria-pressed={selected === piece}
+          onClick={() => onSelected(piece)} className={`flex aspect-square items-center justify-center rounded-lg border p-1 ${selected === piece ? 'border-amber-200/70 bg-amber-200/15' : 'border-white/10 bg-white/5 hover:bg-white/10'}`}>
+          {piece ? <img src={pieceImage(piece)} alt="" className={`${mobile ? 'h-[38px] w-[38px]' : 'h-7 w-7'} ${piece === piece.toLowerCase() ? 'desktop-editor-black-piece' : ''}`} draggable={false} /> : <Eraser size={18} className="text-neutral-300" />}
+        </button>)}
+        {side === 'black' && <button type="button" data-mobile-editor-action="clear"
+          aria-label={words.clear} title={words.clear} onClick={onClear}
+          className="flex items-center justify-center rounded-lg border border-white/10 bg-white/5 text-neutral-300 hover:bg-white/10">
+          <Trash2 size={18} aria-hidden="true"/>
+        </button>}
+    </div>
+  );
+
   return <section aria-label={words.position} className={`flex min-h-0 flex-1 flex-col ${mobile ? 'mobile-position-tools' : ''}`}>
     <div ref={scrollRef} data-mobile-editor-scroll={mobile || undefined} className="min-h-0 flex-1 overflow-y-auto overscroll-contain custom-scrollbar p-3">
+      {mobile && mode === 'editor' && palette(['k','q','r','b','n','p'], 'black')}
+      {mobile && <div data-mobile-editor-board-anchor>{board}</div>}
+      {mobile && mode === 'editor' && palette(['K','Q','R','B','N','P',''], 'white')}
       <div className="mb-3 flex gap-1 rounded-xl border border-white/10 bg-black/20 p-1">
         {(['fen', 'editor'] as const).map(tab => <button key={tab} type="button" aria-pressed={mode === tab} onClick={() => {
           if (tab === mode) return;
@@ -76,8 +92,7 @@ export default function PositionTools({
           onEditingChange(tab === 'editor');
         }} className={`min-h-9 flex-1 rounded-lg px-2 text-xs font-bold ${mode === tab ? 'bg-amber-200/10 text-amber-100' : 'text-neutral-400 hover:text-neutral-200'}`}>{words[tab]}</button>)}
       </div>
-      <div ref={boardRef} data-mobile-editor-board-anchor={mobile || undefined}>{board}</div>
-      {mobile && mode === 'editor' && <button type="button" data-scroll-to-pieces onClick={() => scrollToSection(paletteRef.current)} className="mobile-editor-jump"><ArrowDown size={18} aria-hidden="true"/>{mobileWords.toPieces}</button>}
+      {!mobile && <div>{board}</div>}
       <button type="button" onClick={() => reset(currentFen)} className="analysis-tool-button mb-3 w-full">{words.current}</button>
 
       {mode === 'fen' ? <div>
@@ -87,20 +102,12 @@ export default function PositionTools({
       </div> : <>
         <p className="mb-2 text-xs leading-relaxed text-neutral-400">{words.choosePiece} — {words.editor}</p>
         {mobile && <p data-mobile-editor-erase-hint className="mb-3 rounded-lg border border-amber-200/20 bg-amber-200/[0.045] px-3 py-2 text-[13px] leading-5 font-medium text-[#e8d6b3]">{mobileWords.eraseTip}</p>}
-        <div ref={paletteRef} data-mobile-editor-palette={mobile || undefined} className={`mb-3 grid grid-cols-7 gap-1 ${mobile ? 'mobile-position-palette' : ''}`} aria-label={words.choosePiece}>
-          {['K','Q','R','B','N','P','', 'k','q','r','b','n','p'].map(piece => <button key={piece || 'erase'} type="button" draggable={!!piece}
-            onDragStart={event => { if (piece) { event.dataTransfer.effectAllowed = 'copy'; event.dataTransfer.setData('application/x-chessaz-piece', piece); } }}
-            title={piece ? pieceName(piece) : words.erase} aria-label={piece ? pieceName(piece) : words.erase} aria-pressed={selected === piece}
-            onClick={() => onSelected(piece)} className={`flex aspect-square items-center justify-center rounded-lg border p-1 ${selected === piece ? 'border-amber-200/70 bg-amber-200/15' : 'border-white/10 bg-white/5 hover:bg-white/10'}`}>
-            {piece ? <img src={pieceImage(piece)} alt="" className={`${mobile ? 'h-[38px] w-[38px]' : 'h-7 w-7'} ${piece === piece.toLowerCase() ? 'desktop-editor-black-piece' : ''}`} draggable={false} /> : <Eraser size={18} className="text-neutral-300" />}
-          </button>)}
-        </div>
-        {mobile && <button type="button" data-scroll-to-board onClick={() => scrollToSection(boardRef.current)} className="mobile-editor-jump"><ArrowUp size={18} aria-hidden="true"/>{mobileWords.toBoard}</button>}
-        <div className="mb-3 grid grid-cols-2 gap-2">
+        {!mobile && palette(['K','Q','R','B','N','P','', 'k','q','r','b','n','p'])}
+        {!mobile && <div className="mb-3 grid grid-cols-2 gap-2">
           <button type="button" onClick={onClear} className="analysis-tool-button"><Trash2 size={15}/>{words.clear}</button>
           <button type="button" disabled={!canUndo} onClick={onUndo} className="analysis-tool-button"><Undo2 size={15}/>{words.undo}</button>
           <button type="button" onClick={() => onDraftFromStart()} className="analysis-tool-button col-span-2"><RotateCcw size={14}/>{words.start}</button>
-        </div>
+        </div>}
         <label className={`flex items-center justify-between gap-2 text-xs text-neutral-400 ${mobile ? 'mobile-editor-turn' : ''}`}>{words.turn}
           <select value={draft.turn} onChange={event => onDraft({ ...draft, turn:event.target.value, ep:'-' })} className="rounded-lg border border-white/10 bg-neutral-900 p-2 text-neutral-200">
             <option value="w">{words.white}</option><option value="b">{words.black}</option>
@@ -121,11 +128,12 @@ export default function PositionTools({
               onChange={event => onDraft({ ...draft, [field]:event.target.value })} className="w-20 rounded-lg border border-white/10 bg-neutral-900 p-2 text-neutral-200" />
           </label>)}
         </div></details>
+        {mobile && <button type="button" data-scroll-to-board onClick={scrollToBoard} className="mobile-editor-jump"><ArrowUp size={18} aria-hidden="true"/>{mobileWords.toBoard}</button>}
       </>}
       {!mobile && <p id="analysis-position-validation" role="status" className={`mt-3 text-xs leading-relaxed ${error ? 'text-amber-200/80' : 'text-neutral-500'}`}>{validationMessage}</p>}
     </div>
     <footer className="shrink-0 space-y-2 border-t border-white/10 bg-black/20 p-3">
-      {mobile && <p id="analysis-position-validation" role="status" className={`text-xs leading-relaxed ${error ? 'text-amber-200' : 'text-neutral-400'}`}>{validationMessage}</p>}
+      {mobile && <p id="analysis-position-validation" role="status" className={mode === 'editor' ? 'sr-only' : `text-xs leading-relaxed ${error ? 'text-amber-200' : 'text-neutral-400'}`}>{validationMessage}</p>}
       <button type="button" disabled={!!error} aria-describedby="analysis-position-validation" onClick={() => { try { onLoad(analysisFromFen(value)); } catch { /* Display the validation message */ } }} className="min-h-10 w-full rounded-xl border border-amber-200/30 bg-gradient-to-br from-amber-200/15 via-[#211d16] to-violet-400/10 px-3 text-xs font-bold text-amber-100 hover:border-amber-200/60 disabled:cursor-not-allowed disabled:opacity-35">{words.apply}</button>
       <button type="button" onClick={onCancel} className="min-h-8 w-full text-xs text-neutral-400 hover:text-white">{words.cancel}</button>
     </footer>

@@ -86,6 +86,9 @@ const regionText: Record<string,Record<'en'|'de'|'az'|'tr'|'ua'|'ru',string>> = 
  "Offenes Jugendtraining freitags ab 17 Uhr": {"de": "Offenes Jugendtraining freitags ab 17 Uhr", "en": "Open youth training on Fridays from 5 pm", "az": "Cümə günləri saat 17:00-dan açıq gənclər məşqi", "tr": "Cuma günleri 17.00'den itibaren açık gençlik antrenmanı", "ua": "Відкриті тренування для молоді щоп’ятниці з 17:00", "ru": "Открытые тренировки для молодёжи по пятницам с 17:00"},
  "Mannschaften, Spielpläne und Spielberichte": {"de": "Mannschaften, Spielpläne und Spielberichte", "en": "Teams, match schedules and match reports", "az": "Komandalar, oyun cədvəlləri və oyun hesabatları", "tr": "Takımlar, maç takvimleri ve maç raporları", "ua": "Команди, розклад матчів і звіти про ігри", "ru": "Команды, расписание матчей и отчёты об играх"},
  "Städtischer Verweis auf Vereine mit Schachlokalen": {"de": "Städtischer Verweis auf Vereine mit Schachlokalen", "en": "City page pointing to clubs with chess venues", "az": "Şəhərin şahmat məkanı olan klublara keçidi", "tr": "Belediyeden oyun mekânı olan satranç kulüplerine bağlantı", "ua": "Посилання міста на клуби з приміщеннями для гри", "ru": "Городская ссылка на клубы с местами для игры в шахматы"},
+ "Neue Meldungen heute: {count}": {de:"Neue Meldungen heute: {count}", en:"New today: {count}", az:"Bu gün yeni xəbərlər: {count}", tr:"Bugün yeni haberler: {count}", ua:"Нових за сьогодні: {count}", ru:"Новых за сегодня: {count}"},
+ "Heute keine neuen Meldungen": {de:"Heute keine neuen Meldungen", en:"No new stories today", az:"Bu gün yeni xəbər yoxdur", tr:"Bugün yeni haber yok", ua:"Сьогодні нових повідомлень немає", ru:"Сегодня новых публикаций нет"},
+ "Nachrichten konnten nicht aktualisiert werden.": {de:"Nachrichten konnten nicht aktualisiert werden.", en:"Could not refresh the news.", az:"Xəbərləri yeniləmək mümkün olmadı.", tr:"Haberler güncellenemedi.", ua:"Не вдалося оновити новини.", ru:"Не удалось обновить новости."},
  "Stand {time} · {count} Quellen": {"de": "Stand {time} · {count} Quellen", "en": "Updated at {time} · {count} sources", "az": "Yenilənib {time} · {count} mənbə", "tr": "Güncelleme {time} · {count} kaynak", "ua": "Оновлено о {time} · джерел {count}", "ru": "Обновлено в {time} · источников {count}"},
  "Nach Region filtern": {"de": "Nach Region filtern", "en": "Filter by region", "az": "Bölgə üzrə süzgəc", "tr": "Bölgeye göre filtrele", "ua": "Фільтр за регіоном", "ru": "Фильтр по региону"},
  "Nach Kategorie filtern": {"de": "Nach Kategorie filtern", "en": "Filter by category", "az": "Kateqoriya üzrə süzgəc", "tr": "Kategoriye göre filtrele", "ua": "Фільтр за категорією", "ru": "Фильтр по категории"},
@@ -274,7 +277,7 @@ function RegionDetails(){
    <div className="nrw-header-top"><span className="nrw-kicker"><MapPin size={14} aria-hidden="true"/> {tr("Regionales Schach")}</span><span className="nrw-region-code" aria-current="page">NRW</span></div>
    <h1>{tr("Schach in Nordrhein-Westfalen")}</h1>
    <p>{tr("Turniere, Mannschaften, Vereine und Meldungen auf einen Blick.")}</p>
-   <div className="nrw-links">{import.meta.env.VITE_SPIELER_V1_ENABLED==='true'&&<Link to="/spieler"><Users size={15} aria-hidden="true"/> {tr("Spieler suchen")}</Link>}{import.meta.env.VITE_VORBEREITUNG_ENABLED==='true'&&<Link to="/vorbereitung"><ShieldCheck size={15} aria-hidden="true"/> {tr("Gegnervorbereitung")}</Link>}</div>
+   <div className="nrw-links">{import.meta.env.VITE_VORBEREITUNG_ENABLED==='true'&&<Link to="/vorbereitung"><ShieldCheck size={15} aria-hidden="true"/> {tr("Gegnervorbereitung")}</Link>}</div>
   </header>
   {detail&&<div className="nrw-back"><Link to="/region/nrw"><ArrowLeft size={16} aria-hidden="true"/> {tr("Alle NRW-Themen")}</Link><span>{tr(sectionLabels[detail])}</span></div>}
   {error&&<p className="nrw-error" role="alert">{tr(error)}</p>}
@@ -309,37 +312,67 @@ function useClubNews(enabled: boolean, legacyName: string): NewsState {
  useEffect(() => {
   if (!enabled || !server) return;
   const abort = new AbortController();
-  void fetch(server + '/api/clubs-nrw/news', {
-   signal: AbortSignal.any([abort.signal, AbortSignal.timeout(12000)]),
-   headers: { Accept: 'application/json' },
-  }).then(async response => {
-   if (!response.ok) throw new Error('Club news unavailable');
-   const data = await response.json();
-   if (abort.signal.aborted) return;
-   const news: News[] = [];
-   const urls = new Set<string>();
-   const aggregated = isDate(data?.updatedAt);
-   for (const item of Array.isArray(data?.items) ? data.items : []) {
-    const url = httpsLink(item?.url);
-    if (!url || urls.has(url) || typeof item?.title !== 'string' || !item.title.trim()) continue;
-    if (aggregated && (!isRegion(item.region) || !isCategory(item.category)
-     || typeof item.source !== 'string' || typeof item.shortName !== 'string')) continue;
-    urls.add(url);
-    news.push({
-     title: item.title, url, source: aggregated ? item.source : '', shortName: aggregated ? item.shortName : '',
-     region: aggregated ? item.region : 'bochum', category: aggregated ? item.category : 'region',
-     publishedAt: isDate(item.publishedAt) ? item.publishedAt : null,
+  const desktop = window.matchMedia('(min-width: 1024px)');
+  const refreshMs = 15 * 60_000;
+  const retryMs = 60_000;
+  let nextCheck = 0;
+  let pending = false;
+  const load = () => {
+   pending = true;
+   void fetch(server + '/api/clubs-nrw/news', {
+    signal: AbortSignal.any([abort.signal, AbortSignal.timeout(12000)]),
+    headers: { Accept: 'application/json' },
+    ...(desktop.matches ? { cache: 'no-store' as const } : {}),
+   }).then(async response => {
+    if (!response.ok) throw new Error('Club news unavailable');
+    const data = await response.json();
+    if (abort.signal.aborted) return;
+    const news: News[] = [];
+    const urls = new Set<string>();
+    const aggregated = isDate(data?.updatedAt);
+    for (const item of Array.isArray(data?.items) ? data.items : []) {
+     const url = httpsLink(item?.url);
+     if (!url || urls.has(url) || typeof item?.title !== 'string' || !item.title.trim()) continue;
+     if (aggregated && (!isRegion(item.region) || !isCategory(item.category)
+      || typeof item.source !== 'string' || typeof item.shortName !== 'string')) continue;
+     urls.add(url);
+     news.push({
+      title: item.title, url, source: aggregated ? item.source : '', shortName: aggregated ? item.shortName : '',
+      region: aggregated ? item.region : 'bochum', category: aggregated ? item.category : 'region',
+      publishedAt: isDate(item.publishedAt) ? item.publishedAt : null,
+     });
+     if (news.length === 30) break;
+    }
+    setNewsError(false);
+    setPayload({
+     news, updatedAt: aggregated ? data.updatedAt : null,
+     sourcesOk: Number.isSafeInteger(data?.sourcesOk) && data.sourcesOk >= 0 ? data.sourcesOk : null,
+     now: Date.now(),
     });
-    if (news.length === 30) break;
-   }
-   setPayload({
-    news, updatedAt: aggregated ? data.updatedAt : null,
-    sourcesOk: Number.isSafeInteger(data?.sourcesOk) && data.sourcesOk >= 0 ? data.sourcesOk : null,
-    now: Date.now(),
+    nextCheck = Date.now() + refreshMs;
+   }).catch(() => {
+    if (!abort.signal.aborted) setNewsError(true);
+    nextCheck = Date.now() + retryMs;
+   }).finally(() => {
+    pending = false;
+    if (!abort.signal.aborted) setNewsLoading(false);
    });
-  }).catch(() => { if (!abort.signal.aborted) setNewsError(true); })
-    .finally(() => { if (!abort.signal.aborted) setNewsLoading(false); });
-  return () => abort.abort();
+  };
+  const refresh = () => {
+   if (desktop.matches && document.visibilityState === 'visible' && !pending && Date.now() >= nextCheck) load();
+  };
+  load();
+  const timer = window.setInterval(refresh, retryMs);
+  document.addEventListener('visibilitychange', refresh);
+  window.addEventListener('focus', refresh);
+  desktop.addEventListener('change', refresh);
+  return () => {
+   abort.abort();
+   window.clearInterval(timer);
+   document.removeEventListener('visibilitychange', refresh);
+   window.removeEventListener('focus', refresh);
+   desktop.removeEventListener('change', refresh);
+  };
  }, [enabled]);
 
  const news = payload.updatedAt ? payload.news : payload.news.map(item => ({ ...item, source: legacyName, shortName: legacyName }));

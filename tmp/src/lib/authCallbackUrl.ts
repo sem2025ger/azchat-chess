@@ -59,3 +59,13 @@ export function inviteAuthCallbackUrl(origin: string, path: '/profile' | '/updat
   if (safe) callback.searchParams.set('returnTo', safe);
   return callback.toString();
 }
+
+export function worldChatReturnTarget(value: string | null): '/world-chat' | null {
+  return import.meta.env.VITE_WORLD_CHAT_ENABLED === 'true' && value === '/world-chat' ? value : null;
+}
+
+export function worldChatAuthCallbackUrl(origin: string, path: '/profile' | '/update-password'): string {
+  const callback = new URL(authCallbackUrl(origin, path));
+  callback.searchParams.set('returnTo', '/world-chat');
+  return callback.toString();
+}

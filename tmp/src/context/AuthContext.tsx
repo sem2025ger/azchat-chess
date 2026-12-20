@@ -1,4 +1,5 @@
 import { ClubUnreadProvider, moderationEnabled } from '../components/schachTreff/unread';
+import { clearRoomSnapshots } from '../components/schachTreff/roomSnapshot';
 import {clearPositionSearchState} from '../utils/positionSearchState';
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { supabase, type UserProfile } from '../services/supabase';
@@ -44,6 +45,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     // 2. Listen for auth changes
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       (_event, session) => {
+        clearRoomSnapshots(session?.user.id ?? null);
         setSession(session);
         setUser(session?.user ?? null);
         if (session?.user) {

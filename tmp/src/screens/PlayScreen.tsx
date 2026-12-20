@@ -1,4 +1,6 @@
-import { useState, useEffect, useRef } from 'react';
+import { Chess } from 'chess.js';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { useState, useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { useLanguage } from '../context/LanguageContext';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useSocket } from '../context/SocketContext';
@@ -11,10 +13,46 @@ import ArenaPlayPanel from '../components/ArenaPlayPanel';
 import MobileOpponentSearchOverlay from '../components/MobileOpponentSearchOverlay';
 
 import PlayWaitingContent from '../components/PlayWaitingContent';
+import { reviewLayout } from '../utils/reviewLayout';
+
+const longSearchSeconds = 30;
+const desktopPlayQuery = '(min-width:1024px)';
+const isDesktopPlay = () => window.matchMedia(desktopPlayQuery).matches;
+function subscribeToDesktopPlay(update: () => void) {
+  const viewport = window.matchMedia(desktopPlayQuery);
+  viewport.addEventListener('change', update);
+  return () => viewport.removeEventListener('change', update);
+}
 
 export default function PlayScreen() {
   const { t } = useLanguage();
+  const playWorkspace = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const workspace = playWorkspace.current;
+    if (!workspace || typeof ResizeObserver === 'undefined') return;
+    const sizeBoard = () => {
+      if (!window.matchMedia('(min-width:1024px)').matches) {
+        workspace.style.removeProperty('--play-review-board-size');
+        return;
+      }
+      const guide = getComputedStyle(workspace, '::before');
+      const frame = parseFloat(guide.width);
+      const inset = parseFloat(guide.paddingLeft);
+      const { clientWidth: width, clientHeight: height } = workspace;
+      const compact = window.matchMedia('(max-width:1279px)').matches;
+      const top = inset + (compact ? parseFloat(getComputedStyle(document.documentElement).fontSize) / 2 : (height - frame - 63) / 2);
+      const { boardSize } = reviewLayout(width, height, frame - 2 * inset, top, compact);
+      if (boardSize > 0) workspace.style.setProperty('--play-review-board-size', `${boardSize}px`);
+    };
+    const observer = new ResizeObserver(sizeBoard);
+    observer.observe(workspace);
+    window.addEventListener('resize', sizeBoard);
+    sizeBoard();
+    return () => { observer.disconnect(); window.removeEventListener('resize', sizeBoard); };
+  }, []);
+
   const [timeControl, setTimeControl] = useState('3 min.');
+  const searchId = useRef<string | null>(null);
   const [isSearching, setIsSearching] = useState(false);
   const [waitingForSocket, setWaitingForSocket] = useState(false);
   const [waitingForFriendSocket, setWaitingForFriendSocket] = useState(false);
@@ -37,11 +75,62 @@ export default function PlayScreen() {
   const { session, isLoading: authIsLoading } = useAuth();
   const { boardTheme, confirmMobileMoves } = useThemeContext();
 
+  const desktopPlay = useSyncExternalStore(subscribeToDesktopPlay, isDesktopPlay, () => false);
+  // One authoritative game; historical views read snapshots from its own move list.
+  const [lobbyGame, setLobbyGame] = useState(() => new Chess());
+  const [reviewPly, setReviewPly] = useState<number | null>(null);
+  const latestFen = lobbyGame.fen();
+  const history = useMemo(() => lobbyGame.history({ verbose: true }), [lobbyGame]);
+  const browsingBlocked = isSearching || waitingForSocket || isPrivateCreating || isJoiningPrivate || waitingForFriendSocket;
+  const displayedPly = browsingBlocked ? history.length : reviewPly ?? history.length;
+  const displayedFen = displayedPly === history.length ? latestFen : displayedPly === 0 ? history[0]?.before : history[displayedPly - 1]?.after;
+  const historicalBoard = useMemo(() => displayedFen && displayedFen !== latestFen ? new Chess(displayedFen) : undefined, [displayedFen, latestFen]);
+  const step = (direction: -1 | 1) => {
+    setReviewPly(current => {
+      const next = Math.max(0, Math.min(history.length, (current ?? history.length) + direction));
+      return next === history.length ? null : next;
+    });
+  };
+  useEffect(() => {
+    if (browsingBlocked || !desktopPlay) setReviewPly(null);
+  }, [browsingBlocked, desktopPlay]);
+  useEffect(() => {
+    if (!desktopPlay || browsingBlocked) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      if (event.target instanceof HTMLElement && (event.target.isContentEditable || event.target.closest('input,textarea,select,[role="textbox"],[role="combobox"],[role="slider"],dialog[open]'))) return;
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+      const direction = event.key === 'ArrowLeft' ? -1 : 1;
+      if ((direction === -1 && displayedPly === 0) || (direction === 1 && displayedPly === history.length)) return;
+      event.preventDefault();
+      setReviewPly(current => {
+        const next = Math.max(0, Math.min(history.length, (current ?? history.length) + direction));
+        return next === history.length ? null : next;
+      });
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [browsingBlocked, desktopPlay, displayedPly, history.length]);
+  const moveOnLobbyBoard = (from: string, to: string, promotion = 'q') => {
+    if (browsingBlocked || historicalBoard) return false;
+    try {
+      const next = new Chess(history[0]?.before ?? latestFen);
+      for (const move of history) next.move(move.san);
+      next.move({ from, to, promotion });
+      setLobbyGame(next);
+      setReviewPly(null);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
   // User preferences applied automatically via ThemeContext
 
   useEffect(() => {
     if (!socket) return;
     const onMatchFound = (data: any) => {
+      searchId.current = null;
       setIsSearching(false);
       setWaitingForSocket(false);
       setIsPrivateCreating(false);
@@ -55,6 +144,9 @@ export default function PlayScreen() {
     
     const onJoinFailed = (data: { reason: string }) => {
       setIsJoiningPrivate(false);
+      searchId.current = null;
+      setWaitingForSocket(false);
+      setIsSearching(false);
       if (data.reason === 'storage_unavailable') {
         setIsSearching(false);
         setIsPrivateCreating(false);
@@ -68,16 +160,31 @@ export default function PlayScreen() {
       setTimeout(() => setJoinError(null), 5000);
     };
 
+    const disconnected = () => {
+      if (searchId.current && toServerTimeControl(timeControl) === '1+0') setWaitingForSocket(true);
+    };
+    const rateLimited = ({ action }: { action: string }) => {
+      if (action === 'join_queue' && searchId.current) onJoinFailed({ reason: 'rate_limit' });
+    };
+    const ready = (id: string, ack: (ok: boolean) => void) => {
+      ack(searchId.current === id && !document.hidden);
+    };
+    socket.on('queue_ready', ready);
+    socket.on('disconnect', disconnected);
+    socket.on('rate_limit_exceeded', rateLimited);
     socket.on('match_found', onMatchFound);
     socket.on('private_room_created', onPrivateRoomCreated);
     socket.on('join_failed', onJoinFailed);
     
     return () => { 
+      socket.off('queue_ready', ready);
+      socket.off('disconnect', disconnected);
+      socket.off('rate_limit_exceeded', rateLimited);
       socket.off('match_found', onMatchFound); 
       socket.off('private_room_created', onPrivateRoomCreated);
       socket.off('join_failed', onJoinFailed);
     };
-  }, [socket, navigate]);
+  }, [socket, navigate, timeControl]);
 
   useEffect(() => {
     if (!roomParam || hasAutoJoinedRef.current) return;
@@ -101,6 +208,7 @@ export default function PlayScreen() {
 
   useEffect(() => {
     if (authError === 'unauthorized') {
+      searchId.current = null;
       setJoinError('Session expired. Please sign in again.');
       setIsSearching(false);
       setWaitingForSocket(false);
@@ -125,6 +233,24 @@ export default function PlayScreen() {
   // Queue exactly once after connection, unless the player cancels or times out.
   useEffect(() => {
     if (!waitingForSocket || !isConnected || !socket) return;
+    const id = searchId.current;
+    if (!id || socket.connected === false) return;
+    if (toServerTimeControl(timeControl) === '1+0') {
+      // Load the lazy live route before entering the one-minute pool.
+      let cancelled = false;
+      void import('./GameScreen').then(() => {
+        if (cancelled || id !== searchId.current || !socket.connected) return;
+        setWaitingForSocket(false);
+        socket.emit('join_queue', { timeControl: '1+0', searchId: id });
+      }, () => {
+        if (cancelled || id !== searchId.current) return;
+        searchId.current = null;
+        setWaitingForSocket(false);
+        setIsSearching(false);
+        setJoinError('Connection unavailable. Please try again shortly.');
+      });
+      return () => { cancelled = true; };
+    }
     setWaitingForSocket(false);
     socket.emit('join_queue', { timeControl: toServerTimeControl(timeControl) });
   }, [waitingForSocket, isConnected, socket, timeControl]);
@@ -132,6 +258,7 @@ export default function PlayScreen() {
   useEffect(() => {
     if (!waitingForSocket) return;
     const timer = setTimeout(() => {
+      searchId.current = null;
       setWaitingForSocket(false);
       setIsSearching(false);
       setJoinError('Connection unavailable. Please try again shortly.');
@@ -158,6 +285,7 @@ export default function PlayScreen() {
   }, [waitingForFriendSocket]);
 
   const cancelMatchmaking = () => {
+    searchId.current = null;
     if (socket && isConnected) socket.emit('cancel_matchmaking');
     setWaitingForSocket(false);
     setWaitingForFriendSocket(false);
@@ -182,7 +310,7 @@ export default function PlayScreen() {
   };
 
   return (
-    <div className="play-lobby-screen min-h-full lg:h-full w-full bg-transparent flex flex-col items-center justify-start lg:justify-center p-2 lg:p-3 overflow-y-auto relative pb-6 lg:pb-3 max-md:px-1">
+    <div ref={playWorkspace} className="play-lobby-screen min-h-full lg:h-full w-full bg-transparent flex flex-col items-center justify-start lg:justify-center p-2 lg:p-3 overflow-y-auto relative pb-6 lg:pb-3 max-md:px-1">
       
 
       <div className="play-lobby-grid w-full max-w-[1500px] grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_370px] 2xl:grid-cols-[minmax(0,1fr)_430px] gap-2 lg:gap-4 items-start justify-center flex-1 min-h-0 max-lg:flex-none max-lg:min-h-fit pt-0 lg:pt-4">
@@ -195,24 +323,23 @@ export default function PlayScreen() {
                 {joinError}
               </div>
             )}
-            {/* Search on phones has its own typography and visual hierarchy. */}
+            {/* Use the same search artwork and controls at every viewport. */}
             {isSearching && (
               <MobileOpponentSearchOverlay
                 title={t('play.searching')}
-                description={t('play.searchingDesc')}
+                hint={isConnected && !waitingForSocket && searchTime >= longSearchSeconds ? t('play.longSearchHint') : undefined}
                 elapsed={formatTime(searchTime)}
                 cancelLabel={t('play.cancel')}
                 onCancel={cancelMatchmaking}
               />
             )}
-            {/* Existing desktop and private-room overlay visibility and behavior. */}
-            {(isSearching || isPrivateCreating || isJoiningPrivate) && (
-              <div className={isSearching ? "absolute inset-0 z-50 hidden md:flex items-center justify-center rounded-[2rem] overflow-hidden" : "absolute inset-0 z-50 flex items-center justify-center rounded-[2rem] overflow-hidden"}>
+            {/* Private rooms keep their separate invite and join controls. */}
+            {(isPrivateCreating || isJoiningPrivate) && (
+              <div className="absolute inset-0 z-50 flex items-center justify-center rounded-[2rem] overflow-hidden">
                 <div className="absolute inset-0 bg-black/95 backdrop-blur-3xl transition-all duration-700" />
                 <PlayWaitingContent
-                  title={isSearching ? t('play.searching') : isJoiningPrivate ? 'Joining private room...' : 'Waiting for friend...'}
-                  description={isSearching ? t('play.searchingDesc') : 'Get ready for a great match'}
-                  elapsed={isSearching ? formatTime(searchTime) : undefined}
+                  title={isJoiningPrivate ? 'Joining private room...' : 'Waiting for friend...'}
+                  description="Get ready for a great match"
                   inviteUrl={isPrivateCreating && privateRoomId ? `${window.location.origin}/play?room=${privateRoomId}` : undefined}
                   copied={copiedLink}
                   copyLabel={t(copiedLink ? 'invite.copied' : 'invite.copy')}
@@ -228,13 +355,24 @@ export default function PlayScreen() {
             )}
 
             <div 
-              className="play-lobby-board mobile-home-board-frame w-full aspect-square bg-neutral-900 rounded-[2rem] border-[6px] border-neutral-800/50 shadow-[0_20px_40px_-10px_rgba(0,0,0,0.8)] overflow-hidden ring-1 ring-white/10 relative transition-all duration-700 group-hover/board:border-neutral-800 self-center max-w-[94vw] sm:max-w-[560px] lg:max-w-[min(630px,calc(100dvh-120px))] max-md:max-w-none max-md:border-0 max-md:rounded-lg max-md:ring-0 max-md:bg-transparent"
+              className="play-lobby-board mobile-home-board-frame w-full aspect-square overflow-hidden relative max-md:transition-all max-md:duration-700 self-center max-w-[94vw] sm:max-w-[560px] max-md:max-w-none max-md:border-0 max-md:rounded-lg max-md:ring-0 max-md:bg-transparent"
             >
               <div className="absolute inset-0 bg-gradient-to-br from-white/5 to-transparent pointer-events-none z-10" />
-              <ChessBoard confirmMovesMobile={confirmMobileMoves} overrideBoardTheme={boardTheme} className="border-none p-0 bg-transparent shadow-none" />
+              <ChessBoard game={desktopPlay ? historicalBoard ?? lobbyGame : undefined} onMove={desktopPlay ? moveOnLobbyBoard : undefined} readOnly={desktopPlay && (browsingBlocked || Boolean(historicalBoard))} confirmMovesMobile={confirmMobileMoves} overrideBoardTheme={boardTheme} externalCoordinatesOnDesktop className="play-analysis-board border-none p-0 bg-transparent shadow-none" />
             </div>
           </div>
-
+          {desktopPlay && (
+            <div className="play-move-navigation" data-play-move-navigation>
+              <button type="button" aria-label={t('home.board.previousMove')} title={t('home.board.previousMove')}
+                disabled={browsingBlocked || displayedPly === 0} onClick={() => step(-1)}>
+                <ChevronLeft size={21} strokeWidth={2.5} aria-hidden="true" />
+              </button>
+              <button type="button" aria-label={t('home.board.nextMove')} title={t('home.board.nextMove')}
+                disabled={browsingBlocked || displayedPly === history.length} onClick={() => step(1)}>
+                <ChevronRight size={21} strokeWidth={2.5} aria-hidden="true" />
+              </button>
+            </div>
+          )}
         </div>
 
         {/* ── Right Side: Control Panel ────────────────────────── */}
@@ -247,18 +385,14 @@ export default function PlayScreen() {
               mobileInviteReset.current?.();
               if (authIsLoading) return;
               if (!session) { navigate('/profile?returnTo=%2Fplay'); return; }
-              if (!socket || !isConnected) {
-                if (authError === 'unauthorized') {
-                  setJoinError('Session expired. Please sign in again.');
-                  return;
-                }
-                setWaitingForSocket(true);
-                setIsSearching(true);
+              if (authError === 'unauthorized') {
+                setJoinError('Session expired. Please sign in again.');
                 return;
               }
-              setWaitingForSocket(false);
+              if (searchId.current) return;
+              searchId.current = crypto.randomUUID();
+              setWaitingForSocket(true);
               setIsSearching(true);
-              socket.emit('join_queue', { timeControl: toServerTimeControl(timeControl) });
             }}
             onFriend={() => {
               if (window.matchMedia('(max-width: 767px)').matches) {

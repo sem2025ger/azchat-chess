@@ -42,6 +42,11 @@ const computerEn = {
   accuracyUnavailable: 'Accuracy unavailable.',
   newGame: 'New game', openInAnalysis: 'Open in analysis', resultMoves: 'Game moves',
   accuracy: 'Your accuracy', computer: 'Computer', takebackCount: 'Moves taken back: {count}',
+  drillStart: "Review mistakes ({count})", drillTitle: "Mistake {index} of {count}", drillPrompt: "You played {move}: {severity}. Find a better move.",
+  drillBlunder: "blunder", drillMistake: "mistake", drillChecking: "Checking…",
+  drillCorrect: "Good move!", drillWrong: "Not the best move. Try again.", drillRevealed: "Solution shown.",
+  drillError: "Could not check the move. You can show it or skip.", drillReveal: "Show move", drillSkip: "Skip",
+  drillNext: "Next", drillSummary: "Review complete: solved {solved} of {count}", drillBack: "Back to result",
 } as const;
 type ComputerCopy = { [K in keyof typeof computerEn]: string } & { titleSuffix?: string };
 export const computerPlayCopy: Record<Language, ComputerCopy> = {
@@ -56,6 +61,11 @@ export const computerPlayCopy: Record<Language, ComputerCopy> = {
     storageFull: 'Хранилище заполнено. Чтобы добавить вариант, удалите один из сохранённых.', alreadySaved: 'Этот вариант уже сохранён',
     accuracyUnavailable: 'Не удалось рассчитать точность.',
     accuracy: 'Ваша точность', computer: 'Компьютер', takebackCount: 'Ходов взято назад: {count}',
+    drillStart: "Разобрать ошибки ({count})", drillTitle: "Ошибка {index} из {count}", drillPrompt: "Вы сыграли {move} — {severity}. Найдите ход лучше.",
+    drillBlunder: "зевок", drillMistake: "ошибка", drillChecking: "Проверяем…",
+    drillCorrect: "Хороший ход!", drillWrong: "Не лучший ход — попробуйте ещё", drillRevealed: "Решение показано.",
+    drillError: "Не удалось проверить ход. Можно показать решение или пропустить.", drillReveal: "Показать ход", drillSkip: "Пропустить",
+    drillNext: "Дальше", drillSummary: "Разбор окончен: найдено {solved} из {count}", drillBack: "К результату",
   },
   de: {
     title: 'Gegen den Computer', titleSuffix: ' spielen', launcher: 'Gegen den Computer', redo: 'Zurückgenommenen Zug wiederherstellen', moves: 'Übungszüge', fromPosition: 'Partie nach {move} fortsetzen', fromStart: 'Ab der aktuellen Stellung spielen',
@@ -67,6 +77,11 @@ export const computerPlayCopy: Record<Language, ComputerCopy> = {
     storageFull: 'Speicher voll. Lösche eine gespeicherte Variante, um eine neue hinzuzufügen.', alreadySaved: 'Diese Variante ist bereits gespeichert',
     accuracyUnavailable: 'Genauigkeit nicht verfügbar.',
     accuracy: 'Deine Genauigkeit', computer: 'Computer', takebackCount: 'Zurückgenommene Züge: {count}',
+    drillStart: "Fehler ansehen ({count})", drillTitle: "Fehler {index} von {count}", drillPrompt: "Du hast {move} gespielt: {severity}. Finde einen besseren Zug.",
+    drillBlunder: "grober Fehler", drillMistake: "Fehler", drillChecking: "Wird geprüft…",
+    drillCorrect: "Guter Zug!", drillWrong: "Nicht der beste Zug. Versuch es noch einmal.", drillRevealed: "Lösung angezeigt.",
+    drillError: "Der Zug konnte nicht geprüft werden. Zeig die Lösung an oder überspringe die Stellung.", drillReveal: "Zug zeigen", drillSkip: "Überspringen",
+    drillNext: "Weiter", drillSummary: "Auswertung beendet: {solved} von {count} gelöst", drillBack: "Zum Ergebnis",
   },
   az: {
     title: 'Kompüterlə oyun', launcher: 'Kompüterlə oyna', redo: 'Geri alınmış gedişi bərpa et', moves: 'Məşq gedişləri', fromPosition: 'Partiyanı {move} gedişindən sonrakı mövqedən davam etdirin', fromStart: 'Cari mövqedən oynayın',
@@ -78,6 +93,11 @@ export const computerPlayCopy: Record<Language, ComputerCopy> = {
     storageFull: 'Yaddaş doludur. Yeni variant əlavə etmək üçün saxlanmış variantlardan birini silin.', alreadySaved: 'Bu variant artıq saxlanılıb',
     accuracyUnavailable: 'Dəqiqliyi hesablamaq alınmadı.',
     accuracy: 'Dəqiqliyiniz', computer: 'Kompüter', takebackCount: 'Geri alınan gedişlər: {count}',
+    drillStart: "Səhvləri təhlil et ({count})", drillTitle: "Səhv {index} / {count}", drillPrompt: "{move} oynadınız: {severity}. Daha yaxşı gediş tapın.",
+    drillBlunder: "kobud səhv", drillMistake: "səhv", drillChecking: "Yoxlanılır…",
+    drillCorrect: "Yaxşı gedişdir!", drillWrong: "Ən yaxşı gediş deyil. Yenidən cəhd edin.", drillRevealed: "Həll göstərildi.",
+    drillError: "Gedişi yoxlamaq alınmadı. Həlli göstərə və ya keçə bilərsiniz.", drillReveal: "Gedişi göstər", drillSkip: "Keç",
+    drillNext: "Növbəti", drillSummary: "Təhlil bitdi: {count} gedişdən {solved} tapıldı", drillBack: "Nəticəyə qayıt",
   },
   tr: {
     title: 'Bilgisayara karşı oyna', launcher: 'Bilgisayara karşı oyna', redo: 'Geri alınan hamleyi yeniden oyna', moves: 'Antrenman hamleleri', fromPosition: 'Partiye {move} hamlesi sonrasındaki konumdan devam et', fromStart: 'Mevcut konumdan oyna',
@@ -89,6 +109,11 @@ export const computerPlayCopy: Record<Language, ComputerCopy> = {
     storageFull: 'Depolama alanı dolu. Yeni bir varyant eklemek için kayıtlı varyantlardan birini sil.', alreadySaved: 'Bu varyant zaten kayıtlı',
     accuracyUnavailable: 'Doğruluk hesaplanamadı.',
     accuracy: 'Doğruluğun', computer: 'Bilgisayar', takebackCount: 'Geri alınan hamleler: {count}',
+    drillStart: "Hataları incele ({count})", drillTitle: "Hata {index} / {count}", drillPrompt: "{move} oynadınız: {severity}. Daha iyi bir hamle bulun.",
+    drillBlunder: "büyük hata", drillMistake: "hata", drillChecking: "Kontrol ediliyor…",
+    drillCorrect: "İyi hamle!", drillWrong: "En iyi hamle değil. Tekrar deneyin.", drillRevealed: "Çözüm gösterildi.",
+    drillError: "Hamle kontrol edilemedi. Çözümü gösterebilir veya atlayabilirsiniz.", drillReveal: "Hamleyi göster", drillSkip: "Atla",
+    drillNext: "Sonraki", drillSummary: "İnceleme tamamlandı: {count} hamleden {solved} tanesi bulundu", drillBack: "Sonuca dön",
   },
   ua: {
     title: 'Гра з комп’ютером', launcher: 'Грати з комп’ютером', redo: 'Повернути скасований хід', moves: 'Ходи тренування', fromPosition: 'Продовжити партію з позиції після {move}', fromStart: 'Грати з поточної позиції',
@@ -100,5 +125,10 @@ export const computerPlayCopy: Record<Language, ComputerCopy> = {
     storageFull: 'Сховище заповнене. Щоб додати варіант, видаліть один зі збережених.', alreadySaved: 'Цей варіант уже збережено',
     accuracyUnavailable: 'Не вдалося розрахувати точність.',
     accuracy: 'Ваша точність', computer: 'Комп’ютер', takebackCount: 'Ходів узято назад: {count}',
+    drillStart: "Розібрати помилки ({count})", drillTitle: "Помилка {index} з {count}", drillPrompt: "Ви зіграли {move} — {severity}. Знайдіть кращий хід.",
+    drillBlunder: "груба помилка", drillMistake: "помилка", drillChecking: "Перевіряємо…",
+    drillCorrect: "Гарний хід!", drillWrong: "Не найкращий хід. Спробуйте ще раз.", drillRevealed: "Розв’язок показано.",
+    drillError: "Не вдалося перевірити хід. Можна показати розв’язок або пропустити.", drillReveal: "Показати хід", drillSkip: "Пропустити",
+    drillNext: "Далі", drillSummary: "Розбір завершено: знайдено {solved} з {count}", drillBack: "До результату",
   },
 };

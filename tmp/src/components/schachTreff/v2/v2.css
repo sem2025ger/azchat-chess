@@ -89,6 +89,13 @@
 .st2-feedback-dialog{width:min(480px,calc(100vw - 32px));box-sizing:border-box;padding:22px;border:1px solid #3A3226;border-radius:18px;background:#171C1F;color:#E6E1D6}
 .st2-feedback-dialog::backdrop{background:#050708b3}
 .st2-feedback-dialog h2{margin:0;font-family:'Bodoni Moda',Georgia,serif;font-size:20px;font-weight:500;line-height:1.35;color:#EDE6D8}
+/* The home wordmark's ivory/champagne palette at inline dialog scale. */
+.st2-feedback-dialog .st2-feedback-wordmark{white-space:nowrap;font-family:'Bodoni Moda',Georgia,serif;font-weight:700;letter-spacing:0;color:#F2EEE3}
+.st2-feedback-dialog .st2-feedback-domain{color:#E2BFA0;letter-spacing:-.02em}
+.st2-feedback-dialog .st2-feedback-dot{font-size:.69em;margin-right:-.045em}
+@supports ((background-clip:text) or (-webkit-background-clip:text)){
+  .st2-feedback-dialog .st2-feedback-domain{background-image:linear-gradient(110deg,#F6E2CF,#E2BFA0 45%,#B98C6C);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+}
 .st2-feedback-dialog form{display:grid;gap:12px;margin-top:16px;padding:0}
 .st2-feedback-dialog textarea{width:100%;box-sizing:border-box;min-height:120px;padding:12px;border:1px solid #2A3135;border-radius:12px;background:#111416;color:#E6E1D6;font:inherit;font-size:14.5px;line-height:1.5;resize:vertical}
 .st2-feedback-dialog textarea::placeholder{color:#8C9491}
@@ -188,6 +195,30 @@
 @media(prefers-reduced-motion:no-preference){.schach-treff .st2-thread{scroll-behavior:smooth}}
 .st2-thread .st2-position{display:flex;flex-direction:column;align-items:stretch;width:240px;max-width:100%;margin-top:10px;padding:0;border:0;background:transparent}
 .st2-thread .st2-board{width:100%!important;height:auto!important;aspect-ratio:1}
+/* Position cards and their composer only: match the mobile coordinate gutters. */
+.schach-treff :is(.st2-position,.st2-position-preview) .st2-board .st2-coordinate{font-size:9px}
+@media(min-width:1024px){
+  .schach-treff :is(.st2-position,.st2-position-preview) .st2-board{
+    --st2-coordinate-gutter:14px;
+    max-width:calc(100% - var(--st2-coordinate-gutter));
+    height:auto!important;aspect-ratio:1;
+    margin-left:var(--st2-coordinate-gutter);margin-bottom:8px;
+  }
+  .schach-treff .st2-position-preview{width:238px}
+  .schach-treff :is(.st2-position,.st2-position-preview) .st2-board:not(.st2-board-empty){overflow:visible}
+  .schach-treff :is(.st2-position,.st2-position-preview) .st2-board>:first-child{border-top-left-radius:6px}
+  .schach-treff :is(.st2-position,.st2-position-preview) .st2-board>:nth-child(8){border-top-right-radius:6px}
+  .schach-treff :is(.st2-position,.st2-position-preview) .st2-board>:nth-child(57){border-bottom-left-radius:6px}
+  .schach-treff :is(.st2-position,.st2-position-preview) .st2-board>:last-child{border-bottom-right-radius:6px}
+  .schach-treff :is(.st2-position,.st2-position-preview) .st2-board .st2-coordinate{color:var(--st2-muted,#9AA3A0)}
+  .schach-treff :is(.st2-position,.st2-position-preview) .st2-board .st2-rank{
+    top:50%;left:calc(-1 * var(--st2-coordinate-gutter));width:var(--st2-coordinate-gutter);
+    text-align:center;transform:translateY(-50%)
+  }
+  .schach-treff :is(.st2-position,.st2-position-preview) .st2-board .st2-file{
+    top:calc(100% + 3px);right:0;bottom:auto;left:0;text-align:center
+  }
+}
 .st2-thread .st2-card-actions{display:grid;grid-template-columns:1fr;gap:6px}
 .schach-treff .st2-thread .st2-card-actions button{min-height:36px;padding:6px 10px;font-size:13px}
 
@@ -246,16 +277,19 @@
 .schach-treff.st-v2 .st-rooms .st2-direct>a{display:flex;gap:8px;align-items:center;min-height:40px;margin:0;padding:0 12px}
 .schach-treff.st-v2 .st-rooms .st2-settings-link{margin-top:12px}
 @media (min-width:1024px) {
-  .schach-treff.st-v2{max-width:1440px;padding:4px 24px 20px;box-sizing:border-box}
+  /* Owner 14.12.2026: no empty strip above the columns — the overflow menu sits in the right column's title row; equal 16px top/bottom. */
+  .schach-treff.st-v2{position:relative;max-width:1440px;padding:16px 24px;box-sizing:border-box}
   /* Owner: reclaim the duplicate heading row; retain the accessible title and overflow menu. */
-  .schach-treff.st-v2>header{min-height:44px;margin-bottom:0;justify-content:flex-end}
+  .schach-treff.st-v2>header{position:absolute;top:24px;right:36px;z-index:5;min-height:0;margin:0;justify-content:flex-end}
+  .schach-treff.st-v2 .st2-thread-head,
+  .schach-treff.st-v2 .st2-side:not(.st2-thread)>.st2-side-title{padding-right:52px}
   .schach-treff.st-v2>header h1{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
   .schach-treff.st-v2>header .st-region-entry,
   .schach-treff.st-v2 .st-chat-header .st2-online{display:none}
   .schach-treff.st-v2 .st-columns{gap:16px}
   .schach-treff.st-v2 .st-columns>.st-rooms,
   .schach-treff.st-v2 .st-columns>.st-chat,
-  .schach-treff.st-v2 .st-columns>.st2-side{height:calc(100dvh - 93px);min-height:0;max-height:none;box-sizing:border-box}
+  .schach-treff.st-v2 .st-columns>.st2-side{height:calc(100dvh - 32px);min-height:0;max-height:none;box-sizing:border-box}
   .schach-treff.st-v2 .st-rooms{overflow:auto}
   .schach-treff.st-v2 .st-chat{padding:0 18px 16px}
   .schach-treff.st-v2 .st2-chat-meta{gap:10px}
@@ -403,6 +437,7 @@
   .schach-treff.st-v2 .st2-seek-in-rooms .st-rooms .st2-settings-link{margin-top:auto}
   .schach-treff.st-v2 .st2-seek-in-rooms .st2-rooms-seek{flex:none;margin-top:10px}
   .schach-treff.st-v2 .st2-seek-in-rooms .st2-rooms-seek:empty{display:none}
+  .schach-treff.st-v2:not([data-world-chat]) .st-rooms .st-general-link{box-sizing:border-box;min-height:44px;padding:8px;font-size:13px}
   .schach-treff.st-v2 .st2-seek-in-rooms .st2-rooms-seek .st2-seek-trigger{display:flex;justify-content:center;width:100%;min-height:44px;height:auto;margin:0;padding:8px;font-size:13px;white-space:normal;background:#D4A37319}
   .schach-treff.st-v2 .st2-seek-in-rooms .st2-rooms-seek .st2-seek-popover{left:0;right:auto;top:auto;bottom:calc(100% + 8px);width:100%;padding:8px}
   .schach-treff.st-v2 .st2-seek-in-rooms .st2-rooms-seek .st2-seek-grid{gap:4px}
@@ -413,4 +448,33 @@
   .schach-treff.st-v2 .st2-seek-in-rooms .st2-general-heading::after{content:'';flex:1 1 28px;min-width:0;max-width:48px;height:9px;background:linear-gradient(90deg,transparent,#D4A373);clip-path:polygon(0 45%,calc(100% - 8px) 45%,calc(100% - 4px) 0,100% 50%,calc(100% - 4px) 100%,calc(100% - 8px) 55%,0 55%);opacity:.85}
   .schach-treff.st-v2 .st2-seek-in-rooms .st2-general-heading::after{transform:scaleX(-1)}
   #root .schach-treff.st-v2 .st2-seek-in-rooms .st2-general-heading .st2-general-motto{flex:0 1 auto;min-width:0;text-align:center}
+}
+
+/* Owner 14.12.2026: DACH line under the General chat motto — desktop only, quiet, centred with the motto. */
+.schach-treff.st-v2 .st2-motto-block{display:flex;flex:0 1 auto;min-width:0;flex-direction:column;align-items:center;gap:11px}
+.schach-treff.st-v2 .st2-dach{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 14px;margin:0;padding:0;list-style:none}
+.schach-treff.st-v2 .st2-dach-item{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:500;letter-spacing:.14em;text-transform:uppercase;line-height:1;color:#9C8F7C;white-space:nowrap}
+.schach-treff.st-v2 .st2-dach-item+.st2-dach-item::before{content:'';width:3px;height:3px;margin-right:8px;border-radius:50%;background:#5E5446}
+.schach-treff.st-v2 .st2-dach-flag{flex:none;display:block;border-radius:2px;box-shadow:0 0 0 1px #FFFFFF1F}
+@media(max-width:1023px){.schach-treff.st-v2 .st2-dach{display:none}}
+
+@media(min-width:1024px){
+  .schach-treff.st-v2 .st2-welcome{display:flex;flex-direction:column;align-items:center;gap:10px;container-type:inline-size;flex:none;margin:4px 0 12px;padding:14px 0 16px;border-block:1px solid rgba(237,211,172,.16);background:radial-gradient(ellipse at center,rgba(237,211,172,.07) 0%,rgba(237,211,172,0) 70%)}
+  .schach-treff.st-v2 .st2-welcome-motto{display:flex;align-items:center;justify-content:center;gap:10px;margin:0;font-weight:600;font-size:20px;line-height:1.25;color:#EDD3AC;text-align:center;white-space:nowrap}
+  #root .schach-treff.st-v2 .st2-welcome-motto{font-family:'Bodoni Moda',Georgia,serif!important;font-style:normal!important}
+  .schach-treff.st-v2 .st2-welcome-motto::before,
+  .schach-treff.st-v2 .st2-welcome-motto::after{content:'';flex:0 1 40px;width:40px;min-width:0;max-width:40px;height:9px;background:linear-gradient(90deg,transparent,#D4A373);clip-path:polygon(0 45%,calc(100% - 8px) 45%,calc(100% - 4px) 0,100% 50%,calc(100% - 4px) 100%,calc(100% - 8px) 55%,0 55%);opacity:.85}
+  .schach-treff.st-v2 .st2-welcome-motto::after{transform:scaleX(-1)}
+  .schach-treff.st-v2 .st2-welcome-items{display:flex;justify-content:center;list-style:none;padding:0;margin:0;font-family:"Times New Roman",Georgia,serif;font-size:14px;font-weight:500;color:#DCE2EA}
+  .schach-treff.st-v2 .st2-welcome-items li{display:inline-flex;align-items:center;gap:8px;padding:0 18px;white-space:nowrap}
+  .schach-treff.st-v2 .st2-welcome-items li+li{border-left:1px solid rgba(220,226,234,.18)}
+  .schach-treff.st-v2 .st2-welcome-items svg{flex:none}
+}
+@media(min-width:1600px){.schach-treff.st-v2 .st2-welcome-motto{font-size:22px}}
+@container (max-width:400px){
+  .schach-treff.st-v2 .st2-welcome-items li{padding-inline:14px}
+}
+@container (max-width:370px){
+  .schach-treff.st-v2 .st2-welcome-items{font-size:13px}
+  .schach-treff.st-v2 .st2-welcome-items li{padding-inline:12px}
 }

@@ -208,8 +208,8 @@ try {
         getComputedStyle(active.querySelector('.site-nav-label')).color,
         getComputedStyle(active.querySelector('svg')).color];
     })()`);
-    assert.deepEqual(dockAppearance, ['rgb(30, 32, 35)', 'none', 'none', 'none',
-      'rgba(190, 198, 208, 0.28)', 'rgb(232, 235, 238)', 'rgb(213, 218, 224)']);
+    assert.deepEqual(dockAppearance, ['rgb(45, 41, 39)', 'none', 'rgb(62, 56, 53) 0px 0px 0px 1px inset', 'none',
+      'rgb(229, 231, 235)', 'rgb(240, 241, 242)', 'rgb(237, 240, 242)']);
     assert.ok(bounds.moves.top - bounds.board.bottom >= 12 && bounds.moves.top - bounds.board.bottom <= 16, 'Board and controls retain a 14px gap: ' + JSON.stringify(bounds));
     if (height > width) {
       assert.ok(bounds.moves.top >= 0 && bounds.moves.bottom <= bounds.dock.top && bounds.details.bottom <= bounds.board.top,
@@ -293,18 +293,19 @@ try {
   await evaluate("document.querySelector('[data-mobile-tool=position]').click()");
   assert.equal(await evaluate("document.querySelector('.mobile-analysis-actions-dialog').open"), false, 'Overflow closes before the editor opens');
   await waitFor("!!document.querySelector('[data-main-position-editor]')");
-  await evaluate("[...document.querySelectorAll('.mobile-position-tools button')].find(button=>button.textContent==='Очистить доску').click()");
+  await evaluate("document.querySelector('.mobile-position-tools [data-mobile-editor-action=clear][aria-label=\"Очистить доску\"]').click()");
   const invalid = await evaluate(`(() => {
     const footer = document.querySelector('.mobile-position-tools footer');
     const status = footer.querySelector('[role=status]');
     const apply = footer.querySelector('button');
     const dialog = document.querySelector('[data-mobile-analysis-dialog]');
-    return {disabled:apply.disabled, text:status.textContent, statusBottom:status.getBoundingClientRect().bottom,
+    return {disabled:apply.disabled, text:status.textContent, statusHeight:status.getBoundingClientRect().height, describedBy:apply.getAttribute('aria-describedby'), statusId:status.id,
       applyTop:apply.getBoundingClientRect().top, applyBottom:apply.getBoundingClientRect().bottom, dialogBottom:dialog.getBoundingClientRect().bottom};
   })()`);
   assert.equal(invalid.disabled, true);
   assert.match(invalid.text, /по одному белому и чёрному королю/);
-  assert.ok(invalid.statusBottom <= invalid.applyTop && invalid.applyBottom < invalid.dialogBottom, 'Validation and Apply must be visible together');
+  assert.equal(invalid.describedBy,invalid.statusId,'Apply retains its accessible validation message');
+  assert.ok(invalid.statusHeight <= 1 && invalid.applyBottom < invalid.dialogBottom, 'Validation takes no space and Apply is visible');
   await evaluate("[...document.querySelectorAll('.mobile-position-tools footer button')].find(button=>button.textContent==='Отмена').click()");
   assert.equal(await evaluate("localStorage.getItem('chess_analysis_session_v1')"), saved, 'Cancel must preserve analysis');
   console.log('PASS editor validation placement and draft cancellation');
@@ -557,24 +558,26 @@ try {
   await cdp('Emulation.setDeviceMetricsOverride', { mobile:false, width:1440, height:900, deviceScaleFactor:1 });
   await cdp('Page.navigate', { url:base + '/play?desktop-qa=arena' });
   await waitFor("!!document.querySelector('.arena-play-panel .online-lobby')");
-  assert.equal(await evaluate("document.querySelectorAll('.arena-quick-times button').length"), 0);
-  assert.equal(await evaluate("document.querySelector('.arena-time-summary small').textContent"), 'Blitz');
+  assert.equal(await evaluate("document.querySelectorAll('.arena-quick-times button').length"), 5);
+  assert.equal(await evaluate("document.querySelector('.arena-time-summary small').textContent"), '(Блиц)');
   assert.equal(await evaluate("document.querySelector('.play-lobby-screen').textContent.includes('GUEST')"), false, 'No player labels before a match');
-  for (const [value, label, mode] of [['1 мин.', '1 мин.', 'Bullet'], ['3 | 2', '3 | 2', 'Blitz'], ['10 мин.', '10 мин.', 'Rapid']]) {
+  for (const [value, label, mode] of [['1 мин.', '1 мин.', '(Пуля)'], ['3 + 2', '3 + 2', '(Блиц)'], ['10 мин.', '10 мин.', '(Рапид)']]) {
     await evaluate("document.querySelector('.arena-selected-time').click()");
-    await waitFor("document.querySelectorAll('.arena-time-options button').length === 9");
+    await waitFor("document.querySelectorAll('.arena-time-disclosure[data-expanded=true] .arena-time-options button').length === 9");
+    await waitFor("!!document.querySelector('.arena-time-disclosure[data-expanded=true]') && !document.querySelector('dialog[open]')");
+    await waitFor("document.querySelector('.arena-time-disclosure').clientHeight >= document.querySelector('.arena-time-sheet').offsetHeight");
     const options = await evaluate("[...document.querySelectorAll('.arena-time-options button')].map(b=>b.getBoundingClientRect().toJSON())");
-    assert.ok(options.every(b=>b.height>=44 && b.top>=0 && b.bottom<=900), 'All nine clock choices fit without internal scrolling');
+    assert.ok(options.every(b=>b.height>=44), 'All nine clock choices retain 44px targets inline');
     assert.equal(await evaluate("document.querySelectorAll('.arena-time-group').length"), 3);
     await evaluate(`([...document.querySelectorAll('.arena-time-options button')].find(b=>b.textContent===${JSON.stringify(value)})).click()`);
-    await waitFor("!document.querySelector('.arena-time-groups')");
+    await waitFor("!document.querySelector('.arena-time-disclosure[data-expanded=true]')");
     assert.equal(await evaluate("document.querySelector('.arena-time-value').textContent"), label);
     assert.equal(await evaluate("document.querySelector('.arena-time-summary small').textContent"), mode);
     assert.equal(await evaluate("document.activeElement === document.querySelector('.arena-selected-time')"), true);
   }
   await evaluate("document.querySelector('.arena-selected-time').click()");
   await evaluate("document.querySelector('.arena-selected-time').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))");
-  await waitFor("!document.querySelector('.arena-time-groups')");
+  await waitFor("!document.querySelector('.arena-time-disclosure[data-expanded=true]')");
   assert.equal(await evaluate("document.querySelectorAll('.mobile-arena-panel').length"), 0);
   assert.equal(await evaluate("document.querySelector('[role=switch]').getAttribute('aria-checked')"), 'false');
   console.log('PASS compact desktop arena, grouped clocks and opt-in readiness');
@@ -598,12 +601,14 @@ try {
       assert.equal(geometry.shifted[target].width, geometry.original[target].width);
       assert.equal(geometry.shifted[target].height, geometry.original[target].height);
     }
-    assert.ok(geometry.fontSize >= 20 && geometry.fontSize <= 26 && geometry.fontWeight <= 700,
+    assert.ok(geometry.fontSize >= 16 && geometry.fontSize <= 22 && geometry.fontWeight <= 700,
       'Selected time remains readable with a restrained size and weight');
     await evaluate("document.querySelector('.arena-selected-time').click()");
+    await waitFor("!!document.querySelector('.arena-time-disclosure[data-expanded=true]') && !document.querySelector('dialog[open]')");
+    await waitFor("document.querySelector('.arena-time-disclosure').clientHeight >= document.querySelector('.arena-time-sheet').offsetHeight");
     const options = await evaluate("[...document.querySelectorAll('.arena-time-options button')].map(b=>b.getBoundingClientRect().toJSON())");
     assert.equal(options.length, 9);
-    assert.ok(options.every(b => b.height >= 44 && b.top >= 0 && b.bottom <= height),
+    assert.ok(options.every(b => b.height >= 44),
       'All clock controls remain usable on short desktop screens: ' + JSON.stringify({width,height,options}));
     await evaluate("document.querySelector('.arena-selected-time').click()");
   }

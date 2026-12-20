@@ -45,6 +45,16 @@ export const isDate = (value: unknown): value is string =>
 
 const locales = { de:'de-DE', en:'en-GB', az:'az-AZ', tr:'tr-TR', ua:'uk-UA', ru:'ru-RU' } as const;
 
+const berlinCalendarDate = new Intl.DateTimeFormat('en-CA', {
+ timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit',
+});
+
+export function isPublishedToday(value: string | null, now: number) {
+ if (!isDate(value)) return false;
+ const published = Date.parse(value);
+ return published <= now && berlinCalendarDate.format(published) === berlinCalendarDate.format(now);
+}
+
 const berlinDateAndTime = new Intl.DateTimeFormat('de-DE', {
  timeZone: 'Europe/Berlin',
  day: '2-digit', month: '2-digit', year: 'numeric',

@@ -72,6 +72,124 @@
 @media (max-width: 840px) {
   .spieltag-launch > .spieltag-launch-heading { grid-template-columns: minmax(0,1fr); gap: .5rem; }
 }
+@media (max-width: 767px) {
+  .spieltag-launch-heading .individual-create-soon { justify-self: center; }
+}
 @media (max-width: 600px) {
   .spieltag-page.section-page.spieltag-launch { padding-block: 12px; gap: 10px; }
+}
+
+/* Mobile launch palette only: keep champagne for the heading and publish rim. */
+@media (max-width: 767px) and (forced-colors: none) {
+  .spieltag-launch {
+    --spieltag-steel-text: #e4e9ef;
+    --spieltag-steel-rim: #8493a65c;
+    --spieltag-steel-rim-strong: #a3afbf9c;
+    --spieltag-steel-fill: linear-gradient(160deg, #303946 0%, #232a34 100%);
+    --spieltag-steel-active: linear-gradient(160deg, #485463 0%, #303946 100%);
+  }
+  .spieltag-launch.section-page > .spieltag-launch-heading h1 { color: #e9dac3; }
+  @supports ((background-clip: text) or (-webkit-background-clip: text)) {
+    .spieltag-launch.section-page > .spieltag-launch-heading h1 {
+      background-image: linear-gradient(180deg, #f3eadc 0%, #e9dac3 60%, #cbb79a 100%);
+      color: transparent;
+    }
+  }
+  .spieltag-launch-heading .individual-create-soon {
+    color: #b6c1ce;
+    border-color: var(--spieltag-steel-rim);
+  }
+  .spieltag-launch-heading .individual-create-soon svg { color: #a5b3c4; }
+  .spieltag-launch .individual-create-hub .team-create-block {
+    border-color: var(--spieltag-steel-rim);
+  }
+  .spieltag-launch .individual-create-hub .team-create-block:is(:hover, :focus-within) {
+    border-color: var(--spieltag-steel-rim-strong);
+    box-shadow: 0 12px 32px -24px #a3afbf55;
+  }
+  .spieltag-launch .individual-create-hub :is(.team-create-mobile-switch button, .team-create-manual-form button) {
+    color: var(--spieltag-steel-text);
+    border-color: var(--spieltag-steel-rim);
+    background: #232323;
+  }
+  .spieltag-launch .individual-create-hub :is(.team-create-mobile-switch button[aria-pressed="true"], .team-create-manual-form .team-create-primary) {
+    color: #f0f3f6;
+    border-color: var(--spieltag-steel-rim-strong);
+    background: var(--spieltag-steel-fill);
+  }
+  .spieltag-launch .individual-create-hub .team-create-mobile-switch button[aria-pressed="true"],
+  .spieltag-launch .individual-create-hub :is(.team-create-mobile-switch button, .team-create-manual-form button):not(:disabled):hover {
+    background: var(--spieltag-steel-active);
+  }
+  .spieltag-launch .individual-create-hub .team-create-manual-form button[value="publish"] {
+    border-color: #bca981a6;
+  }
+  .spieltag-launch .individual-create-hub :is(.team-create-mobile-switch button, .team-create-manual-form :is(button,input,textarea)):focus-visible {
+    outline-color: #bac8d8;
+  }
+}
+
+/* Keep the reference's vertical form and full-width controls on phones. */
+@media (max-width: 767px) {
+  .spieltag-page.section-page.spieltag-launch:has(.individual-create-hub .team-create-hub-grid[data-mobile-mode="manual"]) {
+    padding-block: 8px 12px;
+    gap: 7px;
+  }
+  .spieltag-launch:has(.individual-create-hub .team-create-hub-grid[data-mobile-mode="manual"]) > .spieltag-launch-heading {
+    gap: 6px;
+  }
+  .spieltag-launch:has(.individual-create-hub .team-create-hub-grid[data-mobile-mode="manual"]) .individual-create-soon {
+    padding-block: 3px;
+  }
+  .spieltag-launch .individual-create-hub:has(.team-create-hub-grid[data-mobile-mode="manual"]) .team-create-mobile-switch {
+    margin-bottom: 6px;
+  }
+  .spieltag-launch .individual-create-hub:has(.team-create-hub-grid[data-mobile-mode="manual"]) .team-create-mobile-switch button {
+    padding: 4px 6px;
+    font-size: 15px;
+    line-height: 1.24;
+  }
+  .spieltag-launch .individual-create-hub .team-create-manual .team-create-block-body {
+    padding: 10px 12px;
+    gap: 5px;
+  }
+  .spieltag-launch .individual-create-hub .team-create-manual header {
+    gap: 3px;
+    padding-bottom: 5px;
+  }
+  .spieltag-launch .individual-create-hub .team-create-manual header h3,
+  .spieltag-launch .individual-create-hub .team-create-ai .ai-organizer-header h3 {
+    font-size: 18px;
+    line-height: 1.25;
+  }
+  .spieltag-launch .individual-create-hub .team-create-manual-form {
+    gap: 5px;
+  }
+  .spieltag-launch .individual-create-hub .team-create-manual-form label {
+    gap: 3px;
+    font-size: 14px;
+    line-height: 1.25;
+  }
+  .spieltag-launch .individual-create-hub .team-create-manual-form > button {
+    width: 100%;
+    padding: 5px 8px;
+    font-size: 15px;
+    line-height: 1.2;
+  }
+  .spieltag-launch .individual-create-hub .team-create-manual-form .individual-create-publish-note {
+    font-size: 13px;
+    line-height: 1.3;
+  }
+}
+@media (max-width: 767px) and (max-height: 660px) {
+  .spieltag-launch .individual-create-hub .team-create-manual .team-create-block-body {
+    padding-block: 8px;
+  }
+  .spieltag-launch .individual-create-hub .team-create-manual-form {
+    gap: 4px;
+  }
+  .spieltag-launch.section-page:has(.individual-create-hub .team-create-hub-grid[data-mobile-mode="manual"]) > .spieltag-launch-heading h1 {
+    font-size: 18px;
+    line-height: 1.2;
+  }
 }

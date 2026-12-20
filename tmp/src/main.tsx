@@ -13,6 +13,7 @@ import '@fontsource/cormorant-garamond/latin-ext-600.css'
 import '@fontsource/cormorant-garamond/latin-600.css'
 import './index.css'
 import App from './App.tsx'
+import AppRecoveryBoundary from './components/AppRecoveryBoundary.tsx'
 
 // Preserve the recovery intent if the auth provider falls back to its Site URL.
 // Route before React/Supabase mounts so URL fragments cannot be consumed first.
@@ -23,18 +24,56 @@ if (window.location.pathname !== '/update-password' &&
   window.history.replaceState(null, '', '/update-password' + window.location.search + window.location.hash);
 }
 
+// QA preview HTML marks entry CSS as nonblocking so the static boot UI can paint.
+const qaEntryStyles = Array.from(document.querySelectorAll<HTMLLinkElement>('link[data-qa-boot-style]'));
+function hasReadableQaSheet(link: HTMLLinkElement): boolean {
+  if (!link.sheet) return false;
+  try {
+    // These QA assets are same-origin. A failed request can still leave an unreadable sheet.
+    void link.sheet.cssRules;
+    return true;
+  } catch {
+    return false;
+  }
+}
+const qaStylesReady = qaEntryStyles.length ? Promise.all(qaEntryStyles.map(link => new Promise<boolean>(resolve => {
+  if (link.sheet) { resolve(hasReadableQaSheet(link)); return; }
+  link.addEventListener('load', () => resolve(hasReadableQaSheet(link)), { once: true });
+  link.addEventListener('error', () => resolve(false), { once: true });
+}))) : null;
+
 function render(options?: RootOptions) {
+  if (qaStylesReady) {
+    // Don't show an unstyled app on a failed stylesheet; static boot offers reload.
+    void qaStylesReady.then(results => {
+      if (!results.every(Boolean)) return;
+      qaEntryStyles.forEach(link => { link.media = 'all'; });
+      mount(options);
+    });
+  } else mount(options);
+}
+
+function mount(options?: RootOptions) {
   createRoot(document.getElementById('root')!, options).render(
     <StrictMode>
-      <App />
+      <AppRecoveryBoundary><App /></AppRecoveryBoundary>
     </StrictMode>,
   )
 }
 
 if (import.meta.env.VITE_SENTRY_DSN?.trim()) {
-  void import('./monitoring/sentry.ts')
+  // A slow or stalled optional monitoring chunk must not prevent ChessAZ from mounting.
+  let fallbackTimer: ReturnType<typeof setTimeout>;
+  const fallback = new Promise<undefined>(resolve => {
+    fallbackTimer = setTimeout(() => resolve(undefined), 1500);
+  });
+  const monitoring = import('./monitoring/sentry.ts')
     .then(({ initializeFrontendMonitoring }) => initializeFrontendMonitoring(import.meta.env))
-    .then(render, () => render())
+    .catch(() => undefined);
+  void Promise.race([monitoring, fallback]).then(options => {
+    clearTimeout(fallbackTimer);
+    render(options);
+  });
 } else {
   render()
 }

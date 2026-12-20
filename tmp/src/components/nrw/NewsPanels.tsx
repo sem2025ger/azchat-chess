@@ -2,7 +2,7 @@ import { useId, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowRight, ArrowUpRight, ChevronDown, Landmark, Newspaper } from 'lucide-react';
 import {
- categoryLabels, isRegion, newsDateFormats, regionLabels, relativeNewsTime,
+ categoryLabels, isPublishedToday, isRegion, newsDateFormats, regionLabels, relativeNewsTime,
  type News, type NewsCategory, type NewsLocale, type NewsRegion, type NewsState,
 } from './newsData';
 import { RegionMap } from './RegionMap';
@@ -79,6 +79,13 @@ export function NewsFeed({ state, language, tr, detail = false }: {
  const filtered = news.filter(item => (!region || item.region === region) && (!category || item.category === category));
  const visible = detail || expanded ? filtered : filtered.slice(0, NEWS_PREVIEW_COUNT);
  const [featured, ...remaining] = visible;
+ const todayCount = filtered.filter(item => isPublishedToday(item.publishedAt, state.now)).length;
+ const freshness = newsError && news.length ? tr('Nachrichten konnten nicht aktualisiert werden.')
+  : updatedAt && sourcesOk && isPublishedToday(updatedAt, state.now)
+   ? todayCount
+    ? tr('Neue Meldungen heute: {count}').replace('{count}', formats.number.format(todayCount))
+    : tr('Heute keine neuen Meldungen')
+   : null;
  const showMap = import.meta.env.VITE_NRW_REGION_MAP_ENABLED === 'true';
  const chooseRegion = (value: NewsRegion | '') => {
   setSelection({ query: requestedRegion, value });
@@ -96,7 +103,10 @@ export function NewsFeed({ state, language, tr, detail = false }: {
     <Newspaper size={22} aria-hidden="true"/>
     <span>{tr('Schach-Nachrichten aus NRW')}</span>
    </h2>
-   {update && <time dateTime={updatedAt!}>{update}</time>}
+   {update && <time dateTime={updatedAt!} title={update + ' · ' + formats.absolute.format(new Date(updatedAt!))}>
+    <span className={freshness ? 'nrw-news-full-update' : undefined}>{update}</span>
+    {freshness && <span className="nrw-news-today">{freshness} · {formats.clock.format(new Date(updatedAt!))}</span>}
+   </time>}
   </div>
   <div className="nrw-news-content" id={listId}>
    {(showMap || featured) && <div className="nrw-news-lead">
@@ -164,11 +174,15 @@ export function BochumNews({ state, language, tr, directory }: {
  const sources = Array.from(new Set(items.map(item => item.source)));
  const extra = directory.slice(BOCHUM_DIRECTORY_PREVIEW_COUNT);
 
+ const title = tr('Schach in Bochum');
+ const cityWord = /(?:Bochum|Бохум)(?:['’]?\p{L}+)?/u.exec(title);
  return <section className="nrw-bochum" aria-labelledby="nrw-bochum-title">
   <div className="nrw-bochum-emblem">
-   <div className="nrw-bochum-badge"><Landmark size={19} aria-hidden="true"/>{tr('Unsere Stadt')}</div>
+   <div className="nrw-bochum-badge"><Landmark size={19} aria-hidden="true"/><span className="nrw-bochum-badge-copy">{tr('Unsere Stadt')}</span></div>
   </div>
-  <h2 id="nrw-bochum-title">{tr('Schach in Bochum')}</h2>
+  <h2 id="nrw-bochum-title">{cityWord ? <>
+   {title.slice(0, cityWord.index)}<span className="nrw-bochum-word">{cityWord[0]}</span>{title.slice(cityWord.index + cityWord[0].length)}
+  </> : title}</h2>
   {items.length > 0 && <NewsRows items={items.slice(0, 3)} formats={newsDateFormats(language)} now={state.now}/>}
   <section className="nrw-bochum-directory" aria-labelledby="nrw-bochum-directory-title">
    <h3 id="nrw-bochum-directory-title">{tr('Schachleben in Bochum')}</h3>

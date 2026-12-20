@@ -126,7 +126,7 @@ test('flag off keeps the existing Schach-Treff markup paths', () => {
   assert.match(source, /\{v2Enabled && <FeedbackButton \/>\}/);
   assert.match(source, /\{\(v2Enabled \|\| menu\) && <nav hidden=\{!menu\}/, 'feedback stays mounted in the collapsed header menu');
   assert.doesNotMatch(source, /<FeedbackButton \/>\}<div className="st-menu"/, 'no standalone feedback pill in the header');
-  assert.match(source, /\(mobileV2 \? hasChatActions \|\| Boolean\(dmChat\) \|\| canInvite : isClub \|\| hasChatActions \|\| v2Enabled\)/);
+  assert.match(source, /\(mobileV2 \? mobileClubRoom \|\| hasChatActions \|\| Boolean\(dmChat\) \|\| canInvite : isClub \|\| hasChatActions \|\| v2Enabled\)/);
   assert.match(source, /\{!mobileV2 && v2Enabled && !isClub && <div className="st2-general-heading">/);
   assert.match(source, /let threaded = v2Enabled;/);
   assert.match(source, /threaded \? query\.is\('parent_id', null\) : query/);
@@ -184,6 +184,9 @@ test('stage 2 components render a read-only board, a position card and a finishe
     assert.match(board, /\/pieces\/classic\/wB\.svg/);
     const position = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(PositionMessage, { fen, onReply() {} })));
     for (const label of ['Schwarz am Zug', 'Mit Stellung antworten', 'In der Analyse öffnen']) assert.ok(position.includes(label), label);
+    const readOnlyPosition = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(PositionMessage, { fen })));
+    assert.match(readOnlyPosition, /In der Analyse öffnen/);
+    assert.doesNotMatch(readOnlyPosition, /Mit Stellung antworten/);
     const card = renderToStaticMarkup(createElement(GameResultCard, {
       kind: 'Blitz', onWatch() {},
       game: { challenge_id: 'c', white_id: 'w', black_id: 'b', white_name: 'Tim', black_name: 'Anna', result: '1-0', time_control: '3+2', pgn: '1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6 4. Qxf7# 1-0', completed_at: '2026-11-12T10:00:00Z', initial_fen: null },
@@ -254,8 +257,11 @@ test('position replies are stored as thread replies of the original message and 
   const source = readFileSync(new URL('../src/screens/SchachTreffDesktop.tsx', import.meta.url), 'utf8');
   assert.match(source, /insert\(\{ club_id: clubId, author_id: user\.id, body, fen, \.\.\.\(root \? \{ parent_id: root\.id \} : \{\}\) \}\)/);
   assert.match(source, /if \(sent && root\) \{ setThread\(root\); setThreadRevision\(value => value \+ 1\); setThreadScroll\(true\); \}/);
-  assert.match(source, /onReply=\{\(fen, flipped\) => v2\.replyPosition\(message, fen, flipped\)\}/);
-  assert.match(source, /onReply=\{\(fen, flipped\) => setComposer\(\{ fen, root: thread, flipped \}\)\}/, 'replies inside a thread keep the thread root as parent');
+  assert.match(source, /const positionRepliesEnabled = !worldChat;/);
+  assert.match(source, /if \(root && !positionRepliesEnabled\) return false;/);
+  assert.match(source, /replyPosition: positionRepliesEnabled\s+\? \(message: ClubMessage, fen: string, flipped: boolean\) => setComposer\(\{ fen, root: message, flipped \}\)\s+: undefined/);
+  assert.match(source, /onReply=\{v2\.replyPosition && \(\(fen, flipped\) => v2\.replyPosition\?\.\(message, fen, flipped\)\)\}/);
+  assert.match(source, /onReply=\{positionRepliesEnabled \? \(fen, flipped\) => setComposer\(\{ fen, root: thread, flipped \}\) : undefined\}/, 'replies inside a thread keep the thread root as parent when enabled');
   assert.equal((source.match(/<PositionDialog /g) ?? []).length, 1, 'a single composer');
   const parts = readFileSync(new URL('../src/components/schachTreff/v2/Parts.tsx', import.meta.url), 'utf8');
   assert.match(parts, /if \(renderPosition && result\.error && isMissingSchema\(result\.error\.code\)\) result = await select\(columns\);/);
@@ -406,10 +412,10 @@ test('owner 13 Nov: feed headline is the motto, bronze "General chat" link, bloc
   assert.match(css, /#root \.schach-treff\.st-v2 \.st2-general-heading \.st2-general-motto\{[^}]*font-family:'Bodoni Moda',Georgia,serif!important;font-size:28px;font-style:normal!important;font-weight:600;[^}]*hyphens:manual;[^}]*color:#EDD3AC;/, 'solid colour: no gradient that dims the letters');
   assert.match(css, /\.schach-treff\.st-v2 \.st2-nowrap\{white-space:nowrap\}/);
   assert.match(css, /\.st2-general-heading\{flex:1 1 250px\}/, 'the motto never wraps into three narrow lines; online + Seek move below instead');
-  // 2. Rooms column: larger "General chat" in the Seek button font, bronze-metallic text.
+  // 2. Rooms column: desktop General chat uses the Seek dimensions, with its own colour.
   const link = readFileSync(new URL('../src/components/schachTreff/GeneralRoomLink.tsx', import.meta.url), 'utf8');
   assert.match(link, /<span className="st-general-label">\{label\}<\/span>/);
-  assert.match(css, /\.st-rooms \.st-general-link\{min-height:54px;[^}]*font-size:17px;font-weight:600;/);
+  assert.match(css, /@media\(min-width:1024px\)\{[^@]*\.schach-treff\.st-v2:not\(\[data-world-chat\]\) \.st-rooms \.st-general-link\{[^}]*min-height:44px;padding:8px;font-size:13px\}/);
   assert.match(css, /\.st-general-link \.st-general-label\{flex:1 1 auto;min-width:0;color:#F9E9C8;text-shadow:0 1px 2px rgba\(0,0,0,\.7\)\}/, 'solid cream letters, never background-clipped');
   // Owner 13 Nov: static General chat; subtle metallic motion belongs to the title only.
   const buttonRules = [...css.matchAll(/\.schach-treff\.st-v2 \.st-rooms \.st-general-link(?:\[aria-current=page\])?\{([^}]+)\}/g)].map(match => match[1]);
@@ -544,4 +550,52 @@ test('challenge headings follow the lifecycle in six languages, including elapse
       else delete globalThis.localStorage;
     }
   });
+});
+
+test('owner 14 Dec: DACH line under the desktop General chat motto, inline SVG flags, desktop only', () => {
+  const source = readFileSync(new URL('../src/screens/SchachTreffDesktop.tsx', import.meta.url), 'utf8');
+  const line = readFileSync(new URL('../src/components/schachTreff/v2/DachLine.tsx', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../src/components/schachTreff/v2/v2.css', import.meta.url), 'utf8');
+  assert.match(source, /<div className="st2-motto-block">\s*<h2 className="st2-general-title st2-general-motto">[\s\S]*?<\/h2>\s*<DachLine \/>\s*<\/div>/, 'the country line sits directly under the motto');
+  assert.deepEqual([...line.matchAll(/name: '([^']+)'/g)].map(m => m[1]), ['Deutschland', 'Österreich', 'Schweiz'], 'always German, DE · AT · CH order');
+  assert.match(line, /<ul className="st2-dach" lang="de">/);
+  assert.match(line, /<svg className="st2-dach-flag"[^>]*aria-hidden="true"/, 'flags are decorative inline SVG');
+  assert.doesNotMatch(line, /\u{1F1E9}|\u{1F1E6}|\u{1F1E8}/u, 'no emoji flags (Windows renders them as letters)');
+  assert.match(css, /@media\(max-width:1023px\)\{\.schach-treff\.st-v2 \.st2-dach\{display:none\}\}/, 'hidden below desktop');
+});
+
+test('desktop General welcome uses the exact six translations and an accessible standalone section', async () => {
+  const keys = ['welcomeMotto', 'welcomePlay', 'welcomeTalk', 'welcomeFriends'];
+  const expected = {
+    de: ['Schach verbindet', 'Spielen', 'Reden', 'Freunde finden'],
+    en: ['Chess connects', 'Play', 'Chat', 'Make friends'],
+    ru: ['Шахматы объединяют', 'Играйте', 'Общайтесь', 'Заводите друзей'],
+    ua: ['Шахи об’єднують', 'Грайте', 'Спілкуйтеся', 'Заводьте друзів'],
+    az: ['Şahmat birləşdirir', 'Oynayın', 'Ünsiyyət qurun', 'Dost qazanın'],
+    tr: ['Satranç birleştirir', 'Oynayın', 'Sohbet edin', 'Arkadaş edinin'],
+  };
+  await withVite(async server => {
+    const { v2Copy } = await server.ssrLoadModule('/src/components/schachTreff/v2/copy.ts');
+    for (const [language, texts] of Object.entries(expected)) {
+      const actual = keys.map(key => v2Copy[language][key]);
+      assert.deepEqual(actual, texts);
+      for (const value of actual) assert.doesNotMatch(value, /Welt|мир|world|світ|dünya/iu);
+    }
+    const { default: WelcomeLine } = await server.ssrLoadModule('/src/components/schachTreff/v2/WelcomeLine.tsx');
+    const markup = renderToStaticMarkup(createElement(WelcomeLine));
+    assert.match(markup, /<section class="st2-welcome" aria-label="Schach verbindet">/);
+    assert.match(markup, /<p class="st2-welcome-motto">Schach verbindet<\/p>/);
+    assert.doesNotMatch(markup, /<h[1-6]\b/);
+    assert.equal((markup.match(/<li>/g) ?? []).length, 3);
+    assert.equal((markup.match(/aria-hidden="true" focusable="false"/g) ?? []).length, 3);
+  });
+  const source = readFileSync(new URL('../src/screens/SchachTreffDesktop.tsx', import.meta.url), 'utf8');
+  assert.equal((source.match(/<WelcomeLine \/>/g) ?? []).length, 1);
+  assert.match(source, /<\/div>\}\s*\{desktop && !mobileV2 && v2Enabled && !isClub && !worldChat && !dmChat && <WelcomeLine \/>\}\s*\{clubId && desktop && boardEnabled/);
+});
+
+test('welcome layout stays desktop General only, with the original header and scrolling feed intact', { timeout: 90000 }, async () => {
+  const { checkRoomLayout } = await import('./schachTreffLayout.browser.mjs');
+  await checkRoomLayout(true, true, null, true);
+  await checkRoomLayout(true, true, true, true);
 });

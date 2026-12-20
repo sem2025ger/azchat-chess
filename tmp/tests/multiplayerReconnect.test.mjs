@@ -23,7 +23,11 @@ test('desktop friend game waits for socket connectivity with bounded cancellatio
 });
 
 test('graphite palette remains limited to desktop arena panel styling', () => {
-  assert.match(css, /background:linear-gradient\(160deg,#282a2e,#1a1c20\)/);
-  assert.match(css, /background:linear-gradient\(155deg,#292b2f,#1b1e21\)/);
-  assert.match(css, /#424b4d 52%/);
+  assert.match(css, /\.arena-play-panel\s*\{[^}]*background:#141718/);
+  assert.match(css, /\.arena-lobby-action\s*\{[^}]*background:linear-gradient\(180deg,#41464e 0%,#2a2e34 46%,#1e2125 54%,#30353b 100%\)/);
+  assert.match(css, /\.arena-start-game\s*\{[^}]*text-transform:none/);
+  assert.match(css, /@media \(min-width:768px\) and \(prefers-reduced-motion:no-preference\)\s*\{\s*\.arena-play-panel \.arena-start-game \{ animation:arenaStartPremiumShift/);
+  assert.doesNotMatch(css, /\.mobile-arena-/);
+  const panel = readFileSync(new URL('../src/components/ArenaPlayPanel.tsx', import.meta.url), 'utf8');
+  assert.match(panel, /return mobile \? <MobileArenaPlayPanel \{\.\.\.props\} \/> : <DesktopArenaPlayPanel/);
 });

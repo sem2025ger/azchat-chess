@@ -13,10 +13,11 @@ test('review preserves three desktop lines and uses two mobile lines',()=>{
  assert.ok(game.includes('Array.from({ length: 2 }'));
  assert.ok(!panel.includes('onPvLinesChange'));
 });
-test('engine indicator reuses bronze palette and supports reduced motion',()=>{
+test('engine indicator is satin silver and supports reduced motion',()=>{
  assert.ok(panel.includes('analysis-engine-indicator--working'));
  assert.ok(panel.includes('words.engineCalculating : words.engineReady'));
  assert.ok(css.includes('width:18px;height:18px;min-width:18px'));
+ assert.ok(css.includes('background:linear-gradient(145deg,#E1E9F1,#97A7B8)'));
  assert.ok(css.includes('analysis-engine-indicator--working::before {animation:none;display:none'));
 });
 test('badge sides and row spacing are explicit',()=>{

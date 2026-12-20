@@ -254,12 +254,12 @@ test('Mobile Player Passport v2: unit contracts, mobile layout and exact legacy 
     };
 
     let legacyAmber;
-    for (const [width, height, current] of [[1440,900,2],[900,1100,2],[390,844,1]]) {
+    for (const [width, height, current] of [[1440,900,1],[900,1100,2],[390,844,1]]) {
       await t.test('legacy DOM and exact screenshot at ' + width + '×' + height, async () => {
         await visit(0, width, height, 'ru');
         if (width < 768) await restingMobileScroll();
         const [beforeDOM, beforeImage] = [await markup(), await snap()];
-        if (current === 1) {
+        if (current === 1 && width < 768) {
           legacyAmber = await evaluate("getComputedStyle(document.querySelector('.passport-identity .lucide-calendar')).color");
           assert.ok(legacyAmber, 'legacy calendar color must be available for comparison');
         }
@@ -272,9 +272,9 @@ test('Mobile Player Passport v2: unit contracts, mobile layout and exact legacy 
         assert.equal(await markup(), beforeDOM, 'DOM changed');
         assert.ok(afterImage === beforeImage, 'PNG changed');
         assert.equal(await evaluate('!!document.querySelector("[data-profile-v2]")'), false);
-        if (current === 1) assert.equal(await evaluate(`[...document.querySelectorAll('header p')].some((el, i, all) =>
+        if (current === 1 && width < 768) assert.equal(await evaluate(`[...document.querySelectorAll('header p')].some((el, i, all) =>
           el.textContent === 'ПАСПОРТ ИГРОКА' && all[i + 1]?.textContent === 'Твоя шахматная история')`), true);
-        if (current === 1) assert.deepEqual(await evaluate(`(() => {
+        if (current === 1 && width < 768) assert.deepEqual(await evaluate(`(() => {
           const passport = document.querySelector('.passport-identity').parentElement;
           const tile = passport.querySelector('header svg.lucide-crown').parentElement;
           const footer = passport.querySelector('footer');

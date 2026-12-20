@@ -230,9 +230,11 @@ test('Premium mobile settings: responsive, translated controls and real selectio
     const desktopPage = await desktop.newPage();
     await configure(desktopPage);
     await desktopPage.goto(base + 'settings');
-    await desktopPage.locator('.settings-desktop-grid').waitFor();
-    assert.equal(await desktopPage.locator('[data-settings-mobile]').count(), 0);
-    assert.equal(await hub(desktopPage).isVisible(), false);
+    const desktopSettings = desktopPage.locator('[data-settings-desktop-shared]');
+    await desktopSettings.locator('.settings-desktop-master-detail').waitFor();
+    assert.equal(await desktopSettings.locator('.settings-desktop-list .settings-hub').isVisible(), true);
+    assert.equal(await desktopSettings.locator('.settings-desktop-detail[data-settings-board-preview] .settings-desktop-board-preview').isVisible(), true);
+    assert.equal(await desktopSettings.locator('[data-settings-link="board"]').getAttribute('aria-current'), 'true');
     await captureAt(desktopPage, 'after-desktop-1440x900.png');
     await desktop.close();
     assert.deepEqual(consoleErrors, []);

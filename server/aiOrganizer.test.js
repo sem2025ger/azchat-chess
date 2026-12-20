@@ -268,6 +268,7 @@ test('custom organizer model reaches OpenAI; invalid model is rejected before an
 });
 
 test('environment-configured key and model reach planning and existing transcription through real HTTP routes', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now });
   const nativeFetch = fetch, calls = [];
   t.mock.method(globalThis, 'fetch', async (url, request) => {
     calls.push(url);

@@ -22,7 +22,11 @@ test('editor-only touch board and palette sizes grow without altering review boa
 });
 
 test('mobile editor has accessible in-panel navigation and large lower controls', () => {
-  assert.match(tools, /data-scroll-to-pieces/);
+  const black = tools.indexOf("palette(['k','q','r','b','n','p'], 'black')");
+  const board = tools.indexOf('data-mobile-editor-board-anchor');
+  const white = tools.indexOf("palette(['K','Q','R','B','N','P',''], 'white')");
+  assert.ok(black >= 0 && black < board && board < white);
+  assert.match(tools, /mode === 'editor' \? 'sr-only'/);
   assert.match(tools, /data-scroll-to-board/);
   assert.match(tools, /scrollRef\.current/);
   assert.match(tools, /prefers-reduced-motion: reduce/);

@@ -1,0 +1,96 @@
+.kb,.kb-dialog{--c:#d2ae88;color:#eeeae4;background:#1e2023;border:1px solid #b8916a55;border-radius:12px;font:13px/1.35 system-ui}
+.kb{position:relative;display:flex;align-items:center;gap:12px;flex:none;height:118px;padding:8px 32px 8px 10px;overflow:auto;box-sizing:border-box}
+.kb.kb-fold{height:34px}
+.kb strong{color:var(--c)}
+.kb button:not(.st2-board button),.kb select{border:1px solid #b8916a70;background:linear-gradient(160deg,#413831,#282828);color:#f3dcc3;padding:6px;border-radius:7px;cursor:pointer;font:inherit}
+.kb button:focus-visible,.kb select:focus-visible{outline:2px solid #ffe4bb;outline-offset:-2px;z-index:2}
+.kb .kb-toggle{position:absolute;right:3px;top:3px}
+.kb-dialog{margin:auto;padding:0;width:min(410px,96vw);max-height:90dvh;overflow:auto}
+.kb-dialog[open]{display:block;animation:kb-open .22s ease-out}
+.kb-dialog::backdrop{background:#070809ba}
+.kb-dialog article{padding:15px;text-align:center}
+.kb-dialog header,.kb-grid{display:flex;align-items:center;justify-content:space-between;gap:5px}
+.kb-dialog .st2-board,.kb-team .st2-board{margin:6px auto}
+.kb-over{width:100%;text-align:center}
+.kb-grid{justify-content:center}
+.kb-dialog .kb-grid{flex-wrap:wrap}
+.kb-team{font-size:11px;width:23%;text-align:center}
+.kb-dialog .kb-team{width:45%}
+.kb-team span:not(.st2-board span),.kb-over strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kb-mini .st2-board>span img{animation:var(--kb-land,none) .45s ease-out}
+.kb-mini .st2-board>span::after{content:'';position:absolute;inset:0;border:1px solid #e8b47d;border-radius:50%;opacity:0;animation:var(--kb-ring,none) .45s ease-out}
+.kb-puzzle img{animation:var(--kb-reply,none) .24s ease-out}
+.kb-glow{box-shadow:0 0 20px #dbab78;animation:kb-open .45s}
+@keyframes kb-reply{from{transform:translate(var(--dx),var(--dy))}}
+@keyframes kb-land{from{opacity:0;transform:translateY(-160%) scale(1.3)}75%{transform:translateY(4%)}}
+@keyframes kb-ring{50%{opacity:1}to{transform:scale(1.7);opacity:0}}
+@keyframes kb-open{from{opacity:0;transform:scale(.94)}}
+@media(prefers-reduced-motion:reduce){.kb *,.kb *::after{animation:none!important;transition:none!important}}
+.schach-treff.st-v2 dialog.kb-dialog{padding:0;width:min(410px,96vw)} .kb-mini img{filter:drop-shadow(0 1px 1px #0006)}
+/* One header row leaves the same space for all four boards on narrow screens. */
+.kb-over{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 6px}
+.kb-over>.kb-grid{grid-area:2/1/3/3}
+.kb-over>strong{grid-area:1/1;text-align:left}
+.kb-over>button,.kb-over>small{grid-area:1/2}
+.schach-treff .kb .kb-over>button:not(.st2-board button){min-height:24px;height:24px;line-height:16px;padding:2px 5px;font-size:12px}
+.kb-over .st2-board{margin:0 auto 1px}
+.kb-over .kb-team{line-height:13px}
+.kb-over .kb-team>span:not(.st2-board){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Only the compact boards use full-cell artwork. Remove intrinsic SVG track sizing. */
+.kb :is(.kb-mini,.kb-team) .st2-board>span{
+  min-width:0;min-height:0;padding:0;position:relative;
+}
+.kb :is(.kb-mini,.kb-team) .st2-board>span>img{
+  position:absolute;inset:0;width:100%;height:100%;max-width:none;max-height:none;object-fit:contain;
+}
+.schach-treff .kb :is(.kb-toggle,.kb-controls button,.kb-primary,header button){
+  min-height:32px;height:32px;line-height:18px;padding:6px 10px;
+}
+.schach-treff .kb .kb-toggle{width:26px;padding:0;top:50%;transform:translateY(-50%)}
+.schach-treff .kb button.kb-primary{
+  margin-top:5px;border-color:#deb88c;color:#201811;font-weight:650;
+  background:linear-gradient(165deg,#e1c4a4,#c69c74);
+}
+.kb-controls{display:flex;justify-content:center;gap:6px;flex-wrap:wrap}
+.kb-controls button:disabled{opacity:.55}
+.kb-dialog details{margin-top:14px;border-top:1px solid #b8916a55;text-align:left;line-height:1.75}
+.kb-dialog summary{padding:7px 0;color:var(--c);cursor:pointer}
+.kb-dialog summary:focus-visible{outline:2px solid #ffe4bb}
+/* Keep the club tools compact above the desktop chat. */
+.schach-treff .kb.kb-desktop {
+  display:block;height:auto;min-width:0;padding:0;overflow:visible;
+}
+.schach-treff .kb-desktop button.kb-header {
+  display:flex;align-items:center;gap:12px;width:100%;min-height:40px;
+  padding:7px 12px;border:0;border-radius:inherit;text-align:start;background:none;
+}
+.kb-desktop .kb-header strong{font-size:15px;flex:none}
+.kb-desktop .kb-header small{color:#d8cab9;flex:1;min-width:0}
+.kb-desktop .kb-chevron{margin-inline-start:auto;color:var(--c);font-size:17px}
+.kb-desktop .kb-header[aria-expanded=true] .kb-chevron{transform:rotate(180deg)}
+.kb-desktop .kb-body:not([hidden]){
+  display:flex;align-items:center;gap:12px;padding:8px 12px;border-top:1px solid #b8916a43;
+}
+.kb-desktop .kb-room-body{min-width:0;flex:1}
+.kb-desktop .kb-progress{display:flex;flex-direction:column;gap:3px}
+.kb-desktop .kb-progress strong{color:#eeeae4}
+.kb-desktop .kb-mini{flex:none}
+.schach-treff .kb.kb-desktop button.kb-primary{height:auto;min-height:36px;margin:0;padding:7px 10px;line-height:1.25}
+.kb-desktop .kb-over{min-width:0;gap:6px 12px;grid-template-columns:minmax(0,1fr) auto}
+.kb-desktop .kb-over>strong{grid-area:1/1}
+.kb-desktop .kb-over>.kb-over-title{grid-area:2/1;text-align:start;color:#d8cab9}
+.kb-desktop .kb-over>.kb-grid{grid-area:3/1/4/-1;min-width:0}
+.schach-treff .kb.kb-desktop .kb-over>button.kb-club-entry{grid-area:2/2;min-height:36px;height:auto}
+.schach-treff .kb.kb-desktop .kb-over>.kb-all{grid-area:1/2}
+.kb-move-hint{margin:4px auto 8px;max-width:36ch;color:#d8cab9}
+.kb-dialog .kb-puzzle .st2-board-play>button{touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.kb-dialog .kb-puzzle .st2-board-play>button>img,
+.kb-dialog .kb-puzzle .st2-board-play>button>.st2-coordinate{pointer-events:none}
+.kb-dialog .kb-puzzle .st2-board-play>button[aria-pressed=true]{box-shadow:inset 0 0 0 3px #f4c888;outline:1px solid #332a1f;outline-offset:-4px}
+.kb-dialog .kb-result{margin:8px 0;padding:10px;border:1px solid #b8916a66;border-radius:10px;background:#282722;font-weight:650}
+.kb-desktop .kb-practice-hint{margin:4px 0 0;color:#ddd0ba;font-size:12px}
+.kb-dialog .kb-first-credit{display:block;color:#bfb5a4;font-size:.92em;margin-top:3px}
+@media(prefers-reduced-motion:no-preference){.kb-dialog .kb-puzzle img{animation-duration:.16s}}
+@media(prefers-reduced-motion:reduce){
+  .schach-treff.st-v2 dialog.kb-dialog,.kb-dialog .kb-puzzle img{animation:none}
+}

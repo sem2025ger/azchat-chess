@@ -1,3 +1,4 @@
+import RouteLoadingFallback from '../components/RouteLoadingFallback';
 import { displayPlayerName } from '../utils/displayPlayerName';
 import { useState, useEffect } from 'react';
 import MobilePlayerPassport, { type PassportRatings, type RecentGame } from '../components/profile/MobilePlayerPassport';
@@ -7,7 +8,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../services/supabase';
 import { calculateMatchStats, getMatchResultForPlayer } from '../utils/profileContract';
-import { authCallbackUrl, clubReturnTarget, inviteReturnTarget, inviteAuthCallbackUrl } from '../lib/authCallbackUrl';
+import { authCallbackUrl, clubReturnTarget, inviteReturnTarget, inviteAuthCallbackUrl, worldChatReturnTarget, worldChatAuthCallbackUrl } from '../lib/authCallbackUrl';
 import { nrwAuthReturnTarget } from '../lib/nrwAuthReturn';
 import { tournamentsEnabled } from '../services/teamTournaments';
 import { prefetchRoute } from '../routeLoaders';
@@ -27,8 +28,7 @@ function profileMatchSide(whiteId: unknown, blackId: unknown, userId: string): R
 export default function ProfileScreen() {
   const { t } = useLanguage();
   const profileV2 = import.meta.env.VITE_PROFILE_V2 === 'true';
-  // Reuse the approved Player Passport on phones and large desktop screens.
-  // The existing tablet profile below stays unchanged.
+  // Share the phone Passport on desktop when v2 is enabled; keep tablet unchanged.
   const [showMobilePassport, setShowMobilePassport] = useState(() => window.matchMedia('(max-width: 767px)').matches);
   const [showDesktopPassport, setShowDesktopPassport] = useState(() => window.matchMedia('(min-width: 1024px)').matches);
   useEffect(() => {
@@ -50,7 +50,8 @@ export default function ProfileScreen() {
   const [searchParams] = useSearchParams();
   const requestedReturn = searchParams.get('returnTo');
   const inviteReturnTo = inviteReturnTarget(requestedReturn);
-  const clubReturnTo = clubReturnTarget(requestedReturn) ?? inviteReturnTo;
+  const worldReturnTo = worldChatReturnTarget(requestedReturn);
+  const clubReturnTo = clubReturnTarget(requestedReturn) ?? inviteReturnTo ?? worldReturnTo;
   const nrwReturnTo = nrwAuthReturnTarget(requestedReturn, {
     clubs: import.meta.env.VITE_CLUBS_NRW_ENABLED === 'true',
     spieltag: import.meta.env.VITE_SPIELTAG_ENABLED === 'true',
@@ -71,8 +72,9 @@ export default function ProfileScreen() {
 
   useEffect(() => {
     // Warm the destination without altering the secure allowlisted return target.
-    if (clubReturnTo) prefetchRoute('/chat');
-  }, [clubReturnTo]);
+    if (worldReturnTo) prefetchRoute(worldReturnTo);
+    else if (clubReturnTo) prefetchRoute('/chat');
+  }, [clubReturnTo, worldReturnTo]);
 
   useEffect(() => {
     if (session && !isLoading && clubReturnTo) navigate(clubReturnTo, { replace: true });
@@ -89,7 +91,8 @@ export default function ProfileScreen() {
     return { emailRedirectTo: url.toString() };
   }
 
-  const ratingOwner = profileV2 && showMobilePassport ? user?.id : undefined;
+  const desktopPassportV2 = profileV2 && showDesktopPassport;
+  const ratingOwner = profileV2 && (showMobilePassport || showDesktopPassport) ? user?.id : undefined;
   const [storedRatings, setStoredRatings] = useState<{ owner: string; values: PassportRatings } | null>(null);
   useEffect(() => {
     if (!ratingOwner) return;
@@ -198,7 +201,7 @@ export default function ProfileScreen() {
           options: {
             data: { username: requestedName },
             emailRedirectTo: authCallbackUrl(window.location.origin, '/profile', Boolean(clubReturnTo), mobileReturnTo === '/play'),
-            ...(inviteReturnTo ? { emailRedirectTo: inviteAuthCallbackUrl(window.location.origin, '/profile', inviteReturnTo) } : nrwEmailRedirect())
+            ...(worldReturnTo ? { emailRedirectTo: worldChatAuthCallbackUrl(window.location.origin, '/profile') } : inviteReturnTo ? { emailRedirectTo: inviteAuthCallbackUrl(window.location.origin, '/profile', inviteReturnTo) } : nrwEmailRedirect())
           }
         });
         if (error) throw error;
@@ -242,7 +245,7 @@ export default function ProfileScreen() {
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(email, {
         redirectTo: authCallbackUrl(window.location.origin, '/update-password', Boolean(clubReturnTo), mobileReturnTo === '/play'),
-        ...(inviteReturnTo ? { redirectTo: inviteAuthCallbackUrl(window.location.origin, '/update-password', inviteReturnTo) } : {})
+        ...(worldReturnTo ? { redirectTo: worldChatAuthCallbackUrl(window.location.origin, '/update-password') } : inviteReturnTo ? { redirectTo: inviteAuthCallbackUrl(window.location.origin, '/update-password', inviteReturnTo) } : {})
       });
       if (error) throw error;
       setAuthMessage(t('auth.resetEmailSent'));
@@ -269,7 +272,7 @@ export default function ProfileScreen() {
       const { error } = await supabase.auth.signInWithOtp({
         email,
         options: { emailRedirectTo: authCallbackUrl(window.location.origin, '/profile', Boolean(clubReturnTo), mobileReturnTo === '/play'),
-            ...(inviteReturnTo ? { emailRedirectTo: inviteAuthCallbackUrl(window.location.origin, '/profile', inviteReturnTo) } : nrwEmailRedirect()) }
+            ...(worldReturnTo ? { emailRedirectTo: worldChatAuthCallbackUrl(window.location.origin, '/profile') } : inviteReturnTo ? { emailRedirectTo: inviteAuthCallbackUrl(window.location.origin, '/profile', inviteReturnTo) } : nrwEmailRedirect()) }
       });
       if (error) throw error;
       setAuthMessage(t('auth.magicLinkSent'));
@@ -286,7 +289,7 @@ export default function ProfileScreen() {
     nrwReturnTo || clubReturnTo || (mobileReturnTo && (mobileReturnTo === '/play' || window.matchMedia('(max-width: 767px)').matches))
   ));
   if (redirectingAfterSignIn) {
-    return <span className="sr-only" role="status" aria-live="polite">{t('auth.signIn')}</span>;
+    return <div className="flex flex-1" role="status" aria-label={t('auth.signIn')}><RouteLoadingFallback /></div>;
   }
 
   if (isLoading) {
@@ -435,8 +438,9 @@ export default function ProfileScreen() {
   if (showMobilePassport || showDesktopPassport) {
     return (
       <MobilePlayerPassport
-        desktop={showDesktopPassport}
-        mobileV2={showMobilePassport && profileV2}
+        desktop={showDesktopPassport && !desktopPassportV2}
+        desktopColumn={desktopPassportV2}
+        mobileV2={profileV2 && (showMobilePassport || showDesktopPassport)}
         username={displayPlayerName(profile?.username || user?.user_metadata?.username, 'Guest')}
         role={profile?.role}
         countryCode={profile?.countryCode}

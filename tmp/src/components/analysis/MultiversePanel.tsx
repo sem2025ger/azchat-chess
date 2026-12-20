@@ -1,3 +1,4 @@
+import type { PracticeMistake } from '../../utils/practiceMistakes';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Cpu, Trash2 } from 'lucide-react';
 import type { Chess } from 'chess.js';
@@ -27,6 +28,19 @@ export interface ComputerPlayV2Props {
   onTakeback: () => void;
   alreadySaved: boolean;
   onAnalyze: () => void;
+  onDrill?: () => void;
+  mistakeCount?: number;
+  drill?: {
+    item?: PracticeMistake;
+    side: 'w' | 'b';
+    index: number;
+    total: number;
+    solved: number;
+    status: 'waiting' | 'checking' | 'correct' | 'wrong' | 'revealed' | 'error';
+    onReveal: () => void;
+    onAdvance: () => void;
+    onBack: () => void;
+  };
   /** Loads the finished practice line into Analysis. */
   onOpenInAnalysis?: () => void;
   result?: { state: 'loading' | 'error' } | {
@@ -258,6 +272,39 @@ function ComputerPlayCard({ panel, v2, thinking }: { panel: MultiversePanelProps
   const accuracy = (value: number | null) => value === null || !Number.isFinite(value) ? '—' :
     `${value.toFixed(1).replace('.', !v2.language || v2.language === 'en' ? '.' : ',').replace('-', '−')}%`;
 
+  if (result?.state === 'ready' && v2.drill) {
+    const { item, side, index, total, solved, status, onReveal, onAdvance, onBack } = v2.drill;
+    const heading = item ? words.drillTitle.replace('{index}', String(index + 1)).replace('{count}', String(total))
+      : words.drillSummary.replace('{solved}', String(solved)).replace('{count}', String(total));
+    const feedback = {
+      waiting: '', checking: words.drillChecking, correct: words.drillCorrect, wrong: words.drillWrong,
+      revealed: words.drillRevealed, error: words.drillError,
+    }[status];
+    const resolved = status === 'correct' || status === 'revealed';
+    return <section className="computer-v2" data-testid="multiverse-play" data-computer-v2="result" data-practice-drill={item ? status : 'summary'} aria-label={heading}>
+      <div className="computer-v2-result-top">
+        <h2 className="computer-v2-title">{heading}</h2>
+        {item && <nav className="computer-v2-result-nav" aria-label={words.drillBack}>
+          <button type="button" className="computer-v2-icon" onClick={onBack} aria-label={words.drillBack} title={words.drillBack}><ArrowLeft size={18} aria-hidden="true" /></button>
+        </nav>}
+      </div>
+      {item ? <>
+        <p className="computer-v2-note"><PositionAfter
+          template={words.drillPrompt.replace('{severity}', item.severity === 'blunder' ? words.drillBlunder : words.drillMistake)}
+          move={`${item.moveNumber}${side === 'w' ? '. ' : '…'}${item.playedSan}`} /></p>
+        {feedback && <p className="computer-v2-status" role={status === 'error' ? 'alert' : 'status'}>{feedback}</p>}
+        <div className="computer-v2-result-actions">
+          {resolved
+            ? <button type="button" className="computer-v2-result-primary col-span-2" onClick={onAdvance}>{words.drillNext}</button>
+            : <><button type="button" onClick={onReveal}>{words.drillReveal}</button>
+              <button type="button" onClick={onAdvance}>{words.drillSkip}</button></>}
+        </div>
+      </> : <div className="computer-v2-result-actions">
+        <button type="button" className="computer-v2-result-primary col-span-2" onClick={onBack}>{words.drillBack}</button>
+      </div>}
+    </section>;
+  }
+
   if (result) {
     const loading = result.state === 'loading';
     // Owner QA 13.12.2026: the back arrow sits in the card's top-right corner, as during the game,
@@ -284,6 +331,10 @@ function ComputerPlayCard({ panel, v2, thinking }: { panel: MultiversePanelProps
       {!loading && <div className="computer-v2-result-actions">
         <button type="button" onClick={panel.onRetry}>{words.newGame}</button>
         {v2.onOpenInAnalysis && <button type="button" className="computer-v2-result-primary" onClick={v2.onOpenInAnalysis}>{words.openInAnalysis}</button>}
+        {result.state === 'ready' && v2.onDrill && !!v2.mistakeCount &&
+          <button type="button" className="computer-v2-result-primary col-span-2" onClick={v2.onDrill}>
+            {words.drillStart.replace('{count}', String(v2.mistakeCount))}
+          </button>}
       </div>}
     </section>;
   }

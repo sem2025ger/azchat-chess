@@ -3,14 +3,14 @@ import './MobileOpponentSearchOverlay.css';
 
 interface MobileOpponentSearchOverlayProps {
   title: string;
-  description: string;
+  hint?: string;
   elapsed: string;
   cancelLabel: string;
   onCancel: () => void;
 }
 
 export default function MobileOpponentSearchOverlay({
-  title, description, elapsed, cancelLabel, onCancel,
+  title, hint, elapsed, cancelLabel, onCancel,
 }: MobileOpponentSearchOverlayProps) {
   return (
     <div className="chessaz-search-mobile" role="dialog" aria-modal="true" aria-label={title}>
@@ -21,7 +21,9 @@ export default function MobileOpponentSearchOverlay({
         </div>
         <div className="chessaz-search-mobile__eyebrow">chessaz.de</div>
         <h2 className="chessaz-search-mobile__title">{title}</h2>
-        <p className="chessaz-search-mobile__description">{description}</p>
+        <div role="status">
+          {hint && <p className="chessaz-search-mobile__description">{hint}</p>}
+        </div>
 
         <div className="chessaz-search-mobile__clock" aria-label={elapsed}>
           <Clock3 size={18} strokeWidth={1.7} aria-hidden="true" />

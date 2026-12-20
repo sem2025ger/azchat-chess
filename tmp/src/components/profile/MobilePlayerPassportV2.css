@@ -1,4 +1,4 @@
-@media (max-width: 767px) {
+/* Shared Player Passport v2 presentation. */
   [data-profile-v2] :is([class~="text-[10px]"], [class~="text-[11px]"]) {
     font-size: 12px;
   }
@@ -177,5 +177,48 @@
   [data-profile-v2] .passport-recent button {
     min-width: 44px;
     justify-content: center;
+  }
+
+@media (min-width: 1024px) {
+  .passport-desktop-column {
+    width: min(calc(100% - 64px), 880px);
+  }
+
+  .passport-desktop-column > header {
+    align-items: flex-start;
+  }
+
+  .passport-desktop-column > header > div:last-child {
+    margin-top: 12px;
+  }
+
+  .passport-desktop-column .passport-next > button {
+    max-width: 320px;
+  }
+}
+
+@media (min-width: 1280px) {
+  .passport-desktop-column {
+    display: grid;
+    width: min(calc(100% - 64px), 1180px);
+    grid-template-columns: clamp(380px, 30vw, 420px) minmax(0, 1fr);
+    column-gap: 24px;
+    align-items: start;
+  }
+
+  .passport-desktop-column > :is(header, footer) {
+    grid-column: 1 / -1;
+  }
+
+  .passport-desktop-column > :is(.passport-desktop-overview, .passport-desktop-results) {
+    min-width: 0;
+  }
+}
+
+/* On short displays let the overview scroll with the rest of the passport. */
+@media (min-width: 1280px) and (min-height: 640px) {
+  .passport-desktop-column > .passport-desktop-overview {
+    position: sticky;
+    top: 24px;
   }
 }

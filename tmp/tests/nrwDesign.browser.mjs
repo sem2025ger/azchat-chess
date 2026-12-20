@@ -66,6 +66,7 @@ async function checkLayout({root=process.cwd(),captureRoot,phase='after',verify=
    code+=`function LanguageProbe(){const {setLanguage}=useLanguage();window.fixtureLanguage=setLanguage;return null;}`;
    code=code.replace("else if(path==='/api/clubs-nrw/news')data={items:[]};",`else if(path==='/api/clubs-nrw/news'){
     window.nrwNewsRequests=(window.nrwNewsRequests||0)+1;
+    window.nrwRequestCache=options.cache;
     if(window.nrwNewsDelay)await new Promise(resolve=>setTimeout(resolve,window.nrwNewsDelay));
     if(window.nrwNewsFailure)return new Response('fixture error',{status:503});
     const now=Date.now();
@@ -75,10 +76,10 @@ async function checkLayout({root=process.cwd(),captureRoot,phase='after',verify=
     const titles=['NRW-Pokal','Stadtmeisterschaft Bochum','Schach im Revier','Schulschach-Finale',
      'Blitzturnier in Bochum','Jugendturnier in Bochum','Ruhr-Liga','Vereinsabend in Bochum'];
     const items=window.nrwEmpty?[]:regions.map((region,index)=>({
-     title:titles[index]||'QA Turnierbericht '+index,url:'https://example.org/news-'+index,
+     title:(index===0 && window.nrwNewTitle)||titles[index]||'QA Turnierbericht '+index,url:'https://example.org/news-'+index,
      source:region==='bochum'?'QA Schachbezirk Bochum':'QA NRW',shortName:region==='bochum'?'QA Bochum':'QA NRW',
      region,category:index===0?'landesverband':index===3?'jugend_schule':'region',
-     publishedAt:new Date(now-(index<5 ? 630+index*60 : index*1440+30)*60_000).toISOString()
+     publishedAt:window.nrwFreshDates?.[index] || new Date(now-(index<5 ? 630+index*60 : index*1440+30)*60_000).toISOString()
     }));
     data=window.nrwLegacy
      ?{items:items.filter(x=>x.region==='bochum').map(({title,url})=>({title,url}))}
@@ -117,6 +118,16 @@ export const supabase={from(table){window.nrwDbReads=(window.nrwDbReads||0)+1;le
   await cdp('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
   if(captureRoot)await mkdir(captureRoot,{recursive:true});
   const capture=async name=>{if(captureRoot){const shot=await cdp('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});await writeFile(join(captureRoot,phase+'-'+name+'.png'),Buffer.from(shot.data,'base64'));}};
+  if(captureRoot && mapEnabled && verify){
+   await cdp('Emulation.setDeviceMetricsOverride',{width:1366,height:900,deviceScaleFactor:1,mobile:false});
+   await cdp('Page.navigate',{url:server.resolvedUrls.local[0]+'sections-fixture'});
+   await wait("document.querySelector('.nrw-news-feed .nrw-news-row')");
+   await evaluate("window.fixtureLanguage('ru')");
+   await wait("document.querySelector('.nrw-bochum-badge').textContent==='Наш город'");
+   await evaluate("document.fonts.ready");
+   await evaluate("document.querySelector('.nrw-bochum-badge').scrollIntoView({block:'center',behavior:'instant'})");
+   await capture('NRW-Our-City-1366');
+  }
   const directorySelector='.nrw-bochum-directory a';
   const viewports=mapEnabled?[[1280,720],[1440,900],[1920,950],[390,844]]:[[1440,900],[390,844]];
   for(const [width,height] of viewports){
@@ -155,7 +166,7 @@ export const supabase={from(table){window.nrwDbReads=(window.nrwDbReads||0)+1;le
      const luminance=value=>rgb(value).map(x=>x/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4)
       .reduce((a,x,i)=>a+x*[.2126,.7152,.0722][i],0);
      const colors=style.backgroundImage.match(/(?:rgb|color)\\([^)]*\\)/g)||[];
-     const contrast=Math.min(...colors.map(color=>(luminance(color)+.05)/(luminance(getComputedStyle(root).backgroundColor)+.05)));
+     const contrast=Math.min(...(colors.length?colors:[style.color]).map(color=>(luminance(color)+.05)/(luminance(getComputedStyle(root).backgroundColor)+.05)));
      const feed=root.querySelector('.nrw-news-feed');
      const heading=feed.querySelector('h2');
      const headingCopy=heading.querySelector('span');
@@ -178,6 +189,12 @@ export const supabase={from(table){window.nrwDbReads=(window.nrwDbReads||0)+1;le
      });
      const map=root.querySelector('.nrw-region-map');
      const badge=root.querySelector('.nrw-bochum-badge');
+     const badgeStyle=getComputedStyle(badge), badgeInk=getComputedStyle(badge.querySelector('.nrw-bochum-badge-copy'));
+     const badgeStops=badgeStyle.backgroundImage.match(/rgb\\([^)]*\\)/g)||[];
+     const inkStops=badgeInk.backgroundImage.match(/rgb\\([^)]*\\)/g)||[];
+     const badgeDesktopContrast=(Math.min(...[badgeInk.color,...inkStops].map(luminance))+.05)/
+       (Math.max(...[badgeStyle.backgroundColor,...badgeStops].map(luminance))+.05);
+     const badgeCool=badgeStops.every(stop=>{const [r,g,b]=rgb(stop);return r<=g&&g<=b;});
      const marker=map?.querySelector('.nrw-region-map-bochum-pill');
      const featured=root.querySelector('.nrw-news-featured');
      const featuredCopy=featured&&bounds(featured.querySelector('.nrw-news-headline'));
@@ -195,7 +212,7 @@ export const supabase={from(table){window.nrwDbReads=(window.nrwDbReads||0)+1;le
       official:links('.nrw-official-links a'),headlines:links('.nrw-news-feed .nrw-news-row'),sources:links('.nrw-news-sources a'),actions:links('.nrw-header a'),
       removed:root.querySelectorAll('.nrw-header-top,.nrw-kicker,.nrw-region-code,.nrw-signin,.section-info,.nrw-count,.nrw-footer,.nrw-chat-rail,select,details,[href="/spieltag"],[href^="/profile"],[href^="/clubs-nrw"],[href="/region/nrw/turniere"],[href="/region/nrw/ligen"],[href="/region/nrw/vereine"],iframe').length,
       newsLinks:links('.nrw-news-links a,.nrw-news-disclosure a').map(a=>a.href),
-      sourceGroups:root.querySelectorAll('.nrw-news-source-groups h3').length,gradient:style.backgroundImage,contrast,
+      sourceGroups:root.querySelectorAll('.nrw-news-source-groups h3').length,gradient:style.backgroundImage,titleColor:style.color,contrast,
       feed:bounds(feed),
       feedHeading:{font:headingStyle.fontFamily,size:headingStyle.fontSize,weight:headingStyle.fontWeight,
        fallback:headingStyle.color,gradient:headingInk.backgroundImage,clip:headingInk.backgroundClip,
@@ -203,7 +220,8 @@ export const supabase={from(table){window.nrwDbReads=(window.nrwDbReads||0)+1;le
        contrast:headingContrast,lines:headingLines,box:bounds(heading),updated:bounds(updated)},
       bochum:bounds(root.querySelector('.nrw-bochum')),
       badge:bounds(root.querySelector('.nrw-bochum-badge')),badgeText:root.querySelector('.nrw-bochum-badge').textContent,
-      badgeMotion:getComputedStyle(root.querySelector('.nrw-bochum-badge')).animationName,
+      badgeMotion:badgeStyle.animationName,badgeDesktopContrast,badgeCool,
+      badgeSurface:[getComputedStyle(badge).backgroundColor,getComputedStyle(badge).backgroundImage,getComputedStyle(badge).borderTopColor],
       badgeContrast:Math.min(...['#4E3D2D','#6B5540','#5E4F86','#6A5A92'].map(fill=>(luminance(getComputedStyle(root.querySelector('.nrw-bochum-badge')).color)+.05)/(luminance(fill)+.05))),
       bochumBorder:getComputedStyle(root.querySelector('.nrw-bochum')).borderTopColor,
       bochumFont:getComputedStyle(root.querySelector('.nrw-bochum h2')).fontFamily,
@@ -251,7 +269,7 @@ export const supabase={from(table){window.nrwDbReads=(window.nrwDbReads||0)+1;le
        dot:bounds(map.querySelector('.nrw-region-map-dot')),
        pill:bounds(marker),
        marker:marker&&{color:getComputedStyle(marker).color,sheen:getComputedStyle(marker).animationName,
-        gradientMatches:["backgroundImage","backgroundSize","backgroundClip"].every(key=>getComputedStyle(marker)[key]===getComputedStyle(badge)[key])},
+        gradientMatches:["backgroundImage","backgroundSize","backgroundClip"].every(key=>getComputedStyle(marker)[key]===getComputedStyle(badge)[key]), background:getComputedStyle(marker).backgroundImage},
        contrast:(luminance(getComputedStyle(map.querySelector('.nrw-region-map-name')).fill)+.05)/(luminance('#33363B')+.05)},
       featured:featured&&{...links('.nrw-news-featured')[0],dates:[...featured.querySelectorAll('time span')].map(span=>span.textContent),
        gap:Math.max(featuredCopy.y-bounds(featured).y,bounds(featured).bottom-featuredCopy.bottom,
@@ -351,7 +369,17 @@ export const supabase={from(table){window.nrwDbReads=(window.nrwDbReads||0)+1;le
      assert.equal(metric.bochumSubtitle,false);
      assert.equal(metric.badgeMotion,'none');
      assert.ok(metric.badgeContrast>=4.5,JSON.stringify(metric.badgeContrast));
-     assert.equal(metric.bochumBorder,'rgba(184, 145, 106, 0.35)');
+     const desktopPalette=width>=1024;
+     assert.equal(metric.bochumBorder,desktopPalette?'rgba(255, 255, 255, 0.08)':'rgba(184, 145, 106, 0.35)');
+     if(desktopPalette){
+      const [base,sheen,border]=metric.badgeSurface;
+      assert.equal(base,'rgb(35, 35, 35)');
+      assert.equal(border,'rgba(160, 180, 199, 0.7)');
+      assert.match(sheen,/^linear-gradient\(124deg,/);
+      assert.ok(metric.badgeCool,'Every sheen stop is neutral or cool');
+      assert.ok(metric.badgeDesktopContrast>=4.5,'Desktop badge contrast '+metric.badgeDesktopContrast);
+      if(lang==='ru'&&width===1440)console.log('NRW badge conservative minimum contrast '+metric.badgeDesktopContrast.toFixed(2)+':1');
+     }
      assert.match(metric.bochumFont,/Bodoni Moda/);
      assert.ok(metric.bodoniLoaded,'self-hosted 700 weight loads');
      assert.ok(metric.badge.height>=50);
@@ -363,11 +391,11 @@ export const supabase={from(table){window.nrwDbReads=(window.nrwDbReads||0)+1;le
      assert.match(heading.font,/Bodoni Moda.*Georgia/);
      assert.equal(heading.size,'24px');
      assert.equal(heading.weight,'600');
-     assert.equal(heading.fallback,'rgb(201, 174, 135)');
-     assert.equal(heading.gradient,'linear-gradient(100deg, rgb(217, 195, 162) 0%, rgb(184, 153, 111) 50%, rgb(217, 195, 162) 100%)');
+     assert.equal(heading.fallback,desktopPalette?'rgb(217, 198, 171)':'rgb(201, 174, 135)');
+     assert.equal(heading.gradient,desktopPalette?'none':'linear-gradient(100deg, rgb(217, 195, 162) 0%, rgb(184, 153, 111) 50%, rgb(217, 195, 162) 100%)');
      assert.equal(heading.clip,'text');
-     assert.deepEqual(heading.icon,['rgb(201, 164, 106)',22]);
-     assert.ok(heading.contrast>=4.5,lang+' bronze feed heading contrast '+heading.contrast);
+     assert.deepEqual(heading.icon,[desktopPalette?'rgb(185, 189, 192)':'rgb(201, 164, 106)',22]);
+     assert.ok(heading.contrast>=4.5,lang+' feed heading contrast '+heading.contrast);
      assert.ok(heading.lines.length&&heading.lines.every(line=>line.x>=metric.feed.x&&line.right<=metric.feed.right),
       lang+' feed heading fits at '+width);
      if(width===1440){
@@ -392,12 +420,12 @@ export const supabase={from(table){window.nrwDbReads=(window.nrwDbReads||0)+1;le
        assert.ok(metric.map.aboveFilters&&metric.map.height>=200);
        assert.equal(metric.map.corners,4);
        assert.deepEqual(metric.map.panel,['12px','rgb(26, 28, 31)','12px 12px']);
-       assert.deepEqual(metric.map.stroke,Array.from({length:6},()=>['rgba(184, 145, 106, 0.4)','1px']));
+       assert.deepEqual(metric.map.stroke,Array.from({length:6},()=>[desktopPalette?'rgba(169, 173, 178, 0.4)':'rgba(184, 145, 106, 0.4)','1px']));
        assert.deepEqual(metric.map.count,Array.from({length:6},()=>[24,16]));
        assert.equal(metric.map.countSize,'11px');
        assert.ok(metric.map.dotRadius>=5&&metric.map.ringRadius>=9);
        assert.ok(metric.map.hit.width>=32&&metric.map.hit.height>=24);
-       assert.deepEqual(metric.map.marker,{color:'rgb(240, 223, 196)',sheen:'none',gradientMatches:true});
+       assert.deepEqual(metric.map.marker,{color:desktopPalette?'rgb(232, 234, 235)':'rgb(240, 223, 196)',sheen:'none',gradientMatches:!desktopPalette,background:desktopPalette?'none':metric.badgeSurface[1]});
        if(width===1440){
         const overlaps=(a,b)=>a.x<b.right&&b.x<a.right&&a.y<b.bottom&&b.y<a.bottom;
         const boxes=[{id:'Bochum pill',rect:metric.map.pill},{id:'Bochum dot',rect:metric.map.dot}];
@@ -449,12 +477,16 @@ export const supabase={from(table){window.nrwDbReads=(window.nrwDbReads||0)+1;le
      }
      assert.deepEqual(metric.newsLinks,['/region/nrw/news','/region/nrw/live']);
      assert.deepEqual(metric.actions,[],'landing header contains no action links');
-     assert.ok(metric.gradient.startsWith('linear-gradient')&&Number.isFinite(metric.contrast)&&metric.contrast>=4.5,'heading gradient contrast: '+JSON.stringify({gradient:metric.gradient,contrast:metric.contrast}));
-     assert.deepEqual(metric.subtitle.style,['14px','500','0.84px','rgb(191, 174, 150)','10px','center']);
-     assert.deepEqual(metric.subtitle.dash,['24px','1px','rgb(184, 145, 106)']);
+     if(desktopPalette){
+      assert.equal(metric.gradient,'none');
+      assert.equal(metric.titleColor,'rgb(242, 238, 227)');
+     }else assert.ok(metric.gradient.startsWith('linear-gradient'));
+     assert.ok(Number.isFinite(metric.contrast)&&metric.contrast>=4.5,'heading contrast: '+JSON.stringify({gradient:metric.gradient,contrast:metric.contrast}));
+     assert.deepEqual(metric.subtitle.style,['14px','500','0.84px',desktopPalette?'rgb(185, 189, 192)':'rgb(191, 174, 150)','10px','center']);
+     assert.deepEqual(metric.subtitle.dash,['24px','1px',desktopPalette?'rgba(255, 255, 255, 0.15)':'rgb(184, 145, 106)']);
      assert.ok(metric.subtitle.contrast>=4.5);
      assert.ok(Math.abs(metric.subtitle.titleGap-14)<=2);
-     assert.ok(Math.abs(metric.subtitle.newsGap-28)<=2);
+     assert.ok(Math.abs(metric.subtitle.newsGap-(desktopPalette?20:28))<=2);
      if(width>=1280){
       assert.ok(metric.cards.every(card=>Math.abs(card.y-metric.cards[0].y)<1&&Math.abs(card.height-metric.cards[0].height)<1&&Math.abs(card.width-metric.cards[0].width)<1),'equal desktop cards');
      }else{
@@ -519,7 +551,7 @@ export const supabase={from(table){window.nrwDbReads=(window.nrwDbReads||0)+1;le
     await clickMap('bochum','.nrw-region-map-bochum-pill');
     assert.equal(await pressed(filterControl('bochum')),'true');
     assert.equal(await featuredUrl(),'https://example.org/news-1');
-    assert.equal(await evaluate("getComputedStyle(document.querySelector('.nrw-region-map-ring')).stroke"),'rgb(226, 196, 154)');
+    assert.equal(await evaluate("getComputedStyle(document.querySelector('.nrw-region-map-ring')).stroke"),width>=1024?'rgb(220, 227, 234)':'rgb(226, 196, 154)');
     await click(filterControl(''));
     await pressMap('bochum','Enter','Enter');
     assert.equal(await pressed(filterControl('bochum')),'true');
@@ -529,11 +561,19 @@ export const supabase={from(table){window.nrwDbReads=(window.nrwDbReads||0)+1;le
     assert.equal(await pressed(mapControl('owl')),'false');
     assert.equal(await featuredUrl(),'https://example.org/news-0');
     await cdp('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'no-preference'}]});
-    assert.equal(await evaluate("getComputedStyle(document.querySelector('.nrw-region-map-pulse')).animationName"),'nrw-region-map-pulse');
-    assert.deepEqual(await evaluate("['.nrw-bochum-badge','.nrw-region-map-bochum-pill'].map(selector=>{const style=getComputedStyle(document.querySelector(selector));return [style.animationName,style.animationDuration,style.animationTimingFunction]})"),
-     Array.from({length:2},()=>['nrw-bochum-sheen','6s','ease-in-out']));
+    const desktopPalette=width>=1024;
+    assert.equal(await evaluate("getComputedStyle(document.querySelector('.nrw-region-map-pulse')).animationName"),desktopPalette?'none':'nrw-region-map-pulse');
+    const motion=selectors=>evaluate(JSON.stringify(selectors)+".map(selector=>{const style=getComputedStyle(document.querySelector(selector));return [style.animationName,style.animationDuration,style.animationTimingFunction]})");
+    const surfaces=['.nrw-bochum-badge','.nrw-region-map-bochum-pill'];
+    if(desktopPalette){
+     assert.deepEqual(await evaluate(`(()=>{const s=getComputedStyle(document.querySelector('.nrw-bochum-badge'));return [s.animationName,s.animationDuration,s.animationDirection,s.animationIterationCount]})()`),['nrw-city-silver-pass','6s','alternate','infinite']);
+     assert.deepEqual((await motion(surfaces)).map(([name])=>name),['nrw-city-silver-pass','none']);
+     assert.deepEqual(await motion(['.nrw-bochum h2 .nrw-bochum-word','.nrw-region-map-bochum-pill .nrw-bochum-word']),
+      Array.from({length:2},()=>['nrw-bochum-word-sheen','8s','ease-in-out']));
+    }else assert.deepEqual(await motion(surfaces),Array.from({length:2},()=>['nrw-bochum-sheen','6s','ease-in-out']));
     assert.notEqual(await evaluate("getComputedStyle(document.querySelector('.nrw-bochum-directory-extra')).transitionDuration"),'0s');
     await cdp('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
+    if(desktopPalette)assert.equal(await evaluate("getComputedStyle(document.querySelector('.nrw-bochum-badge')).animationName"),'none');
    }
    await click('.nrw-news-filters button:last-child');
    assert.equal(await countRows(),4);
@@ -624,6 +664,40 @@ export const supabase={from(table){window.nrwDbReads=(window.nrwDbReads||0)+1;le
     await evaluate('window.fixtureNavigate('+JSON.stringify('/region/nrw/'+section)+')');
     await wait('document.querySelector('+JSON.stringify('.nrw-card--'+section)+')?.innerText.includes('+JSON.stringify(phrase)+')');
     assert.ok(await evaluate('document.documentElement.scrollWidth<=innerWidth+1'),'empty detail overflow '+section);
+   }
+   if(width===1440 || width===390){
+    // 00:30 in Berlin, but still the previous date in UTC. The 23:59
+    // Berlin article must not count as today's even though it is recent.
+    await evaluate(`window.nrwEmpty=false;
+     window.nrwFreshDates=['2026-12-19T23:20:00Z','2026-12-19T22:59:00Z'];
+     window.nrwRealNow=Date.now;window.nrwClock=Date.parse('2026-12-19T23:30:00Z');
+     Date.now=()=>window.nrwClock;window.fixtureNavigate('/region/nrw')`);
+    await wait("document.querySelector('.nrw-news-featured strong')?.textContent==='NRW-Pokal'");
+    assert.equal(await evaluate('window.nrwRequestCache ?? null'),width===1440?'no-store':null);
+    if(width===1440){
+     await wait("document.querySelector('.nrw-news-today')?.innerText.startsWith('Neue Meldungen heute: 1 · ')");
+    }else{
+     assert.equal(await evaluate("document.querySelector('.nrw-news-today').getClientRects().length"),0);
+    }
+    const beforeRefresh=await evaluate('window.nrwNewsRequests');
+    await evaluate(`window.nrwClock+=16*60_000;
+     window.nrwNewTitle='QA neue Schlagzeile';
+     window.nrwFreshDates=['2026-12-19T22:59:00Z','2026-12-19T22:58:00Z'];
+     window.dispatchEvent(new Event('focus'))`);
+    if(width===1440){
+     await wait("document.querySelector('.nrw-news-featured strong')?.textContent==='QA neue Schlagzeile'");
+     await wait("document.querySelector('.nrw-news-today')?.innerText.startsWith('Heute keine neuen Meldungen · ')");
+     assert.equal(await evaluate('window.nrwNewsRequests'),beforeRefresh+1);
+     await evaluate("window.nrwClock+=16*60_000;window.nrwNewsFailure=true;window.dispatchEvent(new Event('focus'))");
+     await wait("document.querySelector('.nrw-news-today')?.innerText.startsWith('Nachrichten konnten nicht aktualisiert werden. · ')");
+     assert.equal(await evaluate("document.querySelector('.nrw-news-featured strong').textContent"),'QA neue Schlagzeile');
+     await evaluate("window.nrwClock+=61_000;window.nrwNewsFailure=false;window.dispatchEvent(new Event('focus'))");
+     await wait("document.querySelector('.nrw-news-today')?.innerText.startsWith('Heute keine neuen Meldungen · ')");
+    }else{
+     assert.equal(await evaluate('window.nrwNewsRequests'),beforeRefresh);
+     assert.equal(await evaluate("document.querySelector('.nrw-news-featured strong').textContent"),'NRW-Pokal');
+    }
+    await evaluate("Date.now=window.nrwRealNow;window.nrwNewTitle=null;window.nrwFreshDates=null");
    }
    await evaluate("window.nrwEmpty=false;window.nrwFailure=true;window.fixtureNavigate('/region/invalid')");await wait("!document.querySelector('[data-region-overview]')");await evaluate("window.fixtureNavigate('/region/nrw/vereine')");await wait("document.querySelector('.nrw-error[role=alert]')");assert.ok(await evaluate('document.documentElement.scrollWidth<=innerWidth+1'),'failure state overflow');
   }

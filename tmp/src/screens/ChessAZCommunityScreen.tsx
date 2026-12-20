@@ -2,8 +2,8 @@ import { useDesktop } from '../components/schachTreff/useDesktop';
 import { observeEditingViewport } from '../utils/observeEditingViewport';
 import SchachTreffDesktop from './SchachTreffDesktop';
 import { displayPlayerName } from '../utils/displayPlayerName';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Globe, Users, MessageCircle, Trophy, Loader2, BarChart3, Info } from 'lucide-react';
 import { useSchachTreffCopy } from '../components/schachTreff/copy';
 import ClubRooms from '../components/schachTreff/ClubRooms';
@@ -90,12 +90,32 @@ const ru: Words = {
 };
 
 /** Mobile v2 owns its viewport; the feed, not the document, scrolls. */
-function MobileV2Viewport() {
+export function MobileV2Viewport({ children }: { children?: ReactNode }) {
   const page = useRef<HTMLDivElement>(null);
+  const { search } = useLocation();
+  const navigate = useNavigate();
+  const room = new URLSearchParams(search).get('club');
+
+  function selectRoom(event: MouseEvent<HTMLDivElement>) {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey ||
+        event.shiftKey || event.altKey || !(event.target instanceof Element)) return;
+    const link = event.target.closest<HTMLAnchorElement>(
+      'a.st-mobile-active-general, a.st-mobile-general-back, a.st-mobile-picker-general, .st-mobile-rooms .st-room-list > a',
+    );
+    if (!link || link.target || link.hasAttribute('download') ||
+        link.origin !== window.location.origin || link.pathname !== '/chat') return;
+    event.preventDefault();
+    if (new URLSearchParams(link.search).get('club') === room) {
+      link.closest('dialog')?.close();
+      return;
+    }
+    navigate(link.pathname + link.search);
+  }
+
   useLayoutEffect(() => {
     const root = document.documentElement;
     const stop = observeEditingViewport(
-      active => Boolean(active.closest('.st-composer, .st2-thread-form, .st2-position-form') && page.current?.contains(active)),
+      active => Boolean(active.closest('.st-composer, .st2-thread-form, .st2-position-form, .st-mobile-club-create') && page.current?.contains(active)),
       (height, keyboard) => {
         const current = page.current;
         if (!current) return;
@@ -138,7 +158,10 @@ function MobileV2Viewport() {
       root.style.removeProperty('--st-visible-height');
     };
   }, []);
-  return <div ref={page} className="st-mobile-page st-mobile-v2"><SchachTreffDesktop hideRooms /></div>;
+  // Keep the viewport mounted, but never carry messages or drafts between rooms.
+  return <div ref={page} className="st-mobile-page st-mobile-v2" onClick={children == null ? selectRoom : undefined}>
+    {children ?? <Fragment key={room}><SchachTreffDesktop hideRooms /></Fragment>}
+  </div>;
 }
 
 export default function ChessAZCommunityScreen() {
@@ -264,7 +287,7 @@ function LegacyCommunityScreen() {
     }
     const nextMessages = (messageResult.data ?? []) as ClubMessage[];
     const nextEvents = (eventResult.data ?? []) as ClubEvent[];
-    setMessages([...nextMessages].reverse());
+    setMessages([...nextMessages].reverse().filter(row=>row.kind!=='club_board'));
     setEvents(nextEvents);
     if (nextEvents.length) {
       const { data, error: participantError } = await supabase

@@ -203,6 +203,44 @@ function ChessBoard({
     return last ? { from: last.from, to: last.to } : null;
   }, [activeGame]);
 
+  // Square-based keys remount the destination. Animate only the committed
+  // position, including server snapshots that carry no move history.
+  const previousBoard = useRef({ visualPieces, orientation, fen: activeFen });
+  const dropOffset = useRef<{ from: string; to: string; x: number; y: number } | null>(null);
+  useLayoutEffect(() => {
+    const previous = previousBoard.current;
+    previousBoard.current = { visualPieces, orientation, fen: activeFen };
+    if (previous.fen === activeFen && previous.orientation === orientation) return;
+    const drop = dropOffset.current;
+    dropOffset.current = null;
+    const board = boardFrame.current;
+    if (!board?.closest('[data-mobile-play]') || previous.orientation !== orientation ||
+        !board.closest('.play-lobby-screen, .live-page[data-live-active]') ||
+        !window.matchMedia('(max-width: 767px) and (prefers-reduced-motion: no-preference)').matches) return;
+
+    const before = new Set(previous.visualPieces.map(p => p.id));
+    const after = new Set(visualPieces.map(p => p.id));
+    const arrivals = visualPieces.filter(p => !before.has(p.id));
+    const departures = previous.visualPieces.filter(p => !after.has(p.id));
+    if (departures.length > 2 || arrivals.length > 2 ||
+        (arrivals.length === 2 && arrivals.map(p => p.type).sort().join('') !== 'kr')) return;
+    const direction = orientation === 'w' ? 100 : -100;
+    for (const piece of arrivals) {
+      const source = departures.find(p => p.color === piece.color && p.type === piece.type);
+      if (!source) continue;
+      const element = board.querySelector<HTMLElement>(`[data-piece-square="${piece.square}"]`);
+      if (!element?.animate) continue;
+      const offset = drop?.from === source.square && drop.to === piece.square ? drop : null;
+      const x = direction * (source.square.charCodeAt(0) - piece.square.charCodeAt(0)) + (offset?.x ?? 0);
+      const y = direction * (Number(piece.square[1]) - Number(source.square[1])) + (offset?.y ?? 0);
+      if (Math.hypot(x, y) < 1) continue;
+      element.animate([
+        { transform: `translate3d(${x}%, ${y}%, 0)`, zIndex: '45' },
+        { transform: 'translate3d(0, 0, 0)', zIndex: '45' },
+      ], { duration: offset ? 55 : 100, easing: 'ease-out' });
+    }
+  }, [activeFen, orientation, visualPieces]);
+
   const activeBoardThemeName: BoardTheme = overrideBoardTheme || boardTheme || 'Classic Green';
   const activeBoardTheme = specialThemesEnabled
     ? BOARD_THEMES[activeBoardThemeName as BoardTheme] || BOARD_THEMES['Classic Green']
@@ -348,8 +386,13 @@ function ChessBoard({
     e.preventDefault();
   };
 
+  const handledTouch = useRef(false);
+  const mobilePlayTouch = (element: HTMLElement) =>
+    window.matchMedia('(max-width: 767px)').matches && !!element.closest('[data-mobile-play]');
+
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!window.matchMedia('(min-width: 1280px)').matches ||
+    handledTouch.current = !readOnly && !pendingPromotion && e.pointerType === 'touch' && mobilePlayTouch(e.currentTarget);
+    if ((!window.matchMedia('(min-width: 1280px)').matches && !handledTouch.current) ||
         e.button !== 0 || !e.isPrimary || readOnly || pendingPromotion) return;
     const bounds = e.currentTarget.getBoundingClientRect();
     const square = squareAtPoint(e.clientX, e.clientY, bounds, orientation);
@@ -359,6 +402,8 @@ function ChessBoard({
     if (piece?.color === activeGame.turn()) {
       const element = e.currentTarget.querySelector<HTMLElement>(`[data-piece-square="${square}"]`);
       if (!element) return;
+      dropOffset.current = null;
+      if (handledTouch.current) element.getAnimations?.().forEach(animation => animation.cancel());
       pointerDrag.current = {
         pointerId: e.pointerId, source: square, fen: activeFen, orientation, bounds,
         board: e.currentTarget, element, startX: e.clientX, startY: e.clientY,
@@ -398,14 +443,22 @@ function ChessBoard({
     cancelDrag();
     if (readOnly || drag.fen !== activeFen || drag.orientation !== orientation) return;
     if (drag.moved && target && target !== drag.source && legalMoves.includes(target)) {
-      handleMove(drag.source, target);
+      if (handledTouch.current) {
+        dropOffset.current = {
+          from: drag.source, to: target,
+          x: (e.clientX - drag.startX) * 800 / drag.bounds.width,
+          y: (e.clientY - drag.startY) * 800 / drag.bounds.height,
+        };
+      }
+      if (!handleMove(drag.source, target)) dropOffset.current = null;
     } else if (!drag.moved && drag.wasSelected) {
       onSquareClick(drag.source);
     }
   };
 
   const handleClick = (e: React.MouseEvent<HTMLDivElement>) => {
-    // pointerdown already handled desktop input; keep click/tap behaviour below 1280px.
+    // Touch pointerdown already selected the square. Keep keyboard clicks.
+    if (handledTouch.current && (e.detail !== 0 || (e.nativeEvent as PointerEvent).pointerType === 'touch')) return;
     if (window.matchMedia('(min-width: 1280px)').matches && e.detail !== 0) return;
     const square = (e.target as Element).closest<HTMLElement>('[data-square]')?.dataset.square;
     if (square) onSquareClick(square);
@@ -442,6 +495,7 @@ function ChessBoard({
       <div className="aspect-square w-full rounded-sm overflow-hidden relative shadow-2xl border border-black/40">
         <div
           className="grid grid-cols-8 grid-rows-8 w-full h-full relative z-0 xl:touch-none"
+          data-play-grid=""
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
