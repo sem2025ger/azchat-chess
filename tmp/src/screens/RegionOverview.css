@@ -465,10 +465,11 @@
  --v3-steel:#C9CDD3;
  --v3-light:#EEF0F3;
  --v3-directory-name:#E4E6EA;
- --v3-border:#505155;
- --v3-control:#252528;
- --v3-hover:#333438;
- --v3-control-ink:#17181B;
+ --v3-border:#4A4438;
+ --v3-divider:#33302A;
+ --v3-control:#1F1D19;
+ --v3-hover:#2A2722;
+ --v3-control-ink:#161512;
  --v3-heading:linear-gradient(100deg,var(--v3-light),#C3C8CF,#D9C7A3);
  --v3-bochum-title:#EEDFC4;
  --v3-bochum-gradient:linear-gradient(100deg,var(--v3-bochum-title),#D6C29E,#EADBC0);
@@ -493,7 +494,7 @@
 }
 .nrw-overview[data-layout="v3"] :is(.nrw-bochum-word,.nrw-bochum-badge-copy){background:none;color:inherit;-webkit-text-fill-color:currentColor;animation:none}
 @supports ((background-clip:text) or (-webkit-background-clip:text)){
- #root .nrw-overview[data-layout="v3"] :is(.nrw-news-heading h2 span,.nrw-sources-heading h2,.nrw-v3-sources-head h2,.nrw-card-head h2,.nrw-bochum h2){
+ #root .nrw-overview[data-layout="v3"] :is(.nrw-news-heading h2 span,.nrw-sources-heading h2,.nrw-v3-sources-head h2,.nrw-card-head h2){
   background-image:var(--v3-heading);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;
  }
  #root .nrw-overview[data-layout="v3"] .nrw-bochum h2{background-image:var(--v3-bochum-gradient);color:transparent;-webkit-text-fill-color:transparent}
@@ -502,16 +503,21 @@
 .nrw-overview[data-layout="v3"] :is(a,button):hover{color:var(--v3-light)}
 .nrw-overview[data-layout="v3"] :is(.nrw-news-headline strong,.nrw-news-featured .nrw-news-headline strong){color:inherit}
 .nrw-overview[data-layout="v3"] .nrw-bochum-directory-copy strong{color:var(--v3-directory-name)}
-.nrw-overview[data-layout="v3"] :is(.nrw-card,.nrw-news-feed,.nrw-news-sources,.nrw-bochum,.nrw-news-featured,.nrw-region-map,.nrw-official-links a,.nrw-news-controls :is(a,button),.nrw-bochum-footer a,.nrw-news-disclosure a,.nrw-news-status a,.nrw-bochum-directory :is(a,button),.nrw-news-filters button,.nrw-news-tag){
+.nrw-overview[data-layout="v3"] :is(.nrw-card,.nrw-news-feed,.nrw-news-sources,.nrw-bochum,.nrw-news-featured,.nrw-region-map,.nrw-official-links a,.nrw-news-controls :is(a,button),.nrw-bochum-footer a,.nrw-news-disclosure a,.nrw-news-status a,.nrw-bochum-directory :is(a,button),.nrw-news-filters button,.nrw-news-tag,.nrw-sources-heading button,.nrw-news-source-link){
  border-color:var(--v3-border);
 }
+.nrw-overview[data-layout="v3"] :is(.nrw-card,.nrw-news-feed,.nrw-bochum){background:var(--v3-control)}
+.nrw-overview[data-layout="v3"] .nrw-news-featured{background:#191814}
+.nrw-overview[data-layout="v3"] :is(.nrw-news-filters button,.nrw-news-controls :is(a,button),.nrw-bochum-footer a,.nrw-news-disclosure a,.nrw-news-status a,.nrw-sources-heading button,.nrw-bochum-directory-toggle,.nrw-official-links a,.nrw-news-source-link){background:var(--v3-control)}
+.nrw-overview[data-layout="v3"] :is(.nrw-news-filters button,.nrw-news-controls :is(a,button),.nrw-bochum-footer a,.nrw-news-disclosure a,.nrw-news-status a,.nrw-sources-heading button,.nrw-bochum-directory-toggle,.nrw-official-links a,.nrw-news-source-link):hover{background:var(--v3-hover)}
 .nrw-overview[data-layout="v3"] :is(.nrw-news-tag,.nrw-region-map-bochum-pill){background:var(--v3-control);color:var(--v3-steel);box-shadow:none;border-color:var(--v3-border);animation:none}
 .nrw-overview[data-layout="v3"] .nrw-news-filters button[aria-pressed="true"]{background:var(--v3-steel);color:var(--v3-control-ink)}
 .nrw-overview[data-layout="v3"] :is(a,button):hover:not(.nrw-news-row){border-color:var(--v3-steel)}
 .nrw-overview[data-layout="v3"] :is(a,button,input):focus-visible{outline:2px solid var(--v3-light);outline-offset:2px}
 .nrw-overview[data-layout="v3"] .nrw-bochum-directory-extra a:focus-visible{outline-offset:-2px}
 .nrw-overview[data-layout="v3"] :is(.nrw-bochum-directory h3,.nrw-v3-news-group-title,.nrw-v3-sources-group h3){color:var(--v3-steel)}
-.nrw-overview[data-layout="v3"] .nrw-v3-news-group + .nrw-v3-news-group{border-top:1px solid var(--v3-border);padding-top:8px}
+.nrw-overview[data-layout="v3"] :is(.nrw-news-rows>li+li,.nrw-items li,.nrw-bochum-directory){border-top-color:var(--v3-divider)}
+.nrw-overview[data-layout="v3"] .nrw-v3-news-group + .nrw-v3-news-group{border-top:1px solid var(--v3-divider);padding-top:8px}
 .nrw-overview[data-layout="v3"] .nrw-v3-news-group-title{margin:0 0 6px;font-size:13px;font-weight:650}
 .nrw-overview[data-layout="v3"] .nrw-v3-news-group .nrw-news-featured{margin-bottom:6px}
 .nrw-overview[data-layout="v3"] .nrw-bochum-emblem::before,
@@ -536,10 +542,10 @@
 .nrw-overview[data-layout="v3"] :is(.nrw-region-map-name,.nrw-region-map-count-text,.nrw-region-map-dot){fill:var(--v3-steel)}
 .nrw-overview[data-layout="v3"] .nrw-region-map-ring{stroke:var(--v3-steel);filter:none}
 .nrw-overview[data-layout="v3"] .nrw-region-map-pulse{display:none;animation:none}
-.nrw-overview[data-layout="v3"] #nrw-germany-sources{font-size:clamp(10px,2.7vw,12px);line-height:1.5;white-space:nowrap;color:var(--v3-muted)}
-.nrw-overview[data-layout="v3"] #nrw-germany-sources span{display:inline-block;white-space:nowrap}
+.nrw-overview[data-layout="v3"] #nrw-germany-sources{font-size:clamp(10px,2.7vw,12px);line-height:1.5;white-space:normal;color:var(--v3-muted)}
+.nrw-overview[data-layout="v3"] #nrw-germany-sources span{display:inline-block}
 .nrw-overview[data-layout="v3"] #nrw-germany-sources a{display:inline-flex;align-items:center;gap:3px;white-space:nowrap;vertical-align:middle}
-.nrw-overview[data-layout="v3"] #nrw-germany-sources svg{width:11px;height:11px}
+.nrw-overview[data-layout="v3"] #nrw-germany-sources svg{width:11px;height:11px;transform:translateY(-1.5px)}
 .nrw-overview[data-layout="v3"] .nrw-v3-sources{
  display:grid;gap:12px;padding:16px 24px;margin-top:20px;min-width:0;border:1px solid var(--v3-border);border-radius:16px;background:var(--v3-control);
 }
@@ -565,11 +571,9 @@
  .nrw-overview[data-layout="v3"] .nrw-v3-sources{padding-inline:12px}
  .nrw-overview[data-layout="v3"] .nrw-v3-sources-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
-@media (max-width:370px){
- .nrw-overview[data-layout="v3"] #nrw-germany-sources{white-space:normal}
-}
 @media (forced-colors:active){
- #root .nrw-overview[data-layout="v3"] :is(.nrw-header h1,.nrw-news-heading h2 span,.nrw-sources-heading h2,.nrw-v3-sources-head h2,.nrw-card-head h2,.nrw-bochum h2){
+ #root .nrw-overview[data-layout="v3"] :is(.nrw-header h1,.nrw-news-heading h2 span,.nrw-sources-heading h2,.nrw-v3-sources-head h2,.nrw-card-head h2),
+ #root .nrw-overview[data-layout="v3"] .nrw-bochum h2{
   background:none;color:CanvasText;-webkit-text-fill-color:currentColor;
  }
  .nrw-overview[data-layout="v3"] .nrw-bochum-badge{background:Canvas;border-color:CanvasText;color:CanvasText;box-shadow:none}
