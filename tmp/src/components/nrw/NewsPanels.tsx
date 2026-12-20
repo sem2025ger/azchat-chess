@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowRight, ArrowUpRight, ChevronDown, Landmark, Newspaper } from 'lucide-react';
 import {
@@ -12,7 +12,7 @@ type Formats = ReturnType<typeof newsDateFormats>;
 const NEWS_PREVIEW_COUNT = 8;
 const BOCHUM_DIRECTORY_PREVIEW_COUNT = 3;
 
-function Tag({ category, children }: { category: NewsCategory; children: string }) {
+function Tag({ category, children }: { category: News['category']; children: string }) {
  return <span className={`nrw-news-tag nrw-news-tag--${category}`}>{children}</span>;
 }
 
@@ -21,7 +21,7 @@ function NewsRows({ items, formats, now }: { items: News[]; formats: Formats; no
   {items.map(item => <li key={item.url}>
    <a href={item.url} target="_blank" rel="noopener noreferrer" className="nrw-news-row">
     <span className="nrw-news-headline" title={item.source}>
-     <Tag category={item.category}>{item.shortName}</Tag>
+     <Tag category={item.category}>{item.category === 'deutschland' ? item.source : item.shortName}</Tag>
      <strong>{item.title}</strong>
     </span>
     <span className="nrw-news-time">
@@ -39,7 +39,7 @@ function FeaturedNews({ item, formats, now }: { item: News; formats: Formats; no
  const absolute = item.publishedAt && formats.absolute.format(new Date(item.publishedAt));
  return <a href={item.url} target="_blank" rel="noopener noreferrer" className="nrw-news-row nrw-news-featured">
   <span className="nrw-news-headline" title={item.source}>
-   <Tag category={item.category}>{item.shortName}</Tag>
+   <Tag category={item.category}>{item.category === 'deutschland' ? item.source : item.shortName}</Tag>
    <strong>{item.title}</strong>
    {item.publishedAt && absolute && <time dateTime={item.publishedAt} title={absolute}>
     <span>{relativeNewsTime(formats.relative, item.publishedAt, now)}</span>
@@ -50,18 +50,18 @@ function FeaturedNews({ item, formats, now }: { item: News; formats: Formats; no
  </a>;
 }
 
-function NewsStatus({ loading, error, tr }: { loading: boolean; error: boolean; tr: Copy }) {
+function NewsStatus({ loading, error, tr, germany }: { loading: boolean; error: boolean; tr: Copy; germany: boolean }) {
  if (loading) return <div className="nrw-news-loading" role="status" aria-label={tr('Nachrichten werden geladen …')}>
   {Array.from({ length: 5 }, (_, index) => <div key={index} className="nrw-news-skeleton" aria-hidden="true"><span/></div>)}
  </div>;
  return <div className="nrw-news-status" role="status">
   <p>{tr(error ? 'Nachrichten derzeit nicht verfügbar.' : 'Keine aktuellen Meldungen verfügbar.')}</p>
-  <a href="#nrw-main-sources">{tr('Zu den Quellen')} <ArrowRight size={14} aria-hidden="true"/></a>
+  <a href={germany ? '#nrw-germany-sources' : '#nrw-main-sources'}>{tr('Zu den Quellen')} <ArrowRight size={14} aria-hidden="true"/></a>
  </div>;
 }
 
-export function NewsFeed({ state, language, tr, detail = false }: {
- state: NewsState; language: NewsLocale; tr: Copy; detail?: boolean;
+export function NewsFeed({ state, language, tr, detail = false, germany = false, tabs }: {
+ state: NewsState; language: NewsLocale; tr: Copy; detail?: boolean; germany?: boolean; tabs?: ReactNode;
 }) {
  const [query] = useSearchParams();
  const requestedRegion = detail ? query.get('region') : null;
@@ -73,11 +73,11 @@ export function NewsFeed({ state, language, tr, detail = false }: {
  const formats = newsDateFormats(language);
  const { news, updatedAt, sourcesOk, newsLoading, newsError } = state;
  const counts = new Map<NewsRegion, number>();
- for (const item of news) counts.set(item.region, (counts.get(item.region) || 0) + 1);
+ for (const item of news) if (item.region !== 'de') counts.set(item.region, (counts.get(item.region) || 0) + 1);
  const selectedRegion = selection && selection.query === requestedRegion ? selection.value : initialRegion;
  const region = selectedRegion && (counts.has(selectedRegion) || initialRegion === selectedRegion) ? selectedRegion : '';
- const filtered = news.filter(item => (!region || item.region === region) && (!category || item.category === category));
- const visible = detail || expanded ? filtered : filtered.slice(0, NEWS_PREVIEW_COUNT);
+ const filtered = germany ? news : news.filter(item => (!region || item.region === region) && (!category || item.category === category));
+ const visible = germany || detail || expanded ? filtered : filtered.slice(0, NEWS_PREVIEW_COUNT);
  const [featured, ...remaining] = visible;
  const todayCount = filtered.filter(item => isPublishedToday(item.publishedAt, state.now)).length;
  const freshness = newsError && news.length ? tr('Nachrichten konnten nicht aktualisiert werden.')
@@ -86,7 +86,7 @@ export function NewsFeed({ state, language, tr, detail = false }: {
     ? tr('Neue Meldungen heute: {count}').replace('{count}', formats.number.format(todayCount))
     : tr('Heute keine neuen Meldungen')
    : null;
- const showMap = import.meta.env.VITE_NRW_REGION_MAP_ENABLED === 'true';
+ const showMap = !germany && import.meta.env.VITE_NRW_REGION_MAP_ENABLED === 'true';
  const chooseRegion = (value: NewsRegion | '') => {
   setSelection({ query: requestedRegion, value });
   setExpanded(false);
@@ -101,19 +101,20 @@ export function NewsFeed({ state, language, tr, detail = false }: {
   <div className="nrw-news-heading">
    <h2 id="nrw-club-news">
     <Newspaper size={22} aria-hidden="true"/>
-    <span>{tr('Schach-Nachrichten aus NRW')}</span>
+    <span>{tr(germany ? 'Schach in Deutschland' : 'Schach-Nachrichten aus NRW')}</span>
    </h2>
    {update && <time dateTime={updatedAt!} title={update + ' · ' + formats.absolute.format(new Date(updatedAt!))}>
     <span className={freshness ? 'nrw-news-full-update' : undefined}>{update}</span>
     {freshness && <span className="nrw-news-today">{freshness} · {formats.clock.format(new Date(updatedAt!))}</span>}
    </time>}
   </div>
+  {tabs}
   <div className="nrw-news-content" id={listId}>
    {(showMap || featured) && <div className="nrw-news-lead">
     {showMap && <RegionMap counts={counts} selected={region} onSelect={chooseRegion} tr={tr} number={formats.number}/>}
     {featured && <FeaturedNews item={featured} formats={formats} now={state.now}/>}
    </div>}
-   {(news.length > 0 || detail && initialRegion) && <div className="nrw-news-filters" role="group" aria-label={tr('Nach Region filtern')}>
+   {!germany && (news.length > 0 || detail && initialRegion) && <div className="nrw-news-filters" role="group" aria-label={tr('Nach Region filtern')}>
     <button type="button" data-nrw-filter-region="" aria-pressed={!region} onClick={() => chooseRegion('')}>
      {tr('Alle')} <span>{formats.number.format(news.length)}</span>
     </button>
@@ -122,7 +123,7 @@ export function NewsFeed({ state, language, tr, detail = false }: {
       {tr(regionLabels[key])} <span>{formats.number.format(counts.get(key) ?? 0)}</span>
      </button>)}
    </div>}
-   {detail && news.length > 0 && <div className="nrw-news-filters" role="group" aria-label={tr('Nach Kategorie filtern')}>
+   {!germany && detail && news.length > 0 && <div className="nrw-news-filters" role="group" aria-label={tr('Nach Kategorie filtern')}>
     <button type="button" aria-pressed={!category} onClick={() => setCategory('')}>{tr('Alle')}</button>
     {(Object.keys(categoryLabels) as NewsCategory[]).map(key =>
      <button type="button" key={key} aria-pressed={key === category} onClick={() => setCategory(key)}>
@@ -130,9 +131,9 @@ export function NewsFeed({ state, language, tr, detail = false }: {
      </button>)}
    </div>}
    {remaining.length > 0 && <NewsRows items={remaining} formats={formats} now={state.now}/>}
-   {!featured && <NewsStatus loading={newsLoading} error={newsError} tr={tr}/>}
+   {!featured && <NewsStatus loading={newsLoading} error={newsError} tr={tr} germany={germany}/>}
   </div>
-  {!detail && <div className="nrw-news-controls">
+  {!detail && !germany && <div className="nrw-news-controls">
    <ul className="nrw-news-legend" aria-label={tr('Nachrichtenkategorien')}>
     {(Object.keys(categoryLabels) as NewsCategory[]).map(key => <li key={key}><Tag category={key}>{tr(categoryLabels[key])}</Tag></li>)}
    </ul>

@@ -72,6 +72,10 @@ const regionText: Record<string,Record<'en'|'de'|'az'|'tr'|'ua'|'ru',string>> = 
  "Lichess-Übersicht ist weltweit und nicht nach NRW gefiltert.": { en:"Lichess listings are worldwide and are not NRW-filtered.", de:"Lichess-Übersicht ist weltweit und nicht nach NRW gefiltert.", az:"Lichess siyahısı qlobaldır və NRW-yə görə süzülmür.", tr:"Lichess listesi küreseldir, NRW filtresi yoktur.", ua:"Список Lichess міжнародний і не фільтрується за NRW.", ru:"Список Lichess глобальный и не фильтруется по NRW." },
  "Schach-Treff Deutschland": { en:"Schach-Treff Germany", de:"Schach-Treff Deutschland", az:"Schach-Treff Almaniya", tr:"Schach-Treff Almanya", ua:"Schach-Treff Німеччина", ru:"Schach-Treff Германия" },
 
+ "NRW": {de:"NRW",en:"NRW",az:"NRW",tr:"NRW",ua:"NRW",ru:"NRW"},
+ "Deutschland": {de:"Deutschland",en:"Germany",az:"Almaniya",tr:"Almanya",ua:"Німеччина",ru:"Германия"},
+ "Schach in Deutschland": {de:"Schach in Deutschland",en:"Chess in Germany",az:"Almaniyada şahmat",tr:"Almanya’da satranç",ua:"Шахи в Німеччині",ru:"Шахматы в Германии"},
+ "Quellen:": {de:"Quellen:",en:"Sources:",az:"Mənbələr:",tr:"Kaynaklar:",ua:"Джерела:",ru:"Источники:"},
  "Schach-Nachrichten aus NRW": {de:"Schach-Nachrichten aus NRW",en:"Chess news from NRW",az:"NRW şahmat xəbərləri",tr:"NRW satranç haberleri",ua:"Шахові новини NRW",ru:"Шахматные новости NRW"},
  "Landesverband & Fachmedien": {de:"Landesverband & Fachmedien",en:"State federation & chess media",az:"Əyalət federasiyası və şahmat mediası",tr:"Eyalet federasyonu ve satranç medyası",ua:"Федерація землі та шахові медіа",ru:"Федерация земли и шахматные СМИ"},
  "Regionale Schachverbände": {de:"Regionale Schachverbände",en:"Regional chess federations",az:"Regional şahmat federasiyaları",tr:"Bölgesel satranç federasyonları",ua:"Регіональні шахові федерації",ru:"Региональные шахматные федерации"},
@@ -144,6 +148,10 @@ const sectionDescriptions: Partial<Record<Section,string>> = {
 };
 const server=import.meta.env.VITE_SERVER_URL || '';
 const NRW_EXTERNAL_URLS = {
+ germanyNewsSources: [
+  {name:'Deutscher Schachbund',url:'https://www.schachbund.de/'},
+  {name:'Perlen vom Bodensee',url:'https://perlenvombodensee.de/'},
+ ],
  official: {
   calendar: 'https://www.schachbund.de/index.php/turnierdatenbank-nordrhein-westfalen.html',
   bundesliga: 'https://www.schachbundesliga.de/',
@@ -286,7 +294,7 @@ function RegionDetails(){
     {detail==='turniere'&&<Tile section="turniere" icon={<CalendarDays size={19}/>} count={events.length?String(events.length):undefined}>{content.turniere}</Tile>}
     {detail==='ligen'&&<Tile section="ligen" icon={<Trophy size={19}/>} count={featuredLeagues.length?String(featuredLeagues.length):undefined}>{content.ligen}</Tile>}
     {detail==='vereine'&&<Tile section="vereine" icon={<Users size={19}/>} count={visibleClubs.length?String(visibleClubs.length):undefined}>{content.vereine}</Tile>}
-    {detail==='news'&&<NewsFeed state={newsState} language={language} tr={tr} detail/>}
+    {detail==='news'&&<RegionalNewsFeed state={newsState} language={language} tr={tr} detail/>}
     {detail==='live'&&<Tile section="live" icon={<Radio size={19}/>}>{content.live}</Tile>}
    </div>
      {detail==='news'&&<NrwNewsSources tr={tr}/>}
@@ -302,7 +310,25 @@ function ExternalLink({href,children,className}:{href:string;children:ReactNode;
  </a>;
 }
 
-function useClubNews(enabled: boolean, legacyName: string): NewsState {
+function RegionalNewsFeed({ state, language, tr, detail }: Parameters<typeof NewsFeed>[0]) {
+ const enabled = import.meta.env.VITE_NRW_GERMANY_FEED_ENABLED === 'true';
+ const [selected, setSelected] = useState<'nrw' | 'germany'>('nrw');
+ const germany = enabled && selected === 'germany';
+ const germanyState = useClubNews(germany, '', true);
+ const tabs = enabled ? <>
+  <div className="nrw-news-filters" role="group" aria-label={tr('Nachrichten')}>
+   <button type="button" aria-pressed={!germany} onClick={() => setSelected('nrw')}>{tr('NRW')}</button>
+   <button type="button" aria-pressed={germany} onClick={() => setSelected('germany')}>{tr('Deutschland')}</button>
+  </div>
+  {germany && <small id="nrw-germany-sources">{tr('Quellen:')}{' '}
+   {NRW_EXTERNAL_URLS.germanyNewsSources.map(({ name, url }, index) =>
+    <span key={url}>{index > 0 && ', '}<ExternalLink href={url}>{name}</ExternalLink></span>)}
+  </small>}
+ </> : undefined;
+ return <NewsFeed state={germany ? germanyState : state} language={language} tr={tr} detail={detail} germany={germany} tabs={tabs}/>;
+}
+
+function useClubNews(enabled: boolean, legacyName: string, germany = false): NewsState {
  const [payload, setPayload] = useState<{ news: News[]; updatedAt: string | null; sourcesOk: number | null; now: number }>(
   () => ({ news: [], updatedAt: null, sourcesOk: null, now: Date.now() }),
  );
@@ -319,7 +345,7 @@ function useClubNews(enabled: boolean, legacyName: string): NewsState {
   let pending = false;
   const load = () => {
    pending = true;
-   void fetch(server + '/api/clubs-nrw/news', {
+   void fetch(server + (germany ? '/api/clubs-nrw/germany-news' : '/api/clubs-nrw/news'), {
     signal: AbortSignal.any([abort.signal, AbortSignal.timeout(12000)]),
     headers: { Accept: 'application/json' },
     ...(desktop.matches ? { cache: 'no-store' as const } : {}),
@@ -330,11 +356,15 @@ function useClubNews(enabled: boolean, legacyName: string): NewsState {
     const news: News[] = [];
     const urls = new Set<string>();
     const aggregated = isDate(data?.updatedAt);
+    if (germany && !aggregated) throw new Error('Germany news unavailable');
     for (const item of Array.isArray(data?.items) ? data.items : []) {
      const url = httpsLink(item?.url);
      if (!url || urls.has(url) || typeof item?.title !== 'string' || !item.title.trim()) continue;
-     if (aggregated && (!isRegion(item.region) || !isCategory(item.category)
-      || typeof item.source !== 'string' || typeof item.shortName !== 'string')) continue;
+     if (aggregated) {
+      const validScope = germany ? item.region === 'de' && item.category === 'deutschland'
+       : isRegion(item.region) && isCategory(item.category);
+      if (!validScope || typeof item.source !== 'string' || typeof item.shortName !== 'string') continue;
+     }
      urls.add(url);
      news.push({
       title: item.title, url, source: aggregated ? item.source : '', shortName: aggregated ? item.shortName : '',
@@ -373,9 +403,12 @@ function useClubNews(enabled: boolean, legacyName: string): NewsState {
    window.removeEventListener('focus', refresh);
    desktop.removeEventListener('change', refresh);
   };
- }, [enabled]);
+ }, [enabled, germany]);
 
  const news = payload.updatedAt ? payload.news : payload.news.map(item => ({ ...item, source: legacyName, shortName: legacyName }));
+ if (germany && enabled) {
+  return { ...payload, news, newsLoading: Boolean(server && !payload.updatedAt && !newsError), newsError: !server || newsError };
+ }
  return { ...payload, news, newsLoading, newsError };
 }
 
@@ -437,7 +470,7 @@ function NrwLanding(){
   </header>
 
   <div className="nrw-news-grid">
-   <NewsFeed state={newsState} language={language} tr={tr}/>
+   <RegionalNewsFeed state={newsState} language={language} tr={tr}/>
    <BochumNews state={newsState} language={language} tr={tr} directory={NRW_EXTERNAL_URLS.bochumDirectory}/>
   </div>
 

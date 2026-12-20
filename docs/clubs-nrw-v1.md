@@ -84,3 +84,23 @@ The NRW preview can show a schematic region map with `VITE_NRW_REGION_MAP_ENABLE
 | ChessBase, Schach-Bundesliga, DSB | Source-directory links only, outside the NRW feed scope. |
 
 The two Bochum clubs above match the published QA directory and the repository seed for `city = 'Bochum'`. Discover feeds only via the official homepage’s RSS/Atom alternate link or the standard WordPress `/feed/` path. Verify that the selected URL serves RSS/Atom entries directly. Webpage articles and access-restricted sources are excluded. Runtime fetches use only the verified URLs in code.
+
+### Schach in Deutschland (opt-in)
+
+The Deutschland tab uses a separate headline-only RSS endpoint. Both exact
+HTTPS URLs were verified on 2026-12-20: an HTTP GET returned 200 without
+redirects, the response parsed as RSS 2.0, and the item's title, publication
+date and HTTPS link host were checked. No article pages are fetched.
+
+| Source | RSS feed | Allowed link host |
+| --- | --- | --- |
+| [Deutscher Schachbund](https://www.schachbund.de/) (official federation) | [RSS](https://www.schachbund.de/share/dsb-feed.xml) | `www.schachbund.de` |
+| [Perlen vom Bodensee](https://perlenvombodensee.de/) (editorial) | [RSS](https://perlenvombodensee.de/feed/) | `perlenvombodensee.de` |
+
+- Server: `NRW_GERMANY_FEEDS_ENABLED=true` (default off) enables
+  `GET /api/clubs-nrw/germany-news` only with `CLUBS_NRW_ENABLED=true`.
+- Frontend: `VITE_NRW_GERMANY_FEED_ENABLED=true` (default off) shows NRW and
+  Deutschland tabs; it does not fetch Germany headlines until that tab opens.
+- The Germany endpoint uses the same freshness, limits and URL deduplication
+  as aggregated NRW news and also keeps the newest copy of a repeated
+  normalized title within each source. The NRW and Bochum feeds are unchanged.
