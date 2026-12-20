@@ -310,7 +310,7 @@ function ExternalLink({href,children,className}:{href:string;children:ReactNode;
  </a>;
 }
 
-function RegionalNewsFeed({ state, language, tr, detail }: Parameters<typeof NewsFeed>[0]) {
+function RegionalNewsFeed({ state, language, tr, detail, layoutV3 }: Parameters<typeof NewsFeed>[0]) {
  const enabled = import.meta.env.VITE_NRW_GERMANY_FEED_ENABLED === 'true';
  const [selected, setSelected] = useState<'nrw' | 'germany'>('nrw');
  const germany = enabled && selected === 'germany';
@@ -325,7 +325,7 @@ function RegionalNewsFeed({ state, language, tr, detail }: Parameters<typeof New
     <span key={url}>{index > 0 && ', '}<ExternalLink href={url}>{name}</ExternalLink></span>)}
   </small>}
  </> : undefined;
- return <NewsFeed state={germany ? germanyState : state} language={language} tr={tr} detail={detail} germany={germany} tabs={tabs}/>;
+ return <NewsFeed state={germany ? germanyState : state} language={language} tr={tr} detail={detail} germany={germany} tabs={tabs} layoutV3={layoutV3}/>;
 }
 
 function useClubNews(enabled: boolean, legacyName: string, germany = false): NewsState {
@@ -444,6 +444,66 @@ function NrwNewsSources({tr}:{tr:(value:string)=>string}){
  </section>;
 }
 
+const v3MainSources = [
+ ...NRW_EXTERNAL_URLS.newsSources.statewide,
+ NRW_EXTERNAL_URLS.germanyNewsSources[1],
+ NRW_EXTERNAL_URLS.bochumDirectory[0],
+];
+const v3SourceGroups = [
+ { title: 'Regionale Schachverbände', sources: NRW_EXTERNAL_URLS.newsSources.regional },
+ { title: 'Bochumer Vereine', sources: NRW_EXTERNAL_URLS.bochumDirectory.slice(1) },
+];
+const v3SourceCount = v3MainSources.length + v3SourceGroups.reduce((count, group) => count + group.sources.length, 0);
+const normalizeSourceSearch = (value: string) => value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
+
+function NrwNewsSourcesV3({tr}:{tr:(value:string)=>string}){
+ const [expanded, setExpanded] = useState(false);
+ const [search, setSearch] = useState('');
+ const query = normalizeSourceSearch(search);
+ const open = expanded || Boolean(query);
+ const matches = (sources: readonly {name:string;url:string}[]) => sources.filter(
+  ({name}) => normalizeSourceSearch(name).includes(query),
+ );
+ const main = matches(v3MainSources);
+ const groups = v3SourceGroups.map(({title,sources}) => ({title,sources:matches(sources)}));
+ const hasMatches = main.length > 0 || groups.some(({sources}) => sources.length > 0);
+ const searchLabel = tr('Website finden, z. B. Gerthe');
+ const chips = (sources: readonly {name:string;url:string}[]) => <ul className="nrw-v3-sources-grid">
+  {sources.map(({name,url}) => <li key={url}>
+   <ExternalLink href={url} className="nrw-v3-source-chip"><span>{name}</span></ExternalLink>
+  </li>)}
+ </ul>;
+ return <section className="nrw-news-sources nrw-v3-sources" id="nrw-main-sources" aria-labelledby="nrw-sources-title">
+  <div className="nrw-sources-heading nrw-v3-sources-head">
+   <h2 id="nrw-sources-title">{tr('Hauptquellen')}</h2>
+   <div className="nrw-v3-sources-controls">
+    <input type="search" aria-label={searchLabel} placeholder={searchLabel}
+     value={search} onChange={event => setSearch(event.currentTarget.value)}
+     onKeyDown={event => {
+      if (event.key === 'Escape' && search) {
+       event.preventDefault();
+       setSearch('');
+      }
+     }}/>
+    <button type="button" aria-expanded={open} aria-controls="nrw-v3-source-directory"
+     onClick={() => { if (open) setSearch(''); setExpanded(!open); }}>
+     {open ? tr('Quellen ausblenden') : tr('Alle Quellen ({count})').replace('{count}', String(v3SourceCount))}
+     <ChevronDown size={15} aria-hidden="true"/>
+    </button>
+   </div>
+  </div>
+  {main.length > 0 && chips(main)}
+  <div id="nrw-v3-source-directory" hidden={!open}>
+   {open && groups.filter(({sources}) => sources.length > 0).map(({title,sources}) =>
+    <section className="nrw-v3-sources-group" key={title}>
+     <h3>{tr(title)}</h3>
+     {chips(sources)}
+    </section>)}
+  </div>
+  {!hasMatches && <p className="nrw-v3-no-sites" role="status">{tr('Keine Websites gefunden')}</p>}
+ </section>;
+}
+
 const officialCards = [
  {section:'turniere',Icon:CalendarDays,description:'Offizieller NRW-Turnierkalender des Deutschen Schachbunds.',
   links:[{label:'NRW-Kalender öffnen',href:NRW_EXTERNAL_URLS.official.calendar}]},
@@ -462,15 +522,16 @@ function NrwLanding(){
  const regional=useRegionalCopy();
  const tr=(value:string)=>regionText[value]?.[language]||regional(value);
  const newsState = useClubNews(true, tr('Schachbezirk Bochum · externe Quelle'));
+ const layoutV3 = import.meta.env.VITE_NRW_LAYOUT_V3 === 'true';
 
- return <div className="nrw-shell nrw-overview" lang={language==='ua'?'uk':language} data-region-overview="nrw">
+ return <div className="nrw-shell nrw-overview" lang={language==='ua'?'uk':language} data-region-overview="nrw" data-layout={layoutV3 ? 'v3' : undefined}>
   <header className="nrw-header">
    <h1>{tr('Schach in Nordrhein-Westfalen')}</h1>
    <p>{tr('Turniere, Mannschaften, Vereine und News an einem Ort')}</p>
   </header>
 
   <div className="nrw-news-grid">
-   <RegionalNewsFeed state={newsState} language={language} tr={tr}/>
+   <RegionalNewsFeed state={newsState} language={language} tr={tr} layoutV3={layoutV3}/>
    <BochumNews state={newsState} language={language} tr={tr} directory={NRW_EXTERNAL_URLS.bochumDirectory}/>
   </div>
 
@@ -487,7 +548,7 @@ function NrwLanding(){
    </section>)}
   </div>
 
-  <NrwNewsSources tr={tr}/>
+  {layoutV3 ? <NrwNewsSourcesV3 tr={tr}/> : <NrwNewsSources tr={tr}/>}
   <footer className="nrw-news-disclosure">
    <span>{tr('Schlagzeilen und Links aus öffentlichen RSS-Feeds der Organisationen. Vollständige Texte auf den Seiten der Quellen.')}</span>
    <Link to="/region/nrw/live">{tr('Live-Übertragungen')}<ArrowRight aria-hidden="true" size={15}/></Link>

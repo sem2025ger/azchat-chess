@@ -53,6 +53,24 @@ export function isPublishedToday(value: string | null, now: number) {
  return published <= now && berlinCalendarDate.format(published) === berlinCalendarDate.format(now);
 }
 
+const berlinDay = (timestamp: number) => {
+ const parts = Object.fromEntries(berlinCalendarDate.formatToParts(timestamp).map(({ type, value }) => [type, value]));
+ return Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day)) / 86_400_000;
+};
+
+export function groupNewsByBerlinDate(items: readonly News[], now: number) {
+ const groups: { label: 'Heute' | 'Diese Woche' | 'Früher'; items: News[] }[] = [
+  { label: 'Heute', items: [] }, { label: 'Diese Woche', items: [] }, { label: 'Früher', items: [] },
+ ];
+ const today = berlinDay(now);
+ for (const item of items) {
+  const timestamp = item.publishedAt ? Date.parse(item.publishedAt) : NaN;
+  const age = Number.isFinite(timestamp) && timestamp <= now ? today - berlinDay(timestamp) : NaN;
+  groups[age === 0 ? 0 : age >= 1 && age <= 6 ? 1 : 2].items.push(item);
+ }
+ return groups.filter(group => group.items.length > 0);
+}
+
 const berlinDateAndTime = new Intl.DateTimeFormat('de-DE', {
  timeZone: 'Europe/Berlin',
  day: '2-digit', month: '2-digit', year: 'numeric',
