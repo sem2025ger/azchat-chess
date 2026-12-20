@@ -1,6 +1,7 @@
 import {spawnSync} from 'node:child_process';
 import {isIsolatedQaPreviewBranch} from './qaPreviewBranch.mjs';
 import {verifyTournamentQaAuth} from './verifyTournamentQaAuth.mjs';
+import {worldChatDesktopQaConfig} from './worldChatDesktopQa.mjs';
 
 const branch=process.env.VERCEL_GIT_COMMIT_REF;
 if(isIsolatedQaPreviewBranch(branch)){
@@ -20,6 +21,11 @@ if(isIsolatedQaPreviewBranch(branch)){
  console.log('Non-QA branch: retaining existing environment feature flags.');
 }
 try {
+ const worldDesktop = worldChatDesktopQaConfig(process.env);
+ if (worldDesktop) {
+  Object.assign(process.env, worldDesktop);
+  console.log('World Chat desktop menu enabled for the isolated QA Preview.');
+ }
  if(await verifyTournamentQaAuth(process.env)) console.log('QA Preview: Supabase Auth public key verified.');
 }catch(error){
  console.error(error.message);
