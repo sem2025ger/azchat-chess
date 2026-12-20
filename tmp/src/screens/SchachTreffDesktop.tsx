@@ -169,7 +169,11 @@ function SchachTreffRoom({ hideRooms = false, worldChat = false, desktop, snapsh
   const [viewing, setViewing] = useState<ChatGameResult | null>(null);
   // Only an authenticated mobile room owns the optional snapshot context.
   // Refreshes without it have no cache dependency and keep the original read path.
+  const trace = useRef<ReturnType<typeof startLayoutTrace>>(undefined);
+  const tracedSnapshot = useRef<ClubMessage[] | undefined>(undefined);
+  const tracedFresh = useRef<ClubMessage[] | undefined>(undefined);
   const refreshVersion = useMemo(() => ({
+    trace, tracedSnapshot, tracedFresh,
     current: 0,
     snapshot: snapshotKey ? {
       pending: warmPending,
@@ -230,9 +234,6 @@ function SchachTreffRoom({ hideRooms = false, worldChat = false, desktop, snapsh
   const prepareMobileRooms = mobileV2 && (!worldChat || mobileSheet === 'rooms' || mobileSheet === 'clubs');
   const mobileRoomList = useMobileClubRoomList(prepareMobileRooms ? user?.id ?? null : null);
   const seekInRooms = v2Enabled && desktop && !hideRooms && !isClub;
-  const trace = useRef<ReturnType<typeof startLayoutTrace>>(undefined);
-  const tracedSnapshot = useRef<ClubMessage[] | undefined>(undefined);
-  const tracedFresh = useRef<ClubMessage[] | undefined>(undefined);
   useLayoutEffect(() => {
     if (!mobileV2 || worldChat) return;
     trace.current = startLayoutTrace();
@@ -430,7 +431,7 @@ function SchachTreffRoom({ hideRooms = false, worldChat = false, desktop, snapsh
     const readMembership = (id: string, userId: string) => {
       const read = supabase.from('chess_club_members')
         .select('user_id,role').eq('club_id', id).eq('user_id', userId).maybeSingle();
-      const recorder = trace.current;
+      const recorder = refreshVersion.trace?.current;
       return recorder ? read.then(result => { recorder.mark('membershipResponse'); return result; }) : read;
     };
     const feedQuery = (id: string, threaded: boolean, withVoice: boolean) => {
@@ -509,7 +510,7 @@ function SchachTreffRoom({ hideRooms = false, worldChat = false, desktop, snapsh
         // DMs retain their normal first-open path and independent partner/block checks.
         if (clubData.kind !== 'dm') {
           setMember(true);
-          if (trace.current) tracedSnapshot.current = snapshot.messages;
+          if (refreshVersion.trace?.current) refreshVersion.tracedSnapshot.current = snapshot.messages;
           setMessages(snapshot.messages); setProfiles(snapshot.profiles);
           setRoster(snapshot.roster); setV2Data(snapshot.v2Data); setPin(snapshot.pin);
           setPinAvailable(Boolean(snapshot.pin));
@@ -616,7 +617,7 @@ function SchachTreffRoom({ hideRooms = false, worldChat = false, desktop, snapsh
     const nextRoster = members.data.map(m => m.user_id);
     const nextMessages = ([...feed.data].reverse() as ClubMessage[]).filter(m => (voice || m.kind !== 'voice') && (boardEnabled || m.kind !== 'club_board'));
     setV2Data(extras);
-    if (trace.current) tracedFresh.current = nextMessages;
+    if (refreshVersion.trace?.current) refreshVersion.tracedFresh.current = nextMessages;
     setProfiles(nextProfiles); setRoster(nextRoster); setMessages(nextMessages);
     if (cache && clubData.kind !== 'dm' && membership.data.user_id === user.id) {
       cache.commit({
