@@ -2,6 +2,7 @@ import { useOptionalLanguage } from '../../../context/LanguageContext';
 import type { Language } from '../../../translations';
 
 type Copy = {
+  welcomeMotto: string; welcomePlay: string; welcomeTalk: string; welcomeFriends: string;
   subtitle: string; onlineNow: string; onlineInChat: string; seeking: string; seekUnavailable: string; myClubs: string;
   seek: string; seekHint: string; seekLimit: string; blitz: string; rapid: string;
   members: string; activeNow: string; challenge: string;
@@ -21,6 +22,7 @@ const slavic = (one: string, few: string, many: string) => (n: number) => {
 
 export const v2Copy: Record<Language, Copy> = {
   de: {
+    welcomeMotto: 'Schach verbindet', welcomePlay: 'Spielen', welcomeTalk: 'Reden', welcomeFriends: 'Freunde finden',
     subtitle: 'Für deutschsprachige Schachspieler', onlineNow: 'online',
     onlineInChat: 'Gerade im Chat', seeking: 'Sucht einen Gegner', seekUnavailable: 'Gegnersuche ist zurzeit nicht verfügbar', myClubs: 'Meine Vereine',
     seek: 'Gegner suchen', seekHint: 'Bedenkzeit wählen – die Karte erscheint sofort im Chat.',
@@ -39,6 +41,7 @@ export const v2Copy: Record<Language, Copy> = {
     replies: n => `${n} ${n === 1 ? 'Antwort' : 'Antworten'}`,
   },
   en: {
+    welcomeMotto: 'Chess connects', welcomePlay: 'Play', welcomeTalk: 'Chat', welcomeFriends: 'Make friends',
     subtitle: 'For German-speaking chess players', onlineNow: 'online',
     onlineInChat: 'In chat now', seeking: 'Looking for an opponent', seekUnavailable: 'Opponent search is currently unavailable', myClubs: 'My clubs',
     seek: 'Find opponent', seekHint: 'Choose a time control – the card appears in the chat right away.',
@@ -57,6 +60,7 @@ export const v2Copy: Record<Language, Copy> = {
     replies: n => `${n} ${n === 1 ? 'reply' : 'replies'}`,
   },
   ru: {
+    welcomeMotto: 'Шахматы объединяют', welcomePlay: 'Играйте', welcomeTalk: 'Общайтесь', welcomeFriends: 'Заводите друзей',
     subtitle: 'для немецкоязычных шахматистов', onlineNow: 'в сети',
     onlineInChat: 'Сейчас в чате', seeking: 'Ищет соперника', seekUnavailable: 'Поиск соперника сейчас недоступен', myClubs: 'Мои клубы',
     seek: 'Ищу соперника', seekHint: 'Выберите контроль — карточка сразу появится в чате.',
@@ -75,6 +79,7 @@ export const v2Copy: Record<Language, Copy> = {
     replies: slavic('ответ', 'ответа', 'ответов'),
   },
   ua: {
+    welcomeMotto: 'Шахи об’єднують', welcomePlay: 'Грайте', welcomeTalk: 'Спілкуйтеся', welcomeFriends: 'Заводьте друзів',
     subtitle: 'для німецькомовних шахістів', onlineNow: 'у мережі',
     onlineInChat: 'Зараз у чаті', seeking: 'Шукає суперника', seekUnavailable: 'Пошук суперника зараз недоступний', myClubs: 'Мої клуби',
     seek: 'Шукаю суперника', seekHint: 'Оберіть контроль — картка одразу з’явиться в чаті.',
@@ -93,6 +98,7 @@ export const v2Copy: Record<Language, Copy> = {
     replies: slavic('відповідь', 'відповіді', 'відповідей'),
   },
   az: {
+    welcomeMotto: 'Şahmat birləşdirir', welcomePlay: 'Oynayın', welcomeTalk: 'Ünsiyyət qurun', welcomeFriends: 'Dost qazanın',
     subtitle: 'almandilli şahmatçılar üçün', onlineNow: 'onlayn',
     onlineInChat: 'Hazırda çatda', seeking: 'Rəqib axtarır', seekUnavailable: 'Rəqib axtarışı hazırda əlçatan deyil', myClubs: 'Klublarım',
     seek: 'Rəqib axtarıram', seekHint: 'Vaxt nəzarətini seçin — kart dərhal söhbətdə görünəcək.',
@@ -111,6 +117,7 @@ export const v2Copy: Record<Language, Copy> = {
     replies: n => `${n} cavab`,
   },
   tr: {
+    welcomeMotto: 'Satranç birleştirir', welcomePlay: 'Oynayın', welcomeTalk: 'Sohbet edin', welcomeFriends: 'Arkadaş edinin',
     subtitle: 'Almanca konuşan satranççılar için', onlineNow: 'çevrimiçi',
     onlineInChat: 'Şu anda sohbette', seeking: 'Rakip arıyor', seekUnavailable: 'Rakip arama şu anda kullanılamıyor', myClubs: 'Kulüplerim',
     seek: 'Rakip arıyorum', seekHint: 'Süreyi seçin — kart hemen sohbette görünür.',

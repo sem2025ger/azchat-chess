@@ -198,10 +198,121 @@ export const supabase = {
   }
 };`;
 export const makePlugin=worldFlag=>({name:'schach-treff-fixture',enforce:'pre',resolveId(id){if(id==='/__room_fixture.tsx')return id;if(/context\/AuthContext(?:\.tsx)?$/.test(id))return '\0room-auth';if(/context\/SocketContext(?:\.tsx)?$/.test(id))return '\0room-socket';if(/services\/supabase(?:\.ts)?$/.test(id))return '\0room-db';},load(id){if(id==='/__room_fixture.tsx')return worldFlag === null ? fixture : worldFixture;if(id==='\0room-auth')return `const user={id:'11111111-1111-4111-8111-111111111111'};export function AuthProvider({children}){return children}export function useAuth(){return {user:new URLSearchParams(location.search).has('guest')?null:user,isLoading:false}}`;if(id==='\0room-socket')return `const socket={on(){},off(){},emit(){},timeout(){return {emit(event,payload,cb){if(event==='club_challenge_create')(window.fixtureChallengePayloads??=[]).push(payload);cb?.(null,{ok:true})}}}};export function SocketProvider({children}){return children}export function useSocket(){return {socket,isConnected:true}}`;if(id==='\0room-db')return db},configureServer(server){server.middlewares.use(async(req,res,next)=>{if(!/^\/(?:room-fixture(?:\?|$)|schach-treff\/einladung\/|(?:chat|world-chat|home)(?:\?|$))/.test(req.url))return next();res.setHeader('content-type','text/html');res.end(await server.transformIndexHtml('/room-fixture','<!doctype html><html><head><title>ChessAZ</title><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0"><div id="root"></div><script type="module" src="/__room_fixture.tsx"></script></body></html>'));});}});
-export async function checkRoomLayout(moderation = false, polish = false, worldFlag = null){
+export async function checkRoomLayout(moderation = false, polish = false, worldFlag = null, welcomeLayout = false){
  const server=await createServer({configFile:false,define:{'import.meta.env.VITE_WORLD_CHAT_ENABLED':JSON.stringify(worldFlag?'true':'false'),'import.meta.env.VITE_VORBEREITUNG_ENABLED':JSON.stringify(polish&&worldFlag===null?'true':'false'),'import.meta.env.VITE_SPIELER_V1_ENABLED':JSON.stringify(worldFlag!==null?'true':'false'),'import.meta.env.VITE_SERVER_URL':JSON.stringify('http://127.0.0.1:9'),'import.meta.env.VITE_SCHACH_TREFF_V2':JSON.stringify(polish?'true':'false'),'import.meta.env.VITE_CLUBS_NRW_ENABLED':JSON.stringify(polish?'true':'false'),'import.meta.env.VITE_SPIELTAG_ENABLED':JSON.stringify(moderation&&polish?'true':'false'),'import.meta.env.VITE_SCHACH_TREFF_MODERATION_ENABLED':JSON.stringify(moderation?'true':'false')},cacheDir:join(tmpdir(),'room-vite-'+process.pid),optimizeDeps:{noDiscovery:true,include:['react','react-dom/client','react-router-dom','lucide-react']},plugins:[makePlugin(worldFlag),react()],server:{host:'127.0.0.1',port:0,hmr:false,fs:{strict:false}}});let chrome,ws,profile;const pending=new Map();
  try{await server.listen();const bin=process.env.CHROME_BIN||['/usr/bin/google-chrome','/usr/bin/chromium','/usr/bin/chromium-browser'].find(existsSync);assert.ok(bin,'Chromium required for Schach-Treff layout');profile=await mkdtemp(join(tmpdir(),'schach-rooms-'));chrome=spawn(bin,['--headless=new','--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--no-first-run','--remote-allow-origins=*','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:['ignore','ignore','pipe']});let stderr='';chrome.stderr.on('data',c=>stderr=(stderr+c).slice(-4000));const pause=ms=>new Promise(r=>setTimeout(r,ms));let port;for(let i=0;i<600;i++){if(chrome.exitCode!==null)throw Error(stderr);try{port=Number((await readFile(join(profile,'DevToolsActivePort'),'utf8')).split('\n')[0]);if(port)break}catch{}await pause(50)}assert.ok(port,stderr);const targets=await(await fetch('http://127.0.0.1:'+port+'/json/list')).json();ws=new WebSocket(targets.find(t=>t.type==='page').webSocketDebuggerUrl);await new Promise((r,j)=>{ws.addEventListener('open',r,{once:true});ws.addEventListener('error',j,{once:true})});let seq=0;ws.addEventListener('message',({data})=>{const m=JSON.parse(data),p=pending.get(m.id);if(p){pending.delete(m.id);clearTimeout(p.timer);m.error?p.reject(Error(JSON.stringify(m.error))):p.resolve(m.result)}});const cdp=(method,params={})=>new Promise((resolve,reject)=>{const id=++seq,timer=setTimeout(()=>{pending.delete(id);reject(Error('CDP timeout '+method))},20000);pending.set(id,{resolve,reject,timer});ws.send(JSON.stringify({id,method,params}))});const evaluate=async expression=>{let x=await cdp('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(x.exceptionDetails)throw Error(JSON.stringify(x.exceptionDetails));return x.result.value};const wait=async expression=>{for(let i=0;i<240;i++){if(await evaluate('Boolean('+expression+')'))return;await pause(50)}throw Error('Fixture did not load '+expression)};await cdp('Runtime.enable');await cdp('Page.enable');await cdp('Page.bringToFront');await cdp('Emulation.setFocusEmulationEnabled',{enabled:true});if(process.env.SECTIONS_CAPTURE)await mkdir(process.env.SECTIONS_CAPTURE,{recursive:true});
  const waitForInter=()=>wait(`document.fonts.status==='loaded'&&[...document.fonts].some(f=>f.family.replace(/['"]/g,'')==='Inter'&&f.status==='loaded')`);
+   if (welcomeLayout && worldFlag === null) {
+     const root = server.resolvedUrls.local[0];
+     await cdp('Network.enable');
+     await cdp('Network.setBlockedURLs', { urls: ['https://*'] });
+     const resize = (width, mobile = false) => cdp('Emulation.setDeviceMetricsOverride', {
+       width, height: 900, deviceScaleFactor: 1, mobile,
+     });
+     const open = async path => {
+       await cdp('Page.navigate', { url: root + path });
+       await wait("document.querySelector('.st-messages .st-message') && document.querySelector('.st-composer')");
+     };
+     const labels = {
+       de: ['Für deutschsprachige Schachspieler', 'Schach verbindet', 'Spielen', 'Reden', 'Freunde finden'],
+       ru: ['для немецкоязычных шахматистов', 'Шахматы объединяют', 'Играйте', 'Общайтесь', 'Заводите друзей'],
+     };
+     for (const width of [1024, 1280, 1440, 1920]) {
+       await resize(width);
+       await open('chat?role=member');
+       for (const [language, [existingMotto, motto, ...items]] of Object.entries(labels)) {
+         const context = language + ' at ' + width + 'px';
+         await evaluate('window.setFixtureLanguage(' + JSON.stringify(language) + ')');
+         await wait('document.querySelector(".st2-welcome-motto")?.textContent === ' + JSON.stringify(motto));
+         await evaluate("document.fonts.ready.then(() => true)");
+         const layout = await evaluate(`(() => {
+           const chat = document.querySelector('.st-chat'), feed = chat.querySelector('.st-messages');
+           const header = chat.querySelector('.st-chat-header'), countryLine = header.querySelector('.st2-dach');
+           const oldMotto = header.querySelector('h2'), welcome = chat.querySelector('.st2-welcome');
+           const motto = welcome.querySelector('p'), row = welcome.querySelector('ul');
+           const online = header.querySelector('.st2-online'), seeks = [...document.querySelectorAll('.st2-seek-trigger')];
+           const rect = element => element.getBoundingClientRect();
+           const box = rect(welcome), rowBox = rect(row);
+           const fits = element => {
+             const r = rect(element), range = document.createRange();
+             range.selectNodeContents(element);
+             const ink = range.getBoundingClientRect();
+             return r.left >= box.left - 1 && r.right <= box.right + 1
+               && r.top >= box.top && r.bottom <= box.bottom
+               && ink.left >= r.left - 1 && ink.right <= r.right + 1
+               && r.height <= Math.max(parseFloat(getComputedStyle(element).lineHeight), 16) + 1;
+           };
+           const rows = [...row.querySelectorAll('li')];
+           return {
+             count: document.querySelectorAll('.st2-welcome').length,
+             followsHeader: header.nextElementSibling === welcome,
+             belowDach: rect(countryLine).bottom <= box.top,
+             aboveFeed: box.bottom <= rect(feed).top && box.bottom <= rect(feed.querySelector('.st-message')).top + (feed.scrollTop || 0) + 1,
+             motto: motto.textContent, items: rows.map(li => li.textContent),
+             singleLine: fits(motto) && rows.every(li => fits(li) && Math.abs(rect(li).top - rowBox.top) < 1),
+             noScroll: document.documentElement.scrollWidth <= innerWidth + 1
+               && chat.scrollWidth <= chat.clientWidth + 1 && welcome.scrollWidth <= welcome.clientWidth + 1,
+             fullWidth: Math.abs(box.left - rect(feed).left) < 1 && Math.abs(box.right - rect(feed).right) < 1,
+             height: box.height,
+             widths: [box.width, rowBox.width, chat.clientWidth, chat.scrollWidth, document.documentElement.scrollWidth],
+             existingHeader: oldMotto.textContent.includes(${JSON.stringify(existingMotto)})
+               && header.querySelectorAll('h2').length === 1 && rect(oldMotto).height > 0
+               && rect(countryLine).height > 0 && countryLine.querySelectorAll('svg').length === 3,
+             onlinePresent: Boolean(online?.getAttribute('aria-label')),
+             onlineHidden: rect(online).width === 0,
+             seekUnchanged: seeks.length === 1 && !!seeks[0].closest('.st2-rooms-seek') && rect(seeks[0]).height >= 44,
+             feedScrolls: feed.clientHeight > 0 && feed.scrollHeight > feed.clientHeight,
+           };
+         })()`);
+         const diagnostic = context + ': ' + JSON.stringify(layout);
+         assert.equal(layout.count, 1, diagnostic);
+         assert.equal(layout.motto, motto, diagnostic);
+         assert.deepEqual(layout.items, items, diagnostic);
+         assert.ok(layout.followsHeader && layout.belowDach && layout.aboveFeed && layout.fullWidth, diagnostic);
+         assert.ok(layout.singleLine && layout.noScroll, diagnostic);
+         if (width === 1280) assert.ok(layout.height <= 96, diagnostic);
+         assert.ok(layout.existingHeader && layout.seekUnchanged && layout.onlinePresent, diagnostic);
+         assert.ok(layout.onlineHidden, 'Online pill remains hidden by the pre-existing desktop General header rule: ' + diagnostic);
+         assert.ok(layout.feedScrolls, diagnostic);
+         const atBottom = "(() => {const e=document.querySelector('.st-messages');return e.scrollHeight-e.clientHeight-e.scrollTop<=2;})()";
+         await evaluate("document.querySelector('.st-messages').scrollTop=document.querySelector('.st-messages').scrollHeight");
+         await wait(atBottom);
+         const newest = 'Newest fixture message, ' + context;
+         await evaluate("document.querySelector('.st-composer input').focus()");
+         await cdp('Input.insertText', { text: newest });
+         await wait("!document.querySelector('.st-composer .st-send').disabled");
+         await evaluate("document.querySelector('.st-composer').requestSubmit()");
+         await wait('([...document.querySelectorAll(".st-messages .st-message")].at(-1)?.textContent.includes(' + JSON.stringify(newest) + ') && (' + atBottom + '))');
+         if (process.env.SECTIONS_CAPTURE && [1280, 1440].includes(width)) {
+           await evaluate("document.querySelector('.st-messages').scrollTop=0");
+           await evaluate("new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))");
+           const clip = await evaluate(`(() => {
+             const chat = document.querySelector('.st-chat').getBoundingClientRect();
+             const first = document.querySelector('.st-messages .st-message').getBoundingClientRect();
+             const x = Math.floor(chat.left), y = Math.floor(chat.top);
+             return {x, y, width: Math.ceil(chat.right) - x, height: Math.ceil(first.bottom) + 8 - y, scale: 1};
+           })()`);
+           const shot = await cdp('Page.captureScreenshot', { format: 'png', clip });
+           await writeFile(join(process.env.SECTIONS_CAPTURE, 'Welcome-' + width + '-' + language.toUpperCase() + '.png'), Buffer.from(shot.data, 'base64'));
+           await evaluate("document.querySelector('.st-messages').scrollTop=document.querySelector('.st-messages').scrollHeight");
+         }
+       }
+     }
+     await resize(1280);
+     await open('chat?club=22222222-2222-4222-8222-222222222222&role=member');
+     await wait("document.querySelector('.st-chat-header h2')?.textContent==='Schachverein'");
+     assert.equal(await evaluate("Boolean(document.querySelector('.st2-welcome'))"), false, 'club room');
+     await open('chat?mobileFixture=1&club=44444444-4444-4444-8444-444444444444&role=member');
+     await wait("document.querySelector('.st2-dm-title')?.textContent==='Maksim'");
+     assert.equal(await evaluate("Boolean(document.querySelector('.st2-welcome'))"), false, 'direct message');
+     for (const width of [375, 390]) {
+       await resize(width, true);
+       await open('chat?mobileFixture=1&role=member');
+       await wait("document.querySelector('.st-mobile-v2')");
+       assert.equal(await evaluate("Boolean(document.querySelector('.st2-welcome'))"), false, 'mobile ' + width);
+     }
+     return;
+   }
  if (worldFlag !== null) {
    const root=server.resolvedUrls.local[0];
    await cdp('Network.enable');
@@ -280,6 +391,20 @@ export async function checkRoomLayout(moderation = false, polish = false, worldF
    assert.deepEqual(await cardActions('.st-messages'),['Ответить позицией','Открыть в анализе']);
    assert.deepEqual(await coordinatesOutside('.st-messages .st2-position .st2-board'),coordsWhite);
    assert.equal(await evaluate("Boolean(document.querySelector('.st-club-board-header,.kb'))"),false);
+   if (welcomeLayout) {
+     await cdp('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
+     await cdp('Page.navigate', { url: root + 'world-chat' });
+     await wait("document.querySelector('[data-world-chat] .st-surface button')");
+     await click('[data-world-chat] .st-surface button');
+     await wait("document.querySelector('[data-world-chat] .st-messages .st-message')");
+     assert.equal(await evaluate("Boolean(document.querySelector('.st2-welcome'))"), false, 'World Chat');
+     assert.ok(await evaluate("document.querySelector('.st2-general-motto').textContent.includes('Шахматы объединяют мир')"));
+     if (process.env.SECTIONS_CAPTURE) {
+       await evaluate('document.fonts.ready.then(() => true)');
+       const shot = await cdp('Page.captureScreenshot', { format: 'png' });
+       await writeFile(join(process.env.SECTIONS_CAPTURE, 'World-Chat-1280.png'), Buffer.from(shot.data, 'base64'));
+     }
+   }
    return;
  }
  if (moderation && polish) {

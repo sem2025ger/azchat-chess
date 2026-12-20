@@ -25,6 +25,7 @@ import PlayerSummary from '../components/schachTreff/PlayerSummary';
 import ClubRooms, { RoomTitle, useMobileClubRoomList } from '../components/schachTreff/ClubRooms';
 import GeneralRoomLink from '../components/schachTreff/GeneralRoomLink';
 import DachLine from '../components/schachTreff/v2/DachLine';
+import WelcomeLine from '../components/schachTreff/v2/WelcomeLine';
 import { useDesktop } from '../components/schachTreff/useDesktop';
 import { startLayoutTrace } from '../components/schachTreff/layoutTrace';
 import { clearRoomSnapshots, getRoomSnapshot, getRoomSnapshotEpoch, knownClubId, rememberClubId, setRoomSnapshot } from '../components/schachTreff/roomSnapshot';
@@ -911,6 +912,7 @@ function SchachTreffRoom({ hideRooms = false, worldChat = false, desktop, snapsh
             </div>}
           </div>}
         </div>}
+        {desktop && !mobileV2 && v2Enabled && !isClub && !worldChat && !dmChat && <WelcomeLine />}
         {clubId && desktop && boardEnabled && member && !dmChat && !worldChat && boardRoom===clubId && <Suspense fallback={<div style={{height:118,flex:'none'}}/>}>
           <ClubBoard key={clubId} club={clubId} lang={language} tick={messages} refresh={refresh} onChooseClub={!isClub && !hideRooms ? () => {
             feedRef.current?.closest('.st-columns')?.querySelector<HTMLElement>('.st-rooms .st-room-list a, .st-rooms .st-room-list .st-create-room')?.focus();

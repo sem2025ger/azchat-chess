@@ -563,3 +563,39 @@ test('owner 14 Dec: DACH line under the desktop General chat motto, inline SVG f
   assert.doesNotMatch(line, /\u{1F1E9}|\u{1F1E6}|\u{1F1E8}/u, 'no emoji flags (Windows renders them as letters)');
   assert.match(css, /@media\(max-width:1023px\)\{\.schach-treff\.st-v2 \.st2-dach\{display:none\}\}/, 'hidden below desktop');
 });
+
+test('desktop General welcome uses the exact six translations and an accessible standalone section', async () => {
+  const keys = ['welcomeMotto', 'welcomePlay', 'welcomeTalk', 'welcomeFriends'];
+  const expected = {
+    de: ['Schach verbindet', 'Spielen', 'Reden', 'Freunde finden'],
+    en: ['Chess connects', 'Play', 'Chat', 'Make friends'],
+    ru: ['Шахматы объединяют', 'Играйте', 'Общайтесь', 'Заводите друзей'],
+    ua: ['Шахи об’єднують', 'Грайте', 'Спілкуйтеся', 'Заводьте друзів'],
+    az: ['Şahmat birləşdirir', 'Oynayın', 'Ünsiyyət qurun', 'Dost qazanın'],
+    tr: ['Satranç birleştirir', 'Oynayın', 'Sohbet edin', 'Arkadaş edinin'],
+  };
+  await withVite(async server => {
+    const { v2Copy } = await server.ssrLoadModule('/src/components/schachTreff/v2/copy.ts');
+    for (const [language, texts] of Object.entries(expected)) {
+      const actual = keys.map(key => v2Copy[language][key]);
+      assert.deepEqual(actual, texts);
+      for (const value of actual) assert.doesNotMatch(value, /Welt|мир|world|світ|dünya/iu);
+    }
+    const { default: WelcomeLine } = await server.ssrLoadModule('/src/components/schachTreff/v2/WelcomeLine.tsx');
+    const markup = renderToStaticMarkup(createElement(WelcomeLine));
+    assert.match(markup, /<section class="st2-welcome" aria-label="Schach verbindet">/);
+    assert.match(markup, /<p class="st2-welcome-motto">Schach verbindet<\/p>/);
+    assert.doesNotMatch(markup, /<h[1-6]\b/);
+    assert.equal((markup.match(/<li>/g) ?? []).length, 3);
+    assert.equal((markup.match(/aria-hidden="true" focusable="false"/g) ?? []).length, 3);
+  });
+  const source = readFileSync(new URL('../src/screens/SchachTreffDesktop.tsx', import.meta.url), 'utf8');
+  assert.equal((source.match(/<WelcomeLine \/>/g) ?? []).length, 1);
+  assert.match(source, /<\/div>\}\s*\{desktop && !mobileV2 && v2Enabled && !isClub && !worldChat && !dmChat && <WelcomeLine \/>\}\s*\{clubId && desktop && boardEnabled/);
+});
+
+test('welcome layout stays desktop General only, with the original header and scrolling feed intact', { timeout: 90000 }, async () => {
+  const { checkRoomLayout } = await import('./schachTreffLayout.browser.mjs');
+  await checkRoomLayout(true, true, null, true);
+  await checkRoomLayout(true, true, true, true);
+});
