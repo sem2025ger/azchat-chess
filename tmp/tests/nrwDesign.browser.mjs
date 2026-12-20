@@ -66,6 +66,7 @@ async function checkLayout({root=process.cwd(),captureRoot,phase='after',verify=
    code+=`function LanguageProbe(){const {setLanguage}=useLanguage();window.fixtureLanguage=setLanguage;return null;}`;
    code=code.replace("else if(path==='/api/clubs-nrw/news')data={items:[]};",`else if(path==='/api/clubs-nrw/news'){
     window.nrwNewsRequests=(window.nrwNewsRequests||0)+1;
+    window.nrwRequestCache=options.cache;
     if(window.nrwNewsDelay)await new Promise(resolve=>setTimeout(resolve,window.nrwNewsDelay));
     if(window.nrwNewsFailure)return new Response('fixture error',{status:503});
     const now=Date.now();
@@ -75,10 +76,10 @@ async function checkLayout({root=process.cwd(),captureRoot,phase='after',verify=
     const titles=['NRW-Pokal','Stadtmeisterschaft Bochum','Schach im Revier','Schulschach-Finale',
      'Blitzturnier in Bochum','Jugendturnier in Bochum','Ruhr-Liga','Vereinsabend in Bochum'];
     const items=window.nrwEmpty?[]:regions.map((region,index)=>({
-     title:titles[index]||'QA Turnierbericht '+index,url:'https://example.org/news-'+index,
+     title:(index===0 && window.nrwNewTitle)||titles[index]||'QA Turnierbericht '+index,url:'https://example.org/news-'+index,
      source:region==='bochum'?'QA Schachbezirk Bochum':'QA NRW',shortName:region==='bochum'?'QA Bochum':'QA NRW',
      region,category:index===0?'landesverband':index===3?'jugend_schule':'region',
-     publishedAt:new Date(now-(index<5 ? 630+index*60 : index*1440+30)*60_000).toISOString()
+     publishedAt:window.nrwFreshDates?.[index] || new Date(now-(index<5 ? 630+index*60 : index*1440+30)*60_000).toISOString()
     }));
     data=window.nrwLegacy
      ?{items:items.filter(x=>x.region==='bochum').map(({title,url})=>({title,url}))}
@@ -663,6 +664,40 @@ export const supabase={from(table){window.nrwDbReads=(window.nrwDbReads||0)+1;le
     await evaluate('window.fixtureNavigate('+JSON.stringify('/region/nrw/'+section)+')');
     await wait('document.querySelector('+JSON.stringify('.nrw-card--'+section)+')?.innerText.includes('+JSON.stringify(phrase)+')');
     assert.ok(await evaluate('document.documentElement.scrollWidth<=innerWidth+1'),'empty detail overflow '+section);
+   }
+   if(width===1440 || width===390){
+    // 00:30 in Berlin, but still the previous date in UTC. The 23:59
+    // Berlin article must not count as today's even though it is recent.
+    await evaluate(`window.nrwEmpty=false;
+     window.nrwFreshDates=['2026-12-19T23:20:00Z','2026-12-19T22:59:00Z'];
+     window.nrwRealNow=Date.now;window.nrwClock=Date.parse('2026-12-19T23:30:00Z');
+     Date.now=()=>window.nrwClock;window.fixtureNavigate('/region/nrw')`);
+    await wait("document.querySelector('.nrw-news-featured strong')?.textContent==='NRW-Pokal'");
+    assert.equal(await evaluate('window.nrwRequestCache ?? null'),width===1440?'no-store':null);
+    if(width===1440){
+     await wait("document.querySelector('.nrw-news-today')?.innerText.startsWith('Neue Meldungen heute: 1 · ')");
+    }else{
+     assert.equal(await evaluate("document.querySelector('.nrw-news-today').getClientRects().length"),0);
+    }
+    const beforeRefresh=await evaluate('window.nrwNewsRequests');
+    await evaluate(`window.nrwClock+=16*60_000;
+     window.nrwNewTitle='QA neue Schlagzeile';
+     window.nrwFreshDates=['2026-12-19T22:59:00Z','2026-12-19T22:58:00Z'];
+     window.dispatchEvent(new Event('focus'))`);
+    if(width===1440){
+     await wait("document.querySelector('.nrw-news-featured strong')?.textContent==='QA neue Schlagzeile'");
+     await wait("document.querySelector('.nrw-news-today')?.innerText.startsWith('Heute keine neuen Meldungen · ')");
+     assert.equal(await evaluate('window.nrwNewsRequests'),beforeRefresh+1);
+     await evaluate("window.nrwClock+=16*60_000;window.nrwNewsFailure=true;window.dispatchEvent(new Event('focus'))");
+     await wait("document.querySelector('.nrw-news-today')?.innerText.startsWith('Nachrichten konnten nicht aktualisiert werden. · ')");
+     assert.equal(await evaluate("document.querySelector('.nrw-news-featured strong').textContent"),'QA neue Schlagzeile');
+     await evaluate("window.nrwClock+=61_000;window.nrwNewsFailure=false;window.dispatchEvent(new Event('focus'))");
+     await wait("document.querySelector('.nrw-news-today')?.innerText.startsWith('Heute keine neuen Meldungen · ')");
+    }else{
+     assert.equal(await evaluate('window.nrwNewsRequests'),beforeRefresh);
+     assert.equal(await evaluate("document.querySelector('.nrw-news-featured strong').textContent"),'NRW-Pokal');
+    }
+    await evaluate("Date.now=window.nrwRealNow;window.nrwNewTitle=null;window.nrwFreshDates=null");
    }
    await evaluate("window.nrwEmpty=false;window.nrwFailure=true;window.fixtureNavigate('/region/invalid')");await wait("!document.querySelector('[data-region-overview]')");await evaluate("window.fixtureNavigate('/region/nrw/vereine')");await wait("document.querySelector('.nrw-error[role=alert]')");assert.ok(await evaluate('document.documentElement.scrollWidth<=innerWidth+1'),'failure state overflow');
   }
