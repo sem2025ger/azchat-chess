@@ -249,7 +249,7 @@ function startReadControls(rows, roles = new Map()) {
   };
 }
 
-async function startFixture({warm = false, positions = false, slowRole} = {}) {
+async function startFixture({warm = false, positions = false, slowRole, voice = false} = {}) {
   const seed = (id, body, parent_id = null) => ({
     id, body, parent_id, club_id: CLUB, author_id: A, created_at: '2026-10-04T12:00:00Z',
   });
@@ -327,6 +327,7 @@ async function startFixture({warm = false, positions = false, slowRole} = {}) {
       'import.meta.env.VITE_QA_PREVIEW': JSON.stringify(String(Boolean(slowRole))),
       'import.meta.env.VITE_SCHACH_TREFF_V2': '"true"',
       'import.meta.env.VITE_SCHACH_TREFF_MODERATION_ENABLED': '"true"',
+      'import.meta.env.VITE_SCHACH_TREFF_VOICE_REVIEW': JSON.stringify(String(voice)),
       'import.meta.env.VITE_SUPABASE_URL': '"http://127.0.0.1:9"',
       'import.meta.env.VITE_SUPABASE_ANON_KEY': '"local-mock-only"',
     },
@@ -1149,4 +1150,50 @@ test('mobile General keeps the position still when earlier groups resize after n
       assert.equal(afterReading,reading,from+': resizing older content stole the manual scroll');
     }
   } finally { await phone?.close(); await server.close(); }
+});
+
+
+test('mobile General keeps the microphone visible on return without granting recording early', {timeout:60000}, async () => {
+  const {server,url,control} = await startFixture({warm:true,voice:true});
+  const mic='.st-composer .vr-trigger';
+  const feed=text=>bodyIn('.st-messages .st-mobile-message-line p',text);
+  const releases=[];
+  const hold=kind=>{const release=control.hold(A,CLUB,kind);releases.push(release);return release;};
+  let phone;
+  const openPrivate=async ()=>{
+    const link='.st-mobile-rooms .st-room-list a[href="/chat?club='+PRIVATE_CLUB+'"]';
+    await click(phone,'.st-mobile-clubs-entry');
+    await phone.wait('document.querySelector('+quoted(link)+')','Missing private room in picker');
+    await click(phone,link);
+    await phone.wait(feed(PRIVATE_BODY),'Missing authenticated club feed');
+  };
+  try {
+    phone=await startPhone(url,A);
+    await phone.wait(feed(GENERAL_BODY)+' && document.querySelector('+quoted(mic+':enabled')+')','Initial General microphone was not ready');
+    await openPrivate();
+    const membership=hold('membership'), pin=hold('pin'), freshFeed=hold('feed');
+    await click(phone,'.st-mobile-general-back');
+    await phone.wait(feed(GENERAL_BODY),'Cached General feed did not render');
+    assert.deepEqual(await phone.evaluate(`(() => {
+      const button=document.querySelector(${quoted(mic)});
+      window.warmMic=button;
+      return [Boolean(button?.getBoundingClientRect().width),button?.disabled??null];
+    })()`),[true,true],'Microphone must be visible but disabled on the first warm pass');
+    await phone.evaluate('window.warmMic.click()');
+    assert.equal(await phone.evaluate('Boolean(document.querySelector(".vr-dialog"))'),false);
+    membership();
+    await phone.wait('window.warmMic?.isConnected && !window.warmMic.disabled','Same microphone did not enable after the fresh membership check');
+    assert.equal(await phone.evaluate('document.querySelector('+quoted(mic)+') === window.warmMic'),true);
+    pin();freshFeed();
+    await openPrivate();
+    control.joined.get(CLUB).delete(A);
+    const denied=hold('membership');
+    await click(phone,'.st-mobile-general-back');
+    await phone.wait(feed(GENERAL_BODY)+' && document.querySelector('+quoted(mic+':disabled')+')','Pending access must never enable recording');
+    denied();
+    await phone.wait('!document.querySelector('+quoted(mic)+') && !('+feed(GENERAL_BODY)+')','Denied access did not remove the microphone and cached feed');
+  } finally {
+    for (const release of releases) release();
+    await phone?.close(); await server.close();
+  }
 });

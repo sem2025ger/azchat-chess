@@ -1,6 +1,6 @@
 import { Mic } from 'lucide-react';
 import { useVoiceCopy } from './copy';
-export function VoiceButton({ onClick }: { onClick: () => void }) {
+export function VoiceButton({ onClick, disabled }: { onClick: () => void; disabled?: boolean }) {
   const { title } = useVoiceCopy();
   return (
     <button
@@ -8,6 +8,7 @@ export function VoiceButton({ onClick }: { onClick: () => void }) {
       type="button"
       title={title}
       aria-label={title}
+      disabled={disabled}
       onClick={onClick}
     >
       <Mic size={20} />

@@ -488,6 +488,7 @@ function SchachTreffRoom({ hideRooms = false, worldChat = false, desktop, snapsh
     if ((moderationEnabled || mobileV2) && !current()) return false;
     if (club.error) { denyMobileAccess(); throw club.error; }
     const clubData = club.data as { id: string; kind?: string; is_open?: boolean; slug?: string; name?: string } | null;
+    const voice = voiceEnabled && !!clubData && clubData.slug !== 'world-chat' && (clubData.kind === 'room' || clubData.slug === 'chessaz-deutsch');
     if (clubData && roomSlug && clubData.slug === roomSlug) rememberClubId(roomSlug, clubData.id);
     const sameRoom = Boolean(early && clubData && early.id === clubData.id);
     if (snapshot && snapshot.clubId !== clubData?.id) {
@@ -527,6 +528,9 @@ function SchachTreffRoom({ hideRooms = false, worldChat = false, desktop, snapsh
         // DMs retain their normal first-open path and independent partner/block checks.
         if (clubData.kind !== 'dm') {
           setMember(true);
+          // Warm General can enable its existing control as soon as the current user's
+          // membership is verified; the unrelated pin and feed reads may still be pending.
+          if (roomSlug === 'chessaz-deutsch' && clubData.slug === roomSlug && voice) setVoiceRoom(clubData.id);
           if (refreshVersion.trace?.current) refreshVersion.tracedSnapshot.current = snapshot.messages;
           setMessages(snapshot.messages); setProfiles(snapshot.profiles);
           setRoster(snapshot.roster); setV2Data(snapshot.v2Data); setPin(snapshot.pin);
@@ -595,7 +599,6 @@ function SchachTreffRoom({ hideRooms = false, worldChat = false, desktop, snapsh
     setCanPin(nextRoles.canPin);
     setRolesConfirmed(true);
     if (!membership.data) { denyMobileAccess(); setMessages([]); setProfiles([]); setV2Data(null); return false; }
-    const voice = voiceEnabled && clubData.slug !== 'world-chat' && (clubData.kind === 'room' || clubData.slug === 'chessaz-deutsch');
     setVoiceRoom(voice ? clubData.id : null);
     let threaded = v2Enabled;
     // An early feed is usable when it selected at least the columns this room needs.
@@ -780,6 +783,10 @@ function SchachTreffRoom({ hideRooms = false, worldChat = false, desktop, snapsh
   const mobileClubRoom = mobileV2 && isClub && !dmChat && mobileRoomIdentity?.kind !== 'dm';
   const mobileGeneralRoom = mobileV2 && !worldChat && !isClub;
   const loadingClubShell = mobileClubRoom && !isLoading && loading;
+  const voiceReady = !loading && voiceEnabled && voiceRoom === clubId;
+  // Match the already-visible warm General composer without opening the recorder on cached access.
+  const voicePendingInMobileGeneral = !loading && voiceEnabled && mobileV2 && !worldChat && !isClub
+    && Boolean(openEntry) && initialLoading && !rolesConfirmed;
   const clubRoomLabel = ({ru:'Клуб', en:'Club', de:'Klub', ua:'Клуб', az:'Klub', tr:'Kulüp'})[language] || 'Klub';
   const namedClubRoom = desktopClubRoom || mobileClubRoom;
   const fallbackRoomName = mobileClubRoom ? mobileRoomIdentity?.name || clubRoomLabel : clubRoomLabel;
@@ -950,7 +957,7 @@ function SchachTreffRoom({ hideRooms = false, worldChat = false, desktop, snapsh
               mobile room view (hideRooms) keeps its approved composer layout. DMs challenge the partner here. */}
           {!mobileV2 && (v2Enabled ? (dmChat ? <ChallengeButton composer targetUserId={dmChat.partnerId} disabled={iBlocked} /> : isClub && hideRooms ? <SeekButton /> : null) : <ChallengeButton composer />)}
           {(!loading || loadingClubShell) && v2Enabled && <PositionTrigger label={copy2.sendPosition} disabled={iBlocked} onClick={() => { if (!loadingClubShell) setComposer({ fen: DEFAULT_POSITION, root: null }); }} />}
-          {!loading && voiceEnabled && voiceRoom === clubId && <VoiceButton onClick={()=>startVoice('')} />}
+          {(voiceReady || voicePendingInMobileGeneral) && <VoiceButton disabled={!voiceReady} onClick={()=>startVoice('')} />}
           {mobileV2 ? <textarea ref={mobileInput} rows={1} aria-label={t.placeholder} name="chat-message" autoComplete="off" autoCorrect="on" spellCheck inputMode="text" enterKeyHint="send" placeholder={iBlocked ? copy2.composerBlocked : t.shortPlaceholder} value={body} onChange={e => setBody(e.target.value)} maxLength={1200} disabled={iBlocked}
             onKeyDown={event => {
               if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing || event.keyCode === 229) return;
