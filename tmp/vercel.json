@@ -5,6 +5,6 @@
       "destination": "/index.html"
     }
   ],
-  "buildCommand": "node scripts/buildQaPreview.mjs",
+  "buildCommand": "node scripts/buildVercelPreview.mjs",
   "outputDirectory": "dist"
 }
