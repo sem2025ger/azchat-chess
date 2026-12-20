@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 import {spawn} from 'node:child_process';
 import {existsSync} from 'node:fs';
 import {mkdtemp,readFile,writeFile,mkdir,rm} from 'node:fs/promises';
@@ -66,6 +67,15 @@ export async function checkSectionLayouts(options={}){
   const captureMobileMilestone=async(name,width,height)=>{
    if(!captureRoot)return;
    const key=name+'-'+width+'x'+height;
+   // Apply only the pinned desktop palette to old Home fixtures. Keep the
+   // candidate untouched and compare the entire board, card and controls.
+   if(phase==='before'&&width>=1280&&name==='home'){
+    const css=await readFile(new URL('../src/index.css',import.meta.url),'utf8');
+    const palette=css.match(/@media \(min-width: 1280px\) \{\s*\/\* Same surface[^]*?\n\}/)?.[0];
+    assert.ok(palette,'Desktop Home palette missing');
+    assert.equal(createHash('sha256').update(palette).digest('hex'),'e7b6e9e558fe78e162f8b2d75196a13ab3a98716a88f186f601c7d24ac79c6c4');
+    await evaluate(`(()=>{const s=document.createElement('style');s.textContent=${JSON.stringify(palette)};document.head.append(s)})()`);
+   }
    // These historical mobile milestones compare the old desktop control
    // position byte-for-byte. Normalize only the approved 12→7 px gap here;
    // homeControlsOnly measures and captures the real, unmodified layout.
