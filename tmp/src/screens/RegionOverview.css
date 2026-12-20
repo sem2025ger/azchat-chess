@@ -497,7 +497,7 @@
  #root .nrw-overview[data-layout="v3"] :is(.nrw-news-heading h2 span,.nrw-sources-heading h2,.nrw-v3-sources-head h2,.nrw-card-head h2){
   background-image:var(--v3-heading);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;
  }
- #root .nrw-overview[data-layout="v3"] .nrw-bochum h2{background-image:var(--v3-bochum-gradient);color:transparent;-webkit-text-fill-color:transparent}
+ #root .nrw-overview[data-layout="v3"] .nrw-bochum h2{background-image:var(--v3-bochum-gradient);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent}
 }
 .nrw-overview[data-layout="v3"] :is(a,button,.nrw-card-icon,.nrw-news-heading svg,.nrw-news-featured>svg){color:var(--v3-steel)}
 .nrw-overview[data-layout="v3"] :is(a,button):hover{color:var(--v3-light)}
