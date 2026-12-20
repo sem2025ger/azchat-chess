@@ -53,6 +53,7 @@ const warmRead = typeof snapshotAuth !== 'undefined' ? async (kind,room) => {
   const rows = await response.json();
   // Ignore responses from the prior room or a refresh that started before this navigation.
   if (trace && trace === window.fixtureReadTrace && trace.room === room) {
+    if (kind === 'feed') window.fixtureFeedAt = performance.now();
     if (kind === 'membership') window.fixtureMembershipResponseAt = performance.now();
     if (kind === 'club') window.fixtureClubResponseAt = performance.now();
   }
@@ -71,8 +72,15 @@ const json = async (rows = undefined) => {
 export const supabase = {
   ...(warmRead ? {auth:snapshotAuth()} : {}),
   channel() {
-    const channel = {on: () => channel, subscribe(callback) {callback?.('SUBSCRIBED');return channel},
-      track: async () => 'ok', presenceState: () => ({})};
+    let sync;
+    const channel = {on(type,filter,fn) {
+      if (warmRead && slow && type==='presence' && filter.event==='sync') sync=fn;
+      return channel;
+    }, subscribe(callback) {callback?.('SUBSCRIBED');return channel},
+      track: async () => {
+        if (sync) setTimeout(()=>{window.syncAt=performance.now();sync()},420);
+        return 'ok';
+      }, presenceState: () => sync ? {[account]:[{}]} : ({})};
     return channel;
   },
   removeChannel: async () => 'ok',
@@ -241,7 +249,7 @@ function startReadControls(rows, roles = new Map()) {
   };
 }
 
-async function startFixture({warm = false, positions = false} = {}) {
+async function startFixture({warm = false, positions = false, slowRole} = {}) {
   const seed = (id, body, parent_id = null) => ({
     id, body, parent_id, club_id: CLUB, author_id: A, created_at: '2026-10-04T12:00:00Z',
   });
@@ -256,7 +264,7 @@ async function startFixture({warm = false, positions = false} = {}) {
       created_at: `2026-10-04T12:${String(i+7).padStart(2,'0')}:00Z`,
     })),
   ];
-  const roles = positions ? new Map([[CLUB, new Map([[A, 'admin']])]]) : undefined;
+  const roles = positions ? new Map([[CLUB, new Map([[A, slowRole ?? 'admin']])]]) : undefined;
   const control = warm ? startReadControls(rows, roles) : null;
   if (warm && !positions) rows.splice(0,rows.length,seed('cached-general',GENERAL_BODY), {...seed('private-only',PRIVATE_BODY),club_id:PRIVATE_CLUB});
   if (warm && positions) {
@@ -269,7 +277,7 @@ async function startFixture({warm = false, positions = false} = {}) {
     '/__sync_fixture.tsx': warm ? warmPage : page,
     '\0sync-auth': auth,
     '\0sync-socket': socket,
-    '\0sync-db': warm ? mock + warmAuth : mock,
+    '\0sync-db': warm ? 'const slow = '+Boolean(slowRole)+';'+mock + warmAuth : mock,
   };
   const plugin = {
     name: 'schach-treff-isolated-two-account-sync',
@@ -290,6 +298,7 @@ async function startFixture({warm = false, positions = false} = {}) {
           return;
         }
         if (control && url.pathname === '/__sync_fixture_warm_read') {
+          if (slowRole) await sleep(300 + (control.reads.length * 73 % 501));
           res.setHeader('content-type','application/json');
           res.end(JSON.stringify(await control.read(url)));
           return;
@@ -315,6 +324,7 @@ async function startFixture({warm = false, positions = false} = {}) {
   const server = await createServer({
     configFile: false,
     define: {
+      'import.meta.env.VITE_QA_PREVIEW': JSON.stringify(String(Boolean(slowRole))),
       'import.meta.env.VITE_SCHACH_TREFF_V2': '"true"',
       'import.meta.env.VITE_SCHACH_TREFF_MODERATION_ENABLED': '"true"',
       'import.meta.env.VITE_SUPABASE_URL': '"http://127.0.0.1:9"',
@@ -419,7 +429,7 @@ async function startPhone(url, account) {
     const setViewport = (width,height,screenHeight=height) => cdp('Emulation.setDeviceMetricsOverride',
       {width,height,screenWidth:width,screenHeight,deviceScaleFactor:1,mobile:width<1024});
     const reload = () => loadDocument('Page.reload',{ignoreCache:true});
-    return {evaluate,wait,close,setOffline,setViewport,reload};
+    return {cdp,evaluate,wait,close,setOffline,setViewport,reload};
   } catch (error) {await close();throw error;}
 }
 
@@ -973,4 +983,113 @@ test('Schach-Treff: mobile feed and position do not jump when a room finishes lo
     await Promise.allSettled([admin?.close(),member?.close()]);
     await server.close();
   }
+});
+
+function sampleGeneral(selector,room) {
+  const find = css => document.querySelector(css);
+  const old = find('.schach-treff');
+  const frames = [], shifts = [];
+  const observer = new PerformanceObserver(list => {
+    for (const e of list.getEntries()) shifts.push([e.startTime,e.value,
+      e.sources.map(({node})=>node?.localName + Array.from(node?.classList ?? [], c=>'.'+c).join(''))]);
+  });
+  observer.observe({type:'layout-shift'});
+  window.fixtureReadTrace = {room};
+  window.fixtureMembershipResponseAt = window.fixtureFeedAt = window.syncAt = null;
+  find(selector).click();
+  return new Promise(resolve => {
+    let first;
+    function frame(now) {
+      const feed = find('.st-messages');
+      const board = find('.st-messages .st2-position .st2-board');
+      if (find('.schach-treff') !== old && board) first ??= now;
+      if (first != null) {
+        const rect = board?.getBoundingClientRect();
+        const tail = board?.closest('.st-message')?.querySelector('.st2-reaction-row');
+        frames.push([now-first,rect?.x,rect?.y,rect?.width,rect?.height,feed?.clientHeight,feed?.scrollTop,
+          ...['.st-mobile-online','.st-chat-header','.st-pin','.st-mobile-feed-position-jump','.st-composer']
+            .map(css=>find(css)?.getBoundingClientRect().height ?? null),tail?.getBoundingClientRect().height ?? null]);
+        if (now-first>=3000) {
+          observer.disconnect();
+          resolve({frames,shifts,first,sync:window.syncAt, membership:window.fixtureMembershipResponseAt,
+            feed:window.fixtureFeedAt, pieces:board?.querySelectorAll('img').length,
+            loaded:board && [...board.querySelectorAll('img')].every(img=>img.naturalWidth>0),
+            fonts:document.fonts.status});
+          return;
+        }
+      }
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  });
+}
+
+test('throttled warm General remount preserves each painted board and feed', {timeout:180000}, async () => {
+  const failures = [];
+  for (const role of ['admin','member']) {
+    const {server,url} = await startFixture({warm:true,positions:true,slowRole:role});
+    try {
+      for (const [width,height] of [[390,780],[412,860]]) {
+        const phone = await startPhone(url,A);
+        try {
+          await phone.cdp('Emulation.setDeviceMetricsOverride',{width,height,mobile:true,deviceScaleFactor:2.6});
+          await phone.cdp('Network.enable');
+          await phone.cdp('Network.emulateNetworkConditions',{offline:false,latency:300,downloadThroughput:-1,uploadThroughput:-1});
+          await phone.cdp('Emulation.setCPUThrottlingRate',{rate:4});
+          await phone.wait(counter(COUNTER_ROOT,4),'Missing replies');
+          assert.equal(await phone.evaluate('!!document.querySelector(".st-pin-menu button")'),role==='admin');
+          for (const from of ['home','club']) {
+            if (from==='home') {
+              await click(phone,'[data-mobile-app-nav] a[href="/home"]');
+              await phone.wait('location.pathname==="/home"','Home');
+            } else {
+              await click(phone,'.st-mobile-clubs-entry');
+              await phone.wait('document.querySelector(".st-mobile-rooms .st-room-list a")','Room list');
+              await click(phone,'.st-mobile-rooms .st-room-list a[href="/chat?club='+PRIVATE_CLUB+'"]');
+              await phone.wait('document.querySelector(".st-mobile-general-back")','Club route');
+              await phone.wait(counter(COUNTER_ROOT,4),'Private replies');
+            }
+            const selector = from==='home' ? '[data-mobile-app-nav] a[href="/chat"]' : '.st-mobile-general-back';
+            const trace = await phone.evaluate('('+sampleGeneral+')('+quoted(selector)+','+quoted(CLUB)+')');
+            const {frames,first,sync} = trace;
+            const label = [role,width,from].join(' ');
+            const changes = frames.filter((row,i)=>!i || row.slice(1).some((n,j)=>n!==frames[i-1][j+1]));
+            console.log(label,JSON.stringify({...trace,frames:changes,count:frames.length}));
+            if (!sync || frames.some(row=>row.slice(1,6).some((n,j)=>n==null || Math.abs(n-frames[0][j+1])>(j===4?0:1)))) failures.push(label);
+            assert.ok(trace.membership>first && trace.feed>first && sync>first,label+' must start on a snapshot');
+            assert.ok(trace.loaded && trace.pieces>0,label+' missing real pieces');
+            assert.equal(trace.fonts,'loaded');
+            await phone.wait(counter(COUNTER_ROOT,4),'General replies');
+          }
+        } finally { await phone.close(); }
+      }
+    } finally { await server.close(); }
+  }
+  assert.deepEqual(failures,[]);
+});
+
+test('opted-in QA document copies a four-second warm remount without message content', {timeout:60000}, async () => {
+  const {server,url} = await startFixture({warm:true,positions:true,slowRole:'admin'});
+  let phone;
+  try {
+    url.searchParams.set('layoutTrace','1');
+    phone = await startPhone(url,A);
+    await phone.wait(counter(COUNTER_ROOT,4),'Missing initial replies');
+    await phone.evaluate(`Object.defineProperty(navigator,'clipboard',{value:{
+      writeText: async json => { window.copiedTrace=json; }
+    }}); void 0`);
+    await click(phone,'[data-mobile-app-nav] a[href="/home"]');
+    await phone.wait('location.pathname==="/home" && !document.querySelector("body > button")','Old trace still mounted');
+    await click(phone,'[data-mobile-app-nav] a[href="/chat"]');
+    await phone.wait(counter(COUNTER_ROOT,4),'Missing warm replies');
+    await sleep(4200);
+    await click(phone,'body > button');
+    const json = await phone.evaluate('window.copiedTrace');
+    for (const secret of [A,CLUB,COUNTER_ROOT,COUNTER_FEN,people[0].username]) assert.ok(!json.includes(secret));
+    const {events,frames} = JSON.parse(json);
+    assert.ok(frames.at(-1)[0]>=4000);
+    assert.ok(events.snapshotPaint < events.membershipResponse && events.membershipResponse < events.freshFeedRender);
+    assert.ok(events.presenceSync>events.snapshotPaint);
+    assert.ok(frames[0][3]>0);
+  } finally { await phone?.close(); await server.close(); }
 });
