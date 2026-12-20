@@ -256,7 +256,9 @@ function SchachTreffRoom({ hideRooms = false, worldChat = false, desktop, snapsh
   const feedPositionRest = useRef<{ board: Element; layout: string; scrollTop: number } | null>(null);
   const [feedPositionJump, setFeedPositionJump] = useState<'up' | 'down' | null>(null);
   const [latestPositionMessage, setLatestPositionMessage] = useState<HTMLElement | null>(null);
-  const feedPositionLayout = useRef<{ message: Element; feedHeight: number; messageHeight: number } | null>(null);
+  const feedPositionLayout = useRef<{ message: Element; feedHeight: number; messageHeight: number; scrollHeight: number } | null>(null);
+  const mobileGeneralMessages = mobileV2 && !worldChat && !isClub ? messages : null;
+  const mobileGeneralExtras = mobileGeneralMessages ? v2Data : null;
   const mobileInput = useRef<HTMLTextAreaElement>(null);
   useLayoutEffect(() => {
     const input = mobileInput.current;
@@ -297,7 +299,7 @@ function SchachTreffRoom({ hideRooms = false, worldChat = false, desktop, snapsh
     }
     const syncPosition = () => {
       fitFeedPositionReplyCard(feed, message);
-      feedPositionLayout.current = { message, feedHeight: feed.clientHeight, messageHeight: message.getBoundingClientRect().height };
+      feedPositionLayout.current = { message, feedHeight: feed.clientHeight, messageHeight: message.getBoundingClientRect().height, scrollHeight: feed.scrollHeight };
       followLatest();
     };
     let frame = 0;
@@ -310,14 +312,29 @@ function SchachTreffRoom({ hideRooms = false, worldChat = false, desktop, snapsh
     });
     observer.observe(feed);
     observer.observe(message, { box: 'border-box' });
+    // Earlier cards can change height without resizing the feed or latest position.
+    // Keep an already-following General feed anchored before the browser paints the shift.
+    const contentObserver = mobileGeneralMessages ? new ResizeObserver(() => {
+      const layout = feedPositionLayout.current;
+      if (!layout || layout.scrollHeight === feed.scrollHeight) return;
+      if (layout.feedHeight !== feed.clientHeight || layout.messageHeight !== message.getBoundingClientRect().height) return;
+      layout.scrollHeight = feed.scrollHeight;
+      followLatest();
+    }) : null;
+    if (contentObserver) {
+      for (const group of feed.querySelectorAll(':scope > .st-message-group')) {
+        contentObserver.observe(group, { box: 'border-box' });
+      }
+    }
     syncPosition();
     return () => {
       feedPositionLayout.current = null;
       observer.disconnect();
+      contentObserver?.disconnect();
       cancelAnimationFrame(frame);
       message.style.removeProperty(feedBoardLimitProperty);
     };
-  }, [clubId, member, newestMessage, latestPositionMessage, loading, mobileV2]);
+  }, [clubId, member, newestMessage, latestPositionMessage, loading, mobileV2, mobileGeneralMessages, mobileGeneralExtras]);
 
   // Return to the actual thread trigger, not just the position board. The
   // button can be outside the feed's scrollport even when it is in the DOM.
@@ -909,7 +926,8 @@ function SchachTreffRoom({ hideRooms = false, worldChat = false, desktop, snapsh
           }
           const layout = feedPositionLayout.current;
           // A resize can emit a scroll before the position observer settles the layout.
-          if (layout && (feed.clientHeight !== layout.feedHeight || layout.message.getBoundingClientRect().height !== layout.messageHeight)) return;
+          if (layout && (feed.clientHeight !== layout.feedHeight || layout.message.getBoundingClientRect().height !== layout.messageHeight
+             || (mobileGeneralMessages && feed.scrollHeight !== layout.scrollHeight))) return;
           followFeed.current = feed.scrollHeight - feed.clientHeight - feed.scrollTop <= 64
             || (mobileV2 && Math.abs(feed.scrollTop - latestFeedScrollTop(feed, true)) <= 2);
         }}>

@@ -1093,3 +1093,60 @@ test('opted-in QA document copies a four-second warm remount without message con
     assert.ok(frames[0][3]>0);
   } finally { await phone?.close(); await server.close(); }
 });
+
+test('mobile General keeps the position still when earlier groups resize after navigation', {timeout:90000}, async () => {
+  const {server,url,control} = await startFixture({warm:true,positions:true,slowRole:'member'});
+  let phone;
+  try {
+    phone = await startPhone(url,A);
+    await phone.cdp('Emulation.setDeviceMetricsOverride',{width:375,height:691,mobile:true,deviceScaleFactor:3.25});
+    await phone.wait(counter(COUNTER_ROOT,4),'Missing initial General position');
+    const samples = [];
+    for (const from of ['home','club']) {
+      if (from==='home') {
+        await click(phone,'[data-mobile-app-nav] a[href="/home"]');
+        await phone.wait('location.pathname==="/home" && !document.querySelector(".st-messages")','Home did not unmount the chat feed');
+      } else {
+        const roomLink = '.st-mobile-rooms .st-room-list a[href="/chat?club='+PRIVATE_CLUB+'"]';
+        await click(phone,'.st-mobile-clubs-entry');
+        await phone.wait('document.querySelector('+quoted(roomLink)+')','Missing private room in picker');
+        await click(phone,roomLink);
+        await phone.wait('document.querySelector('+quoted('[data-st-message-id="club-root-counter"] .st2-board')+')','Missing private position');
+      }
+      const releaseMember = control.hold(A,CLUB,'membership');
+      const releaseFeed = control.hold(A,CLUB,'feed');
+      try {
+        await click(phone,from==='home' ? '[data-mobile-app-nav] a[href="/chat"]' : '.st-mobile-general-back');
+        await phone.wait('!new URLSearchParams(location.search).has("club") && document.querySelector('+quoted('[data-st-message-id="root-counter"] .st2-board')+')','Missing cached General position');
+        const result = await phone.evaluate(`(async () => {
+          const feed = document.querySelector('.st-messages');
+          const board = feed.querySelector('.st2-position .st2-board');
+          const earlier = board.closest('.st-message-group').previousElementSibling;
+          if (!earlier?.classList.contains('st-message-group')) throw new Error('Missing earlier message group');
+          const nextPaint = () => new Promise(resolve => requestAnimationFrame(resolve));
+          const sample = () => [board.getBoundingClientRect().y,board.getBoundingClientRect().width,feed.clientHeight,feed.scrollTop];
+          const resize = delta => { earlier.style.paddingTop = (parseFloat(getComputedStyle(earlier).paddingTop)+delta)+'px'; };
+          await nextPaint(); await nextPaint(); await nextPaint();
+          const before = sample();
+          resize(502);
+          const frames = [];
+          for (let i=0;i<8;i++) { await nextPaint(); frames.push(sample()); }
+          // Scrolling away must opt out of automatic following.
+          feed.scrollTop = 0;
+          await nextPaint(); await nextPaint(); await nextPaint();
+          const reading = feed.scrollTop;
+          resize(211);
+          await nextPaint(); await nextPaint(); await nextPaint();
+          return {before,frames,reading,afterReading:feed.scrollTop};
+        })()`);
+        samples.push({from,...result});
+      } finally { releaseMember(); releaseFeed(); }
+    }
+    for (const {from,before,frames,reading,afterReading} of samples) {
+      assert.ok(frames.every(row => row.slice(0,3).every((n,i) => Math.abs(n-before[i])<=1)),from+': '+JSON.stringify({before,frames}));
+      assert.ok(Math.abs(frames.at(-1)[3]-before[3]-502)<=1,from+': expected the scroll offset to compensate for the growth');
+      assert.equal(reading,0,from+': manual scroll did not move away from the latest position');
+      assert.equal(afterReading,reading,from+': resizing older content stole the manual scroll');
+    }
+  } finally { await phone?.close(); await server.close(); }
+});
