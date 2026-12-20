@@ -23,10 +23,8 @@ export type News = {
  url: string;
  source: string;
  shortName: string;
- region: NewsRegion;
- category: NewsCategory;
  publishedAt: string | null;
-};
+} & ({ region: NewsRegion; category: NewsCategory } | { region: 'de'; category: 'deutschland' });
 export type NewsState = {
  news: News[];
  now: number;

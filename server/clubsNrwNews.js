@@ -54,6 +54,11 @@ const OFFICIAL_FEEDS = [
  { id: 'bochumer-sv-02', name: 'Bochumer Schachverein 02', shortName: 'Bochumer SV 02', category: 'region', region: 'bochum', feedUrl: 'https://bochumersv02.de/feed/', allowedHosts: ['bochumersv02.de'] },
 ];
 
+const GERMANY_FEEDS = [
+ { id: 'dsb', name: 'Deutscher Schachbund', shortName: 'DSB', category: 'deutschland', region: 'de', feedUrl: 'https://www.schachbund.de/share/dsb-feed.xml', allowedHosts: ['www.schachbund.de'] },
+ { id: 'perlen-vom-bodensee', name: 'Perlen vom Bodensee', shortName: 'Perlen vom Bodensee', category: 'deutschland', region: 'de', feedUrl: 'https://perlenvombodensee.de/feed/', allowedHosts: ['perlenvombodensee.de'] },
+];
+
 async function fetchXml(url, fetcher, accept) {
  const response = await fetcher(url, {
   signal: AbortSignal.timeout(5_000),
@@ -190,13 +195,13 @@ function parseOfficialFeed(xml, feed) {
  return items;
 }
 
-function createAggregatedNewsHandler(fetcher, now) {
+function createAggregatedNewsHandler(feeds, fetcher, now, dedupeTitles = false) {
  const records = new Map();
  let merged;
  let inflight;
 
  async function refresh() {
-  const due = OFFICIAL_FEEDS.filter(feed => (records.get(feed.id)?.until ?? -Infinity) <= now());
+  const due = feeds.filter(feed => (records.get(feed.id)?.until ?? -Infinity) <= now());
   const results = await Promise.allSettled(due.map(async feed => parseOfficialFeed(
    await fetchXml(feed.feedUrl, fetcher, 'application/rss+xml,application/atom+xml,application/xml'),
    feed,
@@ -212,9 +217,15 @@ function createAggregatedNewsHandler(fetcher, now) {
   const sorted = available.flat().sort((a, b) => (b.publishedAt || '').localeCompare(a.publishedAt || ''));
   const urls = new Set();
   const perSource = new Map();
+  const titles = new Set();
   const items = [];
   for (const item of sorted) {
    const count = perSource.get(item.sourceId) || 0;
+   if (dedupeTitles) {
+    const titleKey = item.sourceId + ':' + item.title.trim().replace(/\s+/g, ' ').toLowerCase();
+    if (titles.has(titleKey)) continue;
+    titles.add(titleKey);
+   }
    if (count >= 5 || urls.has(item.url)) continue;
    items.push(item);
    urls.add(item.url);
@@ -237,7 +248,11 @@ function createAggregatedNewsHandler(fetcher, now) {
 }
 
 function createNrwNewsHandler({ enabled = false, fetcher = fetch, now = Date.now } = {}) {
- return enabled ? createAggregatedNewsHandler(fetcher, now) : createNewsHandler({ fetcher, now });
+ return enabled ? createAggregatedNewsHandler(OFFICIAL_FEEDS, fetcher, now) : createNewsHandler({ fetcher, now });
 }
 
-module.exports = { parseRss, createNewsHandler, RSS_URL, parseOfficialFeed, createNrwNewsHandler };
+function createGermanyNewsHandler({ fetcher = fetch, now = Date.now } = {}) {
+ return createAggregatedNewsHandler(GERMANY_FEEDS, fetcher, now, true);
+}
+
+module.exports = { parseRss, createNewsHandler, RSS_URL, parseOfficialFeed, createNrwNewsHandler, createGermanyNewsHandler };
