@@ -612,7 +612,7 @@
   #root .home-screen-root .desktop-home-arena {
     background:
       radial-gradient(65% 100% at 46% 0%, rgb(148 113 78 / 12%), transparent 85%),
-      linear-gradient(135deg, #2C2924, #25221d 36%, #17241e 68%, #0D1915);
+      linear-gradient(135deg, #272420, #211E1A 36%, #14201A 68%, #0B1612);
   }
 
   .home-screen-root .home-desktop-controls > nav {
@@ -622,7 +622,7 @@
     gap: 0;
     padding: 0;
     border-radius: 14px;
-    background: linear-gradient(#1E2622, #141b17);
+    background: linear-gradient(90deg, #352B21, #1B2722);
     box-shadow: inset 0 0 0 1px #39443e, inset 0 2px 0 rgb(255 255 255 / 5%), 0 6px 16px rgb(0 0 0 / 25%);
   }
 

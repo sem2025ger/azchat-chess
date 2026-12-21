@@ -73,7 +73,7 @@ export async function checkSectionLayouts(options={}){
     const css=await readFile(new URL('../src/index.css',import.meta.url),'utf8');
     const palette=css.match(/@media \(min-width: 1280px\) \{\s*\/\* Same surface[^]*?\n\}/)?.[0];
     assert.ok(palette,'Desktop Home palette missing');
-    assert.equal(createHash('sha256').update(palette).digest('hex'),'e7b6e9e558fe78e162f8b2d75196a13ab3a98716a88f186f601c7d24ac79c6c4');
+    assert.equal(createHash('sha256').update(palette).digest('hex'),'22edea5778cc090888f35130b0ced4e786ddb87d096612231bdbef4e195801dd');
     await evaluate(`(()=>{const s=document.createElement('style');s.textContent=${JSON.stringify(palette)};document.head.append(s)})()`);
    }
    // These historical mobile milestones compare the old desktop control
