@@ -473,10 +473,10 @@
  --v3-heading:linear-gradient(100deg,var(--v3-light),#C3C8CF,#D9C7A3);
  --v3-bochum-title:#EEDFC4;
  --v3-bochum-gradient:linear-gradient(100deg,var(--v3-bochum-title),#D6C29E,#EADBC0);
- --v3-badge-fill:linear-gradient(110deg,#211E1B 0%,#2A2622 22%,#37312B 38%,#4A423A 50%,#37312B 62%,#2A2622 78%,#211E1B 100%);
+ --v3-badge-fill:linear-gradient(110deg,#1B201F 0%,#1B2927 22%,#1D332F 38%,#204039 50%,#1D332F 62%,#1B2927 78%,#1B201F 100%);
  --v3-badge-border:linear-gradient(110deg,#6E665A 0%,#A69C8E 35%,#C2AE8A 58%,#7A7166 100%);
  --v3-badge-ink:#F3F4F6;
- --v3-badge-shadow:inset 0 1px 0 #FFFFFF14,inset 0 -2px 0 #00000033,0 10px 24px -12px #000000CC,0 0 28px -10px #C2AE8A40;
+ --v3-badge-shadow:inset 0 1px 0 #FFFFFF14,inset 0 -2px 0 #00000033,0 10px 24px -12px #000000CC,0 0 24px -12px #36745C40;
  color:var(--v3-ivory);
 }
 #root .nrw-overview[data-layout="v3"] .nrw-header h1{
@@ -625,7 +625,15 @@
 .nrw-overview[data-layout="v3"] .nrw-v3-news-tabs button{
  min-height:32px;padding:0 10px;border-color:transparent;font-size:12px
 }
-.nrw-overview[data-layout="v3"] .nrw-v3-news-tabs button:has(.nrw-v3-germany-mark){gap:8px;letter-spacing:.02em}
+.nrw-overview[data-layout="v3"] .nrw-v3-news-tabs button[aria-pressed="true"]:not(:has(.nrw-v3-germany-mark)){
+ background:#293832;border-color:#827D67;color:var(--v3-ivory)
+}
+.nrw-overview[data-layout="v3"] .nrw-v3-news-tabs button:has(.nrw-v3-germany-mark){
+ gap:8px;letter-spacing:.02em;background:#211F1B;border-color:#655B47
+}
+.nrw-overview[data-layout="v3"] .nrw-v3-news-tabs button[aria-pressed="true"]:has(.nrw-v3-germany-mark){
+ background:#29251E;border-color:#B6A17A;color:var(--v3-ivory)
+}
 .nrw-overview[data-layout="v3"] .nrw-v3-germany-mark{
  flex:none;width:14px;height:10px;border-radius:2px;box-shadow:0 0 0 1px #FFFFFF26;
  background:linear-gradient(to bottom,#1C1C1C 0 33.333%,#B23A33 33.333% 66.667%,#D2A93C 66.667% 100%)
@@ -635,9 +643,26 @@
 }
 .nrw-overview[data-layout="v3"] .nrw-news-feed .nrw-news-filters:not(.nrw-v3-news-tabs) button{min-height:32px;font-size:12px}
 .nrw-overview[data-layout="v3"] .nrw-v3-news-row{
- display:grid;grid-template-columns:36px minmax(0,1fr) 14px;align-items:center;gap:10px;min-height:56px;padding:8px 0
+ display:grid;grid-template-columns:36px minmax(0,1fr) 14px;align-items:center;gap:10px;min-height:56px;padding:8px 0;border-radius:10px;box-shadow:inset 0 0 0 1px var(--v3-divider)
 }
 .nrw-overview[data-layout="v3"] .nrw-v3-news-row:hover{background:var(--v3-hover)}
+
+/* Mouse feedback without reflow; keep the outline when reduced motion is requested. */
+@media (hover:hover) and (pointer:fine){
+ .nrw-overview[data-layout="v3"] :is(.nrw-v3-today-card,.nrw-v3-news-row,.nrw-grid>.nrw-card){
+  transition:transform 150ms ease,box-shadow 150ms ease,background-color 150ms ease
+ }
+ .nrw-overview[data-layout="v3"] :is(.nrw-v3-today-card,.nrw-v3-news-row,.nrw-grid>.nrw-card):hover{
+  transform:translateY(-2px);background-color:var(--v3-hover);
+  box-shadow:inset 0 0 0 1px #D9C7A3,0 6px 16px #00000038
+ }
+}
+@media (prefers-reduced-motion:reduce){
+ .nrw-overview[data-layout="v3"] :is(.nrw-v3-today-card,.nrw-v3-news-row,.nrw-grid>.nrw-card):hover{
+  transform:none;transition:none
+ }
+}
+
 .nrw-overview[data-layout="v3"] .nrw-v3-news-initials{
  display:grid;place-items:center;width:36px;height:36px;border-radius:8px;
  background:#26231E;color:var(--v3-steel);font-size:11px;font-weight:700;letter-spacing:.04em

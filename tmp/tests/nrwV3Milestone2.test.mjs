@@ -121,10 +121,38 @@ test('NRW v3 milestone 2 uses the existing feed and adapts the landing page', {t
   ]);
   assert.deepEqual(await requests(),[nrw]);
   assert.deepEqual(await layout(),[4]);
+  const hoverStyle=locator=>locator.evaluate(el=>{
+   const style=getComputedStyle(el);
+   return [style.transform,style.boxShadow];
+  });
+  const targets=[
+   ...await cards.all(),
+   ...(await root.locator('.nrw-v3-news-group').all()).map(group=>group.locator('.nrw-v3-news-row').first()),
+   ...await root.locator('.nrw-grid>.nrw-card').all(),
+  ];
+  for(const card of targets){
+   assert.equal((await hoverStyle(card))[0],'none');
+   await card.hover();
+   await page.waitForFunction(el=>getComputedStyle(el).transform==='matrix(1, 0, 0, 1, 0, -2)',await card.elementHandle());
+   assert.match((await hoverStyle(card))[1],/rgba?\(217, 199, 163(, 1)?\).*inset/);
+  }
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await cards.first().hover();
+  const [transform,outline]=await hoverStyle(cards.first());
+  assert.equal(transform,'none');
+  assert.match(outline,/rgba?\(217, 199, 163(, 1)?\).*inset/);
+  await page.mouse.move(0,0);
+  await page.emulateMedia({reducedMotion:'no-preference'});
   await page.setViewportSize({width:1024,height:950});
   assert.deepEqual(await layout(),[2,2]);
   const feed=root.locator('.nrw-news-feed'), heading=feed.locator('.nrw-news-heading');
   const tabs=heading.locator('.nrw-v3-news-tabs');
+  const tabColors=button=>button.evaluate(el=>{
+   const style=getComputedStyle(el);
+   return [style.backgroundColor,style.borderTopColor];
+  });
+  assert.deepEqual(await tabColors(tabs.getByRole('button',{name:'NRW',exact:true})),['rgb(41, 56, 50)','rgb(130, 125, 103)']);
+  assert.deepEqual(await tabColors(tabs.getByRole('button',{name:'Deutschland',exact:true})),['rgb(33, 31, 27)','rgb(101, 91, 71)']);
   assert.equal(await heading.getByRole('heading',{name:'Nachrichten',exact:true}).count(),1);
   assert.ok(await heading.evaluate(el=>{
    const h=el.querySelector('h2').getBoundingClientRect(),t=el.querySelector('.nrw-v3-news-tabs').getBoundingClientRect();
@@ -188,6 +216,7 @@ test('NRW v3 milestone 2 uses the existing feed and adapts the landing page', {t
   assert.deepEqual(await requests(),[nrw]);
   await tabs.getByRole('button',{name:'Германия',exact:true}).click();
   await feed.getByText('Germany 0',{exact:true}).waitFor();
+  assert.deepEqual(await tabColors(tabs.getByRole('button',{name:'Германия',exact:true})),['rgb(41, 37, 30)','rgb(182, 161, 122)']);
   await checkBadges(germanySources);
   assert.equal(await feed.locator('.nrw-news-featured').count(),0);
   assert.deepEqual(await requests(),[nrw,germany]);

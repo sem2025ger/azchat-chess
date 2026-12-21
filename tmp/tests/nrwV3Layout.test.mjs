@@ -197,7 +197,7 @@ test('NRW v3 is opt-in and its responsive directory, news groups and palette are
     assert.ok(palette.links.every(color=>['rgb(201, 205, 211)','rgb(238, 240, 243)'].includes(color)),JSON.stringify([...new Set(palette.links)]));
     assert.ok(!palette.scroll);
     const fills=[...palette.badge[6].split('), linear-gradient')[0].matchAll(/rgb\((\d+), (\d+), (\d+)\)/g)].map(m=>m.slice(1).map(Number));
-    assert.deepEqual(fills,[[33,30,27],[42,38,34],[55,49,43],[74,66,58],[55,49,43],[42,38,34],[33,30,27]]);
+    assert.deepEqual(fills,[[27,32,31],[27,41,39],[29,51,47],[32,64,57],[29,51,47],[27,41,39],[27,32,31]]);
     for(const fill of fills)assert.ok((luminance([243,244,246])+.05)/(luminance(fill)+.05)>=4.5);
     if(capture)await badge.screenshot({path:join(capture,'badge-closeup.png'),animations:'disabled'});
     await page.emulateMedia({reducedMotion:'reduce'});
