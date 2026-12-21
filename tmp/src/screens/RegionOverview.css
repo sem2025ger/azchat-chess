@@ -473,7 +473,7 @@
  --v3-heading:linear-gradient(100deg,var(--v3-light),#C3C8CF,#D9C7A3);
  --v3-bochum-title:#EEDFC4;
  --v3-bochum-gradient:linear-gradient(100deg,var(--v3-bochum-title),#D6C29E,#EADBC0);
- --v3-badge-fill:linear-gradient(110deg,#1B201F 0%,#1B2927 22%,#1D332F 38%,#204039 50%,#1D332F 62%,#1B2927 78%,#1B201F 100%);
+ --v3-badge-fill:linear-gradient(110deg,#1B201F 0%,#20332D 22%,#26473C 38%,#32604F 50%,#26473C 62%,#20332D 78%,#1B201F 100%);
  --v3-badge-border:linear-gradient(110deg,#6E665A 0%,#A69C8E 35%,#C2AE8A 58%,#7A7166 100%);
  --v3-badge-ink:#F3F4F6;
  --v3-badge-shadow:inset 0 1px 0 #FFFFFF14,inset 0 -2px 0 #00000033,0 10px 24px -12px #000000CC,0 0 24px -12px #36745C40;
@@ -524,11 +524,11 @@
 .nrw-overview[data-layout="v3"] .nrw-bochum-badge{
  min-height:48px;padding:0 28px;font-size:15px;letter-spacing:.2em;color:var(--v3-badge-ink);
  border:1px solid transparent;
- background:var(--v3-badge-fill) 0% 50%/240% 100% padding-box,var(--v3-badge-border) 0 0/100% 100% border-box;
- box-shadow:var(--v3-badge-shadow);animation:nrw-v3-city-sheen 14s ease-in-out infinite alternate;
+ background:var(--v3-badge-fill) 50% 50%/185% 100% padding-box,var(--v3-badge-border) 0 0/100% 100% border-box;
+ box-shadow:var(--v3-badge-shadow);animation:nrw-v3-city-sheen 8s ease-in-out infinite alternate;
 }
 .nrw-overview[data-layout="v3"] .nrw-bochum-badge svg{width:17px;height:17px}
-@keyframes nrw-v3-city-sheen{from{background-position:0% 50%,0 0}to{background-position:100% 50%,0 0}}
+@keyframes nrw-v3-city-sheen{from{background-position:12% 50%,0 0}to{background-position:88% 50%,0 0}}
 @media (prefers-reduced-motion:reduce),(prefers-contrast:more),(prefers-contrast:less),(prefers-contrast:custom),(forced-colors:active){
  .nrw-overview[data-layout="v3"] .nrw-bochum-badge{animation:none}
 }
@@ -592,25 +592,34 @@
 #root .nrw-overview[data-layout="v3"] .nrw-v3-today-heading h2{
  margin:0;font-family:'Bodoni Moda',Georgia,serif!important;font-size:24px;font-weight:600;line-height:1.125
 }
-.nrw-overview[data-layout="v3"] .nrw-v3-today-heading time{font-size:12px;color:var(--v3-muted)}
+.nrw-overview[data-layout="v3"] .nrw-v3-today-heading time{font-size:13px;color:var(--v3-muted)}
 .nrw-overview[data-layout="v3"] .nrw-v3-today-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 .nrw-overview[data-layout="v3"] .nrw-v3-today-card{
- display:flex;flex-direction:column;align-items:flex-start;gap:7px;min-width:0;padding:13px 15px;
+ position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:7px;min-width:0;padding:13px 15px;
  background:var(--v3-control);border:1px solid var(--v3-border);border-radius:14px
 }
 .nrw-overview[data-layout="v3"] :is(.nrw-v3-today-tag,.nrw-v3-sources-label,.nrw-v3-news-group-title){
- color:var(--v3-muted);font-size:11px;letter-spacing:.09em;text-transform:uppercase
+ color:var(--v3-muted);font-size:12px;letter-spacing:.09em;text-transform:uppercase
 }
+.nrw-overview[data-layout="v3"] .nrw-v3-today-tag{font-weight:650}
+.nrw-overview[data-layout="v3"] [data-kind="nrw"]>.nrw-v3-today-tag{color:#E2AB7B}
+.nrw-overview[data-layout="v3"] [data-kind="bundesliga"]>.nrw-v3-today-tag{color:#DDC390}
+.nrw-overview[data-layout="v3"] [data-kind="bochum"]>.nrw-v3-today-tag{color:#A8BCD8}
+.nrw-overview[data-layout="v3"] [data-kind="calendar"]>.nrw-v3-today-tag{color:#A4CBB9}
 .nrw-overview[data-layout="v3"] :is(.nrw-v3-today-title,.nrw-v3-news-title){
  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;
- color:var(--v3-ivory);font-size:14px;font-weight:700;line-height:1.35;overflow-wrap:anywhere;margin:0
+ color:var(--v3-ivory);font-size:16px;font-weight:700;line-height:1.35;overflow-wrap:anywhere;margin:0
 }
 .nrw-overview[data-layout="v3"] :is(.nrw-v3-today-meta,.nrw-v3-news-meta){
- max-width:100%;margin:0;color:var(--v3-muted);font-size:12px;line-height:1.45;
+ max-width:100%;margin:0;color:var(--v3-muted);font-size:13px;line-height:1.45;
  overflow:hidden;text-overflow:ellipsis;white-space:nowrap
 }
 .nrw-overview[data-layout="v3"] .nrw-v3-today-action{
- display:inline-flex;align-items:center;gap:4px;padding-top:3px;margin-top:auto;font-size:12px;overflow-wrap:anywhere
+ display:inline-flex;align-items:center;gap:4px;padding-top:3px;margin-top:auto;font-size:13px;overflow-wrap:anywhere
+}
+/* Only cards with a real destination get a full-card link hit area. */
+.nrw-overview[data-layout="v3"] .nrw-v3-today-action::after{
+ content:"";position:absolute;inset:0;border-radius:14px;cursor:pointer
 }
 .nrw-overview[data-layout="v3"] .nrw-v3-today-action:hover{text-decoration:underline}
 .nrw-overview[data-layout="v3"] .nrw-v3-today-action svg{flex:none}
@@ -623,7 +632,7 @@
  background:var(--v3-control);overflow:visible
 }
 .nrw-overview[data-layout="v3"] .nrw-v3-news-tabs button{
- min-height:32px;padding:0 10px;border-color:transparent;font-size:12px
+ min-height:36px;padding:0 12px;border-color:transparent;font-size:13px
 }
 .nrw-overview[data-layout="v3"] .nrw-v3-news-tabs button[aria-pressed="true"]:not(:has(.nrw-v3-germany-mark)){
  background:#293832;border-color:#827D67;color:var(--v3-ivory)
@@ -691,3 +700,13 @@
 @media(max-width:600px){
  .nrw-overview[data-layout="v3"] .nrw-v3-today-grid{grid-template-columns:minmax(0,1fr)}
 }
+
+/* The v3 reading scale leaves the landing columns and legacy layout intact. */
+@media(min-width:701px){
+ #root .nrw-overview[data-layout="v3"] :is(.nrw-news-heading h2,.nrw-v3-today-heading h2){font-size:26px}
+}
+.nrw-overview[data-layout="v3"] .nrw-card-head h2{font-size:19px}
+.nrw-overview[data-layout="v3"] :is(.nrw-card-subtitle,.nrw-v3-inline-links a){font-size:15px}
+.nrw-overview[data-layout="v3"] :is(.nrw-bochum-directory-copy span,.nrw-v3-sources-subtitle,.nrw-news-disclosure){font-size:13px}
+.nrw-overview[data-layout="v3"] .nrw-bochum-directory-copy strong{font-size:14px}
+.nrw-overview[data-layout="v3"] .nrw-v3-sources-head h2{font-size:17px}

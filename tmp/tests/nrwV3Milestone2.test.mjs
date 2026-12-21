@@ -121,6 +121,24 @@ test('NRW v3 milestone 2 uses the existing feed and adapts the landing page', {t
   ]);
   assert.deepEqual(await requests(),[nrw]);
   assert.deepEqual(await layout(),[4]);
+  for(const card of await cards.all()){
+   const [target,href,cursor]=await card.evaluate(el=>{
+    const box=el.getBoundingClientRect();
+    const link=el.querySelector('a');
+    const hit=document.elementFromPoint(box.x+box.width/2,box.y+box.height/2)?.closest('a');
+    return [hit?.href,link.href,getComputedStyle(link,'::after').cursor];
+   });
+   assert.equal(target,href);
+   assert.equal(cursor,'pointer');
+  }
+
+  assert.deepEqual(await cards.locator('.nrw-v3-today-tag').evaluateAll(els=>els.map(el=>getComputedStyle(el).color)),
+   ['rgb(226, 171, 123)','rgb(221, 195, 144)','rgb(168, 188, 216)','rgb(164, 203, 185)']);
+  assert.deepEqual(await root.locator('.nrw-v3-news-row').first().evaluate(el=>[
+   getComputedStyle(el.querySelector('.nrw-v3-news-title')).fontSize,
+   getComputedStyle(el.querySelector('.nrw-v3-news-meta')).fontSize,
+  ]),['16px','13px']);
+
   const hoverStyle=locator=>locator.evaluate(el=>{
    const style=getComputedStyle(el);
    return [style.transform,style.boxShadow];
@@ -147,6 +165,9 @@ test('NRW v3 milestone 2 uses the existing feed and adapts the landing page', {t
   assert.deepEqual(await layout(),[2,2]);
   const feed=root.locator('.nrw-news-feed'), heading=feed.locator('.nrw-news-heading');
   const tabs=heading.locator('.nrw-v3-news-tabs');
+  assert.deepEqual(await tabs.locator('button').evaluateAll(buttons=>buttons.map(el=>[
+   getComputedStyle(el).minHeight,getComputedStyle(el).fontSize,
+  ])),[['36px','13px'],['36px','13px']]);
   const tabColors=button=>button.evaluate(el=>{
    const style=getComputedStyle(el);
    return [style.backgroundColor,style.borderTopColor];
