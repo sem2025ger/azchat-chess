@@ -3,6 +3,19 @@ import { useOptionalLanguage } from '../context/LanguageContext';
 
 // Only fixed UI labels are localized; player names, club names, chat text, PGN and FIDE data are never translated.
 const regionalCopy: Record<string, Record<string, string>> = {
+  "Was heute passiert, was diese Woche kommt – und alles, was Schachspieler in NRW brauchen, an einem Ort": {de:"Was heute passiert, was diese Woche kommt – und alles, was Schachspieler in NRW brauchen, an einem Ort",en:"What’s happening today, what’s coming this week, and everything chess players in NRW need in one place",az:"Bu gün nə baş verir, bu həftə nə gözlənilir və NRW-də şahmatçılara lazım olan hər şey bir yerdə",tr:"Bugün neler oluyor, bu hafta neler var ve NRW’de satranç oyuncularının ihtiyaç duyduğu her şey tek bir yerde",ua:"Що відбувається сьогодні, що буде цього тижня, і все, що потрібно шахістам NRW, в одному місці",ru:"Что происходит сегодня, что будет на неделе — и всё, что нужно шахматисту НРВ, в одном месте"},
+  "Heute und diese Woche": {de:"Heute und diese Woche",en:"Today and this week",az:"Bu gün və bu həftə",tr:"Bugün ve bu hafta",ua:"Сьогодні й цього тижня",ru:"Сегодня и на этой неделе"},
+  "Tabellen, Runden und Ergebnisse": {de:"Tabellen, Runden und Ergebnisse",en:"Standings, rounds and results",az:"Turnir cədvəlləri, turlar və nəticələr",tr:"Puan tabloları, turlar ve sonuçlar",ua:"Таблиці, тури й результати",ru:"Таблицы, туры и результаты"},
+  "Zur Bundesliga": {de:"Zur Bundesliga",en:"View Bundesliga",az:"Bundesliqaya keç",tr:"Bundesliga’ya git",ua:"До Бундесліги",ru:"К Бундеслиге"},
+  "Kalender": {de:"Kalender",en:"Calendar",az:"Təqvim",tr:"Takvim",ua:"Календар",ru:"Календарь"},
+  "NRW-Turnierkalender": {de:"NRW-Turnierkalender",en:"NRW tournament calendar",az:"NRW turnir təqvimi",tr:"NRW turnuva takvimi",ua:"Календар турнірів NRW",ru:"Календарь турниров НРВ"},
+  "Offizieller Kalender des Deutschen Schachbunds": {de:"Offizieller Kalender des Deutschen Schachbunds",en:"Official German Chess Federation calendar",az:"Almaniya Şahmat Federasiyasının rəsmi təqvimi",tr:"Alman Satranç Federasyonunun resmî takvimi",ua:"Офіційний календар Німецької шахової федерації",ru:"Официальный календарь Немецкого шахматного союза"},
+  "Zum Kalender": {de:"Zum Kalender",en:"Open calendar",az:"Təqvimi aç",tr:"Takvimi aç",ua:"Відкрити календар",ru:"Открыть календарь"},
+  "Artikel öffnen": {de:"Artikel öffnen",en:"Read article",az:"Məqaləni oxu",tr:"Haberi oku",ua:"Читати статтю",ru:"Читать новость"},
+  "Zum Schachbezirk": {de:"Zum Schachbezirk",en:"Visit the chess district",az:"Şahmat dairəsinin saytına keç",tr:"Satranç bölgesi sitesine git",ua:"До сайту шахового округу",ru:"На сайт шахматного округа"},
+  "Nachrichten gerade nicht verfügbar": {de:"Nachrichten gerade nicht verfügbar",en:"News is currently unavailable",az:"Xəbərlər hazırda əlçatan deyil",tr:"Haberler şu an kullanılamıyor",ua:"Новини наразі недоступні",ru:"Новости сейчас недоступны"},
+  "Alle Seiten an einem Ort: Verbände, Medien, Bochumer Vereine": {de:"Alle Seiten an einem Ort: Verbände, Medien, Bochumer Vereine",en:"All sites in one place: federations, media and Bochum clubs",az:"Bütün saytlar bir yerdə: federasiyalar, media və Boxum klubları",tr:"Tüm siteler tek yerde: federasyonlar, medya ve Bochum kulüpleri",ua:"Усі сайти в одному місці: федерації, медіа та клуби Бохума",ru:"Все сайты в одном месте: федерации, медиа и клубы Бохума"},
+  "Wichtigste": {de:"Wichtigste",en:"Top sources",az:"Əsas mənbələr",tr:"Öne çıkanlar",ua:"Найважливіші",ru:"Главные"},
   "Heute": {de:"Heute",en:"Today",az:"Bu gün",tr:"Bugün",ua:"Сьогодні",ru:"Сегодня"},
   "Diese Woche": {de:"Diese Woche",en:"This week",az:"Bu həftə",tr:"Bu hafta",ua:"Цього тижня",ru:"На этой неделе"},
   "Früher": {de:"Früher",en:"Earlier",az:"Daha əvvəl",tr:"Daha önce",ua:"Раніше",ru:"Ранее"},
