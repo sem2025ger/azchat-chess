@@ -318,7 +318,7 @@ function RegionalNewsFeed({ state, language, tr, detail, layoutV3 }: Omit<Parame
  const germanyState = useClubNews(germany, '', true);
  const tabs = enabled && <div className={layoutV3 ? 'nrw-news-filters nrw-v3-news-tabs' : 'nrw-news-filters'} role="group" aria-label={tr('Nachrichten')}>
    <button type="button" aria-pressed={!germany} onClick={() => setSelected('nrw')}>{tr('NRW')}</button>
-   <button type="button" aria-pressed={germany} onClick={() => setSelected('germany')}>{tr('Deutschland')}</button>
+   <button type="button" aria-pressed={germany} onClick={() => setSelected('germany')}>{layoutV3 && <span className="nrw-v3-germany-mark" aria-hidden="true"/>}{tr('Deutschland')}</button>
   </div>;
  const sources = germany && <small id="nrw-germany-sources">{tr('Quellen:')}{' '}
    {NRW_EXTERNAL_URLS.germanyNewsSources.map(({ name, url }, index) =>
@@ -533,7 +533,7 @@ function NrwLanding(){
  return <div className="nrw-shell nrw-overview" lang={language==='ua'?'uk':language} data-region-overview="nrw" data-layout={layoutV3 ? 'v3' : undefined}>
   <header className="nrw-header">
    <h1>{tr('Schach in Nordrhein-Westfalen')}</h1>
-   <p>{tr(layoutV3 ? 'Was heute passiert, was diese Woche kommt – und alles, was Schachspieler in NRW brauchen, an einem Ort' : 'Turniere, Mannschaften, Vereine und News an einem Ort')}</p>
+   <p>{tr('Turniere, Mannschaften, Vereine und News an einem Ort')}</p>
   </header>
 
   {layoutV3 && <TodayStrip state={newsState} language={language} tr={tr}

@@ -35,7 +35,30 @@ function NewsRows({ items, formats, now }: { items: News[]; formats: Formats; no
  </ul>;
 }
 
+const sourceBadges = new Map([
+ ['Schachbund Nordrhein-Westfalen', 'NRW'],
+ ['Schachbund NRW', 'NRW'],
+ ['Schachjugend NRW', 'SJ'],
+ ['Schulschach NRW', 'SCH'],
+ ['Schachbezirk Bochum', 'BO'],
+ ['Bochumer Schachverein 02', 'BSV'],
+ ['Schachverband Münsterland', 'MS'],
+ ['Schachverband Ruhrgebiet', 'RU'],
+ ['Niederrheinischer Schachverband 1901', 'NR'],
+ ['Niederrhein', 'NR'],
+ ['Schachverband Ostwestfalen-Lippe', 'OWL'],
+ ['Ostwestfalen-Lippe', 'OWL'],
+ ['Schachverband Südwestfalen', 'SW'],
+ ['Südwestfalen', 'SW'],
+ ['Schachverband Mittelrhein', 'MR'],
+ ['Mittelrhein', 'MR'],
+ ['Deutscher Schachbund', 'DSB'],
+ ['Perlen vom Bodensee', 'PB'],
+]);
+
 function sourceInitials({ shortName, source }: News) {
+ const badge = sourceBadges.get(source) ?? sourceBadges.get(shortName);
+ if (badge) return badge;
  const words = (shortName || source).match(/\p{L}+/gu) ?? [];
  const letters = words.length > 1 ? words.map(word => Array.from(word)[0]).join('') : words[0] ?? '';
  const initials = Array.from(letters.toUpperCase());

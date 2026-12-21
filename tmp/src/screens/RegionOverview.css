@@ -485,7 +485,6 @@
 .nrw-overview[data-layout="v3"] :is(.nrw-header p,.nrw-card-subtitle,.nrw-news-heading time,.nrw-news-time,.nrw-news-featured time,.nrw-news-disclosure,.nrw-bochum-directory-copy span,.nrw-v3-no-sites){
  color:var(--v3-muted);
 }
-.nrw-overview[data-layout="v3"] .nrw-header p::before{background:var(--v3-border)}
 #root .nrw-overview[data-layout="v3"] :is(.nrw-news-heading h2,.nrw-news-heading h2 span,.nrw-sources-heading h2,.nrw-v3-sources-head h2,.nrw-v3-today-heading h2,.nrw-card-head h2){
  background:none;color:var(--v3-light);-webkit-text-fill-color:currentColor;
 }
@@ -581,12 +580,18 @@
 }
 
 /* NRW v3: today strip, compact news, and simple directory links. */
-.nrw-overview[data-layout="v3"] .nrw-header p{max-width:none}
+#root .nrw-overview[data-layout="v3"] .nrw-header p{
+ max-width:none;grid-template-columns:28px minmax(0,1fr);
+ font-family:'Bodoni Moda',Georgia,serif!important;font-size:17px;font-style:italic!important;letter-spacing:.02em;color:#DDD4C3
+}
+.nrw-overview[data-layout="v3"] .nrw-header p::before{width:28px;height:1px;background:#8F887A}
 .nrw-overview[data-layout="v3"] .nrw-v3-today{margin-bottom:20px;min-width:0}
 .nrw-overview[data-layout="v3"] .nrw-v3-today-heading{
  display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:6px 12px;margin-bottom:10px
 }
-.nrw-overview[data-layout="v3"] .nrw-v3-today-heading h2{margin:0;font:700 23px/1.2 'Bodoni Moda',Georgia,serif}
+#root .nrw-overview[data-layout="v3"] .nrw-v3-today-heading h2{
+ margin:0;font-family:'Bodoni Moda',Georgia,serif!important;font-size:24px;font-weight:600;line-height:1.125
+}
 .nrw-overview[data-layout="v3"] .nrw-v3-today-heading time{font-size:12px;color:var(--v3-muted)}
 .nrw-overview[data-layout="v3"] .nrw-v3-today-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 .nrw-overview[data-layout="v3"] .nrw-v3-today-card{
@@ -619,6 +624,14 @@
 }
 .nrw-overview[data-layout="v3"] .nrw-v3-news-tabs button{
  min-height:32px;padding:0 10px;border-color:transparent;font-size:12px
+}
+.nrw-overview[data-layout="v3"] .nrw-v3-news-tabs button:has(.nrw-v3-germany-mark){gap:8px;letter-spacing:.02em}
+.nrw-overview[data-layout="v3"] .nrw-v3-germany-mark{
+ flex:none;width:14px;height:10px;border-radius:2px;box-shadow:0 0 0 1px #FFFFFF26;
+ background:linear-gradient(to bottom,#1C1C1C 0 33.333%,#B23A33 33.333% 66.667%,#D2A93C 66.667% 100%)
+}
+@media (forced-colors:active){
+ .nrw-overview[data-layout="v3"] .nrw-v3-germany-mark{display:none}
 }
 .nrw-overview[data-layout="v3"] .nrw-news-feed .nrw-news-filters:not(.nrw-v3-news-tabs) button{min-height:32px;font-size:12px}
 .nrw-overview[data-layout="v3"] .nrw-v3-news-row{

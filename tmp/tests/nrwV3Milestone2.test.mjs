@@ -6,6 +6,25 @@ import react from '@vitejs/plugin-react';
 import { chromium } from '../../server/node_modules/playwright/index.mjs';
 import { sectionsFixturePlugin } from './sectionsFixtures.mjs';
 
+const nrwSources = [
+ ['Schachbund Nordrhein-Westfalen', 'Schachbund NRW', 'NRW'],
+ ['Schachbezirk Bochum', 'Schachbezirk Bochum', 'BO'],
+ ['Schachjugend NRW', 'Schachjugend NRW', 'SJ'],
+ ['Schulschach NRW', 'Schulschach NRW', 'SCH'],
+ ['Schachverband Münsterland', 'SV Münsterland', 'MS'],
+ ['Schachverband Ruhrgebiet', 'SV Ruhrgebiet', 'RU'],
+ ['Niederrheinischer Schachverband 1901', 'NSV Niederrhein', 'NR'],
+ ['Schachverband Ostwestfalen-Lippe', 'SV Ostwestfalen-Lippe', 'OWL'],
+ ['Schachverband Südwestfalen', 'SV Südwestfalen', 'SW'],
+ ['Schachverband Mittelrhein', 'SV Mittelrhein', 'MR'],
+ ['Bochumer Schachverein 02', 'Bochumer SV 02', 'BSV'],
+ ['Other Chess News', 'Other Chess News', 'OCN'],
+];
+const germanySources = [
+ ['Deutscher Schachbund', 'DSB', 'DSB'],
+ ['Perlen vom Bodensee', 'Perlen vom Bodensee', 'PB'],
+];
+
 async function fixture(flag) {
  const plugin=sectionsFixturePlugin();
  const load=plugin.load;
@@ -26,12 +45,13 @@ async function fixture(flag) {
     const updatedAt=new Date(base).toISOString();
     const make=(i,days,bochum=false)=>({
      title:(germany?'Germany ':'NRW ')+i,url:'https://example.test/fixture-'+i,
-     source:germany?'DSB':bochum?'Bochum':'NRW',shortName:germany?'DSB':bochum?'Bochum':'NRW',
+     source:(germany?${JSON.stringify(germanySources)}:${JSON.stringify(nrwSources)})[i]?.[0]??'Other Chess News',
+     shortName:(germany?${JSON.stringify(germanySources)}:${JSON.stringify(nrwSources)})[i]?.[1]??'OCN',
      region:germany?'de':bochum?'bochum':'nrw',category:germany?'deutschland':'region',
      publishedAt:new Date(base-days*86400000).toISOString(),
     });
-    data={updatedAt,sourcesOk:1,items:germany?[make(0,0),make(1,2),make(2,12)]:mode==='fallback'?[make(0,0)]:[
-     make(0,0),make(1,2,true),make(2,3,true),make(3,4,true),...Array.from({length:6},(_,i)=>make(i+4,i+12))
+    data={updatedAt,sourcesOk:1,items:germany?[make(0,0),make(1,2)]:mode==='fallback'?[make(0,0)]:[
+     make(1,0,true),make(0,2),...Array.from({length:10},(_,i)=>make(i+2,i+3,i===8))
     ]};
    }`)+'\nfunction Locale(){window.fixtureLanguage=useLanguage().setLanguage;return null;}';
  };
@@ -77,6 +97,24 @@ test('NRW v3 milestone 2 uses the existing feed and adapts the landing page', {t
   await page.goto(url);
   await strip.getByText('NRW 0',{exact:true}).waitFor();
   assert.deepEqual(await titles(),['NRW 0','Schach-Bundesliga','NRW 1','NRW-Turnierkalender']);
+  assert.equal(await root.locator('.nrw-v3-news-title').first().textContent(),'NRW 1');
+  const styles=locator=>locator.evaluate(el=>{
+   const style=getComputedStyle(el);
+   return {font:style.fontFamily,size:style.fontSize,weight:style.fontWeight,clip:style.backgroundClip,gradient:style.backgroundImage};
+  });
+  const stripStyle=await styles(strip.locator('h2'));
+  const newsStyle=await styles(root.locator('.nrw-news-heading h2'));
+  const newsGradient=await styles(root.locator('.nrw-news-heading h2 span'));
+  assert.match(stripStyle.font,/Bodoni Moda/);
+  assert.deepEqual([stripStyle.font,stripStyle.size,stripStyle.weight],[newsStyle.font,newsStyle.size,newsStyle.weight]);
+  assert.equal(stripStyle.clip,'text');
+  assert.match(stripStyle.gradient,/rgb\(195, 200, 207\)/);
+  assert.equal(stripStyle.gradient,newsGradient.gradient);
+  const subtitle=root.locator('.nrw-header p');
+  assert.deepEqual(await subtitle.evaluate(el=>{
+   const css=getComputedStyle(el),line=getComputedStyle(el,'::before');
+   return [css.fontStyle,css.fontSize,css.letterSpacing,css.color,line.width,line.height,line.backgroundColor];
+  }),['italic','17px','0.34px','rgb(221, 212, 195)','28px','1px','rgb(143, 136, 122)']);
   assert.deepEqual(await cards.locator('a').evaluateAll(a=>a.map(x=>[x.href,x.target])),[
    ['https://example.test/fixture-0','_blank'],['https://www.schachbundesliga.de/','_blank'],
    ['https://example.test/fixture-1','_blank'],['https://www.schachbund.de/index.php/turnierdatenbank-nordrhein-westfalen.html','_blank'],
@@ -95,6 +133,20 @@ test('NRW v3 milestone 2 uses the existing feed and adapts the landing page', {t
   assert.equal(await feed.locator('.nrw-news-featured').count(),0);
   assert.ok(await feed.locator('.nrw-v3-news-initials').evaluateAll(els=>els.length>0&&els.every(e=>
    /^\p{Lu}{2,3}$/u.test(e.textContent)&&e.getBoundingClientRect().width===36&&e.getBoundingClientRect().height===36)));
+  const expectedBadges=new Map([...nrwSources,...germanySources].map(([name,,badge])=>[name,badge]));
+  assert.equal(new Set(expectedBadges.values()).size,expectedBadges.size);
+  const checkBadges=async sources=>{
+   const rows=await feed.locator('.nrw-v3-news-row').evaluateAll(els=>els.map(el=>[
+    el.querySelector('.nrw-v3-news-meta').firstChild.textContent.trim(),el.querySelector('.nrw-v3-news-initials').textContent,
+   ]));
+   assert.equal(rows.length,sources.length);
+   for(const [name,badge] of rows)assert.equal(badge,expectedBadges.get(name),name);
+   assert.deepEqual(rows.map(([name])=>name).sort(),sources.map(([name])=>name).sort());
+  };
+  const expand=feed.locator('.nrw-news-controls button[aria-expanded]');
+  await expand.click();
+  await checkBadges(nrwSources);
+  await expand.click();
   assert.equal(await root.locator('.nrw-card .nrw-card-icon').count(),0);
   assert.ok(await root.locator('.nrw-card .nrw-official-links a').evaluateAll(els=>els.length>0&&els.every(e=>
    getComputedStyle(e).display==='inline'&&getComputedStyle(e).borderTopWidth==='0px'&&e.querySelector('svg[aria-hidden=true]'))));
@@ -103,14 +155,40 @@ test('NRW v3 milestone 2 uses the existing feed and adapts the landing page', {t
   assert.equal(await root.locator('.nrw-v3-sources-search svg[aria-hidden=true]').count(),1);
   await page.setViewportSize({width:390,height:900});
   assert.deepEqual(await layout(),[1,1,1,1]);
-  for(const [code,label] of Object.entries({de:'Deutschland',en:'Germany',az:'Almaniya',tr:'Almanya',ua:'Німеччина',ru:'Германия'})){
+  const copy={
+   de:['Deutschland','Wichtigste','Turniere, Mannschaften, Vereine und News an einem Ort'],
+   en:['Germany','Key sources','Tournaments, teams, clubs and news in one place'],
+   az:['Almaniya','Əsas','Turnirlər, komandalar, klublar və xəbərlər bir yerdə'],
+   tr:['Almanya','Başlıcalar','Turnuvalar, takımlar, kulüpler ve haberler bir arada'],
+   ua:['Німеччина','Головні','Турніри, команди, клуби та новини в одному місці'],
+   ru:['Германия','Главные','Турниры, команды, клубы и новости в одном месте'],
+  };
+  for(const [code,[label,keySources,subheading]] of Object.entries(copy)){
    await page.evaluate(locale=>window.fixtureLanguage(locale),code);
-   await tabs.getByRole('button',{name:label,exact:true}).waitFor();
+   const button=tabs.getByRole('button',{name:label,exact:true});
+   await button.waitFor();
+   assert.equal(await button.getAttribute('aria-label'),null);
+   assert.equal(await button.textContent(),label);
+   assert.equal(await tabs.locator('.nrw-v3-germany-mark').count(),1);
+   const mark=button.locator('.nrw-v3-germany-mark');
+   assert.equal(await mark.getAttribute('aria-hidden'),'true');
+   assert.equal(await tabs.getByRole('button',{name:'NRW',exact:true}).locator('.nrw-v3-germany-mark').count(),0);
+   assert.equal(await root.locator('.nrw-v3-sources-label').textContent(),keySources);
+   assert.notEqual(keySources,await root.locator('#nrw-sources-title').textContent());
+   assert.equal(await subtitle.textContent(),subheading);
+   assert.doesNotMatch(await root.innerText(),/Boxum/i);
    await clean(code);
   }
+  const mark=tabs.locator('.nrw-v3-germany-mark');
+  assert.deepEqual(await mark.evaluate(el=>[el.offsetWidth,el.offsetHeight]),[14,10]);
+  await page.emulateMedia({forcedColors:'active'});
+  assert.equal(await mark.isVisible(),false);
+  assert.equal(await tabs.getByRole('button',{name:'Германия',exact:true}).count(),1);
+  await page.emulateMedia({forcedColors:'none'});
   assert.deepEqual(await requests(),[nrw]);
   await tabs.getByRole('button',{name:'Германия',exact:true}).click();
   await feed.getByText('Germany 0',{exact:true}).waitFor();
+  await checkBadges(germanySources);
   assert.equal(await feed.locator('.nrw-news-featured').count(),0);
   assert.deepEqual(await requests(),[nrw,germany]);
   assert.equal((await titles())[0],'NRW 0');

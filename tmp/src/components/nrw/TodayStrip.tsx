@@ -37,7 +37,7 @@ export function TodayStrip({ state, language, tr, bundesligaUrl, calendarUrl, bo
 }) {
  const { news, now, updatedAt, sourcesOk, newsLoading, newsError } = state;
  const formats = newsDateFormats(language);
- const newestNrw = newest(news);
+ const newestNrw = newest(news.filter(item => item.region !== 'bochum'));
  const newestBochum = newest(news.filter(item => item.region === 'bochum'));
  const todayCount = news.filter(item => isPublishedToday(item.publishedAt, now)).length;
  const freshness = newsError && news.length ? tr('Nachrichten konnten nicht aktualisiert werden.')
