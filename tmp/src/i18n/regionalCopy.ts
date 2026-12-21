@@ -3,6 +3,12 @@ import { useOptionalLanguage } from '../context/LanguageContext';
 
 // Only fixed UI labels are localized; player names, club names, chat text, PGN and FIDE data are never translated.
 const regionalCopy: Record<string, Record<string, string>> = {
+  "Heute": {de:"Heute",en:"Today",az:"Bu gün",tr:"Bugün",ua:"Сьогодні",ru:"Сегодня"},
+  "Diese Woche": {de:"Diese Woche",en:"This week",az:"Bu həftə",tr:"Bu hafta",ua:"Цього тижня",ru:"На этой неделе"},
+  "Früher": {de:"Früher",en:"Earlier",az:"Daha əvvəl",tr:"Daha önce",ua:"Раніше",ru:"Ранее"},
+  "Bochumer Vereine": {de:"Bochumer Vereine",en:"Bochum clubs",az:"Boxum klubları",tr:"Bochum kulüpleri",ua:"Клуби Бохума",ru:"Клубы Бохума"},
+  "Website finden, z. B. Gerthe": {de:"Website finden, z. B. Gerthe",en:"Find a site, e.g. Gerthe",az:"Sayt tapın, məs. Gerthe",tr:"Site bulun, ör. Gerthe",ua:"Знайти сайт, напр. Gerthe",ru:"Найти сайт, например Gerthe"},
+  "Keine Websites gefunden": {de:"Keine Websites gefunden",en:"No sites found",az:"Sayt tapılmadı",tr:"Site bulunamadı",ua:"Сайтів не знайдено",ru:"Сайты не найдены"},
   "Turniere, Mannschaften, Vereine und News an einem Ort": {"de": "Turniere, Mannschaften, Vereine und News an einem Ort", "en": "Tournaments, teams, clubs and news in one place", "az": "Turnirlər, komandalar, klublar və xəbərlər bir yerdə", "tr": "Turnuvalar, takımlar, kulüpler ve haberler bir arada", "ua": "Турніри, команди, клуби та новини в одному місці", "ru": "Турниры, команды, клубы и новости в одном месте"},
   "Offizieller NRW-Turnierkalender des Deutschen Schachbunds.": {"de": "Offizieller NRW-Turnierkalender des Deutschen Schachbunds.", "en": "Official NRW tournament calendar of the German Chess Federation.", "az": "Almaniya Şahmat Federasiyasının rəsmi NRW turnir təqvimi.", "tr": "Alman Satranç Federasyonunun resmî NRW turnuva takvimi.", "ua": "Офіційний календар турнірів NRW Німецької шахової федерації.", "ru": "Официальный календарь турниров NRW Немецкого шахматного союза."},
   "NRW-Kalender öffnen": {"de": "NRW-Kalender öffnen", "en": "Open NRW calendar", "az": "NRW təqvimini aç", "tr": "NRW takvimini aç", "ua": "Відкрити календар NRW", "ru": "Открыть календарь NRW"},

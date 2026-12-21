@@ -2,7 +2,7 @@ import { useId, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowRight, ArrowUpRight, ChevronDown, Landmark, Newspaper } from 'lucide-react';
 import {
- categoryLabels, isPublishedToday, isRegion, newsDateFormats, regionLabels, relativeNewsTime,
+ categoryLabels, groupNewsByBerlinDate, isPublishedToday, isRegion, newsDateFormats, regionLabels, relativeNewsTime,
  type News, type NewsCategory, type NewsLocale, type NewsRegion, type NewsState,
 } from './newsData';
 import { RegionMap } from './RegionMap';
@@ -60,8 +60,8 @@ function NewsStatus({ loading, error, tr, germany }: { loading: boolean; error: 
  </div>;
 }
 
-export function NewsFeed({ state, language, tr, detail = false, germany = false, tabs }: {
- state: NewsState; language: NewsLocale; tr: Copy; detail?: boolean; germany?: boolean; tabs?: ReactNode;
+export function NewsFeed({ state, language, tr, detail = false, germany = false, tabs, layoutV3 = false }: {
+ state: NewsState; language: NewsLocale; tr: Copy; detail?: boolean; germany?: boolean; tabs?: ReactNode; layoutV3?: boolean;
 }) {
  const [query] = useSearchParams();
  const requestedRegion = detail ? query.get('region') : null;
@@ -79,6 +79,7 @@ export function NewsFeed({ state, language, tr, detail = false, germany = false,
  const filtered = germany ? news : news.filter(item => (!region || item.region === region) && (!category || item.category === category));
  const visible = germany || detail || expanded ? filtered : filtered.slice(0, NEWS_PREVIEW_COUNT);
  const [featured, ...remaining] = visible;
+ const groups = layoutV3 ? groupNewsByBerlinDate(visible, state.now) : [];
  const todayCount = filtered.filter(item => isPublishedToday(item.publishedAt, state.now)).length;
  const freshness = newsError && news.length ? tr('Nachrichten konnten nicht aktualisiert werden.')
   : updatedAt && sourcesOk && isPublishedToday(updatedAt, state.now)
@@ -110,9 +111,9 @@ export function NewsFeed({ state, language, tr, detail = false, germany = false,
   </div>
   {tabs}
   <div className="nrw-news-content" id={listId}>
-   {(showMap || featured) && <div className="nrw-news-lead">
+   {(showMap || !layoutV3 && featured) && <div className="nrw-news-lead">
     {showMap && <RegionMap counts={counts} selected={region} onSelect={chooseRegion} tr={tr} number={formats.number}/>}
-    {featured && <FeaturedNews item={featured} formats={formats} now={state.now}/>}
+    {!layoutV3 && featured && <FeaturedNews item={featured} formats={formats} now={state.now}/>}
    </div>}
    {!germany && (news.length > 0 || detail && initialRegion) && <div className="nrw-news-filters" role="group" aria-label={tr('Nach Region filtern')}>
     <button type="button" data-nrw-filter-region="" aria-pressed={!region} onClick={() => chooseRegion('')}>
@@ -130,7 +131,11 @@ export function NewsFeed({ state, language, tr, detail = false, germany = false,
       {tr(categoryLabels[key])}
      </button>)}
    </div>}
-   {remaining.length > 0 && <NewsRows items={remaining} formats={formats} now={state.now}/>}
+   {layoutV3 ? groups.map(({ label, items }, index) => <section key={label} className="nrw-v3-news-group">
+    <h3 className="nrw-v3-news-group-title">{tr(label)}</h3>
+    {index === 0 && <FeaturedNews item={items[0]} formats={formats} now={state.now}/>}
+    {items.length > (index === 0 ? 1 : 0) && <NewsRows items={index === 0 ? items.slice(1) : items} formats={formats} now={state.now}/>}
+   </section>) : remaining.length > 0 && <NewsRows items={remaining} formats={formats} now={state.now}/>}
    {!featured && <NewsStatus loading={newsLoading} error={newsError} tr={tr} germany={germany}/>}
   </div>
   {!detail && !germany && <div className="nrw-news-controls">
