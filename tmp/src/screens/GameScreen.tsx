@@ -467,8 +467,9 @@ export default function GameScreen({ mode }: GameScreenProps) {
       const gridGap = Math.min(32, Math.max(24, window.innerWidth * .022));
       const firstTrack = .6 * (gridWidth - 56 - gridGap);
       const homeColumn = Math.min(646, window.innerHeight - 92, firstTrack - 12);
+      const homeShift = Math.min(18, Math.max(0, (firstTrack - Math.min(646, window.innerHeight - 92)) / 2));
       const homeFieldLeft = wide
-        ? (workspace.clientWidth - gridWidth) / 2 + 28 + (firstTrack - homeColumn) / 2 + 12
+        ? (workspace.clientWidth - gridWidth) / 2 + 28 + (firstTrack - homeColumn) / 2 + 12 + homeShift
         : undefined;
       const next = reviewLayout(workspace.clientWidth, height, homeFrame - 2 * homeInset, homeTop, compact, hasReviewPlayers, homeFieldLeft);
       if (next.boardSize > 0) setReviewGeometry(previous =>

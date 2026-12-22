@@ -44,6 +44,10 @@
  .home-screen-root{height:100%;min-height:0;padding:0 0 6px}
  .home-screen-root [data-mobile-home-stack]{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(320px,.8fr);align-items:center;justify-items:center;gap:clamp(24px,2.2vw,32px);height:100%;min-height:0;padding:0 28px;overflow:visible}
  .home-screen-root .home-board-column{width:calc(100% - 12px);max-width:min(646px,calc(100dvh - 92px));margin-top:0;align-items:stretch;perspective:1400px}
+ /* Move the board away from the menu and the card away from the window edge, using only free track space.
+    GameScreen mirrors the board shift. The card track is 2/3 of the board track, hence 150%. */
+ .home-screen-root .home-board-column{left:clamp(0px,calc((100% - min(646px,100dvh - 92px)) / 2),18px)}
+ .home-screen-root .home-dashboard-column{position:relative;left:calc(-1 * clamp(0px,calc((150% - min(646px,100dvh - 92px)) / 2),18px))}
  .home-screen-root .home-desktop-controls{position:relative;top:-5px;margin-top:12px}
  /* 63px = move controls below the board; keeps the card centred on the board itself. */
  .home-screen-root .home-dashboard-column{margin:0 0 63px;width:100%;max-width:432px;min-width:0}
@@ -2606,7 +2610,8 @@ aside .site-nav-link--schach-treff .schach-treff-chat-dot {display:none}
 @media (min-width:1024px) {
   .desktop-analysis-screen > .desktop-analysis-panel {
     margin-top:var(--review-board-gutter, 16px)!important;
-    height:calc(var(--review-board-size, 580px) - 2 * var(--review-board-gutter, 16px))!important;
+    /* Top: playing field. Bottom: the file letters under the board. */
+    height:calc(var(--review-board-size, 580px) - var(--review-board-gutter, 16px))!important;
     border-radius:16px!important;
   }
   .desktop-analysis-screen .desktop-analysis-compact-opponent {display:none;}

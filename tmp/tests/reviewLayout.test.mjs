@@ -70,7 +70,7 @@ test('desktop panel shares the board height while the top label is outside the l
   assert.match(panel, /height:\s*var\(--review-board-size,\s*580px\)\s*!important/);
   assert.match(panel, /min-height:\s*0\s*!important/);
   assert.match(panel, /max-height:\s*none\s*!important/);
-  assert.match(css, /\.desktop-analysis-screen > \.desktop-analysis-panel\s*\{\s*margin-top:var\(--review-board-gutter, 16px\)!important;\s*height:calc\(var\(--review-board-size, 580px\) - 2 \* var\(--review-board-gutter, 16px\)\)!important;/);
+  assert.match(css, /\.desktop-analysis-screen > \.desktop-analysis-panel\s*\{\s*margin-top:var\(--review-board-gutter, 16px\)!important;\s*\/\*[^*]*\*\/\s*height:calc\(var\(--review-board-size, 580px\) - var\(--review-board-gutter, 16px\)\)!important;/);
   assert.match(css, /\.desktop-analysis-screen \.desktop-analysis-evaluation\s*\{[^}]*margin-top:\s*calc\(var\(--review-board-gutter, 16px\) \+ 1px\);[^}]*height:\s*calc\(var\(--review-board-size, 580px\) - 2 \* \(var\(--review-board-gutter, 16px\) \+ 1px\)\);/);
   assert.match(css, /\.desktop-analysis-screen \.desktop-analysis-compact-opponent\s*\{\s*display:flex;/);
 });
