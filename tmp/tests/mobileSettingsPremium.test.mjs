@@ -170,9 +170,15 @@ test('Premium mobile settings: responsive, translated controls and real selectio
     assert.ok(await link(page, 'background').evaluate(el => el === document.activeElement));
     assert.equal(await link(page, 'background').locator('.settings-row-value').textContent(), allInterfaceThemes.at(-1));
 
+    const desktopOnlyBoards = new Set(['Walnut', 'Smoked Oak', 'Mahogany', 'Teak', 'Deep Blue']);
     for (const { id, name } of BOARD_THEME_DETAILS) {
       const { light, dark } = BOARD_THEMES[id];
       await link(page, 'board').click();
+      if (desktopOnlyBoards.has(id)) {
+        assert.equal(await hub(page).getByRole('button', { name, exact: true }).count(), 0, `${id} is desktop only`);
+        await back(page).click();
+        continue;
+      }
       await hub(page).getByRole('button', { name, exact: true }).click();
       assert.equal(await page.evaluate(() => localStorage.getItem('chess_boardTheme')), id);
       await back(page).click();
@@ -199,10 +205,13 @@ test('Premium mobile settings: responsive, translated controls and real selectio
     await link(page, 'sound').click();
     for (const [name, key] of Object.entries({
       Default: 'soundDefault', Soft: 'soundSoft', Classic: 'soundClassic',
-      Wood: 'soundWood', 'Wood Soft': 'soundWoodSoft', 'Wood Crisp': 'soundWoodCrisp', Crystal: 'soundCrystal', 'Muted / Off': 'soundMuted',
+      Wood: 'soundWood', Crystal: 'soundCrystal', 'Muted / Off': 'soundMuted',
     })) {
       await hub(page).getByRole('button', { name: translations['settings.' + key].ru, exact: true }).click();
       assert.equal(await page.evaluate(() => localStorage.getItem('chess_sound')), name);
+    }
+    for (const key of ['soundWoodSoft', 'soundWoodCrisp']) {
+      assert.equal(await hub(page).getByRole('button', { name: translations['settings.' + key].ru, exact: true }).count(), 0, `${key} is desktop only`);
     }
     await back(page).click();
     const confirmation = hub(page).getByRole('switch');

@@ -4,7 +4,7 @@ import { trySettingsPreviewMove } from '../utils/settingsPreviewMove';
 import { useThemeContext, type BackgroundTheme, type SoundTheme } from '../context/ThemeContext';
 import { playChessSound, preloadChessSounds, setChessSoundMuted } from '../utils/chessSounds';
 import { premiumInterfaceThemes } from '../lib/interfaceThemes';
-import { BOARD_THEMES, BOARD_THEME_DETAILS, PIECE_STYLES, pieceAssetSrc } from '../lib/chessThemes';
+import { BOARD_THEMES, BOARD_THEME_DETAILS, PIECE_STYLES, pieceAssetSrc, type BoardTheme } from '../lib/chessThemes';
 import { useLanguage } from '../context/LanguageContext';
 import { languageOptions } from '../translations';
 import { useNavigate } from 'react-router-dom';
@@ -26,10 +26,12 @@ function cx(...inputs: (string | undefined | null | false)[]) {
 type SubView = 'main' | 'board' | 'pieces' | 'background' | 'sound' | 'language' | 'presets' | 'time';
 
 const mobileSoundLabels: Record<SoundTheme, string> = {
-  Default: 'settings.soundDefault', Soft: 'settings.soundSoft',
-  Classic: 'settings.soundClassic',
+  Default: 'settings.soundDefault', Soft: 'settings.soundSoft', Classic: 'settings.soundClassic',
   Wood: 'settings.soundWood', 'Wood Soft': 'settings.soundWoodSoft', 'Wood Crisp': 'settings.soundWoodCrisp', Crystal: 'settings.soundCrystal', 'Muted / Off': 'settings.soundMuted',
 };
+
+// Offered on desktop only. A phone lists one of these only while it is the saved choice.
+const DESKTOP_ONLY_CHOICES = new Set<BoardTheme | SoundTheme>(['Walnut', 'Smoked Oak', 'Mahogany', 'Teak', 'Deep Blue', 'Wood Soft', 'Wood Crisp']);
 
 function BoardSwatch({ theme }: { theme: keyof typeof BOARD_THEMES }) {
   const { light, dark } = BOARD_THEMES[theme] ?? BOARD_THEMES['Classic Wood'];
@@ -168,7 +170,9 @@ export default function SettingsScreen() {
     }
   };
 
-  const boardThemes = BOARD_THEME_DETAILS;
+  const boardThemes = BOARD_THEME_DETAILS.filter(({ id }) => desktopHub || id === boardTheme || !DESKTOP_ONLY_CHOICES.has(id));
+  const soundThemes = (Object.keys(mobileSoundLabels) as SoundTheme[])
+    .filter(id => desktopHub || id === soundTheme || !DESKTOP_ONLY_CHOICES.has(id));
   const pieceStyles = PIECE_STYLES.filter((style) => style.id === 'neo' || style.id === 'tournament');
 
   const bgThemes: { id: BackgroundTheme; name: string; class: string }[] = [
@@ -293,7 +297,7 @@ export default function SettingsScreen() {
           <div className={cx("settings-spoke animate-fade-in", !isMobile && "space-y-6")}>
             {subViewHeader(t('settings.soundThemes'))}
             <div className="settings-choices flex flex-col gap-2 px-2">
-              {(Object.keys(mobileSoundLabels) as SoundTheme[]).map((s) => (
+              {soundThemes.map((s) => (
                 <button
                   key={s}
                   aria-pressed={isMobile ? soundTheme === s : undefined}
@@ -442,7 +446,7 @@ export default function SettingsScreen() {
           presets={presets}
           presetsLabel={mobileLabels.presets}
           pieces={pieceStyles.map(style => ({ id: style.id, name: pieceName(style.id) }))}
-          sounds={(Object.keys(mobileSoundLabels) as SoundTheme[]).map(id => ({ id, label: t(mobileSoundLabels[id]) }))}
+          sounds={soundThemes.map(id => ({ id, label: t(mobileSoundLabels[id]) }))}
           onSound={handleSoundThemeSelect}
           onReset={handleRestoreDefaults}
           saved={showSaved}
