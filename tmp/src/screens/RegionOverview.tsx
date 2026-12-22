@@ -1,7 +1,7 @@
 import { translateSectionCopy } from '../i18n/sectionCopy';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, ArrowUpRight, CalendarDays, ChevronDown, Radio, ShieldCheck, MapPin, Trophy, Users, MessageSquare } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ArrowUpRight, CalendarDays, ChevronDown, Radio, ShieldCheck, MapPin, Trophy, Users, MessageSquare, Search } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../services/supabase';
 import '@fontsource/bodoni-moda/latin-600.css';
@@ -12,6 +12,7 @@ import './RegionOverview.css';
 import { useLanguage } from '../context/LanguageContext';
 import { useRegionalCopy } from '../i18n/regionalCopy';
 import { BochumNews, NewsFeed } from '../components/nrw/NewsPanels';
+import { TodayStrip } from '../components/nrw/TodayStrip';
 import { isCategory, isDate, isRegion, type News, type NewsState } from '../components/nrw/newsData';
 const regionText: Record<string,Record<'en'|'de'|'az'|'tr'|'ua'|'ru',string>> = {
  "Turniere & Termine": {"de": "Turniere & Termine", "en": "Tournaments & dates", "az": "Turnirlər və tarixlər", "tr": "Turnuvalar ve tarihler", "ua": "Турніри та дати", "ru": "Турниры и даты"},
@@ -310,22 +311,21 @@ function ExternalLink({href,children,className}:{href:string;children:ReactNode;
  </a>;
 }
 
-function RegionalNewsFeed({ state, language, tr, detail, layoutV3 }: Parameters<typeof NewsFeed>[0]) {
+function RegionalNewsFeed({ state, language, tr, detail, layoutV3 }: Omit<Parameters<typeof NewsFeed>[0], 'tabs' | 'v3Tabs' | 'v3Sources'>) {
  const enabled = import.meta.env.VITE_NRW_GERMANY_FEED_ENABLED === 'true';
  const [selected, setSelected] = useState<'nrw' | 'germany'>('nrw');
  const germany = enabled && selected === 'germany';
  const germanyState = useClubNews(germany, '', true);
- const tabs = enabled ? <>
-  <div className="nrw-news-filters" role="group" aria-label={tr('Nachrichten')}>
+ const tabs = enabled && <div className={layoutV3 ? 'nrw-news-filters nrw-v3-news-tabs' : 'nrw-news-filters'} role="group" aria-label={tr('Nachrichten')}>
    <button type="button" aria-pressed={!germany} onClick={() => setSelected('nrw')}>{tr('NRW')}</button>
-   <button type="button" aria-pressed={germany} onClick={() => setSelected('germany')}>{tr('Deutschland')}</button>
-  </div>
-  {germany && <small id="nrw-germany-sources">{tr('Quellen:')}{' '}
+   <button type="button" aria-pressed={germany} onClick={() => setSelected('germany')}>{layoutV3 && <span className="nrw-v3-germany-mark" aria-hidden="true"/>}{tr('Deutschland')}</button>
+  </div>;
+ const sources = germany && <small id="nrw-germany-sources">{tr('Quellen:')}{' '}
    {NRW_EXTERNAL_URLS.germanyNewsSources.map(({ name, url }, index) =>
     <span key={url}>{index > 0 && ', '}<ExternalLink href={url}>{name}</ExternalLink></span>)}
-  </small>}
- </> : undefined;
- return <NewsFeed state={germany ? germanyState : state} language={language} tr={tr} detail={detail} germany={germany} tabs={tabs} layoutV3={layoutV3}/>;
+  </small>;
+ return <NewsFeed state={germany ? germanyState : state} language={language} tr={tr} detail={detail} germany={germany}
+  tabs={!layoutV3 && enabled ? <>{tabs}{sources}</> : undefined} v3Tabs={tabs} v3Sources={sources} layoutV3={layoutV3}/>;
 }
 
 function useClubNews(enabled: boolean, legacyName: string, germany = false): NewsState {
@@ -475,9 +475,14 @@ function NrwNewsSourcesV3({tr}:{tr:(value:string)=>string}){
  </ul>;
  return <section className="nrw-news-sources nrw-v3-sources" id="nrw-main-sources" aria-labelledby="nrw-sources-title">
   <div className="nrw-sources-heading nrw-v3-sources-head">
-   <h2 id="nrw-sources-title">{tr('Hauptquellen')}</h2>
+   <div>
+    <h2 id="nrw-sources-title">{tr('Hauptquellen')}</h2>
+    <p className="nrw-v3-sources-subtitle">{tr('Alle Seiten an einem Ort: Verbände, Medien, Bochumer Vereine')}</p>
+   </div>
    <div className="nrw-v3-sources-controls">
-    <input type="search" aria-label={searchLabel} placeholder={searchLabel}
+    <div className="nrw-v3-sources-search">
+     <Search size={16} aria-hidden="true"/>
+     <input type="search" aria-label={searchLabel} placeholder={searchLabel}
      value={search} onChange={event => setSearch(event.currentTarget.value)}
      onKeyDown={event => {
       if (event.key === 'Escape' && search) {
@@ -485,6 +490,7 @@ function NrwNewsSourcesV3({tr}:{tr:(value:string)=>string}){
        setSearch('');
       }
      }}/>
+    </div>
     <button type="button" aria-expanded={open} aria-controls="nrw-v3-source-directory"
      onClick={() => { if (open) setSearch(''); setExpanded(!open); }}>
      {open ? tr('Quellen ausblenden') : tr('Alle Quellen ({count})').replace('{count}', String(v3SourceCount))}
@@ -492,7 +498,7 @@ function NrwNewsSourcesV3({tr}:{tr:(value:string)=>string}){
     </button>
    </div>
   </div>
-  {main.length > 0 && chips(main)}
+  {main.length > 0 && <div><p className="nrw-v3-sources-label">{tr('Wichtigste')}</p>{chips(main)}</div>}
   <div id="nrw-v3-source-directory" hidden={!open}>
    {open && groups.filter(({sources}) => sources.length > 0).map(({title,sources}) =>
     <section className="nrw-v3-sources-group" key={title}>
@@ -530,6 +536,10 @@ function NrwLanding(){
    <p>{tr('Turniere, Mannschaften, Vereine und News an einem Ort')}</p>
   </header>
 
+  {layoutV3 && <TodayStrip state={newsState} language={language} tr={tr}
+   bundesligaUrl={NRW_EXTERNAL_URLS.official.bundesliga} calendarUrl={NRW_EXTERNAL_URLS.official.calendar}
+   bochumDistrict={NRW_EXTERNAL_URLS.bochumDirectory[0]}/>}
+
   <div className="nrw-news-grid">
    <RegionalNewsFeed state={newsState} language={language} tr={tr} layoutV3={layoutV3}/>
    <BochumNews state={newsState} language={language} tr={tr} directory={NRW_EXTERNAL_URLS.bochumDirectory}/>
@@ -538,11 +548,11 @@ function NrwLanding(){
   <div className="nrw-grid">
    {officialCards.map(({section,Icon,description,links})=><section key={section} className="nrw-card" aria-labelledby={'nrw-'+section}>
     <div className="nrw-card-head">
-     <Icon aria-hidden="true" size={19} className="nrw-card-icon"/>
+     {!layoutV3 && <Icon aria-hidden="true" size={19} className="nrw-card-icon"/>}
      <h2 id={'nrw-'+section}>{tr(sectionLabels[section])}</h2>
     </div>
     <p className="nrw-card-subtitle">{tr(description)}</p>
-    <div className="nrw-official-links">
+    <div className={layoutV3 ? 'nrw-official-links nrw-v3-inline-links' : 'nrw-official-links'}>
      {links.map(({label,href})=><ExternalLink key={href} href={href}>{tr(label)}</ExternalLink>)}
     </div>
    </section>)}
@@ -551,7 +561,7 @@ function NrwLanding(){
   {layoutV3 ? <NrwNewsSourcesV3 tr={tr}/> : <NrwNewsSources tr={tr}/>}
   <footer className="nrw-news-disclosure">
    <span>{tr('Schlagzeilen und Links aus öffentlichen RSS-Feeds der Organisationen. Vollständige Texte auf den Seiten der Quellen.')}</span>
-   <Link to="/region/nrw/live">{tr('Live-Übertragungen')}<ArrowRight aria-hidden="true" size={15}/></Link>
+   <Link to="/region/nrw/live">{layoutV3 && <span className="nrw-v3-live-dot" aria-hidden="true"/>}{tr('Live-Übertragungen')}<ArrowRight aria-hidden="true" size={15}/></Link>
   </footer>
  </div>;
 }

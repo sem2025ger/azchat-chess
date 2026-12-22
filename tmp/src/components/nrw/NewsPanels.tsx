@@ -35,6 +35,56 @@ function NewsRows({ items, formats, now }: { items: News[]; formats: Formats; no
  </ul>;
 }
 
+const sourceBadges = new Map([
+ ['Schachbund Nordrhein-Westfalen', 'NRW'],
+ ['Schachbund NRW', 'NRW'],
+ ['Schachjugend NRW', 'SJ'],
+ ['Schulschach NRW', 'SCH'],
+ ['Schachbezirk Bochum', 'BO'],
+ ['Bochumer Schachverein 02', 'BSV'],
+ ['Schachverband Münsterland', 'MS'],
+ ['Schachverband Ruhrgebiet', 'RU'],
+ ['Niederrheinischer Schachverband 1901', 'NR'],
+ ['Niederrhein', 'NR'],
+ ['Schachverband Ostwestfalen-Lippe', 'OWL'],
+ ['Ostwestfalen-Lippe', 'OWL'],
+ ['Schachverband Südwestfalen', 'SW'],
+ ['Südwestfalen', 'SW'],
+ ['Schachverband Mittelrhein', 'MR'],
+ ['Mittelrhein', 'MR'],
+ ['Deutscher Schachbund', 'DSB'],
+ ['Perlen vom Bodensee', 'PB'],
+]);
+
+function sourceInitials({ shortName, source }: News) {
+ const badge = sourceBadges.get(source) ?? sourceBadges.get(shortName);
+ if (badge) return badge;
+ const words = (shortName || source).match(/\p{L}+/gu) ?? [];
+ const letters = words.length > 1 ? words.map(word => Array.from(word)[0]).join('') : words[0] ?? '';
+ const initials = Array.from(letters.toUpperCase());
+ return (initials.length >= 2 ? initials : Array.from(words.join('').toUpperCase())).slice(0, 3).join('');
+}
+
+function V3NewsRows({ items, formats, now }: { items: News[]; formats: Formats; now: number }) {
+ return <ul className="nrw-news-rows">
+  {items.map(item => <li key={item.url}>
+   <a href={item.url} target="_blank" rel="noopener noreferrer" className="nrw-news-row nrw-v3-news-row">
+    <span className="nrw-v3-news-initials" aria-hidden="true">{sourceInitials(item)}</span>
+    <span className="nrw-v3-news-copy">
+     <strong className="nrw-v3-news-title">{item.title}</strong>
+     <span className="nrw-v3-news-meta">
+      {item.source || item.shortName}
+      {item.publishedAt && <> · <time dateTime={item.publishedAt} title={formats.absolute.format(new Date(item.publishedAt))}>
+       {relativeNewsTime(formats.relative, item.publishedAt, now)}
+      </time></>}
+     </span>
+    </span>
+    <ArrowUpRight className="nrw-v3-news-arrow" size={14} aria-hidden="true"/>
+   </a>
+  </li>)}
+ </ul>;
+}
+
 function FeaturedNews({ item, formats, now }: { item: News; formats: Formats; now: number }) {
  const absolute = item.publishedAt && formats.absolute.format(new Date(item.publishedAt));
  return <a href={item.url} target="_blank" rel="noopener noreferrer" className="nrw-news-row nrw-news-featured">
@@ -60,8 +110,8 @@ function NewsStatus({ loading, error, tr, germany }: { loading: boolean; error: 
  </div>;
 }
 
-export function NewsFeed({ state, language, tr, detail = false, germany = false, tabs, layoutV3 = false }: {
- state: NewsState; language: NewsLocale; tr: Copy; detail?: boolean; germany?: boolean; tabs?: ReactNode; layoutV3?: boolean;
+export function NewsFeed({ state, language, tr, detail = false, germany = false, tabs, v3Tabs, v3Sources, layoutV3 = false }: {
+ state: NewsState; language: NewsLocale; tr: Copy; detail?: boolean; germany?: boolean; tabs?: ReactNode; v3Tabs?: ReactNode; v3Sources?: ReactNode; layoutV3?: boolean;
 }) {
  const [query] = useSearchParams();
  const requestedRegion = detail ? query.get('region') : null;
@@ -102,18 +152,18 @@ export function NewsFeed({ state, language, tr, detail = false, germany = false,
   <div className="nrw-news-heading">
    <h2 id="nrw-club-news">
     <Newspaper size={22} aria-hidden="true"/>
-    <span>{tr(germany ? 'Schach in Deutschland' : 'Schach-Nachrichten aus NRW')}</span>
+    <span>{tr(layoutV3 ? 'Nachrichten' : germany ? 'Schach in Deutschland' : 'Schach-Nachrichten aus NRW')}</span>
    </h2>
-   {update && <time dateTime={updatedAt!} title={update + ' · ' + formats.absolute.format(new Date(updatedAt!))}>
+   {layoutV3 ? v3Tabs : update && <time dateTime={updatedAt!} title={update + ' · ' + formats.absolute.format(new Date(updatedAt!))}>
     <span className={freshness ? 'nrw-news-full-update' : undefined}>{update}</span>
     {freshness && <span className="nrw-news-today">{freshness} · {formats.clock.format(new Date(updatedAt!))}</span>}
    </time>}
   </div>
-  {tabs}
+  {layoutV3 ? v3Sources : tabs}
   <div className="nrw-news-content" id={listId}>
-   {(showMap || !layoutV3 && featured) && <div className="nrw-news-lead">
+   {!layoutV3 && (showMap || featured) && <div className="nrw-news-lead">
     {showMap && <RegionMap counts={counts} selected={region} onSelect={chooseRegion} tr={tr} number={formats.number}/>}
-    {!layoutV3 && featured && <FeaturedNews item={featured} formats={formats} now={state.now}/>}
+    {featured && <FeaturedNews item={featured} formats={formats} now={state.now}/>}
    </div>}
    {!germany && (news.length > 0 || detail && initialRegion) && <div className="nrw-news-filters" role="group" aria-label={tr('Nach Region filtern')}>
     <button type="button" data-nrw-filter-region="" aria-pressed={!region} onClick={() => chooseRegion('')}>
@@ -124,6 +174,7 @@ export function NewsFeed({ state, language, tr, detail = false, germany = false,
       {tr(regionLabels[key])} <span>{formats.number.format(counts.get(key) ?? 0)}</span>
      </button>)}
    </div>}
+   {layoutV3 && showMap && <RegionMap counts={counts} selected={region} onSelect={chooseRegion} tr={tr} number={formats.number}/>}
    {!germany && detail && news.length > 0 && <div className="nrw-news-filters" role="group" aria-label={tr('Nach Kategorie filtern')}>
     <button type="button" aria-pressed={!category} onClick={() => setCategory('')}>{tr('Alle')}</button>
     {(Object.keys(categoryLabels) as NewsCategory[]).map(key =>
@@ -131,10 +182,9 @@ export function NewsFeed({ state, language, tr, detail = false, germany = false,
       {tr(categoryLabels[key])}
      </button>)}
    </div>}
-   {layoutV3 ? groups.map(({ label, items }, index) => <section key={label} className="nrw-v3-news-group">
+   {layoutV3 ? groups.map(({ label, items }) => <section key={label} className="nrw-v3-news-group">
     <h3 className="nrw-v3-news-group-title">{tr(label)}</h3>
-    {index === 0 && <FeaturedNews item={items[0]} formats={formats} now={state.now}/>}
-    {items.length > (index === 0 ? 1 : 0) && <NewsRows items={index === 0 ? items.slice(1) : items} formats={formats} now={state.now}/>}
+    <V3NewsRows items={items} formats={formats} now={state.now}/>
    </section>) : remaining.length > 0 && <NewsRows items={remaining} formats={formats} now={state.now}/>}
    {!featured && <NewsStatus loading={newsLoading} error={newsError} tr={tr} germany={germany}/>}
   </div>
