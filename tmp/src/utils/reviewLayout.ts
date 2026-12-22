@@ -23,7 +23,7 @@ export function reviewLayout(width: number, height: number, homeField: number, h
   const panelWidth = Math.min(preferredPanelWidth, width - sideInsets - boardColumn - columnGap);
   // Keep the entire board/panel group as close as space allows to Home's field x.
   // On narrow desktop windows the panel requires a minimum width, so clamp safely.
-  const rightInset = (compact ? 20 : 55) * scale;
+  const rightInset = (compact ? 20 : 37) * scale;
   const maxLeftInset = Math.max(0, width - boardColumn - columnGap - panelWidth - rightInset);
   const boardFieldOffset = 54 * scale + REVIEW_BOARD_GUTTER;
   const leftInset = homeFieldLeft === undefined

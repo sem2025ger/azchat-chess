@@ -214,7 +214,7 @@ try {
   await waitFor("document.querySelector('[data-desktop-board-flip]').getAttribute('aria-pressed') === 'false'");
   assert.deepEqual(await flipState(), beforeFlip);
   // Check the compact layout separately: both routes must agree on the playing field,
-  // and the thin panel border must align with the playing field rather than its coordinate gutters.
+  // and the panel must start at the playing field and end at the file letters (one 16px gutter below it).
   for (const [width, height] of [[1194, 800], [1106, 768], [1366, 768]]) {
     await cdp('Emulation.setDeviceMetricsOverride', { mobile:false, width, height, deviceScaleFactor:1 });
     await navigate('.site-nav-link[href="/home"]', '.home-screen-root');
@@ -241,8 +241,8 @@ try {
       assert.ok(Math.abs(analysis[dimension]-home[dimension])<1.2,
         width + 'px ' + dimension + ' field must match Home: ' + JSON.stringify({home,analysis}));
     }
-    assert.ok(Math.abs(chrome.panelTop-chrome.fieldTop)<1.5 && Math.abs(chrome.panelBottom-chrome.fieldBottom)<1.5,
-      width + 'px analysis border must align with field: ' + JSON.stringify(chrome));
+    assert.ok(Math.abs(chrome.panelTop-chrome.fieldTop)<1.5 && Math.abs(chrome.panelBottom-chrome.fieldBottom-16)<1.5,
+      width + 'px analysis panel must start at the field and end 16px below it, at the file letters: ' + JSON.stringify(chrome));
     assert.ok(!chrome.compactCaptionVisible && !chrome.genericPlayersVisible, 'Empty Analysis shows no generic Black/White labels');
     assert.equal(chrome.controlCount, 4, 'All four move navigation controls remain visible');
     assert.ok(chrome.flipVisible, 'Desktop flip stays visible in compact layouts');

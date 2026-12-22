@@ -4,11 +4,12 @@ import { trySettingsPreviewMove } from '../utils/settingsPreviewMove';
 import { useThemeContext, type BackgroundTheme, type SoundTheme } from '../context/ThemeContext';
 import { playChessSound, preloadChessSounds, setChessSoundMuted } from '../utils/chessSounds';
 import { premiumInterfaceThemes } from '../lib/interfaceThemes';
-import { BOARD_THEMES, BOARD_THEME_DETAILS, PIECE_STYLES, pieceAssetSrc } from '../lib/chessThemes';
+import { BOARD_THEMES, BOARD_THEME_DETAILS, PIECE_STYLES, pieceAssetSrc, type BoardTheme } from '../lib/chessThemes';
 import { useLanguage } from '../context/LanguageContext';
 import { languageOptions } from '../translations';
 import { useNavigate } from 'react-router-dom';
 import ChessBoard from '../components/ChessBoard';
+import SettingsDesktopV2, { type SettingsPreset } from '../components/settings/SettingsDesktopV2';
 import SettingsCommandCenter from '../components/settings/SettingsCommandCenter';
 import './SettingsTypography.css';
 import { 
@@ -26,8 +27,11 @@ type SubView = 'main' | 'board' | 'pieces' | 'background' | 'sound' | 'language'
 
 const mobileSoundLabels: Record<SoundTheme, string> = {
   Default: 'settings.soundDefault', Soft: 'settings.soundSoft', Classic: 'settings.soundClassic',
-  Wood: 'settings.soundWood', Crystal: 'settings.soundCrystal', 'Muted / Off': 'settings.soundMuted',
+  Wood: 'settings.soundWood', 'Wood Soft': 'settings.soundWoodSoft', 'Wood Crisp': 'settings.soundWoodCrisp', Crystal: 'settings.soundCrystal', 'Muted / Off': 'settings.soundMuted',
 };
+
+// Offered by desktop Settings v2 only. Other layouts list one of these only while it is the saved choice.
+const V2_ONLY_CHOICES = new Set<BoardTheme | SoundTheme>(['Walnut', 'Smoked Oak', 'Mahogany', 'Teak', 'Deep Blue', 'Wood Soft', 'Wood Crisp']);
 
 function BoardSwatch({ theme }: { theme: keyof typeof BOARD_THEMES }) {
   const { light, dark } = BOARD_THEMES[theme] ?? BOARD_THEMES['Classic Wood'];
@@ -41,7 +45,7 @@ export default function SettingsScreen() {
     boardTheme, setBoardTheme,
     pieceTheme, setPieceTheme,
     sound: soundTheme, setSound: setSoundTheme,
-    background, setBackground, specialThemesEnabled,
+    background: savedBackground, setBackground, specialThemesEnabled,
     confirmMobileMoves, setConfirmMobileMoves
   } = useThemeContext();
   const { language, setLanguage, t } = useLanguage();
@@ -52,6 +56,10 @@ export default function SettingsScreen() {
   const [desktopHub, setDesktopHub] = useState(() =>
     typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches
   );
+  const fixedDesktopTheme = desktopHub && import.meta.env.VITE_SURFACES_D === 'true';
+  // Needs palette D as well: v2 has no interface-theme choice because D fixes the desktop theme.
+  const settingsV2 = fixedDesktopTheme && import.meta.env.VITE_SETTINGS_DESKTOP_V2 === 'true';
+  const background = fixedDesktopTheme ? 'Soft Graphite' : savedBackground;
   const isMobile = phone || desktopHub;
   const [activeSubView, setActiveSubView] = useState<SubView>('main');
   const [desktopSelection, setDesktopSelection] = useState<Exclude<SubView, 'main'>>('board');
@@ -124,7 +132,7 @@ export default function SettingsScreen() {
       return;
     }
     triggerSaved();
-  }, [boardTheme, pieceTheme, background, soundTheme]);
+  }, [boardTheme, pieceTheme, savedBackground, soundTheme]);
 
   useEffect(() => {
     preloadChessSounds();
@@ -164,7 +172,9 @@ export default function SettingsScreen() {
     }
   };
 
-  const boardThemes = BOARD_THEME_DETAILS;
+  const boardThemes = BOARD_THEME_DETAILS.filter(({ id }) => settingsV2 || id === boardTheme || !V2_ONLY_CHOICES.has(id));
+  const soundThemes = (Object.keys(mobileSoundLabels) as SoundTheme[])
+    .filter(id => settingsV2 || id === soundTheme || !V2_ONLY_CHOICES.has(id));
   const pieceStyles = PIECE_STYLES.filter((style) => style.id === 'neo' || style.id === 'tournament');
 
   const bgThemes: { id: BackgroundTheme; name: string; class: string }[] = [
@@ -181,13 +191,13 @@ export default function SettingsScreen() {
     ...premiumInterfaceThemes,
   ];
 
-  const premiumBackground = specialThemesEnabled ? premiumInterfaceThemes.find(theme => theme.id === background) : undefined;
+  const premiumBackground = (fixedDesktopTheme || specialThemesEnabled) ? premiumInterfaceThemes.find(theme => theme.id === background) : undefined;
 
   const presets = [
     { name: 'Classical Pro', board: 'Classic Green', pieces: 'tournament' },
     { name: 'Modern Dark', board: 'Premium Gold', pieces: 'neo' },
     { name: 'Nature Wood', board: 'Classic Wood', pieces: 'tournament' },
-  ];
+  ] satisfies SettingsPreset[];
 
   const mobileCopy: Record<string, { presets: string; soundGame: string; inPlay: string; confirm: string; hint: string }> = {
     ru: { presets: 'Готовые стили', soundGame: 'Звук и игра', inPlay: 'Настроить в игре', confirm: 'Подтверждать ход', hint: 'Защита от случайного касания' },
@@ -289,7 +299,7 @@ export default function SettingsScreen() {
           <div className={cx("settings-spoke animate-fade-in", !isMobile && "space-y-6")}>
             {subViewHeader(t('settings.soundThemes'))}
             <div className="settings-choices flex flex-col gap-2 px-2">
-              {(Object.keys(mobileSoundLabels) as SoundTheme[]).map((s) => (
+              {soundThemes.map((s) => (
                 <button
                   key={s}
                   aria-pressed={isMobile ? soundTheme === s : undefined}
@@ -386,13 +396,13 @@ export default function SettingsScreen() {
                     onClick={() => openSettingsView('pieces')}
                     preview={<img src={pieceAssetSrc(pieceTheme, 'wK')} alt={isMobile ? "" : "Piece"} className="w-6 h-6 object-contain" />}
                   />
-                  <HubLink 
+                  {!fixedDesktopTheme && <HubLink
                     section="background" current={selectedRow('background')} icon={<LayoutIcon size={18} />}
                     title={t('settings.interfaceTheme')} 
                     value={background} 
                     onClick={() => openSettingsView('background')}
                     preview={<div className={cx("w-6 h-6 rounded-md border border-white/10", bgThemes.find(t => t.id === background)?.class)} />}
-                  />
+                  />}
                   <HubLink section="presets" current={selectedRow('presets')} icon={<Sparkles size={18} />} title={mobileLabels.presets} onClick={() => openSettingsView('presets')} />
                   </div>
                 </div>
@@ -430,9 +440,25 @@ export default function SettingsScreen() {
     }
   };
 
+  if (settingsV2) {
+    return (
+      <div className="settings-v2-canvas">
+        <SettingsDesktopV2
+          presets={presets}
+          presetsLabel={mobileLabels.presets}
+          pieces={pieceStyles.map(style => ({ id: style.id, name: pieceName(style.id) }))}
+          sounds={soundThemes.map(id => ({ id, label: t(mobileSoundLabels[id]) }))}
+          onSound={handleSoundThemeSelect}
+          onReset={handleRestoreDefaults}
+          saved={showSaved}
+        />
+      </div>
+    );
+  }
+
   if (desktopHub) {
     return (
-      <div data-settings-desktop-shared data-settings-mobile={specialThemesEnabled && background === 'Champagne Light' ? 'light' : 'dark'} data-premium-theme={premiumBackground?.id} style={premiumBackground ? { background: premiumBackground.gradient } : undefined} className="settings-fixed-workspace min-h-0 h-full w-full flex flex-col items-center overflow-hidden">
+      <div data-settings-desktop-shared data-surface={fixedDesktopTheme ? 'd' : undefined} data-settings-mobile={specialThemesEnabled && background === 'Champagne Light' ? 'light' : 'dark'} data-premium-theme={premiumBackground?.id} style={premiumBackground ? { background: premiumBackground.gradient } : undefined} className="settings-fixed-workspace min-h-0 h-full w-full flex flex-col items-center overflow-hidden">
         <div className="settings-mobile-view settings-desktop-master-detail" onKeyDown={(event) => {
           if (event.key === 'Escape' && desktopDetailRef.current?.contains(event.target as Node)) {
             event.preventDefault();

@@ -583,21 +583,28 @@ try {
   console.log('PASS compact desktop arena, grouped clocks and opt-in readiness');
   for (const [width, height] of [[1440, 900], [1366, 768], [1280, 650]]) {
     await cdp('Emulation.setDeviceMetricsOverride', { mobile:false, width, height, deviceScaleFactor:1 });
+    // The board is resized by a ResizeObserver; measure the settled page, not the frame in between.
+    await waitFor(`innerWidth === ${width} && innerHeight === ${height}`);
+    await evaluate('new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(done))))');
+    const scroll = await evaluate("(() => { const el = document.querySelector('.play-lobby-screen'); return { content:el.scrollHeight, visible:el.clientHeight, bar:el.offsetWidth - el.clientWidth }; })()");
+    console.log('PLAY_SCROLL', width, height, JSON.stringify(scroll));
+    assert.ok(scroll.content <= scroll.visible && scroll.bar === 0, 'Desktop Play fits the window: ' + JSON.stringify({ width, height, scroll }));
     const geometry = await evaluate(`(() => {
       const board = document.querySelector('.play-lobby-board');
       const panel = document.querySelector('.arena-play-panel');
       const grid = document.querySelector('.play-lobby-screen > .grid');
       const rects = () => ({board:board.getBoundingClientRect().toJSON(),panel:panel.getBoundingClientRect().toJSON()});
       const shifted = rects();
+      const offset = parseFloat(getComputedStyle(grid).paddingTop);
       grid.style.paddingTop = '0px';
       const original = rects();
       grid.style.removeProperty('padding-top');
-      return {shifted,original,fontSize:parseFloat(getComputedStyle(document.querySelector('.arena-time-value')).fontSize),
+      return {shifted,original,offset,fontSize:parseFloat(getComputedStyle(document.querySelector('.arena-time-value')).fontSize),
         fontWeight:Number(getComputedStyle(document.querySelector('.arena-time-value')).fontWeight)};
     })()`);
     for (const target of ['board', 'panel']) {
-      assert.ok(Math.abs(geometry.shifted[target].top - geometry.original[target].top - 16) < 1,
-        'Board and controls receive the same modest desktop offset: ' + JSON.stringify(geometry));
+      assert.ok(geometry.offset > 0 && Math.abs(geometry.shifted[target].top - geometry.original[target].top - geometry.offset) < 1,
+        'Board and controls share the Home-aligned desktop offset: ' + JSON.stringify(geometry));
       assert.equal(geometry.shifted[target].width, geometry.original[target].width);
       assert.equal(geometry.shifted[target].height, geometry.original[target].height);
     }

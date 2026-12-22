@@ -16,6 +16,7 @@ export type RecentGame = {
 type Props = {
   desktop?: boolean;
   desktopColumn?: boolean;
+  surfaceD?: boolean;
   mobileV2?: boolean;
   username: string; role?: string; countryCode?: string; joinedAt?: string;
   ratings: PassportRatings; ratingsVerified?: boolean; performance: MatchStats; recentGames: RecentGame[];
@@ -103,7 +104,7 @@ function PassportColumn({ desktop, className, children }: { desktop: boolean; cl
   return desktop ? <div className={className}>{children}</div> : children;
 }
 
-export default function MobilePlayerPassport({ desktop = false, desktopColumn = false, mobileV2 = false, username, role, countryCode, joinedAt, ratings, ratingsVerified = true, performance, recentGames, onPlay, onSettings, onSignOut }: Props) {
+export default function MobilePlayerPassport({ desktop = false, desktopColumn = false, surfaceD = false, mobileV2 = false, username, role, countryCode, joinedAt, ratings, ratingsVerified = true, performance, recentGames, onPlay, onSettings, onSignOut }: Props) {
   const { language, setLanguage, t } = useLanguage();
   const words = i18n[language] || i18n.en;
   const v2 = mobileV2 && !desktop;
@@ -133,7 +134,7 @@ export default function MobilePlayerPassport({ desktop = false, desktopColumn = 
   </div>;
 
   return (
-    <div data-profile-v2={v2 ? '' : undefined} className={desktop ? 'desktop-player-passport w-full min-w-0 shrink-0 mx-auto text-white' : desktopColumn ? 'passport-desktop-column min-w-0 shrink-0 mx-auto pt-4 pb-4 text-white' : 'md:hidden w-full max-w-[620px] shrink-0 mx-auto px-3 pt-3 pb-8 text-white'}>
+    <div data-profile-v2={v2 ? '' : undefined} data-surface={surfaceD && (desktop || desktopColumn) ? 'd' : undefined} className={desktop ? 'desktop-player-passport w-full min-w-0 shrink-0 mx-auto text-white' : desktopColumn ? 'passport-desktop-column min-w-0 shrink-0 mx-auto pt-4 pb-4 text-white' : 'md:hidden w-full max-w-[620px] shrink-0 mx-auto px-3 pt-3 pb-8 text-white'}>
       <header className="flex items-center justify-between gap-3 mb-3 px-1">
         {desktopColumn ? heading : <div className="min-w-0 flex items-center gap-3">
           <div className={(v2 ? 'w-11 h-11' : 'w-10 h-10') + ' rounded-[14px] bg-[#16352f] border border-[#72ccb5]/30 flex items-center justify-center text-[#88dcc5]' + (v2 ? ' passport-crown-tile' : '')}>{v2 ? <span className="passport-king relative block" aria-hidden="true">

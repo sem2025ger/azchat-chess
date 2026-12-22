@@ -242,6 +242,8 @@ export const translations: TranslationDictionary = {
   'settings.soundSoft': { en: 'Soft', de: 'Sanft', ua: 'М’який', ru: 'Мягкий', az: 'Yumşaq', tr: 'Yumuşak' },
   'settings.soundClassic': { en: 'Classic', de: 'Klassisch', ua: 'Класичний', ru: 'Классический', az: 'Klassik', tr: 'Klasik' },
   'settings.soundWood': { en: 'Wood', de: 'Holz', ua: 'Дерево', ru: 'Дерево', az: 'Taxta', tr: 'Ahşap' },
+  'settings.soundWoodSoft': { en: 'Soft wood', de: 'Weiches Holz', ua: 'Дерево м’яке', ru: 'Дерево мягкое', az: 'Yumşaq taxta', tr: 'Yumuşak ahşap' },
+  'settings.soundWoodCrisp': { en: 'Crisp wood', de: 'Helles Holz', ua: 'Дерево дзвінке', ru: 'Дерево звонкое', az: 'Cingiltili taxta', tr: 'Canlı ahşap' },
   'settings.soundCrystal': { en: 'Crystal', de: 'Kristall', ua: 'Кришталь', ru: 'Хрусталь', az: 'Kristal', tr: 'Kristal' },
   'settings.soundMuted': { en: 'Off', de: 'Aus', ua: 'Вимкнено', ru: 'Выключен', az: 'Söndürülüb', tr: 'Kapalı' },
   'settings.backToSettings': { en: 'Back to settings', de: 'Zurück zu den Einstellungen', ua: 'Назад до налаштувань', ru: 'Назад к настройкам', az: 'Ayarlara qayıt', tr: 'Ayarlara dön' },

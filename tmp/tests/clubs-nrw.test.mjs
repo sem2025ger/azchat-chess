@@ -49,6 +49,9 @@ test('all NRW flags off preserves the main routing and navigation entry points',
    restore("  ...(import.meta.env.VITE_WORLD_CHAT_ENABLED === 'true' ? { '/world-chat': routeLoaders.worldChat } : {}),\n");
   }
   if(path===layoutPath){
+   // Normalize exactly the opt-in desktop palette D theme lock, tested in settingsSurfaceD.test.mjs.
+   restore("  const { background: savedBackground, specialThemesEnabled } = useThemeContext();\n  const fixedDesktopTheme = desktop && import.meta.env.VITE_SURFACES_D === 'true';\n  const background = fixedDesktopTheme ? 'Soft Graphite' : savedBackground;","  const { background, specialThemesEnabled } = useThemeContext();");
+   restore("  const currentBgClass = (fixedDesktopTheme || specialThemesEnabled) ?","  const currentBgClass = specialThemesEnabled ?");
    const sharedGate = "  const showSpieltag = " + spieltagGate + " ||\n    import.meta.env.VITE_TEAM_TOURNAMENTS_ENABLED === 'true';\n";
    const mobileLink = '        {showSpieltag && <MobileNavItem to="/spieltag" icon={<CalendarDays size={20} />}\n' +
      "          label={t('nav.spieltag')} accent=\"settings\" />}\n";
@@ -249,6 +252,16 @@ test('all NRW flags off preserves the main routing and navigation entry points',
   // Approved 27.11.2026: the mobile play button uses the existing short "home.playNow" label in all languages.
   ["            {t('home.playNow')}\n          </span>\n        </Link>", "            {t('home.playChessNow')}\n          </span>\n        </Link>"],
  ];
+ // Owner-approved desktop Home card proportions 22.12.2026 (min-width: 1280px only).
+ const approvedDesktopCardChanges=[
+  ["            padding: 36px 28px;\n            gap: 26px;\n","            padding: 30px 28px;\n            gap: 24px;\n"],
+  ["            font-size: clamp(2.65rem, 3.4vw, 3.25rem);\n","            font-size: clamp(2.65rem, 3.3vw, 3.15rem);\n"],
+  ["          .home-screen-root .desktop-home-play {\n            width: 63%;\n","          .home-screen-root .desktop-home-play {\n            width: 65%;\n"],
+ ];
+ for(const [approved,original] of approvedDesktopCardChanges){
+  assert.equal(homeSource.split(approved).length,2,'approved desktop card fragment must occur exactly once');
+  homeSource=homeSource.replace(approved,original);
+ }
  for(const [withFlag,withoutFlag] of unifiedCardChanges){
   assert.equal(homeSource.split(withFlag).length,2,'approved Home feature fragment must occur exactly once');
   homeSource=homeSource.replace(withFlag,withoutFlag);

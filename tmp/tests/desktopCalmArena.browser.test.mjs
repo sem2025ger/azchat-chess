@@ -75,21 +75,19 @@ test('desktop calm card: quick clock, localized groups, readiness and opponent t
         const controls = await navigation.boundingBox();
         const fileRail = await page.locator('.play-lobby-board [data-coordinate-axis="file"]').boundingBox();
         assert.ok(Math.abs(controls.x + controls.width / 2 - fileRail.x - fileRail.width / 2) <= 1);
-        assert.ok(Math.abs(controls.y - fileRail.y - fileRail.height - 10) <= 1);
+        // One Home-style bar as wide as the playing field, just below the file letters.
+        const fieldBox = await page.locator('.play-lobby-board .aspect-square.border').boundingBox();
+        assert.ok(Math.abs(controls.width - fieldBox.width) <= 1 && Math.abs(controls.x - fieldBox.x) <= 1, JSON.stringify({controls,fieldBox}));
+        const letterGap = controls.y - fileRail.y - fileRail.height;
+        assert.ok(letterGap >= 4 && letterGap <= 10, 'move bar gap ' + letterGap);
         const prevRect = await previous.boundingBox();
         const nextRect = await nextMove.boundingBox();
-        assert.equal(nextRect.x - prevRect.x - prevRect.width, 6);
-        for (const [file, button, rect] of [['d', previous, prevRect], ['e', nextMove, nextRect]]) {
-          const cell = await page.locator(`.play-lobby-board [data-square="${file}1"]:not([data-piece-square])`).boundingBox();
-          assert.ok(Math.abs(rect.width - cell.width) <= 1, JSON.stringify({file,rect,cell}));
-          assert.ok(Math.abs(rect.x + rect.width / 2 - cell.x - cell.width / 2) <= 4, JSON.stringify({file,rect,cell}));
-          assert.equal(rect.height, 42);
-          const half = button;
-          assert.equal(await half.evaluate(el => getComputedStyle(el).opacity), '1');
-          assert.equal(await half.locator('svg').evaluate(el => getComputedStyle(el).opacity), '0.7');
-          assert.equal(await half.locator('svg').getAttribute('stroke-width'), '2.5');
-          assert.equal(await half.evaluate(el => getComputedStyle(el).backgroundClip), 'padding-box, border-box');
-          assert.equal(await half.evaluate(el => getComputedStyle(el, '::before').display), 'none');
+        assert.ok(Math.abs(prevRect.width - nextRect.width) <= 1 && Math.abs(nextRect.x - prevRect.x - prevRect.width) <= 1);
+        for (const [button, label] of [[previous, 'Назад'], [nextMove, 'Вперёд']]) {
+          assert.equal((await button.innerText()).trim(), label);
+          assert.equal((await button.boundingBox()).height, 46);
+          assert.equal(await button.evaluate(el => getComputedStyle(el).opacity), '0.7');
+          assert.equal(await button.locator('svg').getAttribute('stroke-width'), '2.5');
         }
         console.log('PLAY_MOVE_BUTTONS', width, height, controls.width, controls.height, controls.y - fileRail.y - fileRail.height);
         if (width === 1366 || width === 1920) {
@@ -108,8 +106,7 @@ test('desktop calm card: quick clock, localized groups, readiness and opponent t
           assert.ok(await previous.isEnabled() && await nextMove.isEnabled());
           await page.emulateMedia({reducedMotion:'no-preference'});
           await previous.hover();
-          await previous.evaluate(el => Promise.all(el.getAnimations({subtree:true}).map(a => a.finished)));
-          assert.equal(await previous.evaluate(el => getComputedStyle(el, '::before').opacity), '1');
+          assert.equal(await previous.evaluate(el => getComputedStyle(el).backgroundColor), 'rgba(255, 255, 255, 0.06)');
           await capture('Play-after-two-moves-hover-' + width);
           await page.emulateMedia({reducedMotion:'reduce'});
           await previous.click();

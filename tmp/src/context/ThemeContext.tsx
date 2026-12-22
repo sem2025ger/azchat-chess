@@ -7,7 +7,8 @@ import { premiumInterfaceThemes, type PremiumInterfaceTheme } from '../lib/inter
 
 // Defines the options
 export type BackgroundTheme = 'Void Black' | 'Deep Space' | 'Velvet Gold' | 'Champagne Light' | 'Coffee Brown' | 'Walnut Dark' | 'Emerald Night' | 'Royal Blue' | 'Royal Violet' | 'Obsidian Gold' | PremiumInterfaceTheme;
-export type SoundTheme = 'Default' | 'Soft' | 'Classic' | 'Wood' | 'Crystal' | 'Muted / Off';
+export type SoundTheme = 'Default' | 'Soft' | 'Classic' | 'Wood' | 'Wood Soft' | 'Wood Crisp' | 'Crystal' | 'Muted / Off';
+const SOUND_THEMES = new Set<string>(['Default', 'Soft', 'Classic', 'Wood', 'Wood Soft', 'Wood Crisp', 'Crystal', 'Muted / Off'] satisfies SoundTheme[]);
 
 interface ThemeContextType {
   specialThemesEnabled: boolean;
@@ -58,7 +59,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   });
   
   const [sound, setSound] = useState<SoundTheme>(() => {
-    return (localStorage.getItem('chess_sound') as SoundTheme) || 'Default';
+    const saved = localStorage.getItem('chess_sound');
+    return saved && SOUND_THEMES.has(saved) ? saved as SoundTheme : 'Default';
   });
 
   const [confirmMobileMoves, setConfirmMobileMoves] = useState(() => localStorage.getItem('chess_confirmMobileMoves') === 'true');
