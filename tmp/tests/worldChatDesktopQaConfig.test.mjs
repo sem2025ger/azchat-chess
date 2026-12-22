@@ -8,6 +8,8 @@ test('World Chat desktop QA flag is confined to the exact preview ref', () => {
   assert.equal(enabled.VITE_WORLD_CHAT_ENABLED,'true');
   assert.equal(enabled.VITE_SCHACH_TREFF_V2,'true');
   assert.equal(enabled.VITE_SCHACH_TREFF_CLUB_BOARD,'false');
+  assert.equal(enabled.VITE_VORBEREITUNG_ENABLED,'false');
+  assert.equal(enabled.VITE_SPIELER_V1_ENABLED,'false');
   assert.equal(enabled.VITE_SERVER_URL,'https://chessaz-deutsch-qa-api.onrender.com');
   for (const env of [{...qa,VERCEL_ENV:'production'},{...qa,VERCEL_GIT_COMMIT_REF:'main'},{...qa,VERCEL_GIT_COMMIT_REF:worldChatDesktopQaRef+'-other'},{}]) {
     assert.equal(worldChatDesktopQaConfig(env),undefined);
