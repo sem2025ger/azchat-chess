@@ -2,15 +2,24 @@ import type { SoundTheme } from '../context/ThemeContext';
 
 export type ChessSoundType = 'move' | 'capture' | 'check';
 
-const SOUND_FILES: Record<ChessSoundType, string> = {
-  move: '/sounds/move.mp3',
-  capture: '/sounds/capture.mp3',
-  check: '/sounds/check.mp3',
+type Recording = 'standard' | 'wood';
+
+const SOUND_FILES: Record<Recording, Record<ChessSoundType, string>> = {
+  standard: {
+    move: '/sounds/move.mp3',
+    capture: '/sounds/capture.mp3',
+    check: '/sounds/check.mp3',
+  },
+  wood: {
+    move: '/sounds/wood/move.mp3',
+    capture: '/sounds/wood/capture.mp3',
+    check: '/sounds/wood/check.mp3',
+  },
 };
 
 const THEME_PLAYBACK: Record<
   Exclude<SoundTheme, 'Muted / Off'>,
-  { volume: number; playbackRate: number; filter?: { type: BiquadFilterType; frequency: number; Q: number; gain?: number } }
+  { volume: number; playbackRate: number; filter?: { type: BiquadFilterType; frequency: number; Q: number; gain?: number }; recording?: Recording }
 > = {
   Default: {
     volume: 0.85,
@@ -20,35 +29,28 @@ const THEME_PLAYBACK: Record<
     volume: 0.45,
     playbackRate: 0.97,
   },
-  // Relatives of Soft, made from the same recordings.
-  Firm: {
-    volume: 0.5,
-    playbackRate: 1.08,
-    filter: { type: 'peaking', frequency: 2200, Q: 0.8, gain: 5 },
-  },
-  Smooth: {
-    volume: 0.52,
-    playbackRate: 0.9,
-    filter: { type: 'lowpass', frequency: 2600, Q: 0.6 },
-  },
-  Velvet: {
-    volume: 0.46,
-    playbackRate: 0.78,
-    filter: { type: 'lowpass', frequency: 1500, Q: 0.6 },
-  },
-  Felt: {
-    volume: 0.4,
-    playbackRate: 0.68,
-    filter: { type: 'lowpass', frequency: 900, Q: 0.6 },
-  },
   Classic: {
     volume: 0.72,
     playbackRate: 0.82,
     filter: { type: 'lowpass', frequency: 1800, Q: 0.7 },
   },
+  // Recorded wood (public/sounds/wood); the variants change only pitch and tone.
   Wood: {
-    volume: 0.20,
+    volume: 0.58,
     playbackRate: 1.0,
+    recording: 'wood',
+  },
+  'Wood Soft': {
+    volume: 0.5,
+    playbackRate: 0.88,
+    filter: { type: 'lowpass', frequency: 1500, Q: 0.5 },
+    recording: 'wood',
+  },
+  'Wood Crisp': {
+    volume: 0.58,
+    playbackRate: 1.22,
+    filter: { type: 'peaking', frequency: 2600, Q: 0.7, gain: 5 },
+    recording: 'wood',
   },
   Crystal: {
     volume: 0.11,
@@ -61,7 +63,7 @@ let isChessSoundMuted = false;
 let playbackGeneration = 0;
 
 const activeSources = new Set<AudioBufferSourceNode>();
-const bufferPromises = new Map<ChessSoundType, Promise<AudioBuffer | null>>();
+const bufferPromises = new Map<string, Promise<AudioBuffer | null>>();
 
 function stopAllActiveSources(): void {
   for (const source of activeSources) {
@@ -105,82 +107,29 @@ function getAudioContext(): AudioContext | null {
   return audioContext;
 }
 
-function loadBuffer(type: ChessSoundType): Promise<AudioBuffer | null> {
+function loadBuffer(type: ChessSoundType, recording: Recording = 'standard'): Promise<AudioBuffer | null> {
   const ctx = getAudioContext();
   if (!ctx) return Promise.resolve(null);
 
-  if (bufferPromises.has(type)) {
-    return bufferPromises.get(type)!;
-  }
+  const file = SOUND_FILES[recording][type];
+  const cached = bufferPromises.get(file);
+  if (cached) return cached;
 
-  const promise = fetch(SOUND_FILES[type])
+  const promise = fetch(file)
     .then(response => {
       if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
       return response.arrayBuffer();
     })
     .then(arrayBuffer => ctx.decodeAudioData(arrayBuffer))
     .catch(() => {
-      bufferPromises.delete(type);
+      bufferPromises.delete(file);
       return null;
     });
 
-  bufferPromises.set(type, promise);
+  bufferPromises.set(file, promise);
   return promise;
 }
 
-
-/**
- * A knock on wood: three short resonances plus a click of contact noise.
- * Everything sits above 400 Hz because laptop and phone speakers barely reproduce lower tones.
- */
-function playWoodKnock(ctx: AudioContext, start: number, base: number, level: number): void {
-  const partials = [
-    { ratio: 1, level: 0.55, decay: 0.085 },
-    { ratio: 2.27, level: 0.32, decay: 0.045 },
-    { ratio: 3.94, level: 0.14, decay: 0.022 },
-  ];
-  for (const partial of partials) {
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(base * partial.ratio, start);
-    gain.gain.setValueAtTime(0.0001, start);
-    gain.gain.exponentialRampToValueAtTime(partial.level * level, start + 0.002);
-    gain.gain.exponentialRampToValueAtTime(0.0001, start + partial.decay);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(start);
-    osc.stop(start + partial.decay + 0.01);
-  }
-
-  const length = Math.ceil(ctx.sampleRate * 0.012);
-  const noise = ctx.createBuffer(1, length, ctx.sampleRate);
-  const samples = noise.getChannelData(0);
-  for (let i = 0; i < length; i += 1) samples[i] = (Math.random() * 2 - 1) * (1 - i / length) ** 2;
-  const click = ctx.createBufferSource();
-  const band = ctx.createBiquadFilter();
-  const clickGain = ctx.createGain();
-  click.buffer = noise;
-  band.type = 'bandpass';
-  band.frequency.setValueAtTime(1700, start);
-  band.Q.setValueAtTime(0.8, start);
-  clickGain.gain.setValueAtTime(0.5 * level, start);
-  click.connect(band);
-  band.connect(clickGain);
-  clickGain.connect(ctx.destination);
-  click.start(start);
-}
-
-function playWoodTone(ctx: AudioContext, type: ChessSoundType): void {
-  const now = ctx.currentTime;
-  if (type === 'capture') {
-    // One piece knocks the other off the square.
-    playWoodKnock(ctx, now, 560, 0.5);
-    playWoodKnock(ctx, now + 0.055, 430, 0.62);
-    return;
-  }
-  playWoodKnock(ctx, now, type === 'check' ? 690 : 500, 0.62);
-}
 
 function playCrystalTone(ctx: AudioContext, type: ChessSoundType): void {
   const now = ctx.currentTime;
@@ -249,17 +198,13 @@ export async function playChessSound(
       return;
     }
 
-    if (theme === 'Wood') {
-      playWoodTone(ctx, type);
-      return;
-    }
-
     if (theme === 'Crystal') {
       playCrystalTone(ctx, type);
       return;
     }
 
-    const buffer = await loadBuffer(type);
+    const settings = THEME_PLAYBACK[theme as Exclude<SoundTheme, 'Muted / Off'>] ?? THEME_PLAYBACK.Default;
+    const buffer = await loadBuffer(type, settings.recording);
     if (!buffer) return;
 
     if (
@@ -272,7 +217,6 @@ export async function playChessSound(
     const source = ctx.createBufferSource();
     const gain = ctx.createGain();
 
-    const settings = THEME_PLAYBACK[theme as Exclude<SoundTheme, 'Muted / Off'>];
     source.buffer = buffer;
     source.playbackRate.value = settings.playbackRate;
     gain.gain.value = settings.volume;

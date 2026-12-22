@@ -119,7 +119,7 @@ test('desktop Settings v2: playable preview, tabs and saved choices; off by defa
 
     await page.getByRole('tab', { name: 'Доска и фигуры' }).press('ArrowRight');
     assert.equal(await page.getByRole('tab', { name: 'Звук' }).getAttribute('aria-selected'), 'true');
-    await page.getByRole('button', { name: 'Дерево' }).click();
+    await page.getByRole('button', { name: 'Дерево', exact: true }).click();
     assert.equal(await stored(page, 'chess_sound'), 'Wood');
     await page.getByRole('tab', { name: 'Язык' }).click();
     await page.locator('.settings-v2-panel').getByRole('button', { name: 'Deutsch' }).click();

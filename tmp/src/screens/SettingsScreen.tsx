@@ -27,9 +27,8 @@ type SubView = 'main' | 'board' | 'pieces' | 'background' | 'sound' | 'language'
 
 const mobileSoundLabels: Record<SoundTheme, string> = {
   Default: 'settings.soundDefault', Soft: 'settings.soundSoft',
-  Firm: 'settings.soundFirm', Smooth: 'settings.soundSmooth', Velvet: 'settings.soundVelvet', Felt: 'settings.soundFelt',
   Classic: 'settings.soundClassic',
-  Wood: 'settings.soundWood', Crystal: 'settings.soundCrystal', 'Muted / Off': 'settings.soundMuted',
+  Wood: 'settings.soundWood', 'Wood Soft': 'settings.soundWoodSoft', 'Wood Crisp': 'settings.soundWoodCrisp', Crystal: 'settings.soundCrystal', 'Muted / Off': 'settings.soundMuted',
 };
 
 function BoardSwatch({ theme }: { theme: keyof typeof BOARD_THEMES }) {
