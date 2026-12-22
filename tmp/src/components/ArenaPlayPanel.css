@@ -120,15 +120,7 @@
     max-width:444px;
     margin:0;
   }
-  .arena-play-panel {
-    transform:none;
-    border-color:rgb(var(--chessaz-bronze-frame) / .65);
-    border-radius:36px;
-    background:
-      radial-gradient(65% 100% at 46% 0%,rgb(148 113 78 / 12%),transparent 85%),
-      linear-gradient(135deg,#272420,#211E1A 36%,#14201A 68%,#0B1612);
-    box-shadow:none;
-  }
+  .arena-play-panel { transform:none; border-radius:36px; }
   .arena-panel-main { padding:26px 26px 0; }
   .arena-time-picker { margin-bottom:16px; }
   .arena-selected-time { min-height:64px; border-radius:16px; }
