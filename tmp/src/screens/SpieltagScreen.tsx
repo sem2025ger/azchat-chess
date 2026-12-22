@@ -71,7 +71,7 @@ function SpieltagLaunchScreen() {
   const [params] = useSearchParams();
   const detail = import.meta.env.VITE_INDIVIDUAL_TOURNAMENTS_LIVE_ENABLED === 'true' && Boolean(params.get('individual'));
 
-  return <section className="spieltag-page section-page spieltag-launch">
+  return <section className="spieltag-page section-page spieltag-launch" data-surface={import.meta.env.VITE_SURFACES_D === 'true' ? 'd' : undefined}>
     {detail ? <h1 className="sr-only">{t('nav.spieltag')}</h1> : <header className="spieltag-launch-heading">
       <h1>{tr('individualIntro').split(/(Neo)/).map((part, index) =>
         part === 'Neo' ? <span key={index} className="spieltag-neo-accent">{part}</span> : part
