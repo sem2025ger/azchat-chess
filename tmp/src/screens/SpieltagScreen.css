@@ -193,3 +193,127 @@
     line-height: 1.2;
   }
 }
+
+/* Variant D: only the individual Spieltag desktop (two-column launch). */
+@media (min-width: 841px) {
+  [data-route-scroll]:has(> .spieltag-launch[data-surface="d"]),
+  .spieltag-launch[data-surface="d"] { background: #161617; }
+  .spieltag-page.section-page.spieltag-launch[data-surface="d"] {
+    --spieltag-d-block: #1C1C1E;
+    --spieltag-d-tile: linear-gradient(180deg,#232325,#1F1F21);
+    --spieltag-d-border: rgba(200,200,206,.12);
+    --spieltag-d-highlight: inset 0 1px 0 rgba(235,235,240,.05);
+    --spieltag-d-ink: #E4E2DD;
+    --spieltag-d-secondary: #A2A2A6;
+    --spieltag-d-label: #88888D;
+    --spieltag-d-body: #CACACD;
+    --spieltag-neo-metal: linear-gradient(110deg,#8EA4EC 0%,#A99BEA 50%,#C2A9F0 78%,#94AAEE 100%);
+    color: var(--spieltag-d-ink);
+    -webkit-font-smoothing: antialiased;
+  }
+  .spieltag-launch[data-surface="d"].section-page > .spieltag-launch-heading h1 {
+    color: var(--spieltag-d-ink); background: none;
+    background-clip: border-box; -webkit-background-clip: border-box;
+  }
+  .spieltag-launch[data-surface="d"] .spieltag-neo-accent {
+    font-family: Inter,system-ui,sans-serif; font-style: normal; font-size: .92em;
+    font-weight: 600; letter-spacing: .01em; color: #A99BEA;
+  }
+  .spieltag-launch[data-surface="d"] .individual-create-hub .ai-organizer-badge {
+    display: inline-flex; align-items: center; justify-content: center;
+    box-sizing: border-box; height: 36px; padding: 0 13px;
+    margin-inline-start: 0; border-radius: 9px; font-size: 18px; font-weight: 700;
+    letter-spacing: .05em; border: 1px solid #7A86A0; color: #A99BEA;
+    background: linear-gradient(165deg,#2C3240,#1A1D25 62%,#242A34);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.06);
+  }
+  .spieltag-launch[data-surface="d"] .individual-create-hub .ai-organizer-brand h3 {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+  }
+  @supports ((background-clip: text) or (-webkit-background-clip: text)) {
+    .spieltag-launch[data-surface="d"] .spieltag-neo-accent {
+      background: var(--spieltag-neo-metal); background-clip: text; -webkit-background-clip: text; color: transparent;
+    }
+    .spieltag-launch[data-surface="d"] .individual-create-hub .ai-organizer-badge {
+      background-image: var(--spieltag-neo-metal), linear-gradient(165deg,#2C3240,#1A1D25 62%,#242A34);
+      background-clip: text, padding-box; -webkit-background-clip: text, padding-box; color: transparent;
+    }
+  }
+  .spieltag-launch[data-surface="d"] :is(.team-create-block, .section-card) {
+    background: var(--spieltag-d-block); border-color: var(--spieltag-d-border);
+    color: var(--spieltag-d-ink); box-shadow: var(--spieltag-d-highlight);
+  }
+  .spieltag-launch[data-surface="d"] .team-create-block:is(:hover, :focus-within) {
+    border-color: rgba(200,200,206,.2); box-shadow: var(--spieltag-d-highlight);
+  }
+  .spieltag-launch[data-surface="d"] .team-create-block.team-create-manual {
+    border-top: 2px solid rgba(198,179,142,.32);
+  }
+  .spieltag-launch[data-surface="d"] .individual-create-hub .team-create-manual .team-create-block-body {
+    padding-top: calc(1rem - 1px); /* keep original geometry with the 2px top line */
+  }
+  .spieltag-launch[data-surface="d"] :is(.ai-organizer, .ai-organizer-composer) {
+    background: var(--spieltag-d-block); color: var(--spieltag-d-ink);
+  }
+  .spieltag-launch[data-surface="d"] :is(.ai-organizer-bubble, .ai-organizer-draft,
+      .individual-event-card, .individual-event-metrics > div, .individual-event-roster li,
+      .individual-pair-score, .individual-create-soon) {
+    background: var(--spieltag-d-tile); border-color: var(--spieltag-d-border);
+    box-shadow: var(--spieltag-d-highlight); color: var(--spieltag-d-body);
+  }
+  .spieltag-launch[data-surface="d"] :is(.team-create-manual header, .ai-organizer-header,
+      .ai-organizer-composer, .team-tournament-list li, .team-tournament-table :is(td,th)) {
+    border-color: #28282B;
+  }
+  .spieltag-launch[data-surface="d"] .individual-create-hub :is(h3, h4),
+  .spieltag-launch[data-surface="d"] .section-card > h2 { color: var(--spieltag-d-ink); }
+  .spieltag-launch[data-surface="d"] :is(.individual-create-private-note, .individual-create-publish-note,
+      .ai-organizer-header p, .ai-organizer-status, .individual-event-note) { color: var(--spieltag-d-secondary); }
+  .spieltag-launch[data-surface="d"] :is(.ai-organizer-intro, .ai-organizer-draft > p) { color: var(--spieltag-d-body); }
+  .spieltag-launch[data-surface="d"] :is(.team-create-manual-form label, .ai-organizer-fields label, .ai-organizer-example span) {
+    color: var(--spieltag-d-label); font-size: 12px; text-transform: uppercase; letter-spacing: .1em;
+  }
+  .spieltag-launch[data-surface="d"] :is(.ai-organizer-fields label, .ai-organizer-example span) { color: var(--spieltag-d-secondary); }
+  .spieltag-launch[data-surface="d"] :is(input:not([type="checkbox"]), select, textarea) {
+    background: #161617; border-color: #303033; color: var(--spieltag-d-body);
+    font-family: Inter,system-ui,sans-serif; text-transform: none; letter-spacing: normal;
+  }
+  .spieltag-launch[data-surface="d"] :is(input,textarea)::placeholder { color: var(--spieltag-d-secondary); opacity: 1; }
+  .spieltag-launch[data-surface="d"] .team-tournament-page a { color: #C6B38E; }
+  .spieltag-launch[data-surface="d"] .individual-create-soon svg { color: #C6B38E; }
+  .spieltag-launch[data-surface="d"] .team-tournament-page button {
+    background: transparent; border-color: #3A3A3E; color: var(--spieltag-d-body);
+  }
+  .spieltag-launch[data-surface="d"] .team-tournament-page button:not(:disabled):hover {
+    background: #26262A; color: var(--spieltag-d-ink); border-color: rgba(200,200,206,.2);
+  }
+  .spieltag-launch[data-surface="d"] .team-tournament-page :is(.team-create-primary, .ai-organizer-primary) {
+    background: rgba(198,179,142,.16); border-color: rgba(198,179,142,.50); color: #EBE3D2;
+  }
+  .spieltag-launch[data-surface="d"] .team-tournament-page :is(.team-create-primary, .ai-organizer-primary):not(:disabled):hover {
+    background: rgba(198,179,142,.23); border-color: rgba(198,179,142,.60); color: #EBE3D2;
+  }
+  .spieltag-launch[data-surface="d"] .team-tournament-page :is(.team-create-manual-form button[value="publish"], .ai-organizer-draft-actions .ai-organizer-primary + .ai-organizer-primary) {
+    background: transparent; border-color: #3A3A3E; color: var(--spieltag-d-body);
+  }
+  .spieltag-launch[data-surface="d"] .team-tournament-page :is(.team-create-manual-form button[value="publish"], .ai-organizer-draft-actions .ai-organizer-primary + .ai-organizer-primary):not(:disabled):hover {
+    background: #26262A; border-color: #3A3A3E; color: var(--spieltag-d-body);
+  }
+  .spieltag-launch[data-surface="d"] .team-tournament-page .ai-organizer-example {
+    background: var(--spieltag-d-tile); border-style: dashed;
+    border-color: rgba(200,200,206,.18); color: var(--spieltag-d-body);
+  }
+  .spieltag-launch[data-surface="d"] .team-tournament-page .ai-organizer-example:not(:disabled):hover {
+    background: var(--spieltag-d-tile); border-color: rgba(200,200,206,.28); color: var(--spieltag-d-ink);
+  }
+  .spieltag-launch[data-surface="d"] .ai-organizer-draft > .ai-organizer-status,
+  .spieltag-launch[data-surface="d"] .individual-event-status[data-status="draft"] {
+    background: #2A2620; color: #C6B38E;
+  }
+}
+@media (min-width: 841px) and (forced-colors: active) {
+  .spieltag-launch[data-surface="d"].section-page > .spieltag-launch-heading h1,
+  .spieltag-launch[data-surface="d"] .spieltag-neo-accent,
+  .spieltag-launch[data-surface="d"] .individual-create-hub .ai-organizer-badge { background: none; color: CanvasText; }
+  .spieltag-launch[data-surface="d"] .individual-create-hub .ai-organizer-badge { border-color: CanvasText; }
+}
