@@ -68,7 +68,7 @@
   }
 }
 
-/* The same move bar as Home, as wide as the playing field. */
+/* Home's move bar shape, as wide as the playing field, in the steel of .arena-lobby-action. */
 @media (min-width:1024px) {
   .play-move-navigation {
     position:relative;
@@ -78,10 +78,10 @@
     margin-top:2px;
     width:calc(var(--play-review-board-size, 434px) - 2 * var(--play-analysis-gutter));
     border-radius:14px;
-    background:linear-gradient(90deg,#352B21,#1B2722);
-    box-shadow:inset 0 0 0 1px #39443e,inset 0 2px 0 rgb(255 255 255 / 5%),0 6px 16px rgb(0 0 0 / 25%);
+    background:linear-gradient(180deg,#41464e 0%,#2a2e34 46%,#1e2125 54%,#30353b 100%);
+    box-shadow:inset 0 0 0 1px #e2e7ee8c,inset 0 2px 0 #ffffff24,0 6px 14px -8px #0009;
   }
-  .play-move-navigation::after { content:""; position:absolute; inset:25% auto 25% 50%; width:1px; background:#414a43; pointer-events:none; }
+  .play-move-navigation::after { content:""; position:absolute; inset:25% auto 25% 50%; width:1px; background:#e2e7ee40; pointer-events:none; }
   .play-move-navigation button {
     display:flex;
     align-items:center;
@@ -89,13 +89,13 @@
     gap:8px;
     height:46px;
     border-radius:inherit;
-    color:#e3e1d5;
+    color:#eef1f4;
     font-size:15px;
     font-weight:600;
     cursor:pointer;
   }
   .play-move-navigation button:not(:disabled):hover { background:rgb(255 255 255 / 6%); }
-  .play-move-navigation button:focus-visible { outline:2px solid #e3e1d5; outline-offset:-3px; }
+  .play-move-navigation button:focus-visible { outline:2px solid #c3cbd5; outline-offset:-3px; }
   .play-move-navigation button:disabled { cursor:default; opacity:.7; }
 }
 
