@@ -49,8 +49,8 @@
  .home-screen-root .home-board-column{left:clamp(0px,calc((100% - min(646px,100dvh - 92px)) / 2),18px)}
  .home-screen-root .home-dashboard-column{position:relative;left:calc(-1 * clamp(0px,calc((150% - min(646px,100dvh - 92px)) / 2),18px))}
  .home-screen-root .home-desktop-controls{position:relative;top:-5px;margin-top:12px}
- /* 63px = move controls below the board; keeps the card centred on the board itself. */
- .home-screen-root .home-dashboard-column{margin:0 0 63px;width:100%;max-width:432px;min-width:0}
+ /* The bottom margin follows the board size, so the top of the card meets the middle of rank 6. */
+ .home-screen-root .home-dashboard-column{margin:0 0 calc(.375 * min(646px,100dvh - 92px) - 232px);width:100%;max-width:432px;min-width:0}
 }
 
 /* Native route scroll only; no blur/compositing effects on reading layers. */
