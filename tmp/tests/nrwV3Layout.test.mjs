@@ -181,19 +181,19 @@ test('NRW v3 is opt-in and its responsive directory, news groups and palette are
      const scroll=el.scrollWidth>el.clientWidth+1;
      return {title:[h1.color,h1.backgroundImage],headings,headingClips,surfaces,chipBorder,wordVisible:Boolean(bochumWord?.getBoundingClientRect().width)&&getComputedStyle(bochumWord).visibility==='visible',badge:[b.minHeight,b.fontSize,b.animationDuration,b.animationDirection,b.animationIterationCount,b.color,b.backgroundImage,icon.getBoundingClientRect().width],links:[...el.querySelectorAll('a')].map(a=>getComputedStyle(a).color),scroll};
     });
-    assert.deepEqual(palette.title,['rgb(242, 238, 227)','none']);
+    assert.deepEqual(palette.title,['rgb(228, 226, 221)','none']);
     for(const steel of palette.headings.slice(0,2)){
-     assert.match(steel,/linear-gradient.*rgb\(195, 200, 207\)/);
+     assert.match(steel,/linear-gradient.*rgb\(191, 195, 200\)/);
      assert.doesNotMatch(steel,/rgb\(238, 223, 196\)/);
     }
     assert.match(palette.headings[2],/linear-gradient.*rgb\(238, 223, 196\).*rgb\(214, 194, 158\).*rgb\(234, 219, 192\)/);
-    assert.doesNotMatch(palette.headings[2],/rgb\(195, 200, 207\)/);
+    assert.doesNotMatch(palette.headings[2],/rgb\(191, 195, 200\)/);
     for(const [heading,clipped] of palette.headingClips)assert.ok(clipped,heading+' must clip its gradient to text');
     assert.ok(palette.wordVisible);
     assert.deepEqual(palette.surfaces,[
-     'rgb(18, 21, 25)','rgb(24, 28, 33)','rgb(22, 32, 29)','rgb(22, 26, 30)','rgb(26, 30, 35)',
+     'rgb(22, 22, 23)','rgb(28, 28, 30)','rgb(28, 28, 30)','rgb(26, 26, 28)','rgb(30, 30, 32)',
     ].map(color=>[color,'none']));
-    assert.equal(palette.chipBorder,'rgb(44, 51, 59)');
+    assert.equal(palette.chipBorder,'rgb(48, 48, 51)');
     assert.deepEqual(palette.badge.slice(0,6),['48px','15px','8s','alternate','infinite','rgb(243, 244, 246)']);
     assert.equal(palette.badge[7],17);
     assert.ok(palette.links.length>8);
