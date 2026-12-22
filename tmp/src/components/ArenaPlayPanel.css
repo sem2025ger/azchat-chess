@@ -68,7 +68,7 @@
   }
 }
 
-/* Home's move bar shape, as wide as the playing field, in the steel of .arena-lobby-action. */
+/* Home's move bar shape, as wide as the playing field, smoky steel on the left fading to Home's pine green on the right. */
 @media (min-width:1024px) {
   .play-move-navigation {
     position:relative;
@@ -78,10 +78,10 @@
     margin-top:2px;
     width:calc(var(--play-review-board-size, 434px) - 2 * var(--play-analysis-gutter));
     border-radius:14px;
-    background:linear-gradient(180deg,#41464e 0%,#2a2e34 46%,#1e2125 54%,#30353b 100%);
-    box-shadow:inset 0 0 0 1px #e2e7ee8c,inset 0 2px 0 #ffffff24,0 6px 14px -8px #0009;
+    background:linear-gradient(90deg,#3d434b 0%,#31383d 36%,#212f2a 68%,#1B2722 100%);
+    box-shadow:inset 0 0 0 1px #4a5653,inset 0 2px 0 rgb(255 255 255 / 6%),0 6px 16px rgb(0 0 0 / 25%);
   }
-  .play-move-navigation::after { content:""; position:absolute; inset:25% auto 25% 50%; width:1px; background:#e2e7ee40; pointer-events:none; }
+  .play-move-navigation::after { content:""; position:absolute; inset:25% auto 25% 50%; width:1px; background:#4a5653; pointer-events:none; }
   .play-move-navigation button {
     display:flex;
     align-items:center;
