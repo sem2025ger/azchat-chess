@@ -674,3 +674,110 @@
     margin-top: 56px;
   }
 }
+
+/* Shared variant D: Settings desktop master/detail only. The route theme,
+   board and choice swatches keep their existing content and colours. */
+@media (min-width: 1024px) {
+  [data-route-scroll]:has(> .settings-fixed-workspace[data-settings-desktop-shared][data-surface="d"]) {
+    background: #161617;
+  }
+
+  .settings-fixed-workspace[data-settings-desktop-shared][data-surface="d"] {
+    --settings-surface: #1C1C1E;
+    --settings-raised: #26262A;
+    --settings-ink: #E4E2DD;
+    --settings-muted: #A2A2A6;
+    --settings-line: rgba(200,200,206,.12);
+    --settings-control: #303033;
+    --settings-accent: #A9B5C4;
+    --settings-on-accent: #161617;
+    --settings-focus: #A9B5C4;
+    --settings-section-heading-ink: #E4E2DD;
+    --settings-d-body: #CACACD;
+    --settings-d-label: #88888D;
+    --settings-d-divider: #28282B;
+    --settings-d-tile: linear-gradient(180deg,#232325,#1F1F21);
+    --settings-d-highlight: inset 0 1px 0 rgba(235,235,240,.05);
+    background: #161617 !important; /* override a saved theme only on this Settings canvas */
+    color: var(--settings-ink);
+  }
+
+  .settings-fixed-workspace[data-surface="d"] :is(.settings-desktop-list,.settings-desktop-detail) {
+    background: var(--settings-surface);
+    border-color: var(--settings-line);
+    box-shadow: var(--settings-d-highlight);
+  }
+  .settings-fixed-workspace[data-surface="d"] .settings-mobile-card {
+    background: #1E1E20;
+    border-color: var(--settings-line);
+    box-shadow: var(--settings-d-highlight);
+  }
+  .settings-fixed-workspace[data-surface="d"] :is(.settings-hub-link + .settings-hub-link,.settings-confirm-row) {
+    border-top-color: var(--settings-d-divider);
+  }
+  .settings-fixed-workspace[data-surface="d"] .settings-mobile-section-heading {
+    color: var(--settings-ink);
+  }
+  @supports ((background-clip:text) or (-webkit-background-clip:text)) {
+    .settings-fixed-workspace[data-surface="d"] .settings-mobile-section-heading {
+      background-image: linear-gradient(100deg,#E2E3E3,#BFC3C8,#CDBE9F);
+      background-clip: text; -webkit-background-clip: text;
+      color: transparent;
+    }
+  }
+  .settings-fixed-workspace[data-surface="d"] .settings-hub-link[aria-current="true"] {
+    background: var(--settings-raised);
+    box-shadow: inset 3px 0 var(--settings-accent);
+  }
+  .settings-fixed-workspace[data-surface="d"] .settings-row-icon {
+    color: var(--settings-muted);
+    background: var(--settings-d-tile);
+    box-shadow: var(--settings-d-highlight);
+  }
+  .settings-fixed-workspace[data-surface="d"][data-settings-mobile] .settings-row-label {
+    color: var(--settings-ink);
+  }
+  .settings-fixed-workspace[data-surface="d"][data-settings-mobile] :is(.settings-row-value,.settings-row-hint) {
+    color: var(--settings-muted);
+  }
+  .settings-fixed-workspace[data-surface="d"] .settings-spoke > p {
+    color: var(--settings-d-body);
+  }
+  .settings-fixed-workspace[data-surface="d"] :is(.settings-choices,.settings-piece-choices) button {
+    background: var(--settings-d-tile);
+    color: var(--settings-d-body);
+    border-color: var(--settings-line);
+    box-shadow: var(--settings-d-highlight);
+  }
+  .settings-fixed-workspace[data-surface="d"][data-settings-mobile] .settings-spoke button span:not([aria-hidden]) {
+    color: var(--settings-d-body);
+  }
+  .settings-fixed-workspace[data-surface="d"] :is(.settings-choices,.settings-piece-choices) button:hover {
+    background: var(--settings-raised);
+  }
+  .settings-fixed-workspace[data-surface="d"] :is(.settings-choices,.settings-piece-choices) button[aria-pressed="true"] {
+    background: var(--settings-raised);
+    border-color: rgba(169,181,196,.55);
+    box-shadow: inset 0 0 0 1px rgba(169,181,196,.24);
+  }
+  .settings-fixed-workspace[data-surface="d"] .settings-piece-preview {
+    background: #1C1C1E;
+  }
+  .settings-fixed-workspace[data-surface="d"] .settings-mobile-view .settings-restore-defaults {
+    background: var(--settings-d-tile);
+    border-color: #3A3A3E;
+    color: var(--settings-d-body);
+    box-shadow: var(--settings-d-highlight);
+  }
+  .settings-fixed-workspace[data-surface="d"] .settings-mobile-view .settings-restore-defaults:hover {
+    background: var(--settings-raised);
+    color: var(--settings-ink);
+    border-color: var(--settings-accent);
+  }
+}
+@media (min-width: 1024px) and (forced-colors: active) {
+  .settings-fixed-workspace[data-surface="d"] .settings-mobile-section-heading {
+    background: none;
+    color: CanvasText;
+  }
+}

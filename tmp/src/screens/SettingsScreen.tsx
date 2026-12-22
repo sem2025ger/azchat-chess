@@ -432,7 +432,7 @@ export default function SettingsScreen() {
 
   if (desktopHub) {
     return (
-      <div data-settings-desktop-shared data-settings-mobile={specialThemesEnabled && background === 'Champagne Light' ? 'light' : 'dark'} data-premium-theme={premiumBackground?.id} style={premiumBackground ? { background: premiumBackground.gradient } : undefined} className="settings-fixed-workspace min-h-0 h-full w-full flex flex-col items-center overflow-hidden">
+      <div data-settings-desktop-shared data-surface={import.meta.env.VITE_SURFACES_D === 'true' ? 'd' : undefined} data-settings-mobile={specialThemesEnabled && background === 'Champagne Light' ? 'light' : 'dark'} data-premium-theme={premiumBackground?.id} style={premiumBackground ? { background: premiumBackground.gradient } : undefined} className="settings-fixed-workspace min-h-0 h-full w-full flex flex-col items-center overflow-hidden">
         <div className="settings-mobile-view settings-desktop-master-detail" onKeyDown={(event) => {
           if (event.key === 'Escape' && desktopDetailRef.current?.contains(event.target as Node)) {
             event.preventDefault();
