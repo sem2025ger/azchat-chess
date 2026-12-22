@@ -75,6 +75,14 @@ export async function checkSectionLayouts(options={}){
     assert.ok(palette,'Desktop Home palette missing');
     assert.equal(createHash('sha256').update(palette).digest('hex'),'22edea5778cc090888f35130b0ced4e786ddb87d096612231bdbef4e195801dd');
     await evaluate(`(()=>{const s=document.createElement('style');s.textContent=${JSON.stringify(palette)};document.head.append(s)})()`);
+    // Same for the pinned owner-approved desktop geometry of 22.12.2026. The three
+    // card values live in HomeScreen's inline style, so they need !important here.
+    // Each baseline keeps its own control gap; the check below handles that one.
+    const layout=css.match(/ \.home-screen-root\{height:100%[^]*?max-width:432px;min-width:0\}/)?.[0];
+    assert.ok(layout,'Desktop Home layout missing');
+    assert.equal(createHash('sha256').update(layout).digest('hex'),'da8c3c3556066a4dbf562e3f7b51ddfceb139e121125bf877b76e6064f52eb44');
+    const card='.home-screen-root .desktop-home-arena{padding:36px 28px!important;gap:26px!important}.home-screen-root .desktop-home-arena h1{font-size:clamp(2.65rem,3.4vw,3.25rem)!important}.home-screen-root .desktop-home-play{width:63%!important}';
+    await evaluate(`(()=>{const s=document.createElement('style');s.textContent=${JSON.stringify(layout.replace(/^ \.home-screen-root \.home-desktop-controls\{.*\}$/m,'')+card)};document.head.append(s)})()`);
    }
    // These historical mobile milestones compare the old desktop control
    // position byte-for-byte. Normalize only the approved 12→7 px gap here;

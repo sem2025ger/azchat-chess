@@ -30,8 +30,8 @@ const mobileSoundLabels: Record<SoundTheme, string> = {
   Wood: 'settings.soundWood', 'Wood Soft': 'settings.soundWoodSoft', 'Wood Crisp': 'settings.soundWoodCrisp', Crystal: 'settings.soundCrystal', 'Muted / Off': 'settings.soundMuted',
 };
 
-// Offered on desktop only. A phone lists one of these only while it is the saved choice.
-const DESKTOP_ONLY_CHOICES = new Set<BoardTheme | SoundTheme>(['Walnut', 'Smoked Oak', 'Mahogany', 'Teak', 'Deep Blue', 'Wood Soft', 'Wood Crisp']);
+// Offered by desktop Settings v2 only. Other layouts list one of these only while it is the saved choice.
+const V2_ONLY_CHOICES = new Set<BoardTheme | SoundTheme>(['Walnut', 'Smoked Oak', 'Mahogany', 'Teak', 'Deep Blue', 'Wood Soft', 'Wood Crisp']);
 
 function BoardSwatch({ theme }: { theme: keyof typeof BOARD_THEMES }) {
   const { light, dark } = BOARD_THEMES[theme] ?? BOARD_THEMES['Classic Wood'];
@@ -57,6 +57,8 @@ export default function SettingsScreen() {
     typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches
   );
   const fixedDesktopTheme = desktopHub && import.meta.env.VITE_SURFACES_D === 'true';
+  // Needs palette D as well: v2 has no interface-theme choice because D fixes the desktop theme.
+  const settingsV2 = fixedDesktopTheme && import.meta.env.VITE_SETTINGS_DESKTOP_V2 === 'true';
   const background = fixedDesktopTheme ? 'Soft Graphite' : savedBackground;
   const isMobile = phone || desktopHub;
   const [activeSubView, setActiveSubView] = useState<SubView>('main');
@@ -170,9 +172,9 @@ export default function SettingsScreen() {
     }
   };
 
-  const boardThemes = BOARD_THEME_DETAILS.filter(({ id }) => desktopHub || id === boardTheme || !DESKTOP_ONLY_CHOICES.has(id));
+  const boardThemes = BOARD_THEME_DETAILS.filter(({ id }) => settingsV2 || id === boardTheme || !V2_ONLY_CHOICES.has(id));
   const soundThemes = (Object.keys(mobileSoundLabels) as SoundTheme[])
-    .filter(id => desktopHub || id === soundTheme || !DESKTOP_ONLY_CHOICES.has(id));
+    .filter(id => settingsV2 || id === soundTheme || !V2_ONLY_CHOICES.has(id));
   const pieceStyles = PIECE_STYLES.filter((style) => style.id === 'neo' || style.id === 'tournament');
 
   const bgThemes: { id: BackgroundTheme; name: string; class: string }[] = [
@@ -438,8 +440,7 @@ export default function SettingsScreen() {
     }
   };
 
-  // Needs palette D as well: v2 has no interface-theme choice because D fixes the desktop theme.
-  if (fixedDesktopTheme && import.meta.env.VITE_SETTINGS_DESKTOP_V2 === 'true') {
+  if (settingsV2) {
     return (
       <div className="settings-v2-canvas">
         <SettingsDesktopV2

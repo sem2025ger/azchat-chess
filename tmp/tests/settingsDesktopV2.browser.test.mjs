@@ -7,7 +7,9 @@ import { chromium } from '../../server/node_modules/playwright/index.mjs';
 
 const entry = '/__settings_v2_fixture.tsx';
 const preload = '\0settings-v2-preload';
+// Same bundled Inter weights as src/main.tsx, so label widths match the real site.
 const source = `
+import '@fontsource/inter/400.css'; import '@fontsource/inter/500.css'; import '@fontsource/inter/600.css'; import '@fontsource/inter/700.css';
 import '/src/index.css';
 import React from 'react'; import { createRoot } from 'react-dom/client';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
@@ -67,6 +69,8 @@ test('desktop Settings v2: playable preview, tabs and saved choices; off by defa
     for (const [width, height] of [[1024, 700], [1280, 600], [1366, 650], [1920, 950], [1536, 730]]) {
       page = await open(width, height);
       await page.locator('.settings-v2').waitFor();
+      await page.evaluate(() => document.fonts.ready);
+      assert.ok(await page.evaluate(() => [...document.fonts].some(font => font.family.includes('Inter') && font.weight === '600' && font.status === 'loaded')), 'bundled Inter is loaded');
       const box = await page.evaluate(() => {
         const rect = selector => document.querySelector(selector).getBoundingClientRect();
         const field = rect('.settings-v2-board .aspect-square.border'), panel = rect('.settings-v2-panel'), arrows = rect('.settings-v2-arrows');
