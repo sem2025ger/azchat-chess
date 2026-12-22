@@ -199,6 +199,7 @@ test('Premium mobile settings: responsive, translated controls and real selectio
     await link(page, 'sound').click();
     for (const [name, key] of Object.entries({
       Default: 'soundDefault', Soft: 'soundSoft', Classic: 'soundClassic',
+      Firm: 'soundFirm', Smooth: 'soundSmooth', Velvet: 'soundVelvet', Felt: 'soundFelt',
       Wood: 'soundWood', Crystal: 'soundCrystal', 'Muted / Off': 'soundMuted',
     })) {
       await hub(page).getByRole('button', { name: translations['settings.' + key].ru, exact: true }).click();

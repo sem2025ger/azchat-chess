@@ -152,6 +152,27 @@
   box-shadow: inset 0 0 10px rgba(0,0,0,0.15);
 }
 
+/* Darker relatives of Classic Wood, with the same grain. */
+.theme-wood-walnut-light,.theme-wood-oak-light,.theme-wood-mahogany-light,.theme-wood-teak-light {
+  background-image:
+    radial-gradient(circle at center, transparent 0%, rgba(0, 0, 0, 0.03) 100%),
+    repeating-linear-gradient(45deg, transparent, transparent 10px, rgba(90, 45, 15, 0.045) 10px, rgba(90, 45, 15, 0.045) 20px);
+}
+.theme-wood-walnut-dark,.theme-wood-oak-dark,.theme-wood-mahogany-dark,.theme-wood-teak-dark {
+  background-image:
+    radial-gradient(circle at center, transparent 0%, rgba(0, 0, 0, 0.12) 100%),
+    repeating-linear-gradient(55deg, transparent, transparent 12px, rgba(0, 0, 0, 0.06) 12px, rgba(0, 0, 0, 0.06) 24px);
+  box-shadow: inset 0 0 10px rgba(0,0,0,0.15);
+}
+.theme-wood-walnut-light { background-color: #dcc096; }
+.theme-wood-walnut-dark { background-color: #915f3e; }
+.theme-wood-oak-light { background-color: #cfbb9a; }
+.theme-wood-oak-dark { background-color: #846c56; }
+.theme-wood-mahogany-light { background-color: #e2c09b; }
+.theme-wood-mahogany-dark { background-color: #a05a45; }
+.theme-wood-teak-light { background-color: #e6c88f; }
+.theme-wood-teak-dark { background-color: #a36f39; }
+
 /* Start Game Button Animation */
 .btn-glow-cycle {
   background: linear-gradient(135deg, #fbbf24, #06b6d4);

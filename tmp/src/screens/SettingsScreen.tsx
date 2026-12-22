@@ -26,7 +26,9 @@ function cx(...inputs: (string | undefined | null | false)[]) {
 type SubView = 'main' | 'board' | 'pieces' | 'background' | 'sound' | 'language' | 'presets' | 'time';
 
 const mobileSoundLabels: Record<SoundTheme, string> = {
-  Default: 'settings.soundDefault', Soft: 'settings.soundSoft', Classic: 'settings.soundClassic',
+  Default: 'settings.soundDefault', Soft: 'settings.soundSoft',
+  Firm: 'settings.soundFirm', Smooth: 'settings.soundSmooth', Velvet: 'settings.soundVelvet', Felt: 'settings.soundFelt',
+  Classic: 'settings.soundClassic',
   Wood: 'settings.soundWood', Crystal: 'settings.soundCrystal', 'Muted / Off': 'settings.soundMuted',
 };
 

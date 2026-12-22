@@ -10,7 +10,7 @@ const SOUND_FILES: Record<ChessSoundType, string> = {
 
 const THEME_PLAYBACK: Record<
   Exclude<SoundTheme, 'Muted / Off'>,
-  { volume: number; playbackRate: number }
+  { volume: number; playbackRate: number; filter?: { type: BiquadFilterType; frequency: number; Q: number; gain?: number } }
 > = {
   Default: {
     volume: 0.85,
@@ -20,9 +20,31 @@ const THEME_PLAYBACK: Record<
     volume: 0.45,
     playbackRate: 0.97,
   },
+  // Relatives of Soft, made from the same recordings.
+  Firm: {
+    volume: 0.5,
+    playbackRate: 1.08,
+    filter: { type: 'peaking', frequency: 2200, Q: 0.8, gain: 5 },
+  },
+  Smooth: {
+    volume: 0.52,
+    playbackRate: 0.9,
+    filter: { type: 'lowpass', frequency: 2600, Q: 0.6 },
+  },
+  Velvet: {
+    volume: 0.46,
+    playbackRate: 0.78,
+    filter: { type: 'lowpass', frequency: 1500, Q: 0.6 },
+  },
+  Felt: {
+    volume: 0.4,
+    playbackRate: 0.68,
+    filter: { type: 'lowpass', frequency: 900, Q: 0.6 },
+  },
   Classic: {
     volume: 0.72,
     playbackRate: 0.82,
+    filter: { type: 'lowpass', frequency: 1800, Q: 0.7 },
   },
   Wood: {
     volume: 0.20,
@@ -255,11 +277,12 @@ export async function playChessSound(
     source.playbackRate.value = settings.playbackRate;
     gain.gain.value = settings.volume;
 
-    if (theme === 'Classic') {
+    if (settings.filter) {
       const filter = ctx.createBiquadFilter();
-      filter.type = 'lowpass';
-      filter.frequency.value = 1800;
-      filter.Q.value = 0.7;
+      filter.type = settings.filter.type;
+      filter.frequency.value = settings.filter.frequency;
+      filter.Q.value = settings.filter.Q;
+      filter.gain.value = settings.filter.gain ?? 0;
       source.connect(filter);
       filter.connect(gain);
     } else {

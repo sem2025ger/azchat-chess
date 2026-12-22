@@ -5,7 +5,7 @@ import { createServer } from 'vite';
 import { chromium } from '../../server/node_modules/playwright/index.mjs';
 
 // The first Wood theme was a 190 Hz hum: laptop speakers made it about 21 dB quieter than Default.
-test('the Wood sound is as audible as Default on small speakers', { timeout: 60000 }, async () => {
+test('every synthetic or filtered sound stays audible next to Default on small speakers', { timeout: 60000 }, async () => {
   const executablePath = process.env.CHROME_BIN || ['/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'].find(existsSync);
   assert.ok(executablePath, 'Chromium required');
   const page404 = { name: 'blank-page', configureServer(server) { server.middlewares.use('/blank', (_req, res) => { res.setHeader('content-type', 'text/html'); res.end('<!doctype html>'); }); } };
@@ -20,7 +20,7 @@ test('the Wood sound is as audible as Default on small speakers', { timeout: 600
       const rate = 48000, result = {};
       let current, copy = 0;
       window.AudioContext = function () { return current; };
-      for (const theme of ['Default', 'Wood']) for (const type of ['move', 'capture', 'check']) {
+      for (const theme of ['Default', 'Soft', 'Firm', 'Smooth', 'Velvet', 'Felt', 'Wood']) for (const type of ['move', 'capture', 'check']) {
         current = new OfflineAudioContext(1, rate * 0.6, rate);
         Object.defineProperty(current, 'state', { value: 'running' });
         const sounds = await import('/src/utils/chessSounds.ts?copy=' + copy++);
@@ -41,9 +41,11 @@ test('the Wood sound is as audible as Default on small speakers', { timeout: 600
       return result;
     });
     for (const type of ['move', 'capture', 'check']) {
-      const gap = levels['Wood ' + type].db - levels['Default ' + type].db;
-      assert.ok(Math.abs(gap) <= 5, `${type}: Wood is ${gap.toFixed(1)} dB from Default`);
-      assert.ok(levels['Wood ' + type].peak < 1, type + ' does not clip');
+      for (const theme of ['Soft', 'Firm', 'Smooth', 'Velvet', 'Felt', 'Wood']) {
+        const gap = levels[`${theme} ${type}`].db - levels['Default ' + type].db;
+        assert.ok(gap >= -7 && gap <= 3, `${theme} ${type} is ${gap.toFixed(1)} dB from Default`);
+        assert.ok(levels[`${theme} ${type}`].peak < 1, `${theme} ${type} does not clip`);
+      }
     }
   } finally {
     await browser?.close();

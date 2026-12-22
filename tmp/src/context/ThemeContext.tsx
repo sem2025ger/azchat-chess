@@ -7,7 +7,7 @@ import { premiumInterfaceThemes, type PremiumInterfaceTheme } from '../lib/inter
 
 // Defines the options
 export type BackgroundTheme = 'Void Black' | 'Deep Space' | 'Velvet Gold' | 'Champagne Light' | 'Coffee Brown' | 'Walnut Dark' | 'Emerald Night' | 'Royal Blue' | 'Royal Violet' | 'Obsidian Gold' | PremiumInterfaceTheme;
-export type SoundTheme = 'Default' | 'Soft' | 'Classic' | 'Wood' | 'Crystal' | 'Muted / Off';
+export type SoundTheme = 'Default' | 'Soft' | 'Firm' | 'Smooth' | 'Velvet' | 'Felt' | 'Classic' | 'Wood' | 'Crystal' | 'Muted / Off';
 
 interface ThemeContextType {
   specialThemesEnabled: boolean;
