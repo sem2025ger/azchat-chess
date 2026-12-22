@@ -65,14 +65,21 @@ function sourceInitials({ shortName, source }: News) {
  return (initials.length >= 2 ? initials : Array.from(words.join('').toUpperCase())).slice(0, 3).join('');
 }
 
+function newsTone({ category, region }: News) {
+ if (region === 'de') return 'germany';
+ if (region === 'bochum') return 'bochum';
+ return category === 'jugend_schule' ? 'youth' : 'nrw';
+}
+
 function V3NewsRows({ items, formats, now }: { items: News[]; formats: Formats; now: number }) {
  return <ul className="nrw-news-rows">
   {items.map(item => <li key={item.url}>
-   <a href={item.url} target="_blank" rel="noopener noreferrer" className="nrw-news-row nrw-v3-news-row">
+   <a href={item.url} target="_blank" rel="noopener noreferrer" className="nrw-news-row nrw-v3-news-row" data-tone={newsTone(item)}>
     <span className="nrw-v3-news-initials" aria-hidden="true">{sourceInitials(item)}</span>
     <span className="nrw-v3-news-copy">
      <strong className="nrw-v3-news-title">{item.title}</strong>
      <span className="nrw-v3-news-meta">
+      <span className={isPublishedToday(item.publishedAt, now) ? 'nrw-v3-news-dot nrw-v3-news-dot--today' : 'nrw-v3-news-dot'} aria-hidden="true"/>
       {item.source || item.shortName}
       {item.publishedAt && <> · <time dateTime={item.publishedAt} title={formats.absolute.format(new Date(item.publishedAt))}>
        {relativeNewsTime(formats.relative, item.publishedAt, now)}

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { createServer } from 'vite';
 import react from '@vitejs/plugin-react';
@@ -47,7 +48,7 @@ async function fixture(flag) {
      title:(germany?'Germany ':'NRW ')+i,url:'https://example.test/fixture-'+i,
      source:(germany?${JSON.stringify(germanySources)}:${JSON.stringify(nrwSources)})[i]?.[0]??'Other Chess News',
      shortName:(germany?${JSON.stringify(germanySources)}:${JSON.stringify(nrwSources)})[i]?.[1]??'OCN',
-     region:germany?'de':bochum?'bochum':'nrw',category:germany?'deutschland':'region',
+     region:germany?'de':bochum?'bochum':'nrw',category:germany?'deutschland':i===2?'jugend_schule':i===0?'landesverband':'region',
      publishedAt:new Date(base-days*86400000).toISOString(),
     });
     data={updatedAt,sourcesOk:1,items:germany?[make(0,0),make(1,2)]:mode==='fallback'?[make(0,0)]:[
@@ -108,13 +109,13 @@ test('NRW v3 milestone 2 uses the existing feed and adapts the landing page', {t
   assert.match(stripStyle.font,/Bodoni Moda/);
   assert.deepEqual([stripStyle.font,stripStyle.size,stripStyle.weight],[newsStyle.font,newsStyle.size,newsStyle.weight]);
   assert.equal(stripStyle.clip,'text');
-  assert.match(stripStyle.gradient,/rgb\(195, 200, 207\)/);
+  assert.match(stripStyle.gradient,/rgb\(191, 195, 200\)/);
   assert.equal(stripStyle.gradient,newsGradient.gradient);
   const subtitle=root.locator('.nrw-header p');
   assert.deepEqual(await subtitle.evaluate(el=>{
    const css=getComputedStyle(el),line=getComputedStyle(el,'::before');
    return [css.fontStyle,css.fontSize,css.letterSpacing,css.color,line.width,line.height,line.backgroundColor];
-  }),['italic','17px','0.34px','rgb(221, 212, 195)','28px','1px','rgb(143, 136, 122)']);
+  }),['italic','17px','0.34px','rgb(202, 202, 205)','28px','1px','rgb(136, 136, 141)']);
   assert.deepEqual(await cards.locator('a').evaluateAll(a=>a.map(x=>[x.href,x.target])),[
    ['https://example.test/fixture-0','_blank'],['https://www.schachbundesliga.de/','_blank'],
    ['https://example.test/fixture-1','_blank'],['https://www.schachbund.de/index.php/turnierdatenbank-nordrhein-westfalen.html','_blank'],
@@ -133,11 +134,105 @@ test('NRW v3 milestone 2 uses the existing feed and adapts the landing page', {t
   }
 
   assert.deepEqual(await cards.locator('.nrw-v3-today-tag').evaluateAll(els=>els.map(el=>getComputedStyle(el).color)),
-   ['rgb(226, 171, 123)','rgb(221, 195, 144)','rgb(168, 188, 216)','rgb(164, 203, 185)']);
+   ['rgb(159, 189, 174)','rgb(198, 179, 142)','rgb(169, 181, 196)','rgb(190, 180, 164)']);
   assert.deepEqual(await root.locator('.nrw-v3-news-row').first().evaluate(el=>[
    getComputedStyle(el.querySelector('.nrw-v3-news-title')).fontSize,
    getComputedStyle(el.querySelector('.nrw-v3-news-meta')).fontSize,
   ]),['16px','13px']);
+
+  const accents={nrw:'79, 185, 138',bundesliga:'210, 169, 60',bochum:'110, 155, 209',calendar:'214, 194, 158'};
+  const cardPalette=await cards.evaluateAll(els=>els.map(card=>{
+   const style=getComputedStyle(card);
+   const title=getComputedStyle(card.querySelector('.nrw-v3-today-title'));
+   return {kind:card.dataset.kind,border:style.borderTopColor,width:style.borderTopWidth,image:style.backgroundImage,
+    title:[title.fontSize,title.fontWeight,title.lineHeight,title.color],
+    tag:getComputedStyle(card.querySelector('.nrw-v3-today-tag')).color,
+    secondary:getComputedStyle(card.querySelector('.nrw-v3-today-meta')).color};
+  }));
+  assert.deepEqual(cardPalette.map(card=>card.kind),Object.keys(accents));
+  for(const card of cardPalette){
+   assert.equal(card.border,'rgba('+accents[card.kind]+', 0.32)');
+   assert.equal(card.width,'2px');
+   assert.ok(card.image.includes('rgba('+accents[card.kind]+', 0.05)'));
+   assert.match(card.image,/linear-gradient.*rgb\(35, 35, 37\).*rgb\(31, 31, 33\)/);
+   assert.deepEqual(card.title,['17px','600','22.95px','rgb(228, 226, 221)']);
+  }
+  assert.equal(await root.evaluate(el=>getComputedStyle(el).webkitFontSmoothing),'antialiased');
+
+  const colors={
+   nrw:['rgb(31, 39, 36)','rgb(159, 189, 174)','rgb(95, 154, 128)'],
+   youth:['rgb(30, 38, 39)','rgb(156, 189, 192)','rgb(90, 154, 159)'],
+   bochum:['rgb(33, 37, 43)','rgb(169, 181, 196)','rgb(122, 146, 176)'],
+   germany:['rgb(42, 38, 32)','rgb(198, 179, 142)','rgb(170, 146, 96)'],
+  };
+  const luminance=color=>{
+   const channels=color.match(/\d+/g).slice(0,3).map(Number).map(value=>{
+    const v=value/255;
+    return v<=.04045?v/12.92:((v+.055)/1.055)**2.4;
+   });
+   return .2126*channels[0]+.7152*channels[1]+.0722*channels[2];
+  };
+  const contrast=(a,b)=>{
+   const [low,high]=[luminance(a),luminance(b)].sort((x,y)=>x-y);
+   return (high+.05)/(low+.05);
+  };
+  // Use the brightest possible composited top corner for a conservative contrast check.
+  for(const card of cardPalette){
+   const corner='rgb('+accents[card.kind].split(', ').map((c,i)=>Math.ceil(Number(c)*.05+[35,35,37][i]*.95)).join(', ')+')';
+   for(const color of [card.title[3],card.tag,card.secondary])assert.ok(contrast(color,corner)>=4.5,card.kind+' '+color);
+  }
+  for(const color of ['rgb(226, 227, 227)','rgb(191, 195, 200)','rgb(205, 190, 159)']){
+   assert.ok(contrast(color,'rgb(28, 28, 30)')>=4.5);
+  }
+  const readRows=()=>root.locator('.nrw-v3-news-row').evaluateAll(rows=>rows.map(row=>{
+   const badge=getComputedStyle(row.querySelector('.nrw-v3-news-initials'));
+   const dot=row.querySelector('.nrw-v3-news-dot');
+   const dotStyle=getComputedStyle(dot);
+   const meta=getComputedStyle(row.querySelector('.nrw-v3-news-meta'));
+   const title=getComputedStyle(row.querySelector('.nrw-v3-news-title'));
+   return {tone:row.dataset.tone,colors:[badge.backgroundColor,badge.color,dotStyle.backgroundColor],badgeWeight:badge.fontWeight,
+    size:[dotStyle.width,dotStyle.height],today:dot.classList.contains('nrw-v3-news-dot--today'),
+    animation:dotStyle.animationName,duration:dotStyle.animationDuration,iterations:dotStyle.animationIterationCount,
+    aria:dot.getAttribute('aria-hidden'),time:row.querySelector('time')?.dateTime,
+    meta:meta.color,title:title.color,typography:[title.fontWeight,title.lineHeight,title.letterSpacing],card:getComputedStyle(row).backgroundColor};
+  }));
+  const berlinDate=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Berlin'});
+  const checkPalette=async expected=>{
+   const rows=await readRows();
+   assert.deepEqual([...new Set(rows.map(row=>row.tone))].sort(),expected);
+   for(const row of rows){
+    assert.deepEqual(row.colors,colors[row.tone]);
+    assert.equal(row.badgeWeight,'650');
+    assert.deepEqual(row.size,['7px','7px']);
+    assert.equal(row.aria,'true');
+    assert.equal(row.today,berlinDate.format(new Date(row.time))===berlinDate.format(new Date()));
+    assert.equal(row.animation,row.today?'nrw-v3-news-pulse':'none');
+    if(row.today)assert.deepEqual([row.duration,row.iterations],['2.4s','infinite']);
+    assert.ok(contrast(row.colors[0],row.colors[1])>=4.5);
+    assert.ok(contrast(row.meta,'rgb(28, 28, 30)')>=4.5);
+    assert.ok(contrast(row.title,row.card)>=4.5);
+    assert.deepEqual(row.typography,['500','23.2px','0.08px']);
+   }
+   assert.equal(rows.filter(row=>row.today).length,1);
+  };
+  await checkPalette(['bochum','nrw','youth']);
+  for(const media of [{reducedMotion:'reduce'},{forcedColors:'active'}]){
+   await page.emulateMedia(media);
+   assert.ok((await readRows()).every(row=>row.animation==='none'));
+   if(media.forcedColors)assert.ok(await cards.evaluateAll(els=>els.every(el=>getComputedStyle(el).backgroundImage==='none')));
+   await page.emulateMedia({reducedMotion:'no-preference',forcedColors:'none'});
+  }
+  const css=await readFile(new URL('../src/screens/RegionOverview.css',import.meta.url),'utf8');
+  assert.doesNotMatch(css.slice(css.indexOf('/* NRW landing v3.')),/#(?:4A4438|33302A|1F1D19|2A2722|121519|181C21|16201D|2C333B)\b/i);
+  assert.equal(await root.locator('.nrw-v3-live-dot').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(95, 196, 155)');
+
+  const firstRow=root.locator('.nrw-v3-news-row').first();
+  await firstRow.hover();
+  const hoverTitle=await firstRow.locator('.nrw-v3-news-title').evaluate(el=>getComputedStyle(el).color);
+  assert.equal(hoverTitle,'rgb(227, 213, 186)');
+  assert.ok(contrast(hoverTitle,'rgb(34, 40, 48)')>=4.5);
+  await page.mouse.move(0,0);
+  await page.waitForFunction(el=>getComputedStyle(el).transform==='none',await firstRow.elementHandle());
 
   const hoverStyle=locator=>locator.evaluate(el=>{
    const style=getComputedStyle(el);
@@ -152,13 +247,13 @@ test('NRW v3 milestone 2 uses the existing feed and adapts the landing page', {t
    assert.equal((await hoverStyle(card))[0],'none');
    await card.hover();
    await page.waitForFunction(el=>getComputedStyle(el).transform==='matrix(1, 0, 0, 1, 0, -2)',await card.elementHandle());
-   assert.match((await hoverStyle(card))[1],/rgba?\(217, 199, 163(, 1)?\).*inset/);
+   assert.match((await hoverStyle(card))[1],/rgba\(214, 194, 158, 0\.78\).*inset/);
   }
   await page.emulateMedia({reducedMotion:'reduce'});
   await cards.first().hover();
   const [transform,outline]=await hoverStyle(cards.first());
   assert.equal(transform,'none');
-  assert.match(outline,/rgba?\(217, 199, 163(, 1)?\).*inset/);
+  assert.match(outline,/rgba\(214, 194, 158, 0\.78\).*inset/);
   await page.mouse.move(0,0);
   await page.emulateMedia({reducedMotion:'no-preference'});
   await page.setViewportSize({width:1024,height:950});
@@ -173,7 +268,7 @@ test('NRW v3 milestone 2 uses the existing feed and adapts the landing page', {t
    return [style.backgroundColor,style.borderTopColor];
   });
   assert.deepEqual(await tabColors(tabs.getByRole('button',{name:'NRW',exact:true})),['rgb(41, 56, 50)','rgb(130, 125, 103)']);
-  assert.deepEqual(await tabColors(tabs.getByRole('button',{name:'Deutschland',exact:true})),['rgb(33, 31, 27)','rgb(101, 91, 71)']);
+  assert.deepEqual(await tabColors(tabs.getByRole('button',{name:'Deutschland',exact:true})),['rgb(30, 30, 32)','rgb(101, 91, 71)']);
   assert.equal(await heading.getByRole('heading',{name:'Nachrichten',exact:true}).count(),1);
   assert.ok(await heading.evaluate(el=>{
    const h=el.querySelector('h2').getBoundingClientRect(),t=el.querySelector('.nrw-v3-news-tabs').getBoundingClientRect();
@@ -186,7 +281,7 @@ test('NRW v3 milestone 2 uses the existing feed and adapts the landing page', {t
   assert.equal(new Set(expectedBadges.values()).size,expectedBadges.size);
   const checkBadges=async sources=>{
    const rows=await feed.locator('.nrw-v3-news-row').evaluateAll(els=>els.map(el=>[
-    el.querySelector('.nrw-v3-news-meta').firstChild.textContent.trim(),el.querySelector('.nrw-v3-news-initials').textContent,
+    el.querySelector('.nrw-v3-news-meta').textContent.split(' · ')[0].trim(),el.querySelector('.nrw-v3-news-initials').textContent,
    ]));
    assert.equal(rows.length,sources.length);
    for(const [name,badge] of rows)assert.equal(badge,expectedBadges.get(name),name);
@@ -237,7 +332,8 @@ test('NRW v3 milestone 2 uses the existing feed and adapts the landing page', {t
   assert.deepEqual(await requests(),[nrw]);
   await tabs.getByRole('button',{name:'Германия',exact:true}).click();
   await feed.getByText('Germany 0',{exact:true}).waitFor();
-  assert.deepEqual(await tabColors(tabs.getByRole('button',{name:'Германия',exact:true})),['rgb(41, 37, 30)','rgb(182, 161, 122)']);
+  await checkPalette(['germany']);
+  assert.deepEqual(await tabColors(tabs.getByRole('button',{name:'Германия',exact:true})),['rgb(34, 40, 48)','rgb(182, 161, 122)']);
   await checkBadges(germanySources);
   assert.equal(await feed.locator('.nrw-news-featured').count(),0);
   assert.deepEqual(await requests(),[nrw,germany]);
