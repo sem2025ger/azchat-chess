@@ -89,6 +89,13 @@ export async function checkSectionLayouts(options={}){
    // homeControlsOnly measures and captures the real, unmodified layout.
    const historicalDesktopHome=options.historicalHomeGap!==false&&!exactHomeBaseline&&verify&&phase==='after'&&width>=1280&&name==='home';
    if(historicalDesktopHome)await evaluate("(()=>{const s=document.createElement('style');s.id='historical-home-gap';s.textContent='.home-screen-root .home-desktop-controls{top:0!important}';document.head.append(s)})()");
+   // Text already painted before a style above moved the board can keep its old subpixel
+   // glyph raster. Rebuild the route the same way in both phases, then compare every pixel.
+   if(width>=1280&&name==='home')await evaluate(`(async()=>{
+    const root=document.querySelector('.home-screen-root'),frames=()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))),display=root.style.display;
+    root.style.display='none';await frames();root.style.display=display;await frames();
+    await Promise.all([...document.images].filter(img=>img.getClientRects().length).map(img=>img.decode().catch(()=>{})));await frames();
+   })()`);
    let image;
    try{image=await cdp('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});}
    finally{if(historicalDesktopHome)await evaluate("document.getElementById('historical-home-gap').remove()");}
@@ -139,9 +146,9 @@ export async function checkSectionLayouts(options={}){
     const load=async data=>{const img=new Image();img.src='data:image/png;base64,'+data;await img.decode();const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(img,0,0);return {width:c.width,height:c.height,pixels:ctx.getImageData(0,0,c.width,c.height).data};};
     const [a,b]=await Promise.all([load(${JSON.stringify(before)}),load(${JSON.stringify(image.data)})]);
     if(a.width!==b.width||a.height!==b.height)throw Error('Screenshot dimensions changed');
-    const regions=${JSON.stringify(regions)};let changed=0,outside=0,firstOutside=null;
-    for(let i=0;i<a.pixels.length;i+=4){if(a.pixels[i]===b.pixels[i]&&a.pixels[i+1]===b.pixels[i+1]&&a.pixels[i+2]===b.pixels[i+2]&&a.pixels[i+3]===b.pixels[i+3])continue;changed++;const p=i/4,x=p%a.width,y=Math.floor(p/a.width);if(!regions.some(r=>x>=r.left&&x<r.right&&y>=r.top&&y<r.bottom)){outside++;firstOutside??={x,y};}}
-    return {width:a.width,height:a.height,changed,outside,firstOutside};
+    const regions=${JSON.stringify(regions)};let changed=0,outside=0,firstOutside=null,lastOutside=null,maxDelta=0;
+    for(let i=0;i<a.pixels.length;i+=4){if(a.pixels[i]===b.pixels[i]&&a.pixels[i+1]===b.pixels[i+1]&&a.pixels[i+2]===b.pixels[i+2]&&a.pixels[i+3]===b.pixels[i+3])continue;changed++;const p=i/4,x=p%a.width,y=Math.floor(p/a.width);if(!regions.some(r=>x>=r.left&&x<r.right&&y>=r.top&&y<r.bottom)){outside++;firstOutside??={x,y};lastOutside={x,y};for(let c=0;c<4;c++)maxDelta=Math.max(maxDelta,Math.abs(a.pixels[i+c]-b.pixels[i+c]));}}
+    return {width:a.width,height:a.height,changed,outside,firstOutside,lastOutside,maxDelta};
    })()`);
    await writeFile(join(captureRoot,'after-'+key+'-wordmark-diff.json'),JSON.stringify({regions,diff},null,2));
    assert.equal(diff.outside,0,'Unapproved desktop pixel change '+key+' '+JSON.stringify({regions,diff}));
