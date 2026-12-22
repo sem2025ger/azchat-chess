@@ -174,7 +174,8 @@ test('NRW v3 is opt-in and its responsive directory, news groups and palette are
      const headingClips=[...el.querySelectorAll('.nrw-news-heading h2 span,.nrw-sources-heading h2,#nrw-sources-title,.nrw-card-head h2,.nrw-bochum h2')]
       .map(heading=>{const style=getComputedStyle(heading);return [heading.textContent,style.backgroundClip==='text'||style.webkitBackgroundClip==='text'];});
      const bochumWord=el.querySelector('.nrw-bochum h2 .nrw-bochum-word');
-     const surfaces=['.nrw-news-feed','.nrw-bochum','.nrw-v3-sources'].map(sel=>getComputedStyle(el.querySelector(sel)).backgroundColor);
+     const surfaces=[el,...['.nrw-news-feed','.nrw-bochum','.nrw-v3-sources','.nrw-grid>.nrw-card'].map(sel=>el.querySelector(sel))]
+      .map(node=>{const style=getComputedStyle(node);return [style.backgroundColor,style.backgroundImage];});
      const chipBorder=getComputedStyle(el.querySelector('.nrw-v3-source-chip')).borderTopColor;
      const badge=el.querySelector('.nrw-bochum-badge'), b=getComputedStyle(badge), icon=badge.querySelector('svg');
      const scroll=el.scrollWidth>el.clientWidth+1;
@@ -189,8 +190,10 @@ test('NRW v3 is opt-in and its responsive directory, news groups and palette are
     assert.doesNotMatch(palette.headings[2],/rgb\(195, 200, 207\)/);
     for(const [heading,clipped] of palette.headingClips)assert.ok(clipped,heading+' must clip its gradient to text');
     assert.ok(palette.wordVisible);
-    assert.deepEqual(palette.surfaces,Array(3).fill('rgb(31, 29, 25)'));
-    assert.equal(palette.chipBorder,'rgb(74, 68, 56)');
+    assert.deepEqual(palette.surfaces,[
+     'rgb(18, 21, 25)','rgb(24, 28, 33)','rgb(22, 32, 29)','rgb(22, 26, 30)','rgb(26, 30, 35)',
+    ].map(color=>[color,'none']));
+    assert.equal(palette.chipBorder,'rgb(44, 51, 59)');
     assert.deepEqual(palette.badge.slice(0,6),['48px','15px','8s','alternate','infinite','rgb(243, 244, 246)']);
     assert.equal(palette.badge[7],17);
     assert.ok(palette.links.length>8);
