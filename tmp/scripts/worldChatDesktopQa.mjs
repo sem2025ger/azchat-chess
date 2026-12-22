@@ -26,7 +26,10 @@ export function worldChatDesktopQaConfig(env) {
   "VITE_SCHACH_TREFF_V2": "true",
   "VITE_SCHACH_TREFF_MODERATION_ENABLED": "true",
   "VITE_PROFILE_V2": "true",
-  "VITE_HOME_UNIFIED_CARD": "true"
+  "VITE_HOME_UNIFIED_CARD": "true",
+  // Opponent preparation and game search are paused; the project settings still switch them on.
+  "VITE_VORBEREITUNG_ENABLED": "false",
+  "VITE_SPIELER_V1_ENABLED": "false"
 };
   const config = {...baseline, VITE_WORLD_CHAT_ENABLED:'true'};
   if (stableQaBranchHost.test(env.VERCEL_BRANCH_URL ?? '')) {
