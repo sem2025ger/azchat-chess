@@ -36,7 +36,7 @@
 @media(min-width:1280px){
  .desktop-analysis-screen {
    --home-grid-gap:clamp(24px,2.2vw,32px);
-   --home-board-limit:min(634px,calc(100dvh - 100px));
+   --home-board-limit:min(658px,calc(100dvh - 80px));
    --home-grid-tracks:calc(min(100%,85rem) - 56px - var(--home-grid-gap));
    --home-board-width:calc(min(var(--home-board-limit),calc(.6 * var(--home-grid-tracks)),calc(var(--home-grid-tracks) - 320px)) - 12px);
  }

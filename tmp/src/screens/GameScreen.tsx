@@ -457,16 +457,16 @@ export default function GameScreen({ mode }: GameScreenProps) {
       const homeInset = parseFloat(reference.paddingLeft);
       const height = workspace.clientHeight;
       const wide = window.matchMedia('(min-width: 1280px)').matches;
-      // Home centers the frame together with its 51px controls and 12px gap.
+      // Home centers the frame together with its 51px controls and 12px gap, above 6px of bottom padding.
       const homeTop = homeInset + (wide
-        ? (height - homeFrame - 63) / 2
+        ? (height - 6 - homeFrame - 63) / 2
         : parseFloat(getComputedStyle(document.documentElement).fontSize) / 2);
       const compact = window.matchMedia('(max-width: 1279px)').matches;
       // Reproduce Home's centered desktop grid position, not only its board width.
       const gridWidth = Math.min(workspace.clientWidth, 85 * parseFloat(getComputedStyle(document.documentElement).fontSize));
       const gridGap = Math.min(32, Math.max(24, window.innerWidth * .022));
       const firstTrack = .6 * (gridWidth - 56 - gridGap);
-      const homeColumn = Math.min(622, window.innerHeight - 112, firstTrack - 12);
+      const homeColumn = Math.min(646, window.innerHeight - 92, firstTrack - 12);
       const homeFieldLeft = wide
         ? (workspace.clientWidth - gridWidth) / 2 + 28 + (firstTrack - homeColumn) / 2 + 12
         : undefined;
