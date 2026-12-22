@@ -607,6 +607,60 @@
   background: linear-gradient(165deg, #222743 0%, #1a1f38 55%, #14182e 100%);
 }
 
+@media (min-width: 1280px) {
+  /* Same surface with the separate or unified desktop slogan. */
+  #root .home-screen-root .desktop-home-arena {
+    background:
+      radial-gradient(65% 100% at 46% 0%, rgb(148 113 78 / 12%), transparent 85%),
+      linear-gradient(135deg, #272420, #211E1A 36%, #14201A 68%, #0B1612);
+  }
+
+  .home-screen-root .home-desktop-controls > nav {
+    position: relative;
+    margin-inline: 12px;
+    width: auto;
+    gap: 0;
+    padding: 0;
+    border-radius: 14px;
+    background: linear-gradient(90deg, #352B21, #1B2722);
+    box-shadow: inset 0 0 0 1px #39443e, inset 0 2px 0 rgb(255 255 255 / 5%), 0 6px 16px rgb(0 0 0 / 25%);
+  }
+
+  .home-desktop-controls > nav::after {
+    content: "";
+    position: absolute;
+    inset: 25% auto 25% 50%;
+    width: 1px;
+    background: #414a43;
+    pointer-events: none;
+  }
+
+  .home-screen-root .home-desktop-controls > nav > button {
+    background: transparent;
+    border: 0;
+    border-radius: inherit;
+    box-shadow: none;
+    color: #e3e1d5;
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: normal;
+  }
+
+  .home-desktop-controls > nav > button > svg {
+    width: 17px;
+    height: 17px;
+  }
+
+  .home-desktop-controls > nav > button:enabled:hover {
+    background: rgb(255 255 255 / 6%);
+  }
+
+  .home-desktop-controls > nav > button:focus-visible {
+    outline: 2px solid #e3e1d5;
+    outline-offset: -3px;
+  }
+}
+
   .mobile-home-arena h1 {
     background-image: linear-gradient(110deg, #f5d58e, #f3dfbc 45%, #cbb5f6);
   }
