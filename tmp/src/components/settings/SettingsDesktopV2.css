@@ -49,19 +49,25 @@
 .settings-v2-grid.is-pieces,.settings-v2-grid.is-wide { grid-template-columns:repeat(2,minmax(0,1fr)); }
 .settings-v2-grid.is-wide { gap:10px; }
 
-.settings-v2-option { position:relative; display:flex; min-width:0; border:1px solid rgb(200 200 206 / 12%); border-radius:14px; background:#222224; color:#cacacd; font-size:12px; font-weight:600; line-height:1.2; transition:background-color 140ms ease,border-color 140ms ease; }
-.settings-v2-option:hover { background:#29292c; border-color:rgb(200 200 206 / 26%); }
+.settings-v2-option { position:relative; display:flex; min-width:0; border:1px solid rgb(200 200 206 / 12%); border-radius:14px; background:#222224; color:#cacacd; font-size:12px; font-weight:600; line-height:1.2; transition:background-color 200ms ease,border-color 200ms ease,box-shadow 200ms ease; }
+@media (hover:hover) {
+  .settings-v2-option:hover { border-color:rgb(169 181 196 / 48%); background:#2a2a2d; box-shadow:0 0 0 1px rgb(169 181 196 / 10%); }
+  .settings-v2-option[aria-pressed=true]:hover { border-color:#a9b5c4; background:#313136; box-shadow:inset 0 0 0 1px #a9b5c4; }
+}
 .settings-v2-option[aria-pressed=true] { border-color:#a9b5c4; background:#2a2a2e; box-shadow:inset 0 0 0 1px #a9b5c4; color:#f1f0ec; }
 .settings-v2-check { position:absolute; top:-5px; right:-5px; box-sizing:content-box; padding:3px; border-radius:50%; background:#a9b5c4; color:#161617; }
 .settings-v2-option.is-preset { align-items:center; gap:9px; padding:8px; text-align:left; }
 .settings-v2-swatch { display:grid; flex:none; grid-template-columns:1fr 1fr; width:30px; height:30px; overflow:hidden; border-radius:7px; }
-.settings-v2-option.is-color { flex-direction:column; align-items:stretch; gap:6px; padding:5px 5px 7px; text-align:center; }
-.settings-v2-option.is-color > span:last-of-type { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.settings-v2-option.is-color { flex-direction:column; align-items:stretch; gap:6px; padding:5px 5px 7px; container-type:inline-size; text-align:center; }
+/* 13px on one line. The label borrows the tile's side padding, and its fixed line height keeps the tile size;
+   only tiles too narrow for the longest name step back towards 12px. */
+.settings-v2-option.is-color > span:last-of-type { overflow:hidden; margin:0 -5px -3px; padding-bottom:3px; font-size:clamp(12px,calc((100cqi + 10px) / 7.5),13px); line-height:14.4px; text-overflow:ellipsis; white-space:nowrap; }
+@container (max-width:80px) { .settings-v2-option.is-color > span:last-of-type { letter-spacing:-.03em; } }
 .settings-v2-mini { display:grid; grid-template-columns:repeat(4,1fr); overflow:hidden; border-radius:9px; }
 .settings-v2-mini > span { position:relative; aspect-ratio:1; }
 .settings-v2-mini img { position:absolute; inset:4%; width:92%; height:92%; object-fit:contain; }
 .settings-v2-option.is-piece { flex-direction:column; align-items:center; gap:5px; padding:8px; }
-.settings-v2-piece-row { display:flex; justify-content:center; gap:2px; width:100%; padding:3px 6px; border-radius:9px; background:#77787c; }
+.settings-v2-piece-row { display:flex; justify-content:center; gap:2px; width:100%; padding:3px 6px; border-radius:9px; background:linear-gradient(180deg,#6d7076,#686b71); box-shadow:inset 0 0 0 1px rgb(255 255 255 / 6%); }
 .settings-v2-piece-row img { width:clamp(20px,2.6cqw,32px); aspect-ratio:1; object-fit:contain; }
 .settings-v2-option.is-row { align-items:center; gap:14px; min-height:92px; padding:12px 16px; font-size:16px; text-align:left; }
 .settings-v2-badge { display:grid; flex:none; place-items:center; width:46px; height:46px; border-radius:13px; background:#303033; color:#c3cbd5; font-size:14px; font-weight:700; }

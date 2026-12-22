@@ -76,8 +76,27 @@ test('desktop Settings v2: playable preview, tabs and saved choices; off by defa
       assert.ok(Math.abs(box.top) <= 1.5 && Math.abs(box.bottom) <= 1.5, 'panel spans board and arrows: ' + label);
       assert.ok(box.gap >= 12 && box.right <= width && box.high >= 0 && box.low <= height && box.overflow <= 0, 'fits the window: ' + label);
       assert.ok(box.field <= 524.5, 'smaller than Home: ' + label);
+      const labels = await page.locator('.is-color > span:last-of-type').evaluateAll(nodes => nodes.map(el => ({ name: el.textContent, size: getComputedStyle(el).fontSize, clipped: el.scrollWidth > el.clientWidth, lines: el.getClientRects().length })));
+      if (width >= 1280) assert.deepEqual(labels.filter(item => item.clipped || item.lines !== 1), [], 'board names stay whole on one line: ' + label);
+      if (width >= 1440) assert.ok(labels.every(item => item.size === '13px'), label);
       if (width !== 1536) await page.context().close(); // the last window stays open for the interaction checks
     }
+
+    // Both piece colours stay readable (WCAG 3:1 for graphics) on every stop of the preview background.
+    const luminance = rgb => rgb.map(v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4).reduce((sum, v, i) => sum + v * [.2126, .7152, .0722][i], 0);
+    const contrast = (a, b) => { const [low, high] = [luminance(a), luminance(b)].sort((x, y) => x - y); return (high + .05) / (low + .05); };
+    const stops = (await page.locator('.settings-v2-piece-row').first().evaluate(el => getComputedStyle(el).backgroundImage)).match(/rgb\([^)]+\)/g).map(value => value.match(/\d+/g).map(Number));
+    for (const stop of stops) assert.ok(contrast(stop, [31, 26, 23]) >= 3.2 && contrast(stop, [255, 255, 255]) >= 4.5, 'piece contrast on ' + stop);
+
+    const look = locator => locator.evaluate(el => { const s = getComputedStyle(el); return [s.backgroundColor, s.borderTopColor, s.boxShadow]; });
+    const idle = page.locator('.is-color[aria-pressed=false]').first(), selected = page.locator('.is-color[aria-pressed=true]');
+    const idleLook = await look(idle), selectedLook = await look(selected);
+    await idle.hover(); await page.waitForTimeout(300);
+    const hoverLook = await look(idle);
+    assert.ok(hoverLook.every((value, i) => value !== idleLook[i] && value !== selectedLook[i]), 'hover differs from idle and selected ' + JSON.stringify({ idleLook, hoverLook, selectedLook }));
+    await selected.hover(); await page.waitForTimeout(300);
+    assert.deepEqual((await look(selected)).slice(1), selectedLook.slice(1), 'selected ring survives hover');
+    await page.mouse.move(0, 0);
 
     const square = name => page.locator(`.settings-v2-board [data-square="${name}"]:not([data-piece-square])`);
     const piece = name => page.locator(`.settings-v2-board [data-piece-square="${name}"]`);
