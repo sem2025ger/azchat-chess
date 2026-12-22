@@ -583,6 +583,12 @@ try {
   console.log('PASS compact desktop arena, grouped clocks and opt-in readiness');
   for (const [width, height] of [[1440, 900], [1366, 768], [1280, 650]]) {
     await cdp('Emulation.setDeviceMetricsOverride', { mobile:false, width, height, deviceScaleFactor:1 });
+    // The board is resized by a ResizeObserver; measure the settled page, not the frame in between.
+    await waitFor(`innerWidth === ${width} && innerHeight === ${height}`);
+    await evaluate('new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(done))))');
+    const scroll = await evaluate("(() => { const el = document.querySelector('.play-lobby-screen'); return { content:el.scrollHeight, visible:el.clientHeight, bar:el.offsetWidth - el.clientWidth }; })()");
+    console.log('PLAY_SCROLL', width, height, JSON.stringify(scroll));
+    assert.ok(scroll.content <= scroll.visible && scroll.bar === 0, 'Desktop Play fits the window: ' + JSON.stringify({ width, height, scroll }));
     const geometry = await evaluate(`(() => {
       const board = document.querySelector('.play-lobby-board');
       const panel = document.querySelector('.arena-play-panel');
