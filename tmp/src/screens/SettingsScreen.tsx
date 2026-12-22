@@ -9,6 +9,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { languageOptions } from '../translations';
 import { useNavigate } from 'react-router-dom';
 import ChessBoard from '../components/ChessBoard';
+import SettingsDesktopV2, { type SettingsPreset } from '../components/settings/SettingsDesktopV2';
 import SettingsCommandCenter from '../components/settings/SettingsCommandCenter';
 import './SettingsTypography.css';
 import { 
@@ -189,7 +190,7 @@ export default function SettingsScreen() {
     { name: 'Classical Pro', board: 'Classic Green', pieces: 'tournament' },
     { name: 'Modern Dark', board: 'Premium Gold', pieces: 'neo' },
     { name: 'Nature Wood', board: 'Classic Wood', pieces: 'tournament' },
-  ];
+  ] satisfies SettingsPreset[];
 
   const mobileCopy: Record<string, { presets: string; soundGame: string; inPlay: string; confirm: string; hint: string }> = {
     ru: { presets: 'Готовые стили', soundGame: 'Звук и игра', inPlay: 'Настроить в игре', confirm: 'Подтверждать ход', hint: 'Защита от случайного касания' },
@@ -431,6 +432,23 @@ export default function SettingsScreen() {
         );
     }
   };
+
+  // Needs palette D as well: v2 has no interface-theme choice because D fixes the desktop theme.
+  if (fixedDesktopTheme && import.meta.env.VITE_SETTINGS_DESKTOP_V2 === 'true') {
+    return (
+      <div className="settings-v2-canvas">
+        <SettingsDesktopV2
+          presets={presets}
+          presetsLabel={mobileLabels.presets}
+          pieces={pieceStyles.map(style => ({ id: style.id, name: pieceName(style.id) }))}
+          sounds={(Object.keys(mobileSoundLabels) as SoundTheme[]).map(id => ({ id, label: t(mobileSoundLabels[id]) }))}
+          onSound={handleSoundThemeSelect}
+          onReset={handleRestoreDefaults}
+          saved={showSaved}
+        />
+      </div>
+    );
+  }
 
   if (desktopHub) {
     return (
