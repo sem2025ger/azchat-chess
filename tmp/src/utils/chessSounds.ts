@@ -107,33 +107,57 @@ function loadBuffer(type: ChessSoundType): Promise<AudioBuffer | null> {
 }
 
 
+/**
+ * A knock on wood: three short resonances plus a click of contact noise.
+ * Everything sits above 400 Hz because laptop and phone speakers barely reproduce lower tones.
+ */
+function playWoodKnock(ctx: AudioContext, start: number, base: number, level: number): void {
+  const partials = [
+    { ratio: 1, level: 0.55, decay: 0.085 },
+    { ratio: 2.27, level: 0.32, decay: 0.045 },
+    { ratio: 3.94, level: 0.14, decay: 0.022 },
+  ];
+  for (const partial of partials) {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(base * partial.ratio, start);
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.exponentialRampToValueAtTime(partial.level * level, start + 0.002);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + partial.decay);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(start);
+    osc.stop(start + partial.decay + 0.01);
+  }
+
+  const length = Math.ceil(ctx.sampleRate * 0.012);
+  const noise = ctx.createBuffer(1, length, ctx.sampleRate);
+  const samples = noise.getChannelData(0);
+  for (let i = 0; i < length; i += 1) samples[i] = (Math.random() * 2 - 1) * (1 - i / length) ** 2;
+  const click = ctx.createBufferSource();
+  const band = ctx.createBiquadFilter();
+  const clickGain = ctx.createGain();
+  click.buffer = noise;
+  band.type = 'bandpass';
+  band.frequency.setValueAtTime(1700, start);
+  band.Q.setValueAtTime(0.8, start);
+  clickGain.gain.setValueAtTime(0.5 * level, start);
+  click.connect(band);
+  band.connect(clickGain);
+  clickGain.connect(ctx.destination);
+  click.start(start);
+}
+
 function playWoodTone(ctx: AudioContext, type: ChessSoundType): void {
   const now = ctx.currentTime;
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-  const filter = ctx.createBiquadFilter();
-
-  const freq = type === 'move' ? 190 : type === 'capture' ? 145 : 235;
-  const duration = type === 'check' ? 0.14 : 0.11;
-
-  osc.type = 'sine';
-  osc.frequency.setValueAtTime(freq, now);
-  osc.frequency.exponentialRampToValueAtTime(Math.max(80, freq * 0.58), now + duration);
-
-  filter.type = 'lowpass';
-  filter.frequency.setValueAtTime(1200, now);
-  filter.Q.setValueAtTime(0.65, now);
-
-  gain.gain.setValueAtTime(0.0001, now);
-  gain.gain.exponentialRampToValueAtTime(0.20, now + 0.006);
-  gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
-
-  osc.connect(filter);
-  filter.connect(gain);
-  gain.connect(ctx.destination);
-
-  osc.start(now);
-  osc.stop(now + duration + 0.01);
+  if (type === 'capture') {
+    // One piece knocks the other off the square.
+    playWoodKnock(ctx, now, 560, 0.5);
+    playWoodKnock(ctx, now + 0.055, 430, 0.62);
+    return;
+  }
+  playWoodKnock(ctx, now, type === 'check' ? 690 : 500, 0.62);
 }
 
 function playCrystalTone(ctx: AudioContext, type: ChessSoundType): void {
