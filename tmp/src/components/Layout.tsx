@@ -51,7 +51,9 @@ export default function Layout() {
   const needsConstrainedScroll =
     location.pathname.startsWith('/profile') ||
     location.pathname.startsWith('/settings');
-  const { background, specialThemesEnabled } = useThemeContext();
+  const { background: savedBackground, specialThemesEnabled } = useThemeContext();
+  const fixedDesktopTheme = desktop && import.meta.env.VITE_SURFACES_D === 'true';
+  const background = fixedDesktopTheme ? 'Soft Graphite' : savedBackground;
   const { language, setLanguage, t } = useLanguage();
 
   const bgClasses: Record<string, string> = {
@@ -68,7 +70,7 @@ export default function Layout() {
     'Obsidian Gold': 'bg-gradient-to-br from-[#1f1a10] via-[#121212] to-[#0a0a0a]',
   };
 
-  const currentBgClass = specialThemesEnabled ? (bgClasses[background] || bgClasses['Void Black']) : bgClasses['Void Black'];
+  const currentBgClass = (fixedDesktopTheme || specialThemesEnabled) ? (bgClasses[background] || bgClasses['Void Black']) : bgClasses['Void Black'];
 
   return (
     <div className={cx(

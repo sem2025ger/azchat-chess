@@ -49,6 +49,9 @@ test('all NRW flags off preserves the main routing and navigation entry points',
    restore("  ...(import.meta.env.VITE_WORLD_CHAT_ENABLED === 'true' ? { '/world-chat': routeLoaders.worldChat } : {}),\n");
   }
   if(path===layoutPath){
+   // Normalize exactly the opt-in desktop palette D theme lock, tested in settingsSurfaceD.test.mjs.
+   restore("  const { background: savedBackground, specialThemesEnabled } = useThemeContext();\n  const fixedDesktopTheme = desktop && import.meta.env.VITE_SURFACES_D === 'true';\n  const background = fixedDesktopTheme ? 'Soft Graphite' : savedBackground;","  const { background, specialThemesEnabled } = useThemeContext();");
+   restore("  const currentBgClass = (fixedDesktopTheme || specialThemesEnabled) ?","  const currentBgClass = specialThemesEnabled ?");
    const sharedGate = "  const showSpieltag = " + spieltagGate + " ||\n    import.meta.env.VITE_TEAM_TOURNAMENTS_ENABLED === 'true';\n";
    const mobileLink = '        {showSpieltag && <MobileNavItem to="/spieltag" icon={<CalendarDays size={20} />}\n' +
      "          label={t('nav.spieltag')} accent=\"settings\" />}\n";
