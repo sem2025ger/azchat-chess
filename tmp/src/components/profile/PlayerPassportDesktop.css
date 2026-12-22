@@ -251,3 +251,96 @@
   .desktop-player-passport .passport-achievements { align-self:stretch; justify-content:center; }
   .desktop-player-passport .passport-recent { display:flex; flex-direction:column; }
 }
+
+/* Variant D: desktop Passport only; the route canvas excludes navigation. */
+@media (min-width: 1024px) {
+  [data-route-scroll]:has(> :is(.passport-desktop-column,.desktop-player-passport)[data-surface='d']) {
+    background: #161617;
+  }
+  :is(.passport-desktop-column,.desktop-player-passport)[data-surface='d'] {
+    --passport-d-page: #161617;
+    --passport-d-block: #1C1C1E;
+    --passport-d-tile: linear-gradient(180deg,#232325,#1F1F21);
+    --passport-d-border: rgba(200,200,206,.12);
+    --passport-d-divider: #28282B;
+    --passport-d-text: #E4E2DD;
+    --passport-d-secondary: #A2A2A6;
+    --passport-d-label: #88888D;
+    --passport-d-body: #CACACD;
+    background: var(--passport-d-page);
+    color: var(--passport-d-text);
+  }
+  :is(.passport-desktop-column,.desktop-player-passport)[data-surface='d'] :is(.passport-identity,.passport-rating,.passport-next,.passport-performance,.passport-achievements,.passport-recent) {
+    background: var(--passport-d-block);
+    border-color: var(--passport-d-border);
+    box-shadow: inset 0 1px 0 rgba(235,235,240,.05);
+  }
+  :is(.passport-desktop-column,.desktop-player-passport)[data-surface='d'] .passport-identity {
+    border-top: 2px solid rgba(79,185,138,.32);
+  }
+  :is(.passport-desktop-column,.desktop-player-passport)[data-surface='d'] .passport-identity > .absolute { background: none !important; }
+  :is(.passport-desktop-column,.desktop-player-passport)[data-surface='d'] .passport-identity > :is(.passport-identity-line,[class~='h-[2px]']) { background: var(--passport-d-divider); }
+  :is(.passport-desktop-column,.desktop-player-passport)[data-surface='d'] :is(.passport-identity > .relative > div:first-child > div:first-child > div,.passport-performance > .grid > div,.passport-recent .space-y-2 > div,.passport-recent > [class~='border-dashed']) {
+    background: var(--passport-d-tile);
+    border-color: var(--passport-d-border);
+    box-shadow: inset 0 1px 0 rgba(235,235,240,.05);
+    color: var(--passport-d-body);
+  }
+  :is(.passport-desktop-column,.desktop-player-passport)[data-surface='d'] :is(.passport-identity .passport-role-badge,.passport-identity span.truncate) {
+    background: #1F2724; color: #9FBDAE; border-color: rgba(79,185,138,.32);
+  }
+  :is(.passport-desktop-column,.desktop-player-passport)[data-surface='d'] .passport-identity svg { color: #9FBDAE; }
+  :is(.passport-desktop-column,.desktop-player-passport)[data-surface='d'] .passport-identity [class~='bg-[#24604c]'] { background: #1F2724; color: #9FBDAE; border-color: var(--passport-d-block); }
+  :is(.passport-desktop-column,.desktop-player-passport)[data-surface='d'] :is(.passport-identity [class~='bg-white/[0.045]'],.passport-performance [class~='rounded-full'][class~='border'],.passport-recent [class~='bg-white/[0.05]']) {
+    background: var(--passport-d-page); border-color: #303033; color: var(--passport-d-body);
+  }
+  .passport-desktop-column[data-surface='d'] .passport-heading h1,
+  .desktop-player-passport[data-surface='d'] > header p:first-child { color: #E2D6BC; }
+  @supports ((background-clip:text) or (-webkit-background-clip:text)) {
+    :is(.passport-desktop-column,.desktop-player-passport)[data-surface='d'] .passport-heading h1,
+    .desktop-player-passport[data-surface='d'] > header p:first-child {
+      background-image: linear-gradient(100deg,#E6E0D4 0%,#D8C59E 48%,#E8DDC7 100%);
+      background-clip: text; -webkit-background-clip: text; color: transparent; -webkit-text-fill-color: transparent;
+    }
+  }
+  @media (forced-colors: active) {
+    :is(.passport-desktop-column,.desktop-player-passport)[data-surface='d'] :is(.passport-heading h1,header p:first-child) {
+      background-image: none; color: CanvasText; -webkit-text-fill-color: CanvasText;
+    }
+  }
+  .passport-desktop-column[data-surface='d'] .passport-heading-ornament span { background: linear-gradient(90deg,rgba(216,197,158,.55),transparent); }
+  .passport-desktop-column[data-surface='d'] .passport-heading-ornament span:nth-child(2) { border-color: rgba(216,197,158,.55); background: rgba(216,197,158,.1); }
+  :is(.passport-desktop-column,.desktop-player-passport)[data-surface='d'] :is(.passport-identity h1,.passport-identity h2,.passport-next > p,.passport-performance .tabular-nums,.passport-rating .tabular-nums,.passport-recent p.truncate,.passport-recent p[class~='text-[13px]']) { color: var(--passport-d-text); }
+  :is(.passport-desktop-column,.desktop-player-passport)[data-surface='d'] section:not(.passport-identity) h2 {
+    color: var(--passport-d-label); font-size: 12px; letter-spacing: .1em; text-transform: uppercase;
+  }
+  :is(.passport-desktop-column,.desktop-player-passport)[data-surface='d'] section:not(.passport-identity) h2 svg { color: #9FBDAE; }
+  :is(.passport-desktop-column,.desktop-player-passport)[data-surface='d'] :is(.passport-rating p,.passport-rating > [class~='border-t'],.passport-performance p,.passport-performance > div:last-child > span:first-child,.passport-recent p[class~='text-[11px]'],.passport-achievements p,header p + p,footer) {
+    color: var(--passport-d-secondary);
+  }
+  :is(.passport-desktop-column,.desktop-player-passport)[data-surface='d'] .passport-rating [role='group'] { background: var(--passport-d-page); border-color: #303033; }
+  :is(.passport-desktop-column,.desktop-player-passport)[data-surface='d'] .passport-rating [role='group'] button[aria-pressed='false'] { color: #A2A2A6; }
+  :is(.passport-desktop-column,.desktop-player-passport)[data-surface='d'] .passport-rating [role='group'] button[aria-pressed='true'] {
+    background: #26262A; color: var(--passport-d-text); border-color: transparent;
+    box-shadow: inset 0 0 0 1px rgba(79,185,138,.40);
+  }
+  :is(.passport-desktop-column,.desktop-player-passport)[data-surface='d'] .passport-rating [role='group'] button:focus-visible { outline: 2px solid #9FBDAE; outline-offset: 2px; }
+  :is(.passport-desktop-column,.desktop-player-passport)[data-surface='d'] .passport-rating > [class~='border-t'] { border-color: var(--passport-d-divider); }
+  :is(.passport-desktop-column,.desktop-player-passport)[data-surface='d'] .passport-next > button {
+    background: rgba(79,185,138,.14); color: #D3E6DB; border: 1px solid rgba(79,185,138,.45); box-shadow: none;
+  }
+  :is(.passport-desktop-column,.desktop-player-passport)[data-surface='d'] .passport-performance > .grid > div:nth-child(1) > div:first-child { color: #9FBDAE; }
+  :is(.passport-desktop-column,.desktop-player-passport)[data-surface='d'] .passport-performance > .grid > div:nth-child(2) > div:first-child { color: #A2A2A6; }
+  :is(.passport-desktop-column,.desktop-player-passport)[data-surface='d'] .passport-performance > .grid > div:nth-child(3) > div:first-child { color: #C9A3A3; }
+  :is(.passport-desktop-column,.desktop-player-passport)[data-surface='d'] .passport-performance > .h-2 { background: var(--passport-d-divider); }
+  :is(.passport-desktop-column,.desktop-player-passport)[data-surface='d'] .passport-performance > .h-2 > div:nth-child(1) { background: #5F9A80; }
+  :is(.passport-desktop-column,.desktop-player-passport)[data-surface='d'] .passport-performance > .h-2 > div:nth-child(2) { background: #6A6A70; }
+  :is(.passport-desktop-column,.desktop-player-passport)[data-surface='d'] .passport-performance > .h-2 > div:nth-child(3) { background: #9A6B6B; }
+  :is(.passport-desktop-column,.desktop-player-passport)[data-surface='d'] :is(.passport-form,.passport-recent) [class~='bg-[#235340]'] { background: #1F2724; color: #9FBDAE; }
+  :is(.passport-desktop-column,.desktop-player-passport)[data-surface='d'] :is(.passport-form,.passport-recent) [class~='bg-[#3a423d]'] { background: #26262A; color: #CACACD; }
+  :is(.passport-desktop-column,.desktop-player-passport)[data-surface='d'] :is(.passport-form,.passport-recent) [class~='bg-[#522f36]'] { background: #2A2224; color: #C9A3A3; }
+  :is(.passport-desktop-column,.desktop-player-passport)[data-surface='d'] :is(header button[aria-haspopup='menu'],header [role='menu']) {
+    background: var(--passport-d-block); color: var(--passport-d-text); border-color: #303033;
+  }
+  :is(.passport-desktop-column,.desktop-player-passport)[data-surface='d'] :is(.passport-recent button,.passport-recent svg) { color: #9FBDAE; }
+}
