@@ -64,51 +64,80 @@
   .play-lobby-screen {
     --play-home-grid-gap:clamp(24px,2.2vw,32px);
     --play-home-grid-tracks:calc(min(100%,85rem) - 56px - var(--play-home-grid-gap));
-    --play-home-board-width:calc(min(634px,calc(100dvh - 100px),calc(.6 * var(--play-home-grid-tracks)),calc(var(--play-home-grid-tracks) - 320px)) - 12px);
+    --play-home-board-width:calc(min(658px,calc(100dvh - 80px),calc(.6 * var(--play-home-grid-tracks)),calc(var(--play-home-grid-tracks) - 320px)) - 12px);
   }
 }
 
+/* The same move bar as Home, as wide as the playing field. */
 @media (min-width:1024px) {
   .play-move-navigation {
-    display:flex;
-    align-self:center;
-    gap:6px;
-    margin-top:6px;
-    --play-move-cell-width:calc((var(--play-review-board-size, 434px) - 2 * var(--play-analysis-gutter) - 2px) / 8);
-  }
-  .play-move-navigation button {
     position:relative;
     display:grid;
-    place-items:center;
-    box-sizing:border-box;
-    width:var(--play-move-cell-width);
-    height:42px;
-    border:1px solid transparent;
-    border-radius:12px;
-    background:
-      linear-gradient(135deg,#3b4249 0%,#23272c 48%,#30363e 100%) padding-box,
-      linear-gradient(135deg,#b5bfca 0%,#57616c 54%,#84909e 100%) border-box;
-    box-shadow:inset 0 1px 0 rgb(238 244 252 / .19),inset 0 -2px 0 rgb(0 0 0 / .28),0 5px 13px rgb(0 0 0 / .34);
-    color:#edf1f5;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    align-self:center;
+    margin-top:2px;
+    width:calc(var(--play-review-board-size, 434px) - 2 * var(--play-analysis-gutter));
+    border-radius:14px;
+    background:linear-gradient(90deg,#352B21,#1B2722);
+    box-shadow:inset 0 0 0 1px #39443e,inset 0 2px 0 rgb(255 255 255 / 5%),0 6px 16px rgb(0 0 0 / 25%);
+  }
+  .play-move-navigation::after { content:""; position:absolute; inset:25% auto 25% 50%; width:1px; background:#414a43; pointer-events:none; }
+  .play-move-navigation button {
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:8px;
+    height:46px;
+    border-radius:inherit;
+    color:#e3e1d5;
+    font-size:15px;
+    font-weight:600;
     cursor:pointer;
   }
-  .play-move-navigation button::before {
-    content:"";
-    position:absolute;
-    inset:0;
-    border-radius:inherit;
-    background:linear-gradient(135deg,rgb(195 203 213 / .16),transparent 80%);
-    opacity:0;
-    pointer-events:none;
-    transition:opacity 160ms ease-out;
-  }
-  .play-move-navigation button:not(:disabled):hover::before { opacity:1; }
-  .play-move-navigation button:not(:disabled):active { box-shadow:inset 0 2px 6px rgb(0 0 0 / .3); }
-  .play-move-navigation button:focus-visible { z-index:1; outline:2px solid #c3cbd5; outline-offset:2px; }
-  .play-move-navigation button:disabled { cursor:default; }
-  .play-move-navigation button:disabled svg { opacity:.70; }
+  .play-move-navigation button:not(:disabled):hover { background:rgb(255 255 255 / 6%); }
+  .play-move-navigation button:focus-visible { outline:2px solid #e3e1d5; outline-offset:-3px; }
+  .play-move-navigation button:disabled { cursor:default; opacity:.7; }
 }
 
-@media (min-width:1024px) and (prefers-reduced-motion:reduce) {
-  .play-move-navigation button::before { display:none; }
+/* Desktop Play mirrors the Home grid: same board, same card column, so nothing jumps between the two. */
+@media (min-width:1280px) {
+  .play-lobby-screen { justify-content:flex-start; padding:0; }
+  .play-lobby-screen > .play-lobby-grid {
+    flex:none;
+    max-width:85rem;
+    grid-template-columns:minmax(0,1.2fr) minmax(320px,.8fr);
+    gap:var(--play-home-grid-gap);
+    padding:var(--play-board-top,8px) 28px 0;
+  }
+  .play-lobby-board-column { position:relative; left:clamp(0px,calc((100% - min(646px,100dvh - 92px)) / 2),18px); }
+  .play-lobby-panel-column {
+    position:relative;
+    left:calc(-1 * clamp(0px,calc((150% - min(646px,100dvh - 92px)) / 2),18px));
+    align-self:stretch;
+    justify-self:center;
+    width:calc(100% + 12px);
+    min-height:0;
+    max-width:444px;
+    margin:0;
+  }
+  .arena-play-panel {
+    transform:none;
+    border-color:rgb(var(--chessaz-bronze-frame) / .65);
+    border-radius:36px;
+    background:
+      radial-gradient(65% 100% at 46% 0%,rgb(148 113 78 / 12%),transparent 85%),
+      linear-gradient(135deg,#272420,#211E1A 36%,#14201A 68%,#0B1612);
+    box-shadow:none;
+  }
+  .arena-panel-main { padding:26px 26px 0; }
+  .arena-time-picker { margin-bottom:16px; }
+  .arena-selected-time { min-height:64px; border-radius:16px; }
+  .arena-time-summary { font-size:22px; }
+  .arena-quick-times { gap:6px; margin-top:10px; }
+  .arena-quick-times button { min-height:50px; border-radius:12px; }
+  .arena-lobby-actions { gap:10px; }
+  .arena-lobby-action { min-height:54px; border-radius:14px; font-size:14px; }
+  .arena-start-game { min-height:68px; margin-top:18px; border-radius:20px; font-size:21px; }
+  .arena-panel-footer { padding:14px 26px 26px; }
+  .arena-panel-footer button { min-height:54px; border-radius:14px; font-size:16px; }
 }

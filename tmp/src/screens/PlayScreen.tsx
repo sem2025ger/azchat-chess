@@ -33,16 +33,20 @@ export default function PlayScreen() {
     const sizeBoard = () => {
       if (!window.matchMedia('(min-width:1024px)').matches) {
         workspace.style.removeProperty('--play-review-board-size');
+        workspace.style.removeProperty('--play-board-top');
         return;
       }
       const guide = getComputedStyle(workspace, '::before');
       const frame = parseFloat(guide.width);
       const inset = parseFloat(guide.paddingLeft);
-      const { clientWidth: width, clientHeight: height } = workspace;
+      const width = workspace.clientWidth;
+      // The sidebar can make this route taller than a short window; Home always fits the window.
+      const height = Math.min(workspace.clientHeight, window.innerHeight);
       const compact = window.matchMedia('(max-width:1279px)').matches;
-      const top = inset + (compact ? parseFloat(getComputedStyle(document.documentElement).fontSize) / 2 : (height - frame - 63) / 2);
-      const { boardSize } = reviewLayout(width, height, frame - 2 * inset, top, compact);
+      const top = inset + (compact ? parseFloat(getComputedStyle(document.documentElement).fontSize) / 2 : (height - 6 - frame - 63) / 2);
+      const { boardSize, topInset } = reviewLayout(width, height, frame - 2 * inset, top, compact);
       if (boardSize > 0) workspace.style.setProperty('--play-review-board-size', `${boardSize}px`);
+      workspace.style.setProperty('--play-board-top', `${topInset}px`);
     };
     const observer = new ResizeObserver(sizeBoard);
     observer.observe(workspace);
@@ -316,7 +320,7 @@ export default function PlayScreen() {
       <div className="play-lobby-grid w-full max-w-[1500px] grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_370px] 2xl:grid-cols-[minmax(0,1fr)_430px] gap-2 lg:gap-4 items-start justify-center flex-1 min-h-0 max-lg:flex-none max-lg:min-h-fit pt-0 lg:pt-4">
 
         {/* ── Left Side: Chess Board ────────────────────────────── */}
-        <div className="w-full flex flex-col gap-1 md:gap-1.5 animate-fade-in-up min-h-0">
+        <div className="play-lobby-board-column w-full flex flex-col gap-1 md:gap-1.5 animate-fade-in-up min-h-0">
           <div className="relative group/board flex-1 flex flex-col min-h-0 justify-center">
             {joinError && (
               <div className="absolute top-2 left-1/2 -translate-x-1/2 z-[60] bg-red-500/90 text-white px-4 py-2 rounded-lg text-sm font-bold shadow-2xl backdrop-blur-md animate-fade-in text-center pointer-events-none whitespace-nowrap">
@@ -365,18 +369,20 @@ export default function PlayScreen() {
             <div className="play-move-navigation" data-play-move-navigation>
               <button type="button" aria-label={t('home.board.previousMove')} title={t('home.board.previousMove')}
                 disabled={browsingBlocked || displayedPly === 0} onClick={() => step(-1)}>
-                <ChevronLeft size={21} strokeWidth={2.5} aria-hidden="true" />
+                <ChevronLeft size={17} strokeWidth={2.5} aria-hidden="true" />
+                <span>{t('home.board.previousMove')}</span>
               </button>
               <button type="button" aria-label={t('home.board.nextMove')} title={t('home.board.nextMove')}
                 disabled={browsingBlocked || displayedPly === history.length} onClick={() => step(1)}>
-                <ChevronRight size={21} strokeWidth={2.5} aria-hidden="true" />
+                <span>{t('home.board.nextMove')}</span>
+                <ChevronRight size={17} strokeWidth={2.5} aria-hidden="true" />
               </button>
             </div>
           )}
         </div>
 
         {/* ── Right Side: Control Panel ────────────────────────── */}
-        <div className="w-full flex flex-col animate-fade-in-right lg:min-h-[min(630px,calc(100dvh-120px))] lg:justify-center lg:-ml-4">
+        <div className="play-lobby-panel-column w-full flex flex-col animate-fade-in-right lg:min-h-[min(630px,calc(100dvh-120px))] lg:justify-center lg:-ml-4">
           <MobileFriendTimeControl timeControl={timeControl} onTimeChange={setTimeControl} presets={timePresets} resetRef={mobileInviteReset} openRef={mobileFriendOpen} controlsHidden />
           <ArenaPlayPanel
             timeControl={timeControl}
