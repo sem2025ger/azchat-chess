@@ -179,7 +179,7 @@ test('NRW v3 is opt-in and its responsive directory, news groups and palette are
      const chipBorder=getComputedStyle(el.querySelector('.nrw-v3-source-chip')).borderTopColor;
      const badge=el.querySelector('.nrw-bochum-badge'), b=getComputedStyle(badge), icon=badge.querySelector('svg');
      const scroll=el.scrollWidth>el.clientWidth+1;
-     return {title:[h1.color,h1.backgroundImage],headings,headingClips,surfaces,chipBorder,wordVisible:Boolean(bochumWord?.getBoundingClientRect().width)&&getComputedStyle(bochumWord).visibility==='visible',badge:[b.minHeight,b.fontSize,b.animationDuration,b.animationDirection,b.animationIterationCount,b.color,b.backgroundImage,icon.getBoundingClientRect().width],links:[...el.querySelectorAll('a')].map(a=>getComputedStyle(a).color),scroll};
+     return {title:[h1.color,h1.backgroundImage],headings,headingClips,surfaces,chipBorder,wordVisible:Boolean(bochumWord?.getBoundingClientRect().width)&&getComputedStyle(bochumWord).visibility==='visible',badge:[b.minHeight,b.fontSize,b.animationDuration,b.animationDirection,b.animationIterationCount,b.color,b.backgroundImage,icon.getBoundingClientRect().width,b.boxShadow],links:[...el.querySelectorAll('a')].map(a=>getComputedStyle(a).color),scroll};
     });
     assert.deepEqual(palette.title,['rgb(228, 226, 221)','none']);
     for(const steel of palette.headings.slice(0,2)){
@@ -194,18 +194,24 @@ test('NRW v3 is opt-in and its responsive directory, news groups and palette are
      'rgb(22, 22, 23)','rgb(28, 28, 30)','rgb(28, 28, 30)','rgb(26, 26, 28)','rgb(30, 30, 32)',
     ].map(color=>[color,'none']));
     assert.equal(palette.chipBorder,'rgb(48, 48, 51)');
-    assert.deepEqual(palette.badge.slice(0,6),['48px','15px','8s','alternate','infinite','rgb(243, 244, 246)']);
+    assert.deepEqual(palette.badge.slice(0,6),['48px','15px','14s','alternate','infinite','rgb(228, 226, 221)']);
     assert.equal(palette.badge[7],17);
     assert.ok(palette.links.length>8);
     assert.ok(palette.links.every(color=>['rgb(201, 205, 211)','rgb(238, 240, 243)'].includes(color)),JSON.stringify([...new Set(palette.links)]));
     assert.ok(!palette.scroll);
     const fills=[...palette.badge[6].split('), linear-gradient')[0].matchAll(/rgb\((\d+), (\d+), (\d+)\)/g)].map(m=>m.slice(1).map(Number));
-    assert.deepEqual(fills,[[27,32,31],[32,51,45],[38,71,60],[50,96,79],[38,71,60],[32,51,45],[27,32,31]]);
-    for(const fill of fills)assert.ok((luminance([243,244,246])+.05)/(luminance(fill)+.05)>=4.5);
+    assert.deepEqual(fills,[[21,23,22],[23,27,25],[26,36,32],[29,44,38],[26,36,32],[23,27,25],[21,23,22]]);
+    const borders=[...palette.badge[6].split('), linear-gradient')[1].matchAll(/rgb\((\d+), (\d+), (\d+)\)/g)].map(m=>m.slice(1).map(Number));
+    assert.deepEqual(borders,[[44,63,55],[74,107,93],[44,63,55]]);
+    assert.match(palette.badge[8],/rgba\(255, 255, 255, 0\.05[0-9]*\) 0px 1px 0px 0px inset/);
+    assert.match(palette.badge[8],/rgba\(0, 0, 0, 0\.25[0-9]*\) 0px -2px 0px 0px inset/);
+    assert.match(palette.badge[8],/rgba\(0, 0, 0, 0\.8\) 0px 10px 24px -12px/);
+    assert.match(palette.badge[8],/rgba\(54, 116, 92, 0\.15\) 0px 0px 18px -12px/);
+    for(const fill of fills)assert.ok((luminance([228,226,221])+.05)/(luminance(fill)+.05)>=4.5);
     const positions=await badge.evaluate(el=>{
      const animate=el.getAnimations().find(a=>a.animationName==='nrw-v3-city-sheen');
      animate.pause();
-     const stops=[0,4000,8000].map(t=>{
+     const stops=[0,7000,14000].map(t=>{
       animate.currentTime=t;
       return parseFloat(getComputedStyle(el).backgroundPosition);
      });

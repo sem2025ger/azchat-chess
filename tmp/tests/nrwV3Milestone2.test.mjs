@@ -134,7 +134,7 @@ test('NRW v3 milestone 2 uses the existing feed and adapts the landing page', {t
   }
 
   assert.deepEqual(await cards.locator('.nrw-v3-today-tag').evaluateAll(els=>els.map(el=>getComputedStyle(el).color)),
-   ['rgb(127, 212, 174)','rgb(227, 194, 122)','rgb(169, 196, 230)','rgb(214, 194, 158)']);
+   ['rgb(159, 189, 174)','rgb(198, 179, 142)','rgb(169, 181, 196)','rgb(190, 180, 164)']);
   assert.deepEqual(await root.locator('.nrw-v3-news-row').first().evaluate(el=>[
    getComputedStyle(el.querySelector('.nrw-v3-news-title')).fontSize,
    getComputedStyle(el.querySelector('.nrw-v3-news-meta')).fontSize,
@@ -151,19 +151,19 @@ test('NRW v3 milestone 2 uses the existing feed and adapts the landing page', {t
   }));
   assert.deepEqual(cardPalette.map(card=>card.kind),Object.keys(accents));
   for(const card of cardPalette){
-   assert.equal(card.border,'rgba('+accents[card.kind]+', 0.75)');
+   assert.equal(card.border,'rgba('+accents[card.kind]+', 0.32)');
    assert.equal(card.width,'2px');
-   assert.ok(card.image.includes('rgba('+accents[card.kind]+', 0.11)'));
+   assert.ok(card.image.includes('rgba('+accents[card.kind]+', 0.05)'));
    assert.match(card.image,/linear-gradient.*rgb\(35, 35, 37\).*rgb\(31, 31, 33\)/);
    assert.deepEqual(card.title,['17px','600','22.95px','rgb(228, 226, 221)']);
   }
   assert.equal(await root.evaluate(el=>getComputedStyle(el).webkitFontSmoothing),'antialiased');
 
   const colors={
-   nrw:['rgb(22, 51, 42)','rgb(127, 212, 174)','rgb(79, 185, 138)'],
-   youth:['rgb(18, 50, 54)','rgb(124, 207, 214)','rgb(69, 179, 189)'],
-   bochum:['rgb(28, 42, 58)','rgb(169, 196, 230)','rgb(110, 155, 209)'],
-   germany:['rgb(51, 41, 26)','rgb(227, 194, 122)','rgb(210, 169, 60)'],
+   nrw:['rgb(31, 39, 36)','rgb(159, 189, 174)','rgb(95, 154, 128)'],
+   youth:['rgb(30, 38, 39)','rgb(156, 189, 192)','rgb(90, 154, 159)'],
+   bochum:['rgb(33, 37, 43)','rgb(169, 181, 196)','rgb(122, 146, 176)'],
+   germany:['rgb(42, 38, 32)','rgb(198, 179, 142)','rgb(170, 146, 96)'],
   };
   const luminance=color=>{
    const channels=color.match(/\d+/g).slice(0,3).map(Number).map(value=>{
@@ -178,7 +178,7 @@ test('NRW v3 milestone 2 uses the existing feed and adapts the landing page', {t
   };
   // Use the brightest possible composited top corner for a conservative contrast check.
   for(const card of cardPalette){
-   const corner='rgb('+accents[card.kind].split(', ').map((c,i)=>Math.ceil(Number(c)*.11+[35,35,37][i]*.89)).join(', ')+')';
+   const corner='rgb('+accents[card.kind].split(', ').map((c,i)=>Math.ceil(Number(c)*.05+[35,35,37][i]*.95)).join(', ')+')';
    for(const color of [card.title[3],card.tag,card.secondary])assert.ok(contrast(color,corner)>=4.5,card.kind+' '+color);
   }
   for(const color of ['rgb(226, 227, 227)','rgb(191, 195, 200)','rgb(205, 190, 159)']){
@@ -190,7 +190,7 @@ test('NRW v3 milestone 2 uses the existing feed and adapts the landing page', {t
    const dotStyle=getComputedStyle(dot);
    const meta=getComputedStyle(row.querySelector('.nrw-v3-news-meta'));
    const title=getComputedStyle(row.querySelector('.nrw-v3-news-title'));
-   return {tone:row.dataset.tone,colors:[badge.backgroundColor,badge.color,dotStyle.backgroundColor],
+   return {tone:row.dataset.tone,colors:[badge.backgroundColor,badge.color,dotStyle.backgroundColor],badgeWeight:badge.fontWeight,
     size:[dotStyle.width,dotStyle.height],today:dot.classList.contains('nrw-v3-news-dot--today'),
     animation:dotStyle.animationName,duration:dotStyle.animationDuration,iterations:dotStyle.animationIterationCount,
     aria:dot.getAttribute('aria-hidden'),time:row.querySelector('time')?.dateTime,
@@ -202,6 +202,7 @@ test('NRW v3 milestone 2 uses the existing feed and adapts the landing page', {t
    assert.deepEqual([...new Set(rows.map(row=>row.tone))].sort(),expected);
    for(const row of rows){
     assert.deepEqual(row.colors,colors[row.tone]);
+    assert.equal(row.badgeWeight,'650');
     assert.deepEqual(row.size,['7px','7px']);
     assert.equal(row.aria,'true');
     assert.equal(row.today,berlinDate.format(new Date(row.time))===berlinDate.format(new Date()));
