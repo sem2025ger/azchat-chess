@@ -225,8 +225,8 @@ export default function HomeScreen() {
             width: calc(100% + 12px);
             margin-inline: -6px;
             min-height: 242px;
-            padding: 40px 28px;
-            gap: 28px;
+            padding: 36px 28px;
+            gap: 26px;
             border: 1px solid rgba(200, 157, 89, 0.58);
             box-shadow:
               0 24px 48px -22px rgba(0, 0, 0, 0.88),
@@ -256,7 +256,7 @@ export default function HomeScreen() {
             white-space: nowrap;
             position: relative;
             top: -3px;
-            font-size: clamp(2.65rem, 3.5vw, 3.4rem);
+            font-size: clamp(2.65rem, 3.4vw, 3.25rem);
             line-height: 1.08;
             /* Reference-inspired classical upright Roman serif lettering. */
             font-family: Georgia, 'Times New Roman', serif;
@@ -292,7 +292,7 @@ export default function HomeScreen() {
             -webkit-text-fill-color: transparent;
           }
           .home-screen-root .desktop-home-play {
-            width: 62%;
+            width: 63%;
             min-height: 55px;
             padding: 10px 8px;
             border: 1px solid #C9A45F;
