@@ -440,6 +440,7 @@ export default function ProfileScreen() {
       <MobilePlayerPassport
         desktop={showDesktopPassport && !desktopPassportV2}
         desktopColumn={desktopPassportV2}
+        surfaceD={showDesktopPassport && import.meta.env.VITE_SURFACES_D === 'true'}
         mobileV2={profileV2 && (showMobilePassport || showDesktopPassport)}
         username={displayPlayerName(profile?.username || user?.user_metadata?.username, 'Guest')}
         role={profile?.role}
