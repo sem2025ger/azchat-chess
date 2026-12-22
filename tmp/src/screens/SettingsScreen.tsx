@@ -41,7 +41,7 @@ export default function SettingsScreen() {
     boardTheme, setBoardTheme,
     pieceTheme, setPieceTheme,
     sound: soundTheme, setSound: setSoundTheme,
-    background, setBackground, specialThemesEnabled,
+    background: savedBackground, setBackground, specialThemesEnabled,
     confirmMobileMoves, setConfirmMobileMoves
   } = useThemeContext();
   const { language, setLanguage, t } = useLanguage();
@@ -52,6 +52,8 @@ export default function SettingsScreen() {
   const [desktopHub, setDesktopHub] = useState(() =>
     typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches
   );
+  const fixedDesktopTheme = desktopHub && import.meta.env.VITE_SURFACES_D === 'true';
+  const background = fixedDesktopTheme ? 'Soft Graphite' : savedBackground;
   const isMobile = phone || desktopHub;
   const [activeSubView, setActiveSubView] = useState<SubView>('main');
   const [desktopSelection, setDesktopSelection] = useState<Exclude<SubView, 'main'>>('board');
@@ -124,7 +126,7 @@ export default function SettingsScreen() {
       return;
     }
     triggerSaved();
-  }, [boardTheme, pieceTheme, background, soundTheme]);
+  }, [boardTheme, pieceTheme, savedBackground, soundTheme]);
 
   useEffect(() => {
     preloadChessSounds();
@@ -181,7 +183,7 @@ export default function SettingsScreen() {
     ...premiumInterfaceThemes,
   ];
 
-  const premiumBackground = specialThemesEnabled ? premiumInterfaceThemes.find(theme => theme.id === background) : undefined;
+  const premiumBackground = (fixedDesktopTheme || specialThemesEnabled) ? premiumInterfaceThemes.find(theme => theme.id === background) : undefined;
 
   const presets = [
     { name: 'Classical Pro', board: 'Classic Green', pieces: 'tournament' },
@@ -386,13 +388,13 @@ export default function SettingsScreen() {
                     onClick={() => openSettingsView('pieces')}
                     preview={<img src={pieceAssetSrc(pieceTheme, 'wK')} alt={isMobile ? "" : "Piece"} className="w-6 h-6 object-contain" />}
                   />
-                  <HubLink 
+                  {!fixedDesktopTheme && <HubLink
                     section="background" current={selectedRow('background')} icon={<LayoutIcon size={18} />}
                     title={t('settings.interfaceTheme')} 
                     value={background} 
                     onClick={() => openSettingsView('background')}
                     preview={<div className={cx("w-6 h-6 rounded-md border border-white/10", bgThemes.find(t => t.id === background)?.class)} />}
-                  />
+                  />}
                   <HubLink section="presets" current={selectedRow('presets')} icon={<Sparkles size={18} />} title={mobileLabels.presets} onClick={() => openSettingsView('presets')} />
                   </div>
                 </div>
@@ -432,7 +434,7 @@ export default function SettingsScreen() {
 
   if (desktopHub) {
     return (
-      <div data-settings-desktop-shared data-surface={import.meta.env.VITE_SURFACES_D === 'true' ? 'd' : undefined} data-settings-mobile={specialThemesEnabled && background === 'Champagne Light' ? 'light' : 'dark'} data-premium-theme={premiumBackground?.id} style={premiumBackground ? { background: premiumBackground.gradient } : undefined} className="settings-fixed-workspace min-h-0 h-full w-full flex flex-col items-center overflow-hidden">
+      <div data-settings-desktop-shared data-surface={fixedDesktopTheme ? 'd' : undefined} data-settings-mobile={specialThemesEnabled && background === 'Champagne Light' ? 'light' : 'dark'} data-premium-theme={premiumBackground?.id} style={premiumBackground ? { background: premiumBackground.gradient } : undefined} className="settings-fixed-workspace min-h-0 h-full w-full flex flex-col items-center overflow-hidden">
         <div className="settings-mobile-view settings-desktop-master-detail" onKeyDown={(event) => {
           if (event.key === 'Escape' && desktopDetailRef.current?.contains(event.target as Node)) {
             event.preventDefault();
