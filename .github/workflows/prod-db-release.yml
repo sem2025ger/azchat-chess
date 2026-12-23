@@ -224,7 +224,9 @@ jobs:
           export PGURL=postgresql://postgres:postgres@127.0.0.1:54322/postgres
           test "$(psql_safe -At -v VERBOSITY=sqlstate -c 'SHOW server_version_num')" -ge 170000
           test "$(psql_safe -At -v VERBOSITY=sqlstate -c 'SHOW server_version_num')" -lt 180000
-          psql_safe -v VERBOSITY=sqlstate --single-transaction -f /b/roles.sql -f /b/schema.sql -c 'SET session_replication_role = replica' -f /b/data.sql >"$WORK/restore.out"
+          # The local postgres role is not a superuser and may not restore every role setting.
+          psql_safe --local-admin -v VERBOSITY=sqlstate --single-transaction -f /b/roles.sql >"$WORK/restore_roles.out"
+          psql_safe -v VERBOSITY=sqlstate --single-transaction -f /b/schema.sql -c 'SET session_replication_role = replica' -f /b/data.sql >"$WORK/restore.out"
           psql_safe -At -v VERBOSITY=sqlstate -f /w/scripts/prod-db/signup_trigger.sql >"$WORK/signup_trigger_restored.sql"
           cmp -s "$WORK/signup_trigger.sql" "$WORK/signup_trigger_restored.sql" || { echo "::error::Signup trigger restore mismatch"; exit 1; }
           counts "$WORK/counts_restored.tsv"
