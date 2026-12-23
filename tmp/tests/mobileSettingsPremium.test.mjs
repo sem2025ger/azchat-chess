@@ -92,7 +92,7 @@ test('Premium mobile settings: responsive, translated controls and real selectio
       await page.goto(base + 'settings');
       await hub(page).locator('.settings-hub').waitFor();
       assert.equal(await link(page, 'language').locator('.settings-row-value').textContent(), nativeName(language));
-      assert.equal(await link(page, 'sound').locator('.settings-row-value').textContent(), translations['settings.soundDefault'][language.id]);
+      assert.equal(await link(page, 'sound').locator('.settings-row-value').textContent(), translations['settings.soundSoft'][language.id]);
       for (const canvas of ['Soft Graphite', 'Champagne Light']) {
         await link(page, 'background').click();
         await hub(page).getByRole('button', { name: canvas, exact: true }).click();
@@ -170,7 +170,7 @@ test('Premium mobile settings: responsive, translated controls and real selectio
     assert.ok(await link(page, 'background').evaluate(el => el === document.activeElement));
     assert.equal(await link(page, 'background').locator('.settings-row-value').textContent(), allInterfaceThemes.at(-1));
 
-    const v2OnlyBoards = new Set(['Walnut', 'Smoked Oak', 'Mahogany', 'Teak', 'Deep Blue']);
+    const v2OnlyBoards = new Set(['Deep Blue']);
     for (const { id, name } of BOARD_THEME_DETAILS) {
       const { light, dark } = BOARD_THEMES[id];
       await link(page, 'board').click();
@@ -210,7 +210,7 @@ test('Premium mobile settings: responsive, translated controls and real selectio
       await hub(page).getByRole('button', { name: translations['settings.' + key].ru, exact: true }).click();
       assert.equal(await page.evaluate(() => localStorage.getItem('chess_sound')), name);
     }
-    for (const key of ['soundWoodSoft', 'soundWoodCrisp']) {
+    for (const key of ['soundSoftFull', 'soundSoftDeep', 'soundSoftSmooth', 'soundWoodSoft', 'soundWoodCrisp']) {
       assert.equal(await hub(page).getByRole('button', { name: translations['settings.' + key].ru, exact: true }).count(), 0, `${key} belongs to desktop Settings v2`);
     }
     await back(page).click();
@@ -228,7 +228,7 @@ test('Premium mobile settings: responsive, translated controls and real selectio
     assert.equal(await link(page, 'sound').locator('.settings-row-value').textContent(), translations['settings.soundMuted'].ru);
     await hub(page).locator('.settings-restore-defaults').click();
     assert.deepEqual(await page.evaluate(() => ['boardTheme','pieceTheme','background','sound','confirmMobileMoves'].map(k => localStorage.getItem('chess_' + k))),
-      ['Classic Wood','neo','Soft Graphite','Default','false']);
+      ['Classic Wood','neo','Soft Graphite','Soft','false']);
     assert.equal(await link(page, 'language').locator('.settings-row-value').textContent(), 'Русский');
     assert.match(await hub(page).getByRole('status').textContent(), /✓/);
     await hub(page).getByRole('button', { name: translations['play.timeControl'].ru, exact: false }).click();

@@ -102,6 +102,7 @@ test('desktop Settings v2: playable preview, tabs and saved choices; off by defa
     assert.deepEqual((await look(selected)).slice(1), selectedLook.slice(1), 'selected ring survives hover');
     await page.mouse.move(0, 0);
 
+    assert.equal(await stored(page, 'chess_boardTheme'), 'Classic Wood', 'Classic Wood is the initial board');
     const square = name => page.locator(`.settings-v2-board [data-square="${name}"]:not([data-piece-square])`);
     const piece = name => page.locator(`.settings-v2-board [data-piece-square="${name}"]`);
     const previous = page.getByRole('button', { name: 'Назад', exact: true }), next = page.getByRole('button', { name: 'Вперёд', exact: true });
@@ -123,6 +124,11 @@ test('desktop Settings v2: playable preview, tabs and saved choices; off by defa
 
     await page.getByRole('tab', { name: 'Доска и фигуры' }).press('ArrowRight');
     assert.equal(await page.getByRole('tab', { name: 'Звук' }).getAttribute('aria-selected'), 'true');
+    assert.equal(await page.getByRole('button', { name: 'Мягкий', exact: true }).getAttribute('aria-pressed'), 'true', 'Soft is the initial sound');
+    for (const [name, id] of [['Мягкий плотный', 'Soft Full'], ['Мягкий глубокий', 'Soft Deep'], ['Мягкий плавный', 'Soft Smooth']]) {
+      await page.getByRole('button', { name, exact: true }).click();
+      assert.equal(await stored(page, 'chess_sound'), id);
+    }
     await page.getByRole('button', { name: 'Дерево', exact: true }).click();
     assert.equal(await stored(page, 'chess_sound'), 'Wood');
     await page.getByRole('tab', { name: 'Язык' }).click();
@@ -131,7 +137,7 @@ test('desktop Settings v2: playable preview, tabs and saved choices; off by defa
     assert.equal(await stored(page, 'app-language'), 'de');
 
     await page.locator('.settings-v2-reset').click();
-    await page.waitForFunction(() => localStorage.getItem('chess_boardTheme') === 'Classic Wood' && localStorage.getItem('chess_pieceTheme') === 'neo' && localStorage.getItem('chess_sound') === 'Default');
+    await page.waitForFunction(() => localStorage.getItem('chess_boardTheme') === 'Classic Wood' && localStorage.getItem('chess_pieceTheme') === 'neo' && localStorage.getItem('chess_sound') === 'Soft');
     assert.equal(await stored(page, 'app-language'), 'de', 'reset keeps the language');
   } finally {
     await browser?.close();

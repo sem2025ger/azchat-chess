@@ -1,14 +1,14 @@
 import { createContext, useContext, useState, useEffect, type ReactNode } from 'react';
 
-import { PIECE_STYLES } from '../lib/chessThemes';
+import { BOARD_THEMES, PIECE_STYLES } from '../lib/chessThemes';
 import type { BoardTheme, PieceTheme } from '../lib/chessThemes';
 
 import { premiumInterfaceThemes, type PremiumInterfaceTheme } from '../lib/interfaceThemes';
 
 // Defines the options
 export type BackgroundTheme = 'Void Black' | 'Deep Space' | 'Velvet Gold' | 'Champagne Light' | 'Coffee Brown' | 'Walnut Dark' | 'Emerald Night' | 'Royal Blue' | 'Royal Violet' | 'Obsidian Gold' | PremiumInterfaceTheme;
-export type SoundTheme = 'Default' | 'Soft' | 'Classic' | 'Wood' | 'Wood Soft' | 'Wood Crisp' | 'Crystal' | 'Muted / Off';
-const SOUND_THEMES = new Set<string>(['Default', 'Soft', 'Classic', 'Wood', 'Wood Soft', 'Wood Crisp', 'Crystal', 'Muted / Off'] satisfies SoundTheme[]);
+export type SoundTheme = 'Default' | 'Soft' | 'Soft Full' | 'Soft Deep' | 'Soft Smooth' | 'Classic' | 'Wood' | 'Wood Soft' | 'Wood Crisp' | 'Crystal' | 'Muted / Off';
+const SOUND_THEMES = new Set<string>(['Default', 'Soft', 'Soft Full', 'Soft Deep', 'Soft Smooth', 'Classic', 'Wood', 'Wood Soft', 'Wood Crisp', 'Crystal', 'Muted / Off'] satisfies SoundTheme[]);
 
 interface ThemeContextType {
   specialThemesEnabled: boolean;
@@ -55,12 +55,13 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   });
   
   const [boardTheme, setBoardTheme] = useState<BoardTheme>(() => {
-    return (localStorage.getItem('chess_boardTheme') as BoardTheme) || 'Dark Green';
+    const saved = localStorage.getItem('chess_boardTheme');
+    return saved && Object.hasOwn(BOARD_THEMES, saved) ? saved as BoardTheme : 'Classic Wood';
   });
   
   const [sound, setSound] = useState<SoundTheme>(() => {
     const saved = localStorage.getItem('chess_sound');
-    return saved && SOUND_THEMES.has(saved) ? saved as SoundTheme : 'Default';
+    return saved && SOUND_THEMES.has(saved) ? saved as SoundTheme : 'Soft';
   });
 
   const [confirmMobileMoves, setConfirmMobileMoves] = useState(() => localStorage.getItem('chess_confirmMobileMoves') === 'true');
