@@ -1,0 +1,64 @@
+name: Temporary rehearsal end-to-end (no secrets)
+on:
+  push:
+    branches: [claude/prod-db-drift-probe-20261224]
+permissions:
+  contents: read
+jobs:
+  e2e:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      PROD_DB_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+      BACKUP_PASSPHRASE: throwaway-local-test
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb
+        with:
+          version: 2.122.1
+      - name: Prepare
+        run: python3 probe/run.py "Verify bundle and prepare private workspace"
+      - name: Init
+        run: python3 probe/run.py "Initialize isolated Supabase project"
+      - name: Fake production
+        run: |
+          set -euo pipefail
+          cd "$WORK/stack"
+          supabase start -x gotrue,realtime,storage-api,imgproxy,studio,kong,postgrest,postgres-meta,edge-runtime,logflare,vector,supavisor >/dev/null 2>&1
+          cd "$GITHUB_WORKSPACE"
+          P="docker run --rm -i --network host -v $PWD:/w -w /w -e PGPASSWORD=postgres postgres:17 psql -h 127.0.0.1 -p 54322 -d postgres -X -q -v ON_ERROR_STOP=1"
+          $P -U postgres -c 'create schema if not exists supabase_migrations; create table if not exists supabase_migrations.schema_migrations(version text primary key, statements text[], name text);'
+          i=0
+          for f in 20261015232121_production_bootstrap_private_trigger 20261015232213_add_fk_covering_indexes 20261015232736_restrict_browser_table_privileges 20261021000000_chessaz_deutsch_community_foundation 20261022004847_chessaz_deutsch_tournament_calendar 20261025164000_schach_treff_private_usernames; do
+            echo "$f"; $P -U postgres -1 -f supabase/migrations/$f.sql
+            v=${f%%_*}; [ $i -lt 3 ] && v=2000010100000$i; i=$((i+1))
+            $P -U postgres -c "insert into supabase_migrations.schema_migrations(version,name,statements) values('$v','${f#*_}',array['x'])"
+          done
+          $P -U supabase_admin <<'SQL'
+          insert into auth.users(instance_id,id,aud,role,email,raw_user_meta_data,raw_app_meta_data,created_at,updated_at)
+            select '00000000-0000-0000-0000-000000000000',gen_random_uuid(),'authenticated','authenticated','u'||g||'@example.test',jsonb_build_object('username','player'||g),'{"provider":"email"}',now(),now() from generate_series(1,5) g;
+          insert into auth.identities(provider_id,user_id,identity_data,provider,created_at,updated_at) select id::text,id,jsonb_build_object('sub',id),'email',now(),now() from auth.users;
+          insert into auth.sessions(id,user_id,created_at,updated_at) select gen_random_uuid(),id,now(),now() from auth.users;
+          create table auth.future_service_table(id uuid primary key, x text);
+          alter table auth.future_service_table owner to supabase_auth_admin;
+          grant all on auth.future_service_table to postgres;
+          alter role authenticator set statement_timeout='8s';
+          select 'profiles', count(*) from public.profiles;
+          SQL
+      - name: Counts
+        run: python3 probe/run.py "Guard production connection and record counts"
+      - name: Dump
+        env:
+          PGURL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+        run: python3 probe/run.py "Dump roles schema data and migration history" || { cat "$WORK/dump.err" "$WORK/psql.err"; exit 1; }
+      - name: Stop fake production
+        run: cd "$WORK/stack" && supabase stop --no-backup
+      - name: Rehearse
+        run: python3 probe/run.py "Start local stack restore and rehearse" || { tail -20 "$WORK/psql.err" "$WORK/start.log" "$WORK/repeat.err"; diff "$WORK/counts_before.tsv" "$WORK/counts_restored.tsv"; exit 1; }
+      - name: Encrypt
+        run: python3 probe/run.py "Encrypt backup"
+      - name: Decrypt and verify
+        run: |
+          cd "$WORK"; mkdir t
+          printf '%s' "$BACKUP_PASSPHRASE" | gpg --batch --pinentry-mode loopback --passphrase-fd 0 -d backup.tar.gpg 2>/dev/null | tar -x -C t
+          cd t; sha256sum -c SHA256SUMS; grep -c future_service_table data.sql
