@@ -26,12 +26,14 @@ function cx(...inputs: (string | undefined | null | false)[]) {
 type SubView = 'main' | 'board' | 'pieces' | 'background' | 'sound' | 'language' | 'presets' | 'time';
 
 const mobileSoundLabels: Record<SoundTheme, string> = {
-  Default: 'settings.soundDefault', Soft: 'settings.soundSoft', Classic: 'settings.soundClassic',
+  Default: 'settings.soundDefault', Soft: 'settings.soundSoft',
+  'Soft Full': 'settings.soundSoftFull', 'Soft Deep': 'settings.soundSoftDeep', 'Soft Smooth': 'settings.soundSoftSmooth',
+  Classic: 'settings.soundClassic',
   Wood: 'settings.soundWood', 'Wood Soft': 'settings.soundWoodSoft', 'Wood Crisp': 'settings.soundWoodCrisp', Crystal: 'settings.soundCrystal', 'Muted / Off': 'settings.soundMuted',
 };
 
 // Offered by desktop Settings v2 only. Other layouts list one of these only while it is the saved choice.
-const V2_ONLY_CHOICES = new Set<BoardTheme | SoundTheme>(['Walnut', 'Smoked Oak', 'Mahogany', 'Teak', 'Deep Blue', 'Wood Soft', 'Wood Crisp']);
+const V2_ONLY_CHOICES = new Set<BoardTheme | SoundTheme>(['Deep Blue', 'Soft Full', 'Soft Deep', 'Soft Smooth', 'Wood Soft', 'Wood Crisp']);
 
 function BoardSwatch({ theme }: { theme: keyof typeof BOARD_THEMES }) {
   const { light, dark } = BOARD_THEMES[theme] ?? BOARD_THEMES['Classic Wood'];
@@ -145,7 +147,7 @@ export default function SettingsScreen() {
   const handleRestoreDefaults = () => {
     setBoardTheme('Classic Wood');
     setPieceTheme('neo');
-    setSoundTheme('Default');
+    setSoundTheme('Soft');
     // Keep Restore Defaults consistent with the approved initial interface theme.
     setBackground('Soft Graphite');
     setConfirmMobileMoves(false);

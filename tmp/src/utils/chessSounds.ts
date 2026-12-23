@@ -2,20 +2,10 @@ import type { SoundTheme } from '../context/ThemeContext';
 
 export type ChessSoundType = 'move' | 'capture' | 'check';
 
-type Recording = 'standard' | 'wood';
+type Recording = 'standard' | 'wood' | 'soft/full' | 'soft/deep' | 'soft/smooth';
 
-const SOUND_FILES: Record<Recording, Record<ChessSoundType, string>> = {
-  standard: {
-    move: '/sounds/move.mp3',
-    capture: '/sounds/capture.mp3',
-    check: '/sounds/check.mp3',
-  },
-  wood: {
-    move: '/sounds/wood/move.mp3',
-    capture: '/sounds/wood/capture.mp3',
-    check: '/sounds/wood/check.mp3',
-  },
-};
+const soundFile = (recording: Recording, type: ChessSoundType) =>
+  recording === 'standard' ? `/sounds/${type}.mp3` : `/sounds/${recording}/${type}.mp3`;
 
 const THEME_PLAYBACK: Record<
   Exclude<SoundTheme, 'Muted / Off'>,
@@ -28,6 +18,22 @@ const THEME_PLAYBACK: Record<
   Soft: {
     volume: 0.45,
     playbackRate: 0.97,
+  },
+  // Fuller relatives of Soft: a lower tone and a longer, smoother tail (public/sounds/soft).
+  'Soft Full': {
+    volume: 0.35,
+    playbackRate: 1.0,
+    recording: 'soft/full',
+  },
+  'Soft Deep': {
+    volume: 0.31,
+    playbackRate: 1.0,
+    recording: 'soft/deep',
+  },
+  'Soft Smooth': {
+    volume: 0.28,
+    playbackRate: 1.0,
+    recording: 'soft/smooth',
   },
   Classic: {
     volume: 0.72,
@@ -111,7 +117,7 @@ function loadBuffer(type: ChessSoundType, recording: Recording = 'standard'): Pr
   const ctx = getAudioContext();
   if (!ctx) return Promise.resolve(null);
 
-  const file = SOUND_FILES[recording][type];
+  const file = soundFile(recording, type);
   const cached = bufferPromises.get(file);
   if (cached) return cached;
 

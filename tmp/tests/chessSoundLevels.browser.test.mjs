@@ -20,7 +20,7 @@ test('every synthetic or filtered sound stays audible next to Default on small s
       const rate = 48000, result = {};
       let current, copy = 0;
       window.AudioContext = function () { return current; };
-      for (const theme of ['Default', 'Soft', 'Wood', 'Wood Soft', 'Wood Crisp']) for (const type of ['move', 'capture', 'check']) {
+      for (const theme of ['Default', 'Soft', 'Soft Full', 'Soft Deep', 'Soft Smooth', 'Wood', 'Wood Soft', 'Wood Crisp']) for (const type of ['move', 'capture', 'check']) {
         current = new OfflineAudioContext(1, rate * 0.6, rate);
         Object.defineProperty(current, 'state', { value: 'running' });
         const sounds = await import('/src/utils/chessSounds.ts?copy=' + copy++);
@@ -41,7 +41,7 @@ test('every synthetic or filtered sound stays audible next to Default on small s
       return result;
     });
     for (const type of ['move', 'capture', 'check']) {
-      for (const theme of ['Soft', 'Wood', 'Wood Soft', 'Wood Crisp']) {
+      for (const theme of ['Soft', 'Soft Full', 'Soft Deep', 'Soft Smooth', 'Wood', 'Wood Soft', 'Wood Crisp']) {
         const gap = levels[`${theme} ${type}`].db - levels['Default ' + type].db;
         assert.ok(gap >= -7 && gap <= 3, `${theme} ${type} is ${gap.toFixed(1)} dB from Default`);
         assert.ok(levels[`${theme} ${type}`].peak < 1, `${theme} ${type} does not clip`);
