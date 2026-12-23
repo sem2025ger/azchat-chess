@@ -19,8 +19,8 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  BUNDLE: supabase/releases/prod_catchup_266d5c8.sql
-  BUNDLE_SHA256: 6803ba1e190732973af06f2d749cf31dcb5fe77665819e69a0cc437c5d9b0512
+  BUNDLE: supabase/releases/prod_catchup_d72c7ca.sql
+  BUNDLE_SHA256: 405e7a585c24423b1d79465b7ef612eb8492b3ee70efa33012513253e073aaef
   PROJECT_REF: kmwfvvliundhuovoakoa
   PG_IMAGE: postgres:17
 
@@ -203,10 +203,12 @@ jobs:
               return {k:int(v) for k,v in (row.rstrip("\n").split("\t") for row in open(path))}
           before, after, mode = read(sys.argv[1]), read(sys.argv[2]), sys.argv[3]
           history = "supabase_migrations.schema_migrations"
+          # The bundle records 31 versions and adds one chat room, World Chat.
+          added = {history: 31, "public.chess_clubs": 1} if mode in ("rehearse","applied") else {}
           errors = []
           for table, n in before.items():
               current = after.get(table, -1)
-              expected = n + (28 if mode in ("rehearse","applied") and table == history else 0)
+              expected = n + added.get(table, 0)
               exact = mode == "rehearse" or (mode == "applied" and table == history)
               if (exact and current != expected) or (not exact and current < expected):
                   errors.append(table)
@@ -254,7 +256,7 @@ jobs:
           cmp -s "$WORK/history_rehearsed.json" "$WORK/history_repeat.json" || { echo "::error::Repeat changed migration history"; exit 1; }
           psql_safe --rehearsal-dump | sha256sum > "$WORK/repeat.sha256"
           cmp -s "$WORK/rehearsed.sha256" "$WORK/repeat.sha256" || { echo "::error::Repeat changed the logical database dump"; exit 1; }
-          printf 'Restore PASS\n\nFreeze and rollback rehearsal PASS (logical database dump unchanged)\n\nRehearsal PASS\n\nMigration history PASS (6 original + 28 expected, 34 total)\n\nPREFLIGHT re-run PASS (history and logical database dump unchanged)\n' >> "$GITHUB_STEP_SUMMARY"
+          printf 'Restore PASS\n\nFreeze and rollback rehearsal PASS (logical database dump unchanged)\n\nRehearsal PASS\n\nMigration history PASS (6 original + 31 expected, 37 total)\n\nPREFLIGHT re-run PASS (history and logical database dump unchanged)\n' >> "$GITHUB_STEP_SUMMARY"
       - name: Encrypt backup
         env:
           BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
@@ -292,7 +294,7 @@ jobs:
 
   apply:
     needs: backup_and_rehearse
-    if: inputs.mode == 'apply' && inputs.confirm == 'APPLY 266d5c8'
+    if: inputs.mode == 'apply' && inputs.confirm == 'APPLY d72c7ca'
     environment: production-db
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -304,7 +306,7 @@ jobs:
           APPLY_MODE: ${{ inputs.mode }}
           APPLY_CONFIRM: ${{ inputs.confirm }}
         run: |
-          test "$APPLY_MODE" = apply && test "$APPLY_CONFIRM" = 'APPLY 266d5c8' || { echo "::error::Exact apply confirmation required"; exit 1; }
+          test "$APPLY_MODE" = apply && test "$APPLY_CONFIRM" = 'APPLY d72c7ca' || { echo "::error::Exact apply confirmation required"; exit 1; }
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -353,10 +355,12 @@ jobs:
               return {k:int(v) for k,v in (row.rstrip("\n").split("\t") for row in open(path))}
           before, after, mode = read(sys.argv[1]), read(sys.argv[2]), sys.argv[3]
           history = "supabase_migrations.schema_migrations"
+          # The bundle records 31 versions and adds one chat room, World Chat.
+          added = {history: 31, "public.chess_clubs": 1} if mode in ("rehearse","applied") else {}
           errors = []
           for table, n in before.items():
               current = after.get(table, -1)
-              expected = n + (28 if mode in ("rehearse","applied") and table == history else 0)
+              expected = n + added.get(table, 0)
               exact = mode == "rehearse" or (mode == "applied" and table == history)
               if (exact and current != expected) or (not exact and current < expected):
                   errors.append(table)
@@ -378,7 +382,7 @@ jobs:
           psql_safe -At -v VERBOSITY=sqlstate -v capture_baseline=false -v baseline_json="$(<"$WORK/history_before.json")" -f /w/scripts/prod-db/verify_catchup.sql > "$WORK/history_applied.json"
           counts "$WORK/counts_applied.tsv"
           compare_counts "$WORK/counts_pre_apply.tsv" "$WORK/counts_applied.tsv" applied
-          printf 'APPLIED\n\nMigration history PASS (6 original + 28 expected, 34 total)\n\nVerification PASS\n' >> "$GITHUB_STEP_SUMMARY"
+          printf 'APPLIED\n\nMigration history PASS (6 original + 31 expected, 37 total)\n\nVerification PASS\n' >> "$GITHUB_STEP_SUMMARY"
       - name: Clean private workspace
         if: always()
         run: |
