@@ -58,7 +58,7 @@ jobs:
             local err="$WORK/psql.err"
             if ! bash "$GITHUB_WORKSPACE/scripts/prod-db/psql.sh" "$@" 2>"$err"; then
               # Only a fixed path, line number, and SQLSTATE; no error message or data.
-              grep -Eo '^psql:/(w/[a-zA-Z0-9_./-]+|b/(roles|schema|data)\.sql):[0-9]+: (ERROR|FATAL):[[:space:]]+[A-Z0-9]{5}$' "$err" >&2 || true
+              grep -Eo '^psql:/(w/[a-zA-Z0-9_./-]+|b/(roles|schema|data|rehearsal_data)\.sql):[0-9]+: (ERROR|FATAL):[[:space:]]+[A-Z0-9]{5}$' "$err" >&2 || true
               echo "::error::Database command failed; raw stderr withheld."
               return 1
             fi
@@ -89,7 +89,7 @@ jobs:
       - name: Install pinned Supabase CLI
         uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb
         with:
-          version: 2.72.7
+          version: 2.122.1
       - name: Initialize isolated Supabase project
         run: |
           set -euo pipefail
@@ -179,7 +179,7 @@ jobs:
             local err="$WORK/psql.err"
             if ! bash "$GITHUB_WORKSPACE/scripts/prod-db/psql.sh" "$@" 2>"$err"; then
               # Only a fixed path, line number, and SQLSTATE; no error message or data.
-              grep -Eo '^psql:/(w/[a-zA-Z0-9_./-]+|b/(roles|schema|data)\.sql):[0-9]+: (ERROR|FATAL):[[:space:]]+[A-Z0-9]{5}$' "$err" >&2 || true
+              grep -Eo '^psql:/(w/[a-zA-Z0-9_./-]+|b/(roles|schema|data|rehearsal_data)\.sql):[0-9]+: (ERROR|FATAL):[[:space:]]+[A-Z0-9]{5}$' "$err" >&2 || true
               echo "::error::Database command failed; raw stderr withheld."
               return 1
             fi
@@ -226,7 +226,18 @@ jobs:
           test "$(psql_safe -At -v VERBOSITY=sqlstate -c 'SHOW server_version_num')" -lt 180000
           # The local postgres role is not a superuser and may not restore every role setting.
           psql_safe --local-admin -v VERBOSITY=sqlstate --single-transaction -f /b/roles.sql >"$WORK/restore_roles.out"
-          psql_safe -v VERBOSITY=sqlstate --single-transaction -f /b/schema.sql -c 'SET session_replication_role = replica' -f /b/data.sql >"$WORK/restore.out"
+          # Supabase manages auth and storage, so production can have an empty service
+          # table that the local stack lacks. Only the rehearsal copy skips those;
+          # the backup keeps data.sql unchanged, and rows are never skipped.
+          python3 "$GITHUB_WORKSPACE/scripts/prod-db/skip_empty_service_tables.py" "$WORK/data.sql" "$WORK/rehearsal_data.sql"
+          if ! psql_safe -v VERBOSITY=sqlstate --single-transaction -f /b/schema.sql -c 'SET session_replication_role = replica' -f /b/rehearsal_data.sql >"$WORK/restore.out"; then
+            # Name the table of a failed COPY. Never print its rows.
+            line=$(sed -nE 's/^psql:\/b\/rehearsal_data\.sql:([0-9]+): ERROR:.*/\1/p' "$WORK/psql.err" | head -n 1)
+            if [[ -n "$line" ]]; then
+              head -n "$line" "$WORK/rehearsal_data.sql" | grep -Eo '^COPY "[a-z_]+"\."[a-z0-9_]+" \(' | tail -n 1 >&2 || true
+            fi
+            exit 1
+          fi
           psql_safe -At -v VERBOSITY=sqlstate -f /w/scripts/prod-db/signup_trigger.sql >"$WORK/signup_trigger_restored.sql"
           cmp -s "$WORK/signup_trigger.sql" "$WORK/signup_trigger_restored.sql" || { echo "::error::Signup trigger restore mismatch"; exit 1; }
           counts "$WORK/counts_restored.tsv"
@@ -271,7 +282,7 @@ jobs:
           tar -cf backup.tar roles.sql schema.sql data.sql counts_before.tsv SHA256SUMS
           printf '%s\n' "$BACKUP_PASSPHRASE" | gpg --batch --pinentry-mode loopback --symmetric --cipher-algo AES256 --passphrase-fd 0 --output backup.tar.gpg backup.tar 2>"$WORK/gpg.err"
           test -s backup.tar.gpg
-          rm -f backup.tar roles.sql schema.sql data.sql SHA256SUMS signup_trigger.sql signup_trigger_restored.sql
+          rm -f backup.tar roles.sql schema.sql data.sql rehearsal_data.sql SHA256SUMS signup_trigger.sql signup_trigger_restored.sql
           {
             echo 'Encrypted artifact SHA-256:'
             sha256sum backup.tar.gpg
@@ -333,7 +344,7 @@ jobs:
             local err="$WORK/psql.err"
             if ! bash "$GITHUB_WORKSPACE/scripts/prod-db/psql.sh" "$@" 2>"$err"; then
               # Only a fixed path, line number, and SQLSTATE; no error message or data.
-              grep -Eo '^psql:/(w/[a-zA-Z0-9_./-]+|b/(roles|schema|data)\.sql):[0-9]+: (ERROR|FATAL):[[:space:]]+[A-Z0-9]{5}$' "$err" >&2 || true
+              grep -Eo '^psql:/(w/[a-zA-Z0-9_./-]+|b/(roles|schema|data|rehearsal_data)\.sql):[0-9]+: (ERROR|FATAL):[[:space:]]+[A-Z0-9]{5}$' "$err" >&2 || true
               echo "::error::Database command failed; raw stderr withheld."
               return 1
             fi

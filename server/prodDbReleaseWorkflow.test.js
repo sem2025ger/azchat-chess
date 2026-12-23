@@ -83,3 +83,25 @@ test('Role settings are restored as the local superuser, never against productio
     ['--local-admin -v VERBOSITY=sqlstate --single-transaction -f /b/roles.sql >"$WORK/restore_roles.out"']);
   assert.doesNotMatch(workflow.split(/^  apply:/m)[1], /--local-admin/);
 });
+
+test('Rehearsal skips only empty Supabase service tables', () => {
+  const dir = mkdtempSync(resolve(tmpdir(), 'prod-db-skip-'));
+  try {
+    const source = resolve(dir, 'data.sql');
+    const target = resolve(dir, 'rehearsal_data.sql');
+    const kept = [
+      'COPY "auth"."users" ("id", "note") FROM stdin;',
+      '1\tCOPY "auth"."sessions" ("id") FROM stdin;',
+      'COPY "auth"."sessions" ("id") FROM stdin;',
+      '\\.',
+      'COPY "public"."profiles" ("id") FROM stdin;',
+      '\\.',
+    ];
+    const empty = ['COPY "auth"."custom_oauth_providers" ("id") FROM stdin;', '\\.'];
+    writeFileSync(source, [...empty, ...kept, 'RESET ALL;', ''].join('\n'));
+    const run = spawnSync('python3', [resolve(root, 'scripts/prod-db/skip_empty_service_tables.py'), source, target]);
+    assert.equal(run.status, 0, String(run.stderr));
+    assert.equal(readFileSync(target, 'utf8'), ['', '', ...kept, 'RESET ALL;', ''].join('\n'));
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+  assert.match(workflow, /tar -cf backup\.tar roles\.sql schema\.sql data\.sql counts_before\.tsv/);
+});
