@@ -12,7 +12,7 @@ const { Client } = require('pg');
 
 const root = resolve(__dirname, '..');
 const generator = resolve(root, 'supabase/releases/buildProdCatchup.cjs');
-const bundle = readFileSync(resolve(root, 'supabase/releases/prod_catchup_266d5c8.sql'));
+const bundle = readFileSync(resolve(root, 'supabase/releases/prod_catchup_d72c7ca.sql'));
 const sql = bundle.toString('utf8');
 const readMigration = file => readFileSync(resolve(root, 'supabase/migrations', file), 'utf8');
 // Execute the same query as psql, using a driver parameter for its baseline variable.
@@ -25,7 +25,7 @@ const databaseTest = { skip: connectionString === undefined, timeout: 60000 };
 const historyInsert = 'INSERT INTO supabase_migrations.schema_migrations (version, name) VALUES';
 const schemas = ['private', 'public', 'spieler_admin', 'supabase_migrations'];
 
-// Independently enumerated from git ls-tree at 266d5c8, not from generator output.
+// Independently enumerated from git ls-tree at d72c7ca, not from generator output.
 const baseline = [
   '20261015232121_production_bootstrap_private_trigger.sql',
   '20261015232213_add_fk_covering_indexes.sql',
@@ -65,8 +65,11 @@ const selected = [
   '20261122233000_team_tournaments_online_play.sql',
   '20261124045000_individual_tournament_drafts.sql',
   '20261124060000_individual_tournament_lifecycle.sql',
+  '20261214230000_world_chat_room.sql',
+  '20261215010000_schach_treff_voice_review.sql',
+  '20261216010000_klubbrett.sql',
 ];
-// CREATE TABLE targets from those 25 source files, in catalog-name order.
+// CREATE TABLE targets from those 28 source files, in catalog-name order.
 const expectedTables = [
   'private.team_tournament_m3_create_requests',
   'public.chess_chat_settings',
@@ -89,6 +92,12 @@ const expectedTables = [
   'public.individual_tournament_events',
   'public.individual_tournament_pairings',
   'public.individual_tournament_players',
+  'public.kb_days',
+  'public.kb_entries',
+  'public.kb_players',
+  'public.kb_seasons',
+  'public.kb_solves',
+  'public.schach_voice_files',
   'public.spieler_broadcast_games',
   'public.spieler_claims',
   'public.spieler_opt_out',
@@ -154,6 +163,12 @@ CREATE FUNCTION auth.jwt() RETURNS jsonb LANGUAGE sql STABLE AS $$
   SELECT nullif(current_setting('request.jwt.claims', true), '')::jsonb
 $$;
 GRANT USAGE ON SCHEMA auth, extensions TO anon, authenticated, service_role;
+CREATE SCHEMA storage;
+CREATE TABLE storage.buckets (
+  id text PRIMARY KEY, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]
+);
+CREATE TABLE storage.objects (bucket_id text, name text PRIMARY KEY);
+ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
 CREATE SCHEMA supabase_migrations;
 CREATE TABLE supabase_migrations.schema_migrations (
   version text PRIMARY KEY, name text, statements text[]
@@ -274,6 +289,10 @@ async function snapshot(client) {
   return { counts, history: await history(client) };
 }
 
+async function clubs(client) {
+  return (await client.query('SELECT to_jsonb(c) AS club FROM public.chess_clubs c ORDER BY slug')).rows.map(row => row.club);
+}
+
 async function expectApplied(client, beforeTables, beforeHistory) {
   const after = await tables(client);
   assert.deepEqual(after.filter(name => !beforeTables.includes(name)), expectedTables);
@@ -292,10 +311,10 @@ test('A. Generator is current', () => {
   const first = generate();
   assert.deepEqual(generate(), first);
   assert.deepEqual(first, bundle);
-  assert.equal(selected.length, 25);
+  assert.equal(selected.length, 28);
   assert.deepEqual(markers.map(entry => entry[1]), selected);
-  assert.equal(expectedTables.length, 49);
-  assert.deepEqual(sql.match(/^(?:BEGIN|COMMIT);$/gm), ['BEGIN;', 'COMMIT;']);
+  assert.equal(expectedTables.length, 55);
+  assert.deepEqual(sql.match(/^[ \t]*(?:BEGIN|COMMIT|ROLLBACK)[ \t]*;/gim), ['BEGIN;', 'COMMIT;']);
   assert.match(sql, /^(?:--[^\n]*\n)+BEGIN;\nSET LOCAL lock_timeout = '10s';\n/);
   assert.ok(sql.endsWith('\nCOMMIT;\n'));
   assert.ok(!sql.includes('\r'));
@@ -304,8 +323,14 @@ test('A. Generator is current', () => {
 test('B. Bundle applies', databaseTest, t => withBaseline(t, async client => {
   const beforeTables = await tables(client);
   const beforeHistory = await history(client);
+  const beforeClubs = (await clubs(client)).map(club => club.slug);
   await applyBundle(client);
   await expectApplied(client, beforeTables, beforeHistory);
+  // The release workflow expects exactly this one additional row in an existing table.
+  assert.deepEqual((await clubs(client)).map(club => club.slug).filter(slug => !beforeClubs.includes(slug)), ['world-chat']);
+  assert.equal((await clubs(client)).length, beforeClubs.length + 1);
+  const { rows: [bucket] } = await client.query("SELECT public FROM storage.buckets WHERE id = 'schach-treff-voice'");
+  assert.equal(bucket.public, false);
 }));
 
 test('C. Repeat is safe', databaseTest, t => withBaseline(t, async client => {
@@ -377,7 +402,7 @@ test('Release transaction freezes, rolls back and verifies before commit', datab
   writeFileSync(bodyPath, body + "UPDATE supabase_migrations.schema_migrations SET name = 'wrong' WHERE version = '20260713';\n");
   const failed = runTransaction(true);
   assert.equal(failed.status, 3, failed.stderr);
-  assert.match(failed.stderr, /Migration history differs from the original six rows and 28 expected pairs/);
+  assert.match(failed.stderr, /Migration history differs from the original six rows and 31 expected pairs/);
   assert.deepEqual(await snapshot(client), before);
   assert.deepEqual(await tables(client), beforeTables);
 
@@ -435,18 +460,18 @@ test('F. Migration history validation checks exact pairs and original rows', dat
   const applied = await verifyHistory(client, original);
   assert.equal(applied.history_ok, true);
   assert.equal(applied.tables_ok, true);
-  assert.equal(applied.history_json.length, 34);
+  assert.equal(applied.history_json.length, 37);
 
   const invalid = [
     ['incorrect new name',
-      'SET name = $1 WHERE version = $2', ['incorrect_name', newPair.version], 34],
+      'SET name = $1 WHERE version = $2', ['incorrect_name', newPair.version], 37],
     ['correct new name under an incorrect version',
-      'SET version = $1 WHERE version = $2', ['19990101000000', newPair.version], 34],
+      'SET version = $1 WHERE version = $2', ['19990101000000', newPair.version], 37],
     ['swapped original names',
       'SET name = CASE version WHEN $1 THEN $3 ELSE $4 END WHERE version IN ($1, $2)',
-      [first.version, second.version, second.name, first.name], 34],
+      [first.version, second.version, second.name, first.name], 37],
     ['changed statements on an original record',
-      "SET statements = ARRAY['changed'] WHERE version = $1", [first.version], 34],
+      "SET statements = ARRAY['changed'] WHERE version = $1", [first.version], 37],
   ];
 
   for (const [label, update, params, count] of invalid) {
@@ -462,7 +487,7 @@ test('F. Migration history validation checks exact pairs and original rows', dat
   await t.test('rejects a missing pair', async () => {
     await withChangedHistory('DELETE FROM ' + historyTable + ' WHERE version = $1', [newPair.version], async () => {
       const result = await verifyHistory(client, original);
-      assert.equal(result.history_json.length, 33);
+      assert.equal(result.history_json.length, 36);
       assert.equal(result.history_ok, false);
     });
   });
@@ -472,7 +497,7 @@ test('F. Migration history validation checks exact pairs and original rows', dat
       'INSERT INTO ' + historyTable + ' (version, name) VALUES ($1, $2)', ['19990101000000', 'extra_history'],
       async () => {
         const result = await verifyHistory(client, original);
-        assert.equal(result.history_json.length, 35);
+        assert.equal(result.history_json.length, 38);
         assert.equal(result.history_ok, false);
       },
     );

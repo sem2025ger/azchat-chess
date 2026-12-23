@@ -36,7 +36,10 @@ WITH additions(version, name) AS (
     ('20261122230000', 'team_tournaments_online_foundation'),
     ('20261122233000', 'team_tournaments_online_play'),
     ('20261124045000', 'individual_tournament_drafts'),
-    ('20261124060000', 'individual_tournament_lifecycle')
+    ('20261124060000', 'individual_tournament_lifecycle'),
+    ('20261214230000', 'world_chat_room'),
+    ('20261215010000', 'schach_treff_voice_review'),
+    ('20261216010000', 'klubbrett')
 ), current_history AS (
   SELECT m.version, m.name,
     encode(sha256(convert_to(to_jsonb(m)::text, 'UTF8')), 'hex') AS row_sha256
@@ -55,8 +58,8 @@ SELECT
   (SELECT count(*) = 6 FROM current_history)
     AND NOT EXISTS (SELECT 1 FROM current_history JOIN additions USING (version)) AS baseline_ok,
   (SELECT count(*) = 6 FROM baseline)
-    AND (SELECT count(*) = 34 AND count(DISTINCT version) = 34 FROM expected)
-    AND (SELECT count(*) = 34 FROM actual)
+    AND (SELECT count(*) = 37 AND count(DISTINCT version) = 37 FROM expected)
+    AND (SELECT count(*) = 37 FROM actual)
     AND NOT EXISTS (
       (SELECT * FROM expected EXCEPT ALL SELECT * FROM actual)
       UNION ALL
@@ -69,7 +72,10 @@ SELECT
   to_regclass('public.durable_games') IS NOT NULL
     AND to_regclass('public.chess_club_challenges') IS NOT NULL
     AND to_regclass('public.team_tournaments') IS NOT NULL
-    AND to_regclass('public.individual_tournament_players') IS NOT NULL AS tables_ok,
+    AND to_regclass('public.individual_tournament_players') IS NOT NULL
+    AND to_regclass('public.schach_voice_files') IS NOT NULL
+    AND to_regclass('public.kb_seasons') IS NOT NULL
+    AND EXISTS (SELECT 1 FROM public.chess_clubs WHERE slug = 'world-chat') AS tables_ok,
   (SELECT coalesce(jsonb_agg(to_jsonb(m) ORDER BY m.version), '[]'::jsonb)
    FROM current_history AS m) AS history_json
 \gset
@@ -82,7 +88,7 @@ SELECT
 \else
   \if :history_ok
   \else
-    DO $history_error$ BEGIN RAISE EXCEPTION 'Migration history differs from the original six rows and 28 expected pairs'; END; $history_error$;
+    DO $history_error$ BEGIN RAISE EXCEPTION 'Migration history differs from the original six rows and 31 expected pairs'; END; $history_error$;
   \endif
   \if :tables_ok
   \else

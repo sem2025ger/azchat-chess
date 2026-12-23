@@ -4,7 +4,7 @@ const { createHash } = require('node:crypto');
 const { readdirSync, readFileSync, writeFileSync } = require('node:fs');
 const { resolve } = require('node:path');
 
-const SOURCE = '266d5c8a9c9c001128e438cb9b6714c1c69aaafa';
+const SOURCE = 'd72c7ca278deda76ebf311fd438eedbdb6bbd0c0';
 const BASELINE = [
   '20261015232121_production_bootstrap_private_trigger.sql',
   '20261015232213_add_fk_covering_indexes.sql',
@@ -20,9 +20,12 @@ const LEGACY = [
 ];
 const DURABLE = '20261019215514_durable_active_games.sql';
 const FIRST = '20261025173000_schach_treff_username_available.sql';
-const LAST = '20261124060000_individual_tournament_lifecycle.sql';
+const LAST = '20261216010000_klubbrett.sql';
 // SHA-256 of sorted (filename NUL LF-normalized source NUL) tuples at SOURCE.
-const INPUT_HASH = '5686281ccb192a0076f9b0401e1de61b73b5aadc369b90721ee237dd39c933a0';
+const INPUT_HASH = '5e39f842b38724a0cf4d2b4ec432e5965be346eb0b177fa01a9dca758aaee5fc';
+// Migrations open and close their own transactions in either letter case. A surviving COMMIT
+// would end the bundle's single transaction early.
+const transactionLine = /^(?:begin|commit);$/i;
 const migrations = resolve(__dirname, '../migrations');
 
 const preflight = `DO $catchup_preflight$
@@ -33,7 +36,7 @@ BEGIN
   FROM (
     SELECT 'missing table ' || object_name AS problem
     FROM unnest(ARRAY['public.profiles', 'public.matches', 'public.chess_clubs',
-                      'private.username_backfill_log']) AS required(object_name)
+                      'private.username_backfill_log', 'storage.buckets', 'storage.objects']) AS required(object_name)
     WHERE NOT EXISTS (
       SELECT 1 FROM pg_catalog.pg_class
       WHERE oid = pg_catalog.to_regclass(object_name) AND relkind IN ('r', 'p')
@@ -41,7 +44,8 @@ BEGIN
     UNION ALL
     SELECT 'unexpected object ' || object_name
     FROM unnest(ARRAY['public.durable_games', 'public.chess_club_challenges',
-                      'public.team_tournaments', 'public.individual_tournament_players'])
+                      'public.team_tournaments', 'public.individual_tournament_players',
+                      'public.schach_voice_files', 'public.kb_seasons'])
       AS forbidden(object_name)
     WHERE pg_catalog.to_regclass(object_name) IS NOT NULL
   ) AS failures;
@@ -59,7 +63,7 @@ function build() {
   for (const required of [...BASELINE, ...LEGACY, DURABLE, FIRST, LAST]) {
     if (!files.includes(required)) throw new Error(`Missing pinned migration: ${required}`);
   }
-  if (selected.length !== 25) throw new Error(`Expected 25 selected migrations, got ${selected.length}`);
+  if (selected.length !== 28) throw new Error(`Expected 28 selected migrations, got ${selected.length}`);
   // Check that every filename through the final pinned migration is accounted for.
   // Later migrations may coexist with this historical release without becoming inputs.
   const accountedFor = new Set([...BASELINE, ...LEGACY, ...selected]);
@@ -70,7 +74,7 @@ function build() {
   const sections = selected.map(file => {
     const source = readFileSync(resolve(migrations, file), 'utf8').replace(/\r\n?/g, '\n');
     hash.update(file + '\0' + source + '\0');
-    const body = source.split('\n').filter(line => line !== 'BEGIN;' && line !== 'COMMIT;').join('\n');
+    const body = source.split('\n').filter(line => !transactionLine.test(line)).join('\n');
     return `-- ===== migration ${file} =====\n${body}`;
   });
   const actual = hash.digest('hex');
@@ -108,7 +112,7 @@ try {
     throw new Error('Usage: node buildProdCatchup.cjs [--stdout | --transaction-body | output-path]');
   }
   const sql = build();
-  const bundlePath = resolve(__dirname, 'prod_catchup_266d5c8.sql');
+  const bundlePath = resolve(__dirname, 'prod_catchup_d72c7ca.sql');
   if (mode === '--transaction-body') {
     if (sql !== readFileSync(bundlePath, 'utf8')) {
       throw new Error('The generated SQL differs from the checked-in release bundle');

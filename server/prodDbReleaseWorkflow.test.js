@@ -29,11 +29,11 @@ test('Production DB workflow is manually dispatched, pinned and gated', () => {
   assert.equal(upload.length, 1);
   assert.ok(workflow.indexOf('gpg --batch --pinentry-mode loopback --symmetric') < upload[0].index);
   assert.match(workflow, /path: \$\{\{ env\.WORK \}\}\/backup\.tar\.gpg/);
-  assert.match(jobs[1], /if: inputs\.mode == 'apply' && inputs\.confirm == 'APPLY 266d5c8'/);
+  assert.match(jobs[1], /if: inputs\.mode == 'apply' && inputs\.confirm == 'APPLY d72c7ca'/);
   assert.match(jobs[1], /needs: backup_and_rehearse/);
   assert.match(jobs[1], /APPLY_MODE: \$\{\{ inputs\.mode \}\}/);
   assert.match(jobs[1], /APPLY_CONFIRM: \$\{\{ inputs\.confirm \}\}/);
-  assert.match(jobs[1], /test "\$APPLY_MODE" = apply && test "\$APPLY_CONFIRM" = 'APPLY 266d5c8'/);
+  assert.match(jobs[1], /test "\$APPLY_MODE" = apply && test "\$APPLY_CONFIRM" = 'APPLY d72c7ca'/);
   assert.ok(jobs[1].indexOf('Exact apply confirmation') < jobs[1].indexOf('Checkout'));
   let inRun = false;
   for (const line of workflow.split('\n')) {
