@@ -43,6 +43,13 @@ env.update(values)
 env.pop("BACKUP_PASSPHRASE", None)
 env.pop("PROD_DB_URL", None)
 args = sys.argv[1:]
+if args[:1] == ["--local-admin"]:
+    # Restoring role settings needs the superuser of the throwaway local stack.
+    # Production can never take this path.
+    if not local:
+        fail()
+    args = args[1:]
+    values["PGUSER"] = env["PGUSER"] = "supabase_admin"
 if args and args[0] == "--dump":
     if not production or len(args) < 3 or args[1] not in ("--db-url", "--remote"):
         fail()

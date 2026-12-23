@@ -2,7 +2,9 @@
 
 const assert = require('node:assert/strict');
 const { createHash } = require('node:crypto');
-const { readFileSync } = require('node:fs');
+const { mkdtempSync, readFileSync, rmSync, writeFileSync } = require('node:fs');
+const { spawnSync } = require('node:child_process');
+const { tmpdir } = require('node:os');
 const { resolve } = require('node:path');
 const { test } = require('node:test');
 
@@ -54,4 +56,30 @@ test('Backup preserves and verifies the ChessAZ signup trigger omitted by the CL
   assert.match(workflow, /cat "\$WORK\/signup_trigger\.sql" >> "\$WORK\/schema\.sql"/);
   assert.match(workflow, /cmp -s "\$WORK\/signup_trigger\.sql" "\$WORK\/signup_trigger_restored\.sql"/);
   assert.ok(workflow.indexOf('Signup trigger restore mismatch') < workflow.indexOf('Restore PASS'));
+});
+
+test('Role settings are restored as the local superuser, never against production', () => {
+  const run = (url, ...args) => {
+    const bin = mkdtempSync(resolve(tmpdir(), 'prod-db-psql-'));
+    try {
+      writeFileSync(resolve(bin, 'docker'), '#!/bin/sh\nprintf "user=%s host=%s\\n" "$PGUSER" "$PGHOST"\nprintf "%s\\n" "$@"\n', { mode: 0o755 });
+      return spawnSync('bash', [resolve(root, 'scripts/prod-db/psql.sh'), ...args], { encoding: 'utf8', env: {
+        PATH: `${bin}:${process.env.PATH}`, PGURL: url, PROJECT_REF: 'abc', PG_IMAGE: 'postgres:17', GITHUB_WORKSPACE: root, WORK: bin,
+      } });
+    } finally { rmSync(bin, { recursive: true, force: true }); }
+  };
+  const local = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
+  const production = 'postgresql://postgres.abc:secret@aws-0-eu.pooler.supabase.com:5432/postgres';
+  const admin = run(local, '--local-admin', '-f', '/b/roles.sql');
+  assert.equal(admin.status, 0, admin.stderr);
+  assert.match(admin.stdout, /^user=supabase_admin host=127\.0\.0\.1$/m);
+  assert.doesNotMatch(admin.stdout, /--local-admin/);
+  assert.match(run(local, '-c', 'SELECT 1').stdout, /^user=postgres host=127\.0\.0\.1$/m);
+  assert.match(run(production, '-c', 'SELECT 1').stdout, /^user=postgres\.abc /m);
+  const refused = run(production, '--local-admin', '-f', '/b/roles.sql');
+  assert.notEqual(refused.status, 0);
+  assert.equal(refused.stdout, '');
+  assert.deepEqual([...workflow.matchAll(/--local-admin.*$/gm)].map(match => match[0]),
+    ['--local-admin -v VERBOSITY=sqlstate --single-transaction -f /b/roles.sql >"$WORK/restore_roles.out"']);
+  assert.doesNotMatch(workflow.split(/^  apply:/m)[1], /--local-admin/);
 });
