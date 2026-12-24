@@ -111,6 +111,10 @@ export const supabase = {
       insert(row) {
         if(worldFixture && table==='chess_club_members') {
           if(row.club_id!==world || row.user_id!==uid || row.role!=='member') throw Error('Wrong World Chat join target');
+          window.fixtureWorldJoins=(window.fixtureWorldJoins??0)+1;
+          const joinCase=new URLSearchParams(location.search).get('join');
+          if(joinCase==='denied' && window.fixtureWorldJoins===1) return Promise.resolve({error:{code:'42501'}});
+          if(joinCase==='duplicate') {worldJoined=true;return Promise.resolve({error:{code:'23505'}});}
           worldJoined=true;
           return Promise.resolve({error:null});
         }
@@ -328,9 +332,7 @@ export async function checkRoomLayout(moderation = false, polish = false, worldF
      return;
    }
    const click=selector=>evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);
-   await wait("document.querySelector('[data-world-chat] .st-surface button')");
    assert.equal(await evaluate("document.querySelector('aside a[href=\"/profile\"]').nextElementSibling.getAttribute('href')"),'/world-chat');
-   await click('[data-world-chat] .st-surface button');
    await wait("document.querySelector('.st2-general-motto')?.textContent.includes('Шахматы объединяют мир') && document.querySelector('.st-messages')?.textContent.includes('Привет из World Chat')");
    assert.equal(await evaluate("document.querySelector('[data-world-chat] .st-columns').children.length"),3);
    assert.equal(await evaluate("Boolean(document.querySelector('[data-world-chat] .st2-dach'))"),false);
@@ -376,14 +378,21 @@ export async function checkRoomLayout(moderation = false, polish = false, worldF
    await evaluate("document.querySelector('.st2-thread-form').requestSubmit()");
    await wait("window.fixtureWorldPost?.parent_id==='world-3' && window.fixtureWorldPost.body==='World text reply' && !window.fixtureWorldPost.fen && document.querySelector('.st2-thread-list')?.textContent.includes('World text reply')");
    await cdp('Page.navigate',{url:root+'world-chat?club=22222222-2222-4222-8222-222222222222'});
-   await wait("document.querySelector('[data-world-chat] .st-surface button')");
-   await click('[data-world-chat] .st-surface button');
    await wait("document.querySelector('.st-messages')?.textContent.includes('Привет из World Chat')");
    assert.equal(await evaluate("Boolean(document.querySelector('[data-world-chat] .st-back-general'))"),false);
+   assert.equal(await evaluate("window.fixtureWorldJoins"),1);
+   await cdp('Page.navigate',{url:root+'world-chat?join=duplicate'});
+   await wait("document.querySelector('.st-messages')?.textContent.includes('Привет из World Chat')");
+   await cdp('Page.navigate',{url:root+'world-chat?join=denied'});
+   await wait("document.querySelector('[data-world-chat] .st-surface button')");
+   assert.equal(await evaluate("window.fixtureWorldJoins"),1);
+   await click('[data-world-chat] .st-surface button');
+   await wait("document.querySelector('.st-messages')?.textContent.includes('Привет из World Chat')");
    await cdp('Page.navigate',{url:root+'world-chat?missing=1'});
    await wait("document.querySelector('[data-world-chat]')?.textContent.includes('Мировой чат ещё не настроен')");
    await cdp('Page.navigate',{url:root+'world-chat?guest=1'});
    await wait("document.querySelector('[data-world-chat] a[href=\"/profile?returnTo=%2Fworld-chat\"]')");
+   assert.equal(await evaluate("window.fixtureWorldJoins"),undefined);
    await cdp('Page.navigate',{url:root+'chat?positionFixture=1'});
    await wait("document.querySelectorAll('.st2-dach svg').length===3");
    assert.equal(await evaluate("Boolean(document.querySelector('[data-world-chat]'))"),false);
@@ -394,8 +403,6 @@ export async function checkRoomLayout(moderation = false, polish = false, worldF
    if (welcomeLayout) {
      await cdp('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
      await cdp('Page.navigate', { url: root + 'world-chat' });
-     await wait("document.querySelector('[data-world-chat] .st-surface button')");
-     await click('[data-world-chat] .st-surface button');
      await wait("document.querySelector('[data-world-chat] .st-messages .st-message')");
      assert.equal(await evaluate("Boolean(document.querySelector('.st2-welcome'))"), false, 'World Chat');
      assert.ok(await evaluate("document.querySelector('.st2-general-motto').textContent.includes('Шахматы объединяют мир')"));
