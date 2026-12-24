@@ -18,11 +18,14 @@ const LEGACY = [
   '20260725000000_bootstrap_production_schema.sql',
   '20260915000000_allow_timeout_termination_reason.sql',
 ];
+// Production already has these 25 files and the legacy history rows, from the 266d5c8 bundle.
 const DURABLE = '20261019215514_durable_active_games.sql';
-const FIRST = '20261025173000_schach_treff_username_available.sql';
+const APPLIED_FIRST = '20261025173000_schach_treff_username_available.sql';
+const APPLIED_LAST = '20261124060000_individual_tournament_lifecycle.sql';
+const FIRST = '20261214230000_world_chat_room.sql';
 const LAST = '20261216010000_klubbrett.sql';
 // SHA-256 of sorted (filename NUL LF-normalized source NUL) tuples at SOURCE.
-const INPUT_HASH = '5e39f842b38724a0cf4d2b4ec432e5965be346eb0b177fa01a9dca758aaee5fc';
+const INPUT_HASH = '1752d4d59bdf772f70c1f308fff6526ac43340ffe7a224a4edbed3439b884e5c';
 // Migrations open and close their own transactions in either letter case. A surviving COMMIT
 // would end the bundle's single transaction early.
 const transactionLine = /^(?:begin|commit);$/i;
@@ -36,16 +39,16 @@ BEGIN
   FROM (
     SELECT 'missing table ' || object_name AS problem
     FROM unnest(ARRAY['public.profiles', 'public.matches', 'public.chess_clubs',
-                      'private.username_backfill_log', 'storage.buckets', 'storage.objects']) AS required(object_name)
+                      'private.username_backfill_log', 'storage.buckets', 'storage.objects',
+                      'public.durable_games', 'public.chess_club_challenges', 'public.chess_user_blocks',
+                      'public.team_tournaments', 'public.individual_tournament_players']) AS required(object_name)
     WHERE NOT EXISTS (
       SELECT 1 FROM pg_catalog.pg_class
       WHERE oid = pg_catalog.to_regclass(object_name) AND relkind IN ('r', 'p')
     )
     UNION ALL
     SELECT 'unexpected object ' || object_name
-    FROM unnest(ARRAY['public.durable_games', 'public.chess_club_challenges',
-                      'public.team_tournaments', 'public.individual_tournament_players',
-                      'public.schach_voice_files', 'public.kb_seasons'])
+    FROM unnest(ARRAY['public.schach_voice_files', 'public.kb_seasons'])
       AS forbidden(object_name)
     WHERE pg_catalog.to_regclass(object_name) IS NOT NULL
   ) AS failures;
@@ -59,14 +62,16 @@ $catchup_preflight$;
 function build() {
   const files = readdirSync(migrations).filter(file => file.endsWith('.sql')).sort();
   const range = files.filter(file => file >= FIRST && file <= LAST);
-  const selected = [DURABLE, ...range].sort();
-  for (const required of [...BASELINE, ...LEGACY, DURABLE, FIRST, LAST]) {
+  const selected = range;
+  const applied = [DURABLE, ...files.filter(file => file >= APPLIED_FIRST && file <= APPLIED_LAST)];
+  for (const required of [...BASELINE, ...LEGACY, ...applied, FIRST, LAST]) {
     if (!files.includes(required)) throw new Error(`Missing pinned migration: ${required}`);
   }
-  if (selected.length !== 28) throw new Error(`Expected 28 selected migrations, got ${selected.length}`);
+  if (applied.length !== 25) throw new Error(`Expected 25 applied migrations, got ${applied.length}`);
+  if (selected.length !== 3) throw new Error(`Expected 3 selected migrations, got ${selected.length}`);
   // Check that every filename through the final pinned migration is accounted for.
   // Later migrations may coexist with this historical release without becoming inputs.
-  const accountedFor = new Set([...BASELINE, ...LEGACY, ...selected]);
+  const accountedFor = new Set([...BASELINE, ...LEGACY, ...applied, ...selected]);
   const unexpected = files.filter(file => file <= LAST && !accountedFor.has(file));
   if (unexpected.length) throw new Error(`Unexpected migrations before end of pinned range: ${unexpected.join(', ')}`);
 
@@ -80,7 +85,7 @@ function build() {
   const actual = hash.digest('hex');
   if (actual !== INPUT_HASH) throw new Error(`Migration inputs differ from ${SOURCE}: expected ${INPUT_HASH}, got ${actual}`);
 
-  const rows = [...LEGACY, ...selected].sort().map(file => {
+  const rows = selected.map(file => {
     const [, version, name] = /^(\d+)_([a-z0-9_]+)\.sql$/.exec(file);
     return `  ('${version}', '${name}')`;
   }).join(',\n');
@@ -95,7 +100,7 @@ function build() {
     preflight,
     ...sections,
     '',
-    '-- Record executed migrations and the three legacy versions represented by the bootstrap.',
+    '-- Record executed migrations.',
     'INSERT INTO supabase_migrations.schema_migrations (version, name) VALUES',
     rows,
     'ON CONFLICT (version) DO NOTHING;',

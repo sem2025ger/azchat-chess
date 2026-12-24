@@ -39,7 +39,8 @@ const legacy = [
   '20260725000000_bootstrap_production_schema.sql',
   '20260915000000_allow_timeout_termination_reason.sql',
 ];
-const selected = [
+// Applied to production by the 266d5c8 bundle.
+const previous = [
   '20261019215514_durable_active_games.sql',
   '20261025173000_schach_treff_username_available.sql',
   '20261025184000_schach_treff_pinned_message.sql',
@@ -65,68 +66,27 @@ const selected = [
   '20261122233000_team_tournaments_online_play.sql',
   '20261124045000_individual_tournament_drafts.sql',
   '20261124060000_individual_tournament_lifecycle.sql',
+];
+const selected = [
   '20261214230000_world_chat_room.sql',
   '20261215010000_schach_treff_voice_review.sql',
   '20261216010000_klubbrett.sql',
 ];
-// CREATE TABLE targets from those 28 source files, in catalog-name order.
+// CREATE TABLE targets from those three source files, in catalog-name order.
 const expectedTables = [
-  'private.team_tournament_m3_create_requests',
-  'public.chess_chat_settings',
-  'public.chess_club_challenges',
-  'public.chess_club_invites',
-  'public.chess_club_message_reactions',
-  'public.chess_club_message_reports',
-  'public.chess_club_read_state',
-  'public.chess_user_blocks',
-  'public.chessaz_feedback',
-  'public.clubs_nrw',
-  'public.clubs_nrw_calendar',
-  'public.clubs_nrw_duels',
-  'public.clubs_nrw_league_rows',
-  'public.clubs_nrw_members',
-  'public.clubs_nrw_roles',
-  'public.clubs_nrw_room_links',
-  'public.durable_games',
-  'public.individual_tournament_drafts',
-  'public.individual_tournament_events',
-  'public.individual_tournament_pairings',
-  'public.individual_tournament_players',
   'public.kb_days',
   'public.kb_entries',
   'public.kb_players',
   'public.kb_seasons',
   'public.kb_solves',
   'public.schach_voice_files',
-  'public.spieler_broadcast_games',
-  'public.spieler_claims',
-  'public.spieler_opt_out',
-  'public.spieler_players',
-  'public.spieler_twic_games',
-  'public.spieltag_boards',
-  'public.spieltag_matches',
-  'public.spieltag_team_members',
-  'public.spieltag_teams',
-  'public.team_tournament_board_results',
-  'public.team_tournament_m3_action_audit',
-  'public.team_tournament_m3_board_reports',
-  'public.team_tournament_m3_board_states',
-  'public.team_tournament_m3_config',
-  'public.team_tournament_m3_entries',
-  'public.team_tournament_m3_invites',
-  'public.team_tournament_m3_lineups',
-  'public.team_tournament_m3_online_boards',
-  'public.team_tournament_m3_revision_lineups',
-  'public.team_tournament_matches',
-  'public.team_tournament_organizers',
-  'public.team_tournament_result_audit',
-  'public.team_tournament_roles',
-  'public.team_tournament_rounds',
-  'public.team_tournament_rulesets',
-  'public.team_tournament_teams',
-  'public.team_tournaments',
-  'spieler_admin.review_events',
 ];
+// Production recorded three baseline files under other versions or names.
+const recorded = {
+  '20261021000000_chessaz_deutsch_community_foundation.sql': ['20261024032143', 'chessaz_deutsch_community_foundation'],
+  '20261022004847_chessaz_deutsch_tournament_calendar.sql': ['20261024032151', 'chessaz_deutsch_tournament_calendar'],
+  '20261025164000_schach_treff_private_usernames.sql': ['20261025163216', '20261025164000_schach_treff_private_usernames'],
+};
 const versionName = file => {
   const [version, ...name] = file.slice(0, -4).split('_');
   return { version, name: name.join('_') };
@@ -223,15 +183,18 @@ async function withBaseline(t, run) {
   client = clientFor(url);
   await client.connect();
   await client.query(stub);
-  for (const [i, file] of baseline.entries()) {
+  for (const [i, file] of [...baseline, ...previous].entries()) {
     try { await client.query(readMigration(file)); }
     catch (error) { throw dbError(file, error); }
-    const { version, name } = versionName(file);
-    // Three deliberately synthetic alias versions, not production version claims.
+    const [version, name] = recorded[file] ?? Object.values(versionName(file));
     await client.query(
       'INSERT INTO supabase_migrations.schema_migrations VALUES ($1, $2, $3)',
-      [i < 3 ? `2000010100000${i}` : version, name, ['baseline sentinel']],
+      [version, name, i < baseline.length ? ['baseline sentinel'] : null],
     );
+  }
+  for (const file of legacy) {
+    const { version, name } = versionName(file);
+    await client.query('INSERT INTO supabase_migrations.schema_migrations VALUES ($1, $2, NULL)', [version, name]);
   }
   await run(client);
 }
@@ -300,7 +263,7 @@ async function expectApplied(client, beforeTables, beforeHistory) {
   const { rows } = await client.query(`
     SELECT to_regprocedure('public.durable_game_transition(text,uuid,uuid,uuid,bigint,bigint,uuid,jsonb)') IS NOT NULL AS present`);
   assert.equal(rows[0].present, true);
-  const entries = [...beforeHistory, ...[...legacy, ...selected].map(file => ({
+  const entries = [...beforeHistory, ...selected.map(file => ({
     ...versionName(file), statements: null,
   }))].sort((a, b) => a.version.localeCompare(b.version));
   assert.deepEqual(await history(client), entries);
@@ -311,9 +274,9 @@ test('A. Generator is current', () => {
   const first = generate();
   assert.deepEqual(generate(), first);
   assert.deepEqual(first, bundle);
-  assert.equal(selected.length, 28);
+  assert.equal(selected.length, 3);
   assert.deepEqual(markers.map(entry => entry[1]), selected);
-  assert.equal(expectedTables.length, 55);
+  assert.equal(expectedTables.length, 6);
   assert.deepEqual(sql.match(/^[ \t]*(?:BEGIN|COMMIT|ROLLBACK)[ \t]*;/gim), ['BEGIN;', 'COMMIT;']);
   assert.match(sql, /^(?:--[^\n]*\n)+BEGIN;\nSET LOCAL lock_timeout = '10s';\n/);
   assert.ok(sql.endsWith('\nCOMMIT;\n'));
@@ -337,7 +300,7 @@ test('C. Repeat is safe', databaseTest, t => withBaseline(t, async client => {
   await applyBundle(client);
   const before = await snapshot(client);
   await assert.rejects(client.query(sql), {
-    code: 'P0001', message: /PREFLIGHT:.*public\.durable_games/,
+    code: 'P0001', message: /PREFLIGHT:.*public\.kb_seasons/,
   });
   await client.query('ROLLBACK');
   assert.deepEqual(await snapshot(client), before);
@@ -402,7 +365,7 @@ test('Release transaction freezes, rolls back and verifies before commit', datab
   writeFileSync(bodyPath, body + "UPDATE supabase_migrations.schema_migrations SET name = 'wrong' WHERE version = '20260713';\n");
   const failed = runTransaction(true);
   assert.equal(failed.status, 3, failed.stderr);
-  assert.match(failed.stderr, /Migration history differs from the original six rows and 31 expected pairs/);
+  assert.match(failed.stderr, /Migration history differs from the original 34 rows and 3 expected pairs/);
   assert.deepEqual(await snapshot(client), before);
   assert.deepEqual(await tables(client), beforeTables);
 
@@ -433,7 +396,7 @@ test('F. Migration history validation checks exact pairs and original rows', dat
   const historyTable = 'supabase_migrations.schema_migrations';
   const captured = await verifyHistory(client);
   assert.equal(captured.baseline_ok, true);
-  assert.equal(captured.history_json.length, 6);
+  assert.equal(captured.history_json.length, 34);
   const original = captured.history_json;
   const [first, second] = original;
   const newPair = versionName(selected[0]);
@@ -448,7 +411,7 @@ test('F. Migration history validation checks exact pairs and original rows', dat
     }
   }
 
-  await t.test('rejects a baseline with a bundle version even when the count is six', async () => {
+  await t.test('rejects a baseline with a bundle version even when the count is right', async () => {
     await withChangedHistory(
       'UPDATE ' + historyTable + ' SET version = $1 WHERE version = $2',
       [newPair.version, first.version],

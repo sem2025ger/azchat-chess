@@ -2,7 +2,7 @@
 
 This is an owner runbook, not authorization to release. Migration source: `d72c7ca278deda76ebf311fd438eedbdb6bbd0c0`.
 
-It replaces the 266d5c8 bundle, which has no recorded apply run, and adds `20261214230000_world_chat_room`, `20261215010000_schach_treff_voice_review` and `20261216010000_klubbrett`.
+The owner's read-only query on 2026-12-24 showed 34 production history rows: the 266d5c8 bundle is already applied. This bundle therefore contains only the three missing migrations: `20261214230000_world_chat_room`, `20261215010000_schach_treff_voice_review` and `20261216010000_klubbrett`. The checks require exactly those 34 rows before and 37 after.
 
 ## Before release
 - Verify that merging this PR cannot assign a deployment to the public Vercel domain. Render auto-deploy must remain off. Preserve the active Vercel and Render deployments as rollback targets.
@@ -12,7 +12,7 @@ It replaces the 266d5c8 bundle, which has no recorded apply run, and adds `20261
 - Confirm recovery scope: a logical database dump does not contain Storage file bytes or Supabase project configuration. Verify separate coverage if required; do not treat table counts alone as proof of full application recovery.
 
 ## Release in this order
-1. Keep the public maintenance page in place. After separate owner approval, dispatch `mode=apply` on `main` with `confirm=APPLY d72c7ca`. It must create a fresh backup and pass the rehearsal again before the separately gated apply job. Require `APPLIED`, migration verification and 31 additional history records, plus exactly one additional `chess_clubs` row (World Chat). On any failure, determine whether the transaction committed before retrying or deploying.
+1. Keep the public maintenance page in place. After separate owner approval, dispatch `mode=apply` on `main` with `confirm=APPLY d72c7ca`. It must create a fresh backup and pass the rehearsal again before the separately gated apply job. Require `APPLIED`, migration verification and 3 additional history records, plus exactly one additional `chess_clubs` row (World Chat). On any failure, determine whether the transaction committed before retrying or deploying.
 2. Deploy the owner-approved release commit to Render. It must contain the same migrations as this bundle. Use service `chessaz-api`. Continue only if Render and `/health` identify that exact SHA and the endpoint returns HTTP 200.
 3. Build that exact application revision for the Vercel production project as a **staged production deployment**, without assigning production domains. Verify the review URL is protected, `chessaz.de` still serves maintenance, and the staged frontend points to the intended API and database.
 4. On the staged URL with authorized test accounts, on mobile, verify sign-in, lobby, one full two-player game with persisted result, and Schach-Treff feed, post, linked reply and opening the position in analysis. Stop on any failure. Promote that exact tested build only with owner approval, then check the public domain serves it and repeat basic availability checks.
@@ -29,4 +29,4 @@ The voice review migration creates the private bucket `schach-treff-voice` and p
 
 ## Existing CI rehearsal scope
 
-The test uses disposable PostgreSQL 17 databases, the six supplied baseline migrations and synthetic history aliases. It checks all 55 new table names, all 31 history entries, repeat rejection, transaction rollback and the legacy duplicate constraint. It does not inspect a live Supabase project or prove compatibility with real production data.
+The test uses disposable PostgreSQL 17 databases, the 31 migrations and 34 history rows production already has. It checks all new table names, the three new history entries, repeat rejection, transaction rollback and the legacy duplicate constraint. It does not inspect a live Supabase project or prove compatibility with real production data.
