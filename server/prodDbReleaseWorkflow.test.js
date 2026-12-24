@@ -84,24 +84,16 @@ test('Role settings are restored as the local superuser, never against productio
   assert.doesNotMatch(workflow.split(/^  apply:/m)[1], /--local-admin/);
 });
 
-test('Rehearsal skips only empty Supabase service tables', () => {
-  const dir = mkdtempSync(resolve(tmpdir(), 'prod-db-skip-'));
-  try {
-    const source = resolve(dir, 'data.sql');
-    const target = resolve(dir, 'rehearsal_data.sql');
-    const kept = [
-      'COPY "auth"."users" ("id", "note") FROM stdin;',
-      '1\tCOPY "auth"."sessions" ("id") FROM stdin;',
-      'COPY "auth"."sessions" ("id") FROM stdin;',
-      '\\.',
-      'COPY "public"."profiles" ("id") FROM stdin;',
-      '\\.',
-    ];
-    const empty = ['COPY "auth"."custom_oauth_providers" ("id") FROM stdin;', '\\.'];
-    writeFileSync(source, [...empty, ...kept, 'RESET ALL;', ''].join('\n'));
-    const run = spawnSync('python3', [resolve(root, 'scripts/prod-db/skip_empty_service_tables.py'), source, target]);
-    assert.equal(run.status, 0, String(run.stderr));
-    assert.equal(readFileSync(target, 'utf8'), ['', '', ...kept, 'RESET ALL;', ''].join('\n'));
-  } finally { rmSync(dir, { recursive: true, force: true }); }
+test('Service schema sync changes only the local rehearsal stack', () => {
+  const capture = readFileSync(resolve(root, 'scripts/prod-db/service_schema.sql'), 'utf8');
+  assert.match(capture, /BEGIN READ ONLY;[\s\S]+COMMIT;\s*$/);
+  // The generated DDL and the relaxation run only through the guarded local superuser.
+  for (const file of ['/b/service_schema.sql', '/w/scripts/prod-db/relax_service_schema.sql']) {
+    const lines = workflow.split('\n').filter(line => line.includes(`-f ${file}`));
+    assert.equal(lines.length, 1);
+    assert.match(lines[0], /psql_safe --local-admin /);
+  }
+  const apply = workflow.split(/^  apply:$/m)[1];
+  assert.doesNotMatch(apply, /-f \S*service_schema/);
   assert.match(workflow, /tar -cf backup\.tar roles\.sql schema\.sql data\.sql counts_before\.tsv/);
 });
