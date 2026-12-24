@@ -80,7 +80,11 @@ test('Role settings are restored as the local superuser, never against productio
   assert.notEqual(refused.status, 0);
   assert.equal(refused.stdout, '');
   assert.deepEqual([...workflow.matchAll(/--local-admin.*$/gm)].map(match => match[0]),
-    ['--local-admin -v VERBOSITY=sqlstate --single-transaction -f /b/roles.sql >"$WORK/restore_roles.out"']);
+    [
+      '--local-admin -v VERBOSITY=sqlstate --single-transaction -f /b/roles.sql >"$WORK/restore_roles.out"',
+      '--local-admin -v VERBOSITY=sqlstate -f /w/scripts/prod-db/relax_service_schema.sql >"$WORK/service_schema.out"',
+      '--local-admin -v VERBOSITY=sqlstate -f /b/service_schema.sql >>"$WORK/service_schema.out"',
+    ]);
   assert.doesNotMatch(workflow.split(/^  apply:/m)[1], /--local-admin/);
 });
 
