@@ -20,7 +20,7 @@ concurrency:
 
 env:
   BUNDLE: supabase/releases/prod_catchup_d72c7ca.sql
-  BUNDLE_SHA256: 405e7a585c24423b1d79465b7ef612eb8492b3ee70efa33012513253e073aaef
+  BUNDLE_SHA256: 357ce28d524de6da512acc7d02cf07d1bc4de0be542cd59481552f9f9aa1858a
   PROJECT_REF: kmwfvvliundhuovoakoa
   PG_IMAGE: postgres:17
 
@@ -206,8 +206,8 @@ jobs:
               return {k:int(v) for k,v in (row.rstrip("\n").split("\t") for row in open(path))}
           before, after, mode = read(sys.argv[1]), read(sys.argv[2]), sys.argv[3]
           history = "supabase_migrations.schema_migrations"
-          # The bundle records 31 versions and adds one chat room, World Chat.
-          added = {history: 31, "public.chess_clubs": 1} if mode in ("rehearse","applied") else {}
+          # The bundle records 3 versions and adds one chat room, World Chat.
+          added = {history: 3, "public.chess_clubs": 1} if mode in ("rehearse","applied") else {}
           errors = []
           for table, n in before.items():
               current = after.get(table, -1)
@@ -265,14 +265,14 @@ jobs:
           if bash "$GITHUB_WORKSPACE/scripts/prod-db/psql.sh" -v VERBOSITY=terse -f "/w/$BUNDLE" >"$WORK/repeat.out" 2>"$WORK/repeat.err"; then
             echo "::error::Bundle unexpectedly succeeded twice"; exit 1
           fi
-          grep -Eq '^psql:.*: ERROR:[[:space:]]+PREFLIGHT:.*public\.durable_games' "$WORK/repeat.err" || { echo "::error::Repeat failed outside expected PREFLIGHT"; exit 1; }
+          grep -Eq '^psql:.*: ERROR:[[:space:]]+PREFLIGHT:.*public\.kb_seasons' "$WORK/repeat.err" || { echo "::error::Repeat failed outside expected PREFLIGHT"; exit 1; }
           counts "$WORK/counts_repeat.tsv"
           cmp -s "$WORK/counts_rehearsed.tsv" "$WORK/counts_repeat.tsv" || { echo "::error::Repeat changed counts"; exit 1; }
           verify_history -v capture_baseline=false -v baseline_json="$(<"$WORK/history_before.json")" > "$WORK/history_repeat.json"
           cmp -s "$WORK/history_rehearsed.json" "$WORK/history_repeat.json" || { echo "::error::Repeat changed migration history"; exit 1; }
           psql_safe --rehearsal-dump | sha256sum > "$WORK/repeat.sha256"
           cmp -s "$WORK/rehearsed.sha256" "$WORK/repeat.sha256" || { echo "::error::Repeat changed the logical database dump"; exit 1; }
-          printf 'Restore PASS\n\nFreeze and rollback rehearsal PASS (logical database dump unchanged)\n\nRehearsal PASS\n\nMigration history PASS (6 original + 31 expected, 37 total)\n\nPREFLIGHT re-run PASS (history and logical database dump unchanged)\n' >> "$GITHUB_STEP_SUMMARY"
+          printf 'Restore PASS\n\nFreeze and rollback rehearsal PASS (logical database dump unchanged)\n\nRehearsal PASS\n\nMigration history PASS (34 original + 3 expected, 37 total)\n\nPREFLIGHT re-run PASS (history and logical database dump unchanged)\n' >> "$GITHUB_STEP_SUMMARY"
       - name: Encrypt backup
         env:
           BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
@@ -371,8 +371,8 @@ jobs:
               return {k:int(v) for k,v in (row.rstrip("\n").split("\t") for row in open(path))}
           before, after, mode = read(sys.argv[1]), read(sys.argv[2]), sys.argv[3]
           history = "supabase_migrations.schema_migrations"
-          # The bundle records 31 versions and adds one chat room, World Chat.
-          added = {history: 31, "public.chess_clubs": 1} if mode in ("rehearse","applied") else {}
+          # The bundle records 3 versions and adds one chat room, World Chat.
+          added = {history: 3, "public.chess_clubs": 1} if mode in ("rehearse","applied") else {}
           errors = []
           for table, n in before.items():
               current = after.get(table, -1)
@@ -398,7 +398,7 @@ jobs:
           psql_safe -At -v VERBOSITY=sqlstate -v capture_baseline=false -v baseline_json="$(<"$WORK/history_before.json")" -f /w/scripts/prod-db/verify_catchup.sql > "$WORK/history_applied.json"
           counts "$WORK/counts_applied.tsv"
           compare_counts "$WORK/counts_pre_apply.tsv" "$WORK/counts_applied.tsv" applied
-          printf 'APPLIED\n\nMigration history PASS (6 original + 31 expected, 37 total)\n\nVerification PASS\n' >> "$GITHUB_STEP_SUMMARY"
+          printf 'APPLIED\n\nMigration history PASS (34 original + 3 expected, 37 total)\n\nVerification PASS\n' >> "$GITHUB_STEP_SUMMARY"
       - name: Clean private workspace
         if: always()
         run: |

@@ -9,10 +9,22 @@
 
 WITH additions(version, name) AS (
   VALUES
+    ('20261214230000', 'world_chat_room'),
+    ('20261215010000', 'schach_treff_voice_review'),
+    ('20261216010000', 'klubbrett')
+), production(version, name) AS (
+  -- Production history read on 2026-12-24, after the 266d5c8 catch-up.
+  VALUES
     ('20260713', 'completed_match_persistence_contract'),
     ('20260725000000', 'bootstrap_production_schema'),
     ('20260915000000', 'allow_timeout_termination_reason'),
+    ('20261015232121', 'production_bootstrap_private_trigger'),
+    ('20261015232213', 'add_fk_covering_indexes'),
+    ('20261015232736', 'restrict_browser_table_privileges'),
     ('20261019215514', 'durable_active_games'),
+    ('20261024032143', 'chessaz_deutsch_community_foundation'),
+    ('20261024032151', 'chessaz_deutsch_tournament_calendar'),
+    ('20261025163216', '20261025164000_schach_treff_private_usernames'),
     ('20261025173000', 'schach_treff_username_available'),
     ('20261025184000', 'schach_treff_pinned_message'),
     ('20261026140945', 'schach_treff_challenges'),
@@ -36,10 +48,7 @@ WITH additions(version, name) AS (
     ('20261122230000', 'team_tournaments_online_foundation'),
     ('20261122233000', 'team_tournaments_online_play'),
     ('20261124045000', 'individual_tournament_drafts'),
-    ('20261124060000', 'individual_tournament_lifecycle'),
-    ('20261214230000', 'world_chat_room'),
-    ('20261215010000', 'schach_treff_voice_review'),
-    ('20261216010000', 'klubbrett')
+    ('20261124060000', 'individual_tournament_lifecycle')
 ), current_history AS (
   SELECT m.version, m.name,
     encode(sha256(convert_to(to_jsonb(m)::text, 'UTF8')), 'hex') AS row_sha256
@@ -55,9 +64,11 @@ WITH additions(version, name) AS (
   SELECT version, name FROM current_history
 )
 SELECT
-  (SELECT count(*) = 6 FROM current_history)
-    AND NOT EXISTS (SELECT 1 FROM current_history JOIN additions USING (version)) AS baseline_ok,
-  (SELECT count(*) = 6 FROM baseline)
+  (SELECT count(*) = 34 FROM current_history)
+    AND NOT EXISTS (
+      SELECT version, name FROM current_history EXCEPT SELECT version, name FROM production
+    ) AS baseline_ok,
+  (SELECT count(*) = 34 FROM baseline)
     AND (SELECT count(*) = 37 AND count(DISTINCT version) = 37 FROM expected)
     AND (SELECT count(*) = 37 FROM actual)
     AND NOT EXISTS (
@@ -83,12 +94,12 @@ SELECT
 \if :capture_baseline
   \if :baseline_ok
   \else
-    DO $history_error$ BEGIN RAISE EXCEPTION 'Expected six original history rows and no bundle versions'; END; $history_error$;
+    DO $history_error$ BEGIN RAISE EXCEPTION 'Expected exactly the 34 known history rows'; END; $history_error$;
   \endif
 \else
   \if :history_ok
   \else
-    DO $history_error$ BEGIN RAISE EXCEPTION 'Migration history differs from the original six rows and 31 expected pairs'; END; $history_error$;
+    DO $history_error$ BEGIN RAISE EXCEPTION 'Migration history differs from the original 34 rows and 3 expected pairs'; END; $history_error$;
   \endif
   \if :tables_ok
   \else
