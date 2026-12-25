@@ -362,7 +362,7 @@ export default function PlayScreen() {
               className="play-lobby-board mobile-home-board-frame w-full aspect-square overflow-hidden relative max-md:transition-all max-md:duration-700 self-center max-w-[94vw] sm:max-w-[560px] max-md:max-w-none max-md:border-0 max-md:rounded-lg max-md:ring-0 max-md:bg-transparent"
             >
               <div className="absolute inset-0 bg-gradient-to-br from-white/5 to-transparent pointer-events-none z-10" />
-              <ChessBoard game={desktopPlay ? historicalBoard ?? lobbyGame : undefined} onMove={desktopPlay ? moveOnLobbyBoard : undefined} readOnly={desktopPlay && (browsingBlocked || Boolean(historicalBoard))} confirmMovesMobile={confirmMobileMoves} overrideBoardTheme={boardTheme} externalCoordinatesOnDesktop className="play-analysis-board border-none p-0 bg-transparent shadow-none" />
+              <ChessBoard game={desktopPlay ? historicalBoard ?? lobbyGame : undefined} onMove={desktopPlay ? moveOnLobbyBoard : undefined} readOnly={desktopPlay && (browsingBlocked || Boolean(historicalBoard))} confirmMovesMobile={confirmMobileMoves} overrideBoardTheme={boardTheme} markInsideCoordinates className="play-analysis-board border-none p-0 bg-transparent shadow-none" />
             </div>
           </div>
           {desktopPlay && (
