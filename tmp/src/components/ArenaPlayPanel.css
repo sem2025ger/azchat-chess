@@ -71,7 +71,7 @@
   }
 }
 
-/* Home's move bar shape, as wide as the playing field, light pine green with a metallic chocolate tint, the same mix from edge to edge. */
+/* Home's move bar shape, as wide as the playing field, metallic dark chocolate with pine green coming through below, the same mix from edge to edge. */
 @media (min-width:1024px) {
   .play-move-navigation {
     position:relative;
@@ -81,7 +81,7 @@
     margin-top:-12px;
     width:calc(var(--play-review-board-size, 434px) - 2 * var(--play-analysis-gutter));
     border-radius:14px;
-    background:linear-gradient(180deg,rgb(255 255 255 / 7%),transparent 45%,rgb(0 0 0 / 7%)),linear-gradient(180deg,#524231 0%,#424234 38%,#33483d 100%);
+    background:linear-gradient(180deg,rgb(255 255 255 / 7%),transparent 45%,rgb(0 0 0 / 7%)),linear-gradient(180deg,#4f3b28 0%,#433628 50%,#394034 86%,#334237 100%);
     box-shadow:inset 0 0 0 1px #7f6b51,inset 0 2px 0 rgb(255 255 255 / 7%),0 6px 16px rgb(0 0 0 / 25%);
   }
   /* The search and invite windows cover the board; the idle bar would peek out from under them. */
