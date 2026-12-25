@@ -444,9 +444,9 @@ span.computer-v2-light-figurine { display: none; }
 
   .desktop-analysis-panel :is(.computer-v2, .computer-v2-result-nav) button:active:not(:disabled) { transform: scale(.975); }
 
-  /* Start: neutral graphite with a silver-ash sheen, no green (owner, 25.12.2026). */
+  /* Start: deep graphite of the Analysis panel with a silver frame, no green (owner, 25.12.2026). */
   .desktop-analysis-panel .computer-v2 .computer-v2-primary:not(:disabled) {
-    background: linear-gradient(110deg, #3a3b3c, #505150 50%, #3a3b3c);
+    background: linear-gradient(110deg, #222423, #343634 50%, #222423);
     border-color: rgba(185, 183, 175, .55);
     color: #f4f3f0;
   }
@@ -543,7 +543,7 @@ span.computer-v2-light-figurine { display: none; }
 
   .desktop-analysis-panel .computer-v2 .computer-v2-result-actions .computer-v2-result-primary {
     border-color: rgba(185, 183, 175, .55);
-    background: linear-gradient(110deg, #3a3b3c, #505150 50%, #3a3b3c);
+    background: linear-gradient(110deg, #222423, #343634 50%, #222423);
     color: #f4f3f0;
   }
 
