@@ -444,11 +444,11 @@ span.computer-v2-light-figurine { display: none; }
 
   .desktop-analysis-panel :is(.computer-v2, .computer-v2-result-nav) button:active:not(:disabled) { transform: scale(.975); }
 
-  /* Start: the graphite and pine of the Play button. */
+  /* Start: neutral graphite with a silver-ash sheen, no green (owner, 25.12.2026). */
   .desktop-analysis-panel .computer-v2 .computer-v2-primary:not(:disabled) {
-    background: linear-gradient(110deg, #363f45, #2f4239 55%, #363f45);
+    background: linear-gradient(110deg, #3a3b3c, #505150 50%, #3a3b3c);
     border-color: rgba(185, 183, 175, .55);
-    color: #f1f4f3;
+    color: #f4f3f0;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -543,8 +543,8 @@ span.computer-v2-light-figurine { display: none; }
 
   .desktop-analysis-panel .computer-v2 .computer-v2-result-actions .computer-v2-result-primary {
     border-color: rgba(185, 183, 175, .55);
-    background: linear-gradient(110deg, #363f45, #2f4239 55%, #363f45);
-    color: #f1f4f3;
+    background: linear-gradient(110deg, #3a3b3c, #505150 50%, #3a3b3c);
+    color: #f4f3f0;
   }
 
 
