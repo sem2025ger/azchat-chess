@@ -403,8 +403,8 @@ span.computer-v2-light-figurine { display: none; }
     --computer-border: rgba(176, 175, 170, .22);
     --computer-text: #eee9df;
     --computer-muted: #c5c7c3;
-    /* The dark steel grey of the Play lobby buttons, a shade deeper. */
-    --training-control: linear-gradient(180deg,#363b42 0%,#272b30 46%,#1d2024 54%,#2b2f35 100%);
+    /* The dark steel grey of the Play lobby buttons (.arena-lobby-action). */
+    --training-control: linear-gradient(180deg,#41464e 0%,#2a2e34 46%,#1e2125 54%,#30353b 100%);
     --training-control-border: rgba(171, 171, 167, .38);
     --training-selected: #b4b2ab;
     font-family: Inter, system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
