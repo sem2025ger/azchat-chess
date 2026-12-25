@@ -1498,7 +1498,7 @@ export async function checkRoomLayout(moderation = false, polish = false, worldF
      await evaluate("document.querySelector('.st-menu>button').click()");
      }
      if (width>=1024) {
-       assert.equal(await evaluate("getComputedStyle(document.querySelector('.st2-side:not(.st2-thread)>.st2-side-title')).color"),'rgb(195, 161, 122)');
+       assert.equal(await evaluate("getComputedStyle(document.querySelector('.st2-side:not(.st2-thread)>.st2-side-title')).color"),'rgb(201, 191, 169)');
        const compact=await evaluate(`(()=>{
          const header=document.querySelector('.schach-treff>header'),title=header.querySelector('h1'),nrw=header.querySelector('.st-region-entry'),menu=header.querySelector('.st-menu>button'),chat=document.querySelector('.st-chat'),style=getComputedStyle(header),r=title.getBoundingClientRect();
          return {titleWidth:r.width,titleHeight:r.height,titleText:title.textContent,nrwHidden:!!nrw&&getComputedStyle(nrw).display==='none',menuHeight:menu.getBoundingClientRect().height,headerHeight:header.getBoundingClientRect().height,margin:style.marginBottom,chatHeight:chat.getBoundingClientRect().height,chatTop:chat.getBoundingClientRect().top,chatBottom:chat.getBoundingClientRect().bottom,menuInSide:(()=>{const m=menu.getBoundingClientRect(),side=document.querySelector('.st2-side').getBoundingClientRect(),range=document.createRange();range.selectNodeContents(document.querySelector('.st2-side>.st2-side-title'));const t=range.getBoundingClientRect();return m.left>=side.left&&m.right<=side.right&&m.top>=side.top&&m.bottom<=side.bottom&&m.left>=t.right+8&&Math.abs((m.top+m.bottom)/2-(t.top+t.bottom)/2)<=6})()};
