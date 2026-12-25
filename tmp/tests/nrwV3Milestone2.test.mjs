@@ -144,7 +144,7 @@ test('NRW v3 milestone 2 uses the existing feed and adapts the landing page', {t
   const cardPalette=await cards.evaluateAll(els=>els.map(card=>{
    const style=getComputedStyle(card);
    const title=getComputedStyle(card.querySelector('.nrw-v3-today-title'));
-   return {kind:card.dataset.kind,border:style.borderTopColor,width:style.borderTopWidth,image:style.backgroundImage,
+   return {kind:card.dataset.kind,border:style.borderTopColor,sides:[style.borderLeftColor,style.borderRightColor,style.borderBottomColor],width:style.borderTopWidth,image:style.backgroundImage,
     title:[title.fontSize,title.fontWeight,title.lineHeight,title.color],
     tag:getComputedStyle(card.querySelector('.nrw-v3-today-tag')).color,
     secondary:getComputedStyle(card.querySelector('.nrw-v3-today-meta')).color};
@@ -152,6 +152,7 @@ test('NRW v3 milestone 2 uses the existing feed and adapts the landing page', {t
   assert.deepEqual(cardPalette.map(card=>card.kind),Object.keys(accents));
   for(const card of cardPalette){
    assert.equal(card.border,'rgba('+accents[card.kind]+', 0.32)');
+   assert.deepEqual(card.sides,Array(3).fill('rgba(190, 196, 202, 0.24)'));
    assert.equal(card.width,'2px');
    assert.ok(card.image.includes('rgba('+accents[card.kind]+', 0.05)'));
    assert.match(card.image,/linear-gradient.*rgb\(35, 35, 37\).*rgb\(31, 31, 33\)/);
@@ -251,6 +252,12 @@ test('NRW v3 milestone 2 uses the existing feed and adapts the landing page', {t
    await page.waitForFunction(el=>getComputedStyle(el).transform==='matrix(1, 0, 0, 1, 0, -2)',await card.elementHandle());
    assert.match((await hoverStyle(card))[1],/rgba\(214, 194, 158, 0\.78\).*inset/);
   }
+  // Today cards: only the top edge turns gold on hover, the other sides stay silver.
+  await cards.first().hover();
+  assert.deepEqual(await cards.first().evaluate(el=>{
+   const style=getComputedStyle(el);
+   return [style.borderTopColor,style.borderLeftColor,style.borderRightColor,style.borderBottomColor];
+  }),['rgba(214, 194, 158, 0.78)',...Array(3).fill('rgba(196, 202, 208, 0.5)')]);
   await page.emulateMedia({reducedMotion:'reduce'});
   await cards.first().hover();
   const [transform,outline]=await hoverStyle(cards.first());
