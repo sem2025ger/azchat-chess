@@ -96,6 +96,11 @@ test('desktop calm card: quick clock, localized groups, readiness and opponent t
           assert.equal(await button.evaluate(el => getComputedStyle(el).opacity), '0.7');
           assert.equal(await button.locator('svg').getAttribute('stroke-width'), '2.5');
         }
+        if (width >= 1280) {
+          // The closed card starts just inside rank 6.
+          const inset = (await panel.boundingBox()).y - fieldBox.y - fieldBox.height / 4;
+          assert.ok(inset >= 3 && inset <= 9, 'card starts ' + inset + ' px inside rank 6');
+        }
         console.log('PLAY_MOVE_BUTTONS', width, height, controls.width, controls.height, barGap);
         if (width === 1366 || width === 1920) {
           const board = page.locator('.play-lobby-board');
@@ -188,7 +193,7 @@ test('desktop calm card: quick clock, localized groups, readiness and opponent t
             const step = now => {
               const r = el.getBoundingClientRect();
               list.push([r.height, (r.top + r.bottom) / 2]);
-              if (now - start < 600) requestAnimationFrame(step); else done(list);
+              if (now - start < 900) requestAnimationFrame(step); else done(list);
             };
             el.querySelector('.arena-selected-time').click();
             requestAnimationFrame(step);

@@ -5,13 +5,13 @@
 .arena-time-emblem { color:#c8bfb1; }
 .arena-time-summary { text-align:center; font-size:clamp(1rem,5.9cqw,1.375rem); font-weight:700; line-height:1.2; }
 .arena-time-summary small { font-size:.8em; color:#dfd9c7; font-weight:600; }
-.arena-time-chevron { justify-self:end; transition:transform 320ms cubic-bezier(.4,0,.2,1); }
+.arena-time-chevron { justify-self:end; transition:transform 520ms cubic-bezier(.45,.05,.15,1); }
 .arena-time-chevron.is-expanded { transform:rotate(180deg); }
 .arena-quick-times { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:4px; margin-top:7px; }
-.arena-time-disclosure { display:grid; grid-template-rows:0fr; visibility:hidden; transition:grid-template-rows 320ms cubic-bezier(.4,0,.2,1), visibility 320ms; }
+.arena-time-disclosure { display:grid; grid-template-rows:0fr; visibility:hidden; transition:grid-template-rows 520ms cubic-bezier(.45,.05,.15,1), visibility 520ms; }
 .arena-time-disclosure[data-expanded=true] { grid-template-rows:1fr; visibility:visible; }
-.arena-time-clip { min-height:0; overflow:hidden; opacity:0; transition:opacity 240ms ease; }
-.arena-time-disclosure[data-expanded=true] .arena-time-clip { opacity:1; }
+.arena-time-clip { min-height:0; overflow:hidden; opacity:0; transition:opacity 300ms ease; }
+.arena-time-disclosure[data-expanded=true] .arena-time-clip { opacity:1; transition:opacity 380ms ease 120ms; }
 .arena-time-sheet { margin-top:7px; padding:10px; border:1px solid #ffffff26; border-radius:12px; background:#202322; color:#eee9dd; }
 .arena-time-group + .arena-time-group { margin-top:8px; }
 @media (prefers-reduced-motion:reduce) {
@@ -117,6 +117,8 @@
   .play-lobby-board-column { position:relative; left:clamp(0px,calc((100% - min(646px,100dvh - 92px)) / 2),18px); }
   .play-lobby-panel-column {
     position:relative;
+    /* The closed card (364 px) starts just inside rank 6; opening the time list grows it evenly both ways. */
+    top:calc(var(--play-analysis-gutter) + (var(--play-review-board-size, 618px) - 2 * var(--play-analysis-gutter)) / 4 + 6px + 182px - 50%);
     left:calc(-1 * clamp(0px,calc((150% - min(646px,100dvh - 92px)) / 2),18px));
     align-self:stretch;
     justify-self:center;
@@ -125,7 +127,7 @@
     max-width:444px;
     margin:0;
   }
-  .arena-play-panel { width:93%; margin-inline:auto; transform:none; border-radius:32px; }
+  .arena-play-panel { width:93%; margin-inline:auto; transform:none; will-change:transform; border-radius:32px; }
   .arena-panel-main { padding:23px 23px 0; }
   .arena-time-picker { margin-bottom:14px; }
   .arena-selected-time { min-height:58px; border-radius:16px; }

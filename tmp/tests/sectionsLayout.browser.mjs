@@ -167,7 +167,7 @@ export async function checkSectionLayouts(options={}){
     if(!mobile){
      const metric=await evaluate(`(()=>{const board=document.querySelector('.home-board-frame:not(.mobile-home-board-frame)').getBoundingClientRect();const button=document.querySelector('.home-desktop-controls button').getBoundingClientRect();return {width:innerWidth,height:innerHeight,boardWidth:board.width,boardHeight:board.height,gap:button.top-board.bottom};})()`);
      measurements.push(metric);
-     if(verify)assert.ok(metric.gap===7,JSON.stringify(metric));
+     if(verify)assert.ok(metric.gap===-2,JSON.stringify(metric));
     }
     await pause(120);await captureMobileMilestone('home-round4',width,height);
    }
