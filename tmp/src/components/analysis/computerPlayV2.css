@@ -403,9 +403,10 @@ span.computer-v2-light-figurine { display: none; }
     --computer-border: rgba(176, 175, 170, .22);
     --computer-text: #eee9df;
     --computer-muted: #c5c7c3;
-    --training-control: linear-gradient(165deg, #2c2d2a, #1a1c19);
+    /* The dark steel grey of the Play lobby buttons, a shade deeper. */
+    --training-control: linear-gradient(180deg,#363b42 0%,#272b30 46%,#1d2024 54%,#2b2f35 100%);
     --training-control-border: rgba(171, 171, 167, .38);
-    --training-selected: #9ba7b2;
+    --training-selected: #b4b2ab;
     font-family: Inter, system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
   }
 
@@ -430,24 +431,24 @@ span.computer-v2-light-figurine { display: none; }
   .desktop-analysis-panel :is(.computer-v2, .computer-v2-result-nav) button:hover:not(:disabled) {
     border-color: rgba(200, 199, 193, .42);
     color: #ebeae5;
-    box-shadow: inset 0 0 0 60px rgba(206, 205, 199, .05), 0 0 0 0 rgba(206, 205, 199, 0);
+    box-shadow: inset 0 0 0 60px rgba(206, 205, 199, 0), 0 0 0 0 rgba(206, 205, 199, 0);
   }
 
-  /* The choice fades in as blued steel over the same graphite: an inset layer animates, a gradient cannot. */
+  /* The fill stays dark steel grey and only the silver frame marks the choice; it fades in: an inset layer animates, a gradient cannot. */
   .desktop-analysis-panel .computer-v2 button[aria-pressed="true"],
   .desktop-analysis-panel .computer-v2 button[aria-pressed="true"]:hover:not(:disabled) {
     background: var(--training-control);
     border-color: var(--training-selected);
-    color: #f1f3f5;
-    box-shadow: inset 0 0 0 60px rgba(58, 67, 77, .85), 0 0 12px 0 rgba(130, 146, 162, .16), inset 0 0 0 1.5px rgba(164, 177, 189, .75), inset 0 2px 0 rgba(255, 255, 255, .12);
+    color: #eceae5;
+    box-shadow: inset 0 0 0 60px rgba(206, 205, 199, 0), 0 0 0 0 rgba(206, 205, 199, 0), inset 0 0 0 1px var(--training-selected);
   }
 
   .desktop-analysis-panel :is(.computer-v2, .computer-v2-result-nav) button:active:not(:disabled) { transform: scale(.975); }
 
-  /* Start: graphite with a deep steel-blue sheen and a silver frame, no green (owner, 25.12.2026). */
+  /* Start: the same dark steel grey with a silver frame (owner, 25.12.2026). */
   .desktop-analysis-panel .computer-v2 .computer-v2-primary:not(:disabled) {
-    background: linear-gradient(110deg, #282f36, #3d4853 50%, #282f36);
-    border-color: #95a4b2;
+    background: var(--training-control);
+    border-color: #9b9992;
     color: #f4f3f0;
   }
 
@@ -542,8 +543,8 @@ span.computer-v2-light-figurine { display: none; }
   }
 
   .desktop-analysis-panel .computer-v2 .computer-v2-result-actions .computer-v2-result-primary {
-    border-color: #95a4b2;
-    background: linear-gradient(110deg, #282f36, #3d4853 50%, #282f36);
+    border-color: #9b9992;
+    background: var(--training-control);
     color: #f4f3f0;
   }
 
