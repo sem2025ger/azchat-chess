@@ -140,6 +140,13 @@ test('desktop calm card: quick clock, localized groups, readiness and opponent t
         await quick.filter({ hasText: '3 + 2' }).click();
         assert.equal(await quick.filter({ hasText: '3 + 2' }).getAttribute('aria-pressed'), 'true');
         assert.equal(await selector.innerText(), '3 + 2 (Блиц)');
+        // The chosen time is marked by a thin smoky frame, not bright gold.
+        assert.deepEqual(await quick.filter({ hasText: '3 + 2' }).evaluate(el => {
+          const css = getComputedStyle(el);
+          return [css.borderTopWidth, css.boxShadow];
+        }), ['1px', 'none']);
+        await page.mouse.move(0, 0);
+        assert.equal(await quick.filter({ hasText: '3 + 2' }).evaluate(el => getComputedStyle(el).borderTopColor), 'rgb(168, 161, 148)');
         const readiness = panel.getByRole('switch', { name: 'Готов к вызовам' });
         assert.equal(await readiness.getAttribute('aria-checked'), 'false');
         await readiness.click();
@@ -166,6 +173,29 @@ test('desktop calm card: quick clock, localized groups, readiness and opponent t
         await dialog.waitFor({ state: 'detached' });
         assert.equal(await selector.getAttribute('aria-expanded'), 'false');
         assert.equal(await selector.evaluate(el => el === document.activeElement), true);
+        if (width === 1366) {
+          // The time list opens and closes gradually, and the card stays centred on the board all the way.
+          await page.emulateMedia({ reducedMotion: 'no-preference' });
+          const samples = () => panel.evaluate(el => new Promise(done => {
+            const list = [], start = performance.now();
+            const step = now => {
+              const r = el.getBoundingClientRect();
+              list.push([r.height, (r.top + r.bottom) / 2]);
+              if (now - start < 600) requestAnimationFrame(step); else done(list);
+            };
+            el.querySelector('.arena-selected-time').click();
+            requestAnimationFrame(step);
+          }));
+          for (const direction of [1, -1]) {
+            const list = await samples();
+            const first = list[0][0], last = list.at(-1)[0];
+            assert.ok((last - first) * direction > 150, 'height ' + first + ' -> ' + last);
+            assert.ok(list.filter(([h]) => (h - first) * direction > 10 && (last - h) * direction > 10).length >= 4, JSON.stringify(list));
+            assert.ok(list.every(([h], i) => !i || (h - list[i - 1][0]) * direction >= -0.5), 'the height never jumps back');
+            assert.ok(list.every(([, centre]) => Math.abs(centre - list[0][1]) <= 1), 'the card stays centred');
+          }
+          await page.emulateMedia({ reducedMotion: 'reduce' });
+        }
         const opponents = panel.getByRole('button', { name: 'Выбрать соперника' });
         await opponents.click();
         await panel.locator('#chessaz-ready-opponents').waitFor();
