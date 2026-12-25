@@ -2514,7 +2514,7 @@ aside .site-nav-link--schach-treff .schach-treff-chat-dot {display:none}
 @media (min-width:1024px) {
   #root .desktop-analysis-screen h2.desktop-analysis-panel-title {display:flex;align-items:center;justify-content:center;flex:0 0 44px;margin:0;padding:5px 12px;border-bottom:1px solid rgba(192,162,109,.22);font-family:'Bodoni Moda',Georgia,serif!important;font-style:normal!important;font-size:1.35rem;font-weight:600;letter-spacing:.02em;}
   /* One silver-gilt finish for the panel title and the engine name. */
-  #root .desktop-analysis-screen :is(h2.desktop-analysis-panel-title > span:first-child, .analysis-stockfish-name) {background-image:linear-gradient(110deg,#BDBAB3,#D6CAAF 30%,#AFA692 56%,#CBC9C4 78%,#B3A88F);background-clip:text;-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+  #root .desktop-analysis-screen :is(h2.desktop-analysis-panel-title > span:first-child, .analysis-stockfish-name) {background-image:linear-gradient(110deg,#C8C4BA,#D8BF8A 32%,#B99F6C 58%,#D1CDC4 84%,#C2B08A);background-clip:text;-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
   .desktop-analysis-screen .desktop-analysis-move-eval {font:500 .68rem/1.2 Inter,system-ui,sans-serif;color:#aaa49a;margin-left:8px;white-space:nowrap;flex:none;}
   .desktop-analysis-screen .desktop-analysis-stockfish {height:clamp(222px,43%,274px)!important;}
   .desktop-analysis-screen .analysis-engine-variations {gap:8px!important;}
