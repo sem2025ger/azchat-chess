@@ -54,7 +54,7 @@ const OFFICIAL_FEEDS = [
  { id: 'sv-muensterland', name: 'Schachverband Münsterland', shortName: 'SV Münsterland', category: 'region', region: 'muensterland', feedUrl: 'https://www.svmuensterland.de/?format=feed&type=rss', allowedHosts: ['www.svmuensterland.de'] },
  { id: 'sv-suedwestfalen', name: 'Schachverband Südwestfalen', shortName: 'SV Südwestfalen', category: 'region', region: 'suedwestfalen', feedUrl: 'https://schach-swf.de/index.php?format=feed&type=rss', allowedHosts: ['schach-swf.de'] },
  { id: 'schachbezirk-bochum', name: 'Schachbezirk Bochum', shortName: 'Schachbezirk Bochum', category: 'region', region: 'bochum', feedUrl: RSS_URL, allowedHosts: ['sbboblog.wordpress.com'] },
- { id: 'bochumer-sv-02', name: 'Bochumer Schachverein 02', shortName: 'Bochumer SV 02', category: 'region', region: 'bochum', feedUrl: 'https://bochumersv02.de/feed/', allowedHosts: ['bochumersv02.de'] },
+ { id: 'bochumer-sv-02', name: 'Bochumer Schachverein 02', shortName: 'Bochumer SV 02', category: 'region', region: 'bochum', feedUrl: 'https://bochumersv02.de/feed/', allowedHosts: ['bochumersv02.de'], untitledPosts: true },
 ];
 
 const GERMANY_FEEDS = [
@@ -118,8 +118,20 @@ function articleUrl(value, allowedHosts) {
  return repaired.pathname === '/' && !repaired.search ? null : repaired;
 }
 
+// Bochumer SV 02 publishes posts with an empty title. Use only the opening words
+// of the post's own summary as its headline, without the leading date.
+const UNTITLED_CHARS = 80;
+function openingWords(description) {
+ const text = decodeEntities(decodeEntities(description).replace(/<[^>]*>/g, ' ')).replace(/<[^>]*>/g, ' ')
+  .replace(/\s+/g, ' ').trim().replace(/^\d{1,2}\.\d{1,2}\.\d{2,4}\s*[-–:]?\s*/, '');
+ const chars = Array.from(text);
+ if (chars.length <= UNTITLED_CHARS) return text;
+ return chars.slice(0, UNTITLED_CHARS).join('').replace(/\s+\S*$/, '') + '…';
+}
+
 function makeItem(fields, feed) {
- const title = Array.from(decodeEntities(decodeEntities(fields.title || '')).replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim()).slice(0, 160).join('');
+ const headline = Array.from(decodeEntities(decodeEntities(fields.title || '')).replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim()).slice(0, 160).join('');
+ const title = headline || (feed.untitledPosts ? openingWords(fields.description || '') : '');
  const url = articleUrl(fields.link || '', feed.allowedHosts);
  if (!title || !url) return null;
  url.hash = '';
@@ -130,7 +142,7 @@ function makeItem(fields, feed) {
  };
 }
 
-// Only direct headline fields are retained. The bounded tokenizer checks nesting
+// Only direct headline fields are retained, plus the summary of feeds marked untitledPosts. The bounded tokenizer checks nesting
 // and ignores every other field, with no DTD, entity declarations, or external loads.
 function parseOfficialFeed(xml, feed) {
  if (!xml || Buffer.byteLength(xml) > MAX_BYTES) throw new Error('feed_invalid');
@@ -175,7 +187,8 @@ function parseOfficialFeed(xml, feed) {
   if (isEntry && !token.endsWith('/>')) {
    fields = {};
    itemDepth = depth;
-  } else if (fields && depth === itemDepth + 1 && ['title', 'link', 'pubDate', 'updated', 'published'].includes(local)) {
+  } else if (fields && depth === itemDepth + 1 && (['title', 'link', 'pubDate', 'updated', 'published'].includes(local)
+   || (feed.untitledPosts && name === 'description'))) {
    if (local === 'link' && root === 'feed') {
     const attrs = [...token.matchAll(/\s([\w:.-]+)\s*=\s*(["'])(.*?)\2/gs)];
     const rel = attrs.find(match => match[1] === 'rel')?.[3];
@@ -294,4 +307,4 @@ function createGermanyNewsHandler({ fetcher = fetch, now = Date.now } = {}) {
  return createAggregatedNewsHandler(GERMANY_FEEDS, fetcher, now, true);
 }
 
-module.exports = { parseRss, createNewsHandler, RSS_URL, parseOfficialFeed, createNrwNewsHandler, createGermanyNewsHandler };
+module.exports = { OFFICIAL_FEEDS, parseRss, createNewsHandler, RSS_URL, parseOfficialFeed, createNrwNewsHandler, createGermanyNewsHandler };
