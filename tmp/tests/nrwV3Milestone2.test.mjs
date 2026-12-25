@@ -134,7 +134,7 @@ test('NRW v3 milestone 2 uses the existing feed and adapts the landing page', {t
   }
 
   assert.deepEqual(await cards.locator('.nrw-v3-today-tag').evaluateAll(els=>els.map(el=>getComputedStyle(el).color)),
-   ['rgb(159, 189, 174)','rgb(198, 179, 142)','rgb(169, 181, 196)','rgb(190, 180, 164)']);
+   ['rgb(170, 186, 178)','rgb(193, 183, 163)','rgb(176, 183, 192)','rgb(188, 183, 175)']);
   assert.deepEqual(await root.locator('.nrw-v3-news-row').first().evaluate(el=>[
    getComputedStyle(el.querySelector('.nrw-v3-news-title')).fontSize,
    getComputedStyle(el.querySelector('.nrw-v3-news-meta')).fontSize,

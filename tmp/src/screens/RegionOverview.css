@@ -482,8 +482,8 @@
  --v3-small-surface:linear-gradient(180deg,#232325,#1F1F21);
  --v3-heading-solid:#E2E3E3;
  --v3-heading:linear-gradient(100deg,var(--v3-heading-solid),#BFC3C8,#CDBE9F);
- --v3-bochum-title:#E7DCC7;
- --v3-bochum-gradient:linear-gradient(100deg,var(--v3-bochum-title),#CBBCA0,#E2D6C1);
+ --v3-bochum-title:#E4DDCE;
+ --v3-bochum-gradient:linear-gradient(100deg,var(--v3-bochum-title),#C3BDB0,#DDD6C8);
  --v3-badge-fill:linear-gradient(110deg,#17181A 0%,#1E2022 30%,#303636 42%,#4C5652 50%,#303636 58%,#1E2022 70%,#17181A 100%);
  --v3-badge-border:linear-gradient(110deg,#44484A 0%,#A9B1AC 50%,#44484A 100%);
  --v3-badge-ink:#E4E2DD;
@@ -629,10 +629,10 @@
  color:var(--v3-label);font-size:12px;letter-spacing:.09em;text-transform:uppercase
 }
 .nrw-overview[data-layout="v3"] .nrw-v3-today-tag{font-weight:650}
-.nrw-overview[data-layout="v3"] [data-kind="nrw"]>.nrw-v3-today-tag{color:#9FBDAE}
-.nrw-overview[data-layout="v3"] [data-kind="bundesliga"]>.nrw-v3-today-tag{color:#C6B38E}
-.nrw-overview[data-layout="v3"] [data-kind="bochum"]>.nrw-v3-today-tag{color:#A9B5C4}
-.nrw-overview[data-layout="v3"] [data-kind="calendar"]>.nrw-v3-today-tag{color:#BEB4A4}
+.nrw-overview[data-layout="v3"] [data-kind="nrw"]>.nrw-v3-today-tag{color:#AABAB2}
+.nrw-overview[data-layout="v3"] [data-kind="bundesliga"]>.nrw-v3-today-tag{color:#C1B7A3}
+.nrw-overview[data-layout="v3"] [data-kind="bochum"]>.nrw-v3-today-tag{color:#B0B7C0}
+.nrw-overview[data-layout="v3"] [data-kind="calendar"]>.nrw-v3-today-tag{color:#BCB7AF}
 .nrw-overview[data-layout="v3"] :is(.nrw-v3-today-title,.nrw-v3-news-title){
  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;
  color:var(--v3-ivory);overflow-wrap:anywhere;margin:0
