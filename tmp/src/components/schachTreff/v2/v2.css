@@ -479,30 +479,28 @@
   .schach-treff.st-v2 .st2-welcome-items li{padding-inline:12px}
 }
 
-/* Owner 25.12.2026: less gold around the Schach-Treff chat on desktop. The two mottos, the DACH line and the
+/* Owner 26.12.2026: warm champagne (gold mixed with silver) around the Schach-Treff chat on desktop. Fills stay
+   dark graphite without brown; only thin frames and headings carry the gilt. The two mottos, the DACH line and the
    welcome items keep their gold; World Chat is unchanged. */
 @media(min-width:1024px){
-  .schach-treff.st-v2:not([data-world-chat]) .st-rooms .st-general-link{border-color:#403d38;background:linear-gradient(110deg,#191d20 0%,#25231f 100%)}
-  .schach-treff.st-v2:not([data-world-chat]) .st-rooms .st-general-link[aria-current=page]{border-color:#7d7364;background:linear-gradient(110deg,#202326 0%,#312c26 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}
-  .schach-treff.st-v2:not([data-world-chat]) .st-rooms .st-general-link:hover{border-color:#a0937f;box-shadow:inset 0 1px 0 rgba(255,255,255,.1)}
-  .schach-treff.st-v2:not([data-world-chat]) .st-rooms .st-general-link .st-general-label{color:#ece6da}
-  .schach-treff.st-v2:not([data-world-chat]) .st2-rooms-seek .st2-seek-trigger.st2-seek-trigger{border-color:#7d7364;background:rgba(206,200,188,.06);color:#d9d2c5}
-  .schach-treff.st-v2:not([data-world-chat]) .st2-rooms-seek .st2-seek-trigger.st2-seek-trigger:hover{border-color:#a0937f;color:#ece6da}
-  .schach-treff.st-v2:not([data-world-chat]) :is(.st-menu nav .st2-feedback,.st-back-general,.st-invite-trigger,.st-challenge-icon,.st2-position-trigger){color:#c9c6be}
-  /* Section headings share one silver-gilt finish; "My clubs" is a full heading, not a caption. */
-  .schach-treff.st-v2:not([data-world-chat]) :is(.st2-side:not(.st2-thread)>.st2-side-title,.st-rooms .st-room-list>.st-club-heading>span){background-image:linear-gradient(110deg,#c9c7c0,#d3c4a3 36%,#b5a98f 62%,#cfcdc7);background-clip:text;-webkit-background-clip:text;-webkit-text-fill-color:transparent}
-  .schach-treff.st-v2:not([data-world-chat]) .st2-side:not(.st2-thread)>.st2-side-title{color:#c9bfa9}
-  .schach-treff.st-v2:not([data-world-chat]) .st-rooms .st-room-list>.st-club-heading{margin:4px 0 10px;gap:9px;font-size:16px;letter-spacing:.01em;text-transform:none;color:#c9bfa9}
-  .schach-treff.st-v2:not([data-world-chat]) .st-rooms .st-create-room{color:#c9bfa9}
+  .schach-treff.st-v2:not([data-world-chat]) .st-rooms .st-general-link{border:1px solid transparent;background:linear-gradient(110deg,#181b1e,#1e2124) padding-box,linear-gradient(110deg,#6d675c,#8a7857 45%,#57503f) border-box}
+  .schach-treff.st-v2:not([data-world-chat]) .st-rooms .st-general-link[aria-current=page]{border-color:transparent;background:linear-gradient(110deg,#1b1f22,#23262a) padding-box,linear-gradient(110deg,#b5a88f,#d0b27f 45%,#8d7c61) border-box;box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}
+  .schach-treff.st-v2:not([data-world-chat]) .st-rooms .st-general-link:hover{border-color:transparent;background:linear-gradient(110deg,#20252a,#2a2e32) padding-box,linear-gradient(110deg,#d0c4ab,#e6ca96 45%,#a8946f) border-box}
+  .schach-treff.st-v2:not([data-world-chat]) .st-rooms .st-general-link .st-general-label{color:#e9d9b6}
+  .schach-treff.st-v2:not([data-world-chat]) :is(.st2-rooms-seek,.st-chat-header .st2-seek) .st2-seek-trigger.st2-seek-trigger{border:1px solid transparent;background:linear-gradient(110deg,#1b1f22,#23262a) padding-box,linear-gradient(110deg,#b5a88f,#d0b27f 45%,#8d7c61) border-box;color:#e6d4ad;transition:color .18s ease}
+  .schach-treff.st-v2:not([data-world-chat]) :is(.st2-rooms-seek,.st-chat-header .st2-seek) .st2-seek-trigger.st2-seek-trigger:hover{border-color:transparent;background:linear-gradient(110deg,#20252a,#2a2e32) padding-box,linear-gradient(110deg,#d0c4ab,#e6ca96 45%,#a8946f) border-box;color:#f3e4c2}
+  .schach-treff.st-v2:not([data-world-chat]) :is(.st-menu nav .st2-feedback,.st-back-general,.st-invite-trigger,.st-challenge-icon,.st2-position-trigger,.st-menu>button){color:#cfc6b2}
+  /* All section headings share one soft gilt finish, dimmer than the mottos. */
+  .schach-treff.st-v2:not([data-world-chat]) :is(.st2-side:not(.st2-thread)>.st2-side-title,.st-rooms .st-room-list>.st-club-heading>span,.st-rooms .st2-direct>.st-club-heading){background-image:linear-gradient(110deg,#d6ccb6,#e6cf9f 38%,#c9ad7d 66%,#ddd3bf);background-clip:text;-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+  .schach-treff.st-v2:not([data-world-chat]) .st2-side:not(.st2-thread)>.st2-side-title{color:#d9c49b}
+  .schach-treff.st-v2:not([data-world-chat]) .st-rooms :is(.st-room-list,.st2-direct)>.st-club-heading{margin:4px 0 10px;gap:9px;font-size:16px;letter-spacing:.01em;text-transform:none;color:#d9c49b}
+  .schach-treff.st-v2:not([data-world-chat]) .st-rooms .st-create-room{color:#e0cda3}
   .schach-treff.st-v2:not([data-world-chat]) .st-rooms .st-club-empty{padding:12px 14px;border-color:rgba(206,204,197,.2);border-radius:12px;background:rgba(206,204,197,.03);color:#c4c3bf;font-size:13px;line-height:1.55;text-wrap:pretty}
-  .schach-treff.st-v2:not([data-world-chat]) .st-challenge-card{border-color:#35322d;background:#161614}
-  .schach-treff.st-v2:not([data-world-chat]) .st-challenge-card>small{color:#b9b2a4}
-  .schach-treff.st-v2:not([data-world-chat]) .st-chat .st-composer .st-send{background:#a3947f}
-  .schach-treff.st-v2:not([data-world-chat]) .st-chat .st-composer .st-send:hover:not(:disabled){background:#b9ab96}
-  .schach-treff.st-v2:not([data-world-chat]) .st-rooms .st-room-list>a[aria-current=page]{border-color:#7d7364}
-  .schach-treff.st-v2:not([data-world-chat]) .st-chat-header .st2-seek .st2-seek-trigger.st2-seek-trigger{border-color:#7d7364;background:rgba(206,200,188,.06);color:#d9d2c5}
-  .schach-treff.st-v2:not([data-world-chat]) .st-challenge-card>button,
-  .schach-treff.st-v2:not([data-world-chat]) .st-challenge-card>.st-challenge-open{border-color:#7d7364;background:rgba(206,200,188,.07);color:#d9d2c5}
-  .schach-treff.st-v2:not([data-world-chat]) .st-menu>button{color:#c9c6be}
-  .schach-treff.st-v2:not([data-world-chat]) .st-chat .st-pin{border-color:#4a463f;background:rgba(206,200,188,.04);color:#c9bfa9}
+  .schach-treff.st-v2:not([data-world-chat]) .st-challenge-card{border-color:#3d382e;background:#151617}
+  .schach-treff.st-v2:not([data-world-chat]) .st-challenge-card>small{color:#c9b68f}
+  .schach-treff.st-v2:not([data-world-chat]) .st-chat .st-composer .st-send{background:linear-gradient(110deg,#b9ab8f,#c9b083)}
+  .schach-treff.st-v2:not([data-world-chat]) .st-chat .st-composer .st-send:hover:not(:disabled){background:linear-gradient(110deg,#c9bca2,#dac397)}
+  .schach-treff.st-v2:not([data-world-chat]) .st-rooms .st-room-list>a[aria-current=page]{border-color:#a8946f}
+  .schach-treff.st-v2:not([data-world-chat]) .st-challenge-card>:is(button,.st-challenge-open){border:1px solid transparent;background:linear-gradient(110deg,#1b1f22,#23262a) padding-box,linear-gradient(110deg,#b5a88f,#d0b27f 45%,#8d7c61) border-box;color:#e6d4ad}
+  .schach-treff.st-v2:not([data-world-chat]) .st-chat .st-pin{border-color:#5d5341;background:rgba(206,200,188,.04);color:#d9c49b}
 }
