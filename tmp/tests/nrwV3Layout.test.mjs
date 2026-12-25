@@ -194,7 +194,7 @@ test('NRW v3 is opt-in and its responsive directory, news groups and palette are
      'rgb(22, 22, 23)','rgb(28, 28, 30)','rgb(28, 28, 30)','rgb(26, 26, 28)','rgb(30, 30, 32)',
     ].map(color=>[color,'none']));
     assert.equal(palette.chipBorder,'rgb(48, 48, 51)');
-    assert.deepEqual(palette.badge.slice(0,6),['48px','15px','6s','alternate','infinite','rgb(228, 226, 221)']);
+    assert.deepEqual(palette.badge.slice(0,6),['48px','15px','9s','alternate','infinite','rgb(228, 226, 221)']);
     assert.equal(palette.badge[7],17);
     assert.ok(palette.links.length>8);
     assert.ok(palette.links.every(color=>['rgb(201, 205, 211)','rgb(238, 240, 243)'].includes(color)),JSON.stringify([...new Set(palette.links)]));
@@ -211,7 +211,7 @@ test('NRW v3 is opt-in and its responsive directory, news groups and palette are
     const positions=await badge.evaluate(el=>{
      const animate=el.getAnimations().find(a=>a.animationName==='nrw-v3-city-sheen');
      animate.pause();
-     const stops=[0,3000,6000].map(t=>{
+     const stops=[0,4500,9000].map(t=>{
       animate.currentTime=t;
       return parseFloat(getComputedStyle(el).backgroundPosition);
      });

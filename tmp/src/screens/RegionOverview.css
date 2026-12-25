@@ -541,7 +541,7 @@
  min-height:48px;padding:0 28px;font-size:15px;letter-spacing:.2em;color:var(--v3-badge-ink);
  border:1px solid transparent;
  background:var(--v3-badge-fill) 50% 50%/185% 100% padding-box,var(--v3-badge-border) 50% 50%/185% 100% border-box;
- box-shadow:var(--v3-badge-shadow);animation:nrw-v3-city-sheen 6s ease-in-out infinite alternate;
+ box-shadow:var(--v3-badge-shadow);animation:nrw-v3-city-sheen 9s ease-in-out infinite alternate;
 }
 .nrw-overview[data-layout="v3"] .nrw-bochum-badge svg{width:17px;height:17px}
 @keyframes nrw-v3-city-sheen{from{background-position:0% 50%,0% 50%}to{background-position:100% 50%,100% 50%}}
