@@ -184,9 +184,9 @@ test('NRW v3 is opt-in and its responsive directory, news groups and palette are
     assert.deepEqual(palette.title,['rgb(228, 226, 221)','none']);
     for(const steel of palette.headings.slice(0,2)){
      assert.match(steel,/linear-gradient.*rgb\(191, 195, 200\)/);
-     assert.doesNotMatch(steel,/rgb\(238, 223, 196\)/);
+     assert.doesNotMatch(steel,/rgb\(228, 221, 206\)/);
     }
-    assert.match(palette.headings[2],/linear-gradient.*rgb\(238, 223, 196\).*rgb\(214, 194, 158\).*rgb\(234, 219, 192\)/);
+    assert.match(palette.headings[2],/linear-gradient.*rgb\(228, 221, 206\).*rgb\(195, 189, 176\).*rgb\(221, 214, 200\)/);
     assert.doesNotMatch(palette.headings[2],/rgb\(191, 195, 200\)/);
     for(const [heading,clipped] of palette.headingClips)assert.ok(clipped,heading+' must clip its gradient to text');
     assert.ok(palette.wordVisible);
@@ -194,24 +194,24 @@ test('NRW v3 is opt-in and its responsive directory, news groups and palette are
      'rgb(22, 22, 23)','rgb(28, 28, 30)','rgb(28, 28, 30)','rgb(26, 26, 28)','rgb(30, 30, 32)',
     ].map(color=>[color,'none']));
     assert.equal(palette.chipBorder,'rgb(48, 48, 51)');
-    assert.deepEqual(palette.badge.slice(0,6),['48px','15px','14s','alternate','infinite','rgb(228, 226, 221)']);
-    assert.equal(palette.badge[7],17);
+    assert.deepEqual(palette.badge.slice(0,6),['42px','14px','9s','alternate','infinite','rgb(228, 226, 221)']);
+    assert.equal(palette.badge[7],16);
     assert.ok(palette.links.length>8);
     assert.ok(palette.links.every(color=>['rgb(201, 205, 211)','rgb(238, 240, 243)'].includes(color)),JSON.stringify([...new Set(palette.links)]));
     assert.ok(!palette.scroll);
     const fills=[...palette.badge[6].split('), linear-gradient')[0].matchAll(/rgb\((\d+), (\d+), (\d+)\)/g)].map(m=>m.slice(1).map(Number));
-    assert.deepEqual(fills,[[21,23,22],[23,27,25],[26,36,32],[29,44,38],[26,36,32],[23,27,25],[21,23,22]]);
+    assert.deepEqual(fills,[[23,24,26],[30,32,34],[48,54,54],[76,86,82],[48,54,54],[30,32,34],[23,24,26]]);
     const borders=[...palette.badge[6].split('), linear-gradient')[1].matchAll(/rgb\((\d+), (\d+), (\d+)\)/g)].map(m=>m.slice(1).map(Number));
-    assert.deepEqual(borders,[[44,63,55],[74,107,93],[44,63,55]]);
+    assert.deepEqual(borders,[[68,72,74],[169,177,172],[68,72,74]]);
     assert.match(palette.badge[8],/rgba\(255, 255, 255, 0\.05[0-9]*\) 0px 1px 0px 0px inset/);
     assert.match(palette.badge[8],/rgba\(0, 0, 0, 0\.25[0-9]*\) 0px -2px 0px 0px inset/);
     assert.match(palette.badge[8],/rgba\(0, 0, 0, 0\.8\) 0px 10px 24px -12px/);
-    assert.match(palette.badge[8],/rgba\(54, 116, 92, 0\.15\) 0px 0px 18px -12px/);
+    assert.match(palette.badge[8],/rgba\(201, 205, 211, 0\.15\) 0px 0px 18px -12px/);
     for(const fill of fills)assert.ok((luminance([228,226,221])+.05)/(luminance(fill)+.05)>=4.5);
     const positions=await badge.evaluate(el=>{
      const animate=el.getAnimations().find(a=>a.animationName==='nrw-v3-city-sheen');
      animate.pause();
-     const stops=[0,7000,14000].map(t=>{
+     const stops=[0,4500,9000].map(t=>{
       animate.currentTime=t;
       return parseFloat(getComputedStyle(el).backgroundPosition);
      });

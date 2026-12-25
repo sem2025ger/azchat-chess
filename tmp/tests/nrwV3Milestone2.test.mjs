@@ -134,7 +134,12 @@ test('NRW v3 milestone 2 uses the existing feed and adapts the landing page', {t
   }
 
   assert.deepEqual(await cards.locator('.nrw-v3-today-tag').evaluateAll(els=>els.map(el=>getComputedStyle(el).color)),
-   ['rgb(159, 189, 174)','rgb(198, 179, 142)','rgb(169, 181, 196)','rgb(190, 180, 164)']);
+   ['rgb(170, 186, 178)','rgb(193, 183, 163)','rgb(176, 183, 192)','rgb(188, 183, 175)']);
+  assert.ok(await cards.evaluateAll(els=>els.every(card=>{
+   const tag=card.querySelector('.nrw-v3-today-tag'),style=getComputedStyle(tag);
+   return style.borderTopWidth==='1px'&&style.borderRadius==='7px'&&style.fontSize==='12px'
+    &&tag.getBoundingClientRect().right<card.getBoundingClientRect().right;
+  })),'each card label sits in its own thin frame');
   assert.deepEqual(await root.locator('.nrw-v3-news-row').first().evaluate(el=>[
    getComputedStyle(el.querySelector('.nrw-v3-news-title')).fontSize,
    getComputedStyle(el.querySelector('.nrw-v3-news-meta')).fontSize,
@@ -144,7 +149,7 @@ test('NRW v3 milestone 2 uses the existing feed and adapts the landing page', {t
   const cardPalette=await cards.evaluateAll(els=>els.map(card=>{
    const style=getComputedStyle(card);
    const title=getComputedStyle(card.querySelector('.nrw-v3-today-title'));
-   return {kind:card.dataset.kind,border:style.borderTopColor,width:style.borderTopWidth,image:style.backgroundImage,
+   return {kind:card.dataset.kind,border:style.borderTopColor,sides:[style.borderLeftColor,style.borderRightColor,style.borderBottomColor],width:style.borderTopWidth,image:style.backgroundImage,
     title:[title.fontSize,title.fontWeight,title.lineHeight,title.color],
     tag:getComputedStyle(card.querySelector('.nrw-v3-today-tag')).color,
     secondary:getComputedStyle(card.querySelector('.nrw-v3-today-meta')).color};
@@ -152,6 +157,7 @@ test('NRW v3 milestone 2 uses the existing feed and adapts the landing page', {t
   assert.deepEqual(cardPalette.map(card=>card.kind),Object.keys(accents));
   for(const card of cardPalette){
    assert.equal(card.border,'rgba('+accents[card.kind]+', 0.32)');
+   assert.deepEqual(card.sides,Array(3).fill('rgba(190, 196, 202, 0.24)'));
    assert.equal(card.width,'2px');
    assert.ok(card.image.includes('rgba('+accents[card.kind]+', 0.05)'));
    assert.match(card.image,/linear-gradient.*rgb\(35, 35, 37\).*rgb\(31, 31, 33\)/);
@@ -241,14 +247,22 @@ test('NRW v3 milestone 2 uses the existing feed and adapts the landing page', {t
   const targets=[
    ...await cards.all(),
    ...(await root.locator('.nrw-v3-news-group').all()).map(group=>group.locator('.nrw-v3-news-row').first()),
+   ...await root.locator('.nrw-bochum .nrw-news-row').all(),
    ...await root.locator('.nrw-grid>.nrw-card').all(),
   ];
+  assert.ok(await root.locator('.nrw-bochum .nrw-news-row').count()>0);
   for(const card of targets){
    assert.equal((await hoverStyle(card))[0],'none');
    await card.hover();
    await page.waitForFunction(el=>getComputedStyle(el).transform==='matrix(1, 0, 0, 1, 0, -2)',await card.elementHandle());
    assert.match((await hoverStyle(card))[1],/rgba\(214, 194, 158, 0\.78\).*inset/);
   }
+  // Today cards: only the top edge turns gold on hover, the other sides stay silver.
+  await cards.first().hover();
+  assert.deepEqual(await cards.first().evaluate(el=>{
+   const style=getComputedStyle(el);
+   return [style.borderTopColor,style.borderLeftColor,style.borderRightColor,style.borderBottomColor];
+  }),['rgba(214, 194, 158, 0.78)',...Array(3).fill('rgba(196, 202, 208, 0.5)')]);
   await page.emulateMedia({reducedMotion:'reduce'});
   await cards.first().hover();
   const [transform,outline]=await hoverStyle(cards.first());
