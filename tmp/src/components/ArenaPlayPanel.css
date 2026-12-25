@@ -5,13 +5,13 @@
 .arena-time-emblem { color:#c8bfb1; }
 .arena-time-summary { text-align:center; font-size:clamp(1rem,5.9cqw,1.375rem); font-weight:700; line-height:1.2; }
 .arena-time-summary small { font-size:.8em; color:#dfd9c7; font-weight:600; }
-.arena-time-chevron { justify-self:end; transition:transform 320ms cubic-bezier(.4,0,.2,1); }
+.arena-time-chevron { justify-self:end; transition:transform 520ms cubic-bezier(.45,.05,.15,1); }
 .arena-time-chevron.is-expanded { transform:rotate(180deg); }
 .arena-quick-times { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:4px; margin-top:7px; }
-.arena-time-disclosure { display:grid; grid-template-rows:0fr; visibility:hidden; transition:grid-template-rows 320ms cubic-bezier(.4,0,.2,1), visibility 320ms; }
+.arena-time-disclosure { display:grid; grid-template-rows:0fr; visibility:hidden; transition:grid-template-rows 520ms cubic-bezier(.45,.05,.15,1), visibility 520ms; }
 .arena-time-disclosure[data-expanded=true] { grid-template-rows:1fr; visibility:visible; }
-.arena-time-clip { min-height:0; overflow:hidden; opacity:0; transition:opacity 240ms ease; }
-.arena-time-disclosure[data-expanded=true] .arena-time-clip { opacity:1; }
+.arena-time-clip { min-height:0; overflow:hidden; opacity:0; transition:opacity 300ms ease; }
+.arena-time-disclosure[data-expanded=true] .arena-time-clip { opacity:1; transition:opacity 380ms ease 120ms; }
 .arena-time-sheet { margin-top:7px; padding:10px; border:1px solid #ffffff26; border-radius:12px; background:#202322; color:#eee9dd; }
 .arena-time-group + .arena-time-group { margin-top:8px; }
 @media (prefers-reduced-motion:reduce) {
@@ -30,7 +30,7 @@
 .arena-readiness-track::before { content:''; position:absolute; inset:3px auto auto 3px; width:14px; height:14px; border-radius:50%; background:linear-gradient(180deg,#e9edf2,#9aa3ad); }
 .arena-lobby-action[aria-checked=true] .arena-readiness-track { background:#2f6b55; }
 .arena-lobby-action[aria-checked=true] .arena-readiness-track::before { inset-inline-start:19px; background:#d8f2e4; }
-.arena-start-game { display:flex; align-items:center; justify-content:center; width:100%; min-height:58px; margin-top:16px; border:1px solid #b9cdcd66; border-radius:18px; background-size:250% 100%; background-image:linear-gradient(110deg,#262c31 0%,#363f45 14%,#4b565d 26%,#363f45 36%,#2f6461 52%,#4a8a85 60%,#2f6461 70%,#363f45 88%,#262c31 100%); color:#f1f4f3; font:700 18px/1.2 Inter,Arial,sans-serif; text-transform:none; }
+.arena-start-game { display:flex; align-items:center; justify-content:center; width:100%; min-height:58px; margin-top:16px; border:1px solid #b9cdcd66; border-radius:18px; background-size:250% 100%; background-image:linear-gradient(110deg,#262c31 0%,#363f45 14%,#4b565d 26%,#363f45 36%,#2f4239 52%,#456152 60%,#2f4239 70%,#363f45 88%,#262c31 100%); color:#f1f4f3; font:700 18px/1.2 Inter,Arial,sans-serif; text-transform:none; }
 .arena-panel-footer { display:grid; grid-template-columns:minmax(0,1fr); padding:0 clamp(12px,3.7cqw,20px) clamp(12px,3.7cqw,20px); }
 .arena-panel-footer button { display:flex; align-items:center; justify-content:center; gap:7px; min-height:46px; padding:6px; border:1px solid #ffffff16; border-radius:12px; background:#ffffff05; color:#dfe3e8; font-size:.9375rem; font-weight:700; }
 .arena-play-panel button { touch-action:manipulation; }
@@ -125,7 +125,12 @@
     max-width:444px;
     margin:0;
   }
-  .arena-play-panel { width:93%; margin-inline:auto; transform:none; border-radius:32px; }
+  @media (max-height:690px) { .play-lobby-panel-column { --play-card-lift:11px; } }
+  .arena-play-panel {
+    /* The closed card (364 px) starts just inside rank 6; opening the time list grows it evenly both ways.
+       Only the card moves, not its column, and by less on short windows, so the open card (626 px) still fits. */
+    position:relative; top:calc(var(--play-analysis-gutter) + (var(--play-review-board-size, 618px) - 2 * var(--play-analysis-gutter)) / 4 + 6px + 182px - 50% - var(--play-card-lift, 0px));
+    width:93%; margin-inline:auto; transform:none; will-change:transform; border-radius:32px; }
   .arena-panel-main { padding:23px 23px 0; }
   .arena-time-picker { margin-bottom:14px; }
   .arena-selected-time { min-height:58px; border-radius:16px; }

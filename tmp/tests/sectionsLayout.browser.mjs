@@ -30,7 +30,7 @@ export function checkHomeLayoutPair({baselineRoot,captureRoot,homeControlsOnly=f
  // Share the browser and page, not the origins: each worktree still serves its own fixture.
  // Restrict screenshot paint to one sRGB software raster path for the full-frame PNG check.
  return withSectionBrowser(async browserPage=>{
-  const before=await checkSectionLayouts({root:baselineRoot,captureRoot,phase:'before',verify:false,homePolishOnly:!homeControlsOnly,homeControlsOnly,exactHomeBaseline,desktopReferenceOnly,browserPage});
+  const before=await checkSectionLayouts({root:baselineRoot,captureRoot,phase:'before',verify:false,historicalHomeGap,homePolishOnly:!homeControlsOnly,homeControlsOnly,exactHomeBaseline,desktopReferenceOnly,browserPage});
   const after=await checkSectionLayouts({captureRoot,historicalHomeGap,homePolishOnly:!homeControlsOnly,homeControlsOnly,exactHomeBaseline,desktopReferenceOnly,browserPage});
   return {before,after};
  },[
@@ -73,19 +73,19 @@ export async function checkSectionLayouts(options={}){
     const css=await readFile(new URL('../src/index.css',import.meta.url),'utf8');
     const palette=css.match(/@media \(min-width: 1280px\) \{\s*\/\* Same surface[^]*?\n\}/)?.[0];
     assert.ok(palette,'Desktop Home palette missing');
-    assert.equal(createHash('sha256').update(palette).digest('hex'),'22edea5778cc090888f35130b0ced4e786ddb87d096612231bdbef4e195801dd');
+    assert.equal(createHash('sha256').update(palette).digest('hex'),'35d1bcea15ff43e5d9d5a94887ac33102756ecebe23c89dbceb02bc2a0e6767b');
     await evaluate(`(()=>{const s=document.createElement('style');s.textContent=${JSON.stringify(palette)};document.head.append(s)})()`);
-    // Same for the pinned owner-approved desktop geometry of 22.12.2026. The three
+    // Same for the pinned owner-approved desktop geometry of 25.12.2026. The three
     // card values live in HomeScreen's inline style, so they need !important here.
-    // Each baseline keeps its own control gap; the check below handles that one.
+    // Older baselines keep their own control gap, normalized below; references compared without that step take the new one.
     const layout=css.match(/ \.home-screen-root\{height:100%[^]*?max-width:432px;min-width:0\}/)?.[0];
     assert.ok(layout,'Desktop Home layout missing');
-    assert.equal(createHash('sha256').update(layout).digest('hex'),'da8c3c3556066a4dbf562e3f7b51ddfceb139e121125bf877b76e6064f52eb44');
+    assert.equal(createHash('sha256').update(layout).digest('hex'),'e2127b1551c68f3bb55dfa6ac8d6e5e8463b3ef6ae8b1ac51143fff5b2301e45');
     const card='.home-screen-root .desktop-home-arena{padding:36px 28px!important;gap:26px!important}.home-screen-root .desktop-home-arena h1{font-size:clamp(2.65rem,3.4vw,3.25rem)!important}.home-screen-root .desktop-home-play{width:63%!important}';
-    await evaluate(`(()=>{const s=document.createElement('style');s.textContent=${JSON.stringify(layout.replace(/^ \.home-screen-root \.home-desktop-controls\{.*\}$/m,'')+card)};document.head.append(s)})()`);
+    await evaluate(`(()=>{const s=document.createElement('style');s.textContent=${JSON.stringify((options.historicalHomeGap===false?layout:layout.replace(/^ \.home-screen-root \.home-desktop-controls\{.*\}$/m,''))+card)};document.head.append(s)})()`);
    }
    // These historical mobile milestones compare the old desktop control
-   // position byte-for-byte. Normalize only the approved 12→7 px gap here;
+   // position byte-for-byte. Normalize only the approved control gap here;
    // homeControlsOnly measures and captures the real, unmodified layout.
    const historicalDesktopHome=options.historicalHomeGap!==false&&!exactHomeBaseline&&verify&&phase==='after'&&width>=1280&&name==='home';
    if(historicalDesktopHome)await evaluate("(()=>{const s=document.createElement('style');s.id='historical-home-gap';s.textContent='.home-screen-root .home-desktop-controls{top:0!important}';document.head.append(s)})()");
@@ -167,7 +167,7 @@ export async function checkSectionLayouts(options={}){
     if(!mobile){
      const metric=await evaluate(`(()=>{const board=document.querySelector('.home-board-frame:not(.mobile-home-board-frame)').getBoundingClientRect();const button=document.querySelector('.home-desktop-controls button').getBoundingClientRect();return {width:innerWidth,height:innerHeight,boardWidth:board.width,boardHeight:board.height,gap:button.top-board.bottom};})()`);
      measurements.push(metric);
-     if(verify)assert.ok(metric.gap===7,JSON.stringify(metric));
+     if(verify)assert.ok(metric.gap===-2,JSON.stringify(metric));
     }
     await pause(120);await captureMobileMilestone('home-round4',width,height);
    }
