@@ -127,8 +127,8 @@
   }
   .arena-play-panel {
     /* The closed card (364 px) starts just inside rank 6; opening the time list grows it evenly both ways.
-       Only the card moves, not its column, so short windows do not gain a scrollbar. */
-    position:relative; top:calc(var(--play-analysis-gutter) + (var(--play-review-board-size, 618px) - 2 * var(--play-analysis-gutter)) / 4 + 6px + 182px - 50%);
+       Only the card moves, not its column, and by less on short windows, so the open card (626 px) still fits. */
+    position:relative; top:min(var(--play-analysis-gutter) + (var(--play-review-board-size, 618px) - 2 * var(--play-analysis-gutter)) / 4 + 6px + 182px - 50%, 50% - 278px);
     width:93%; margin-inline:auto; transform:none; will-change:transform; border-radius:32px; }
   .arena-panel-main { padding:23px 23px 0; }
   .arena-time-picker { margin-bottom:14px; }
