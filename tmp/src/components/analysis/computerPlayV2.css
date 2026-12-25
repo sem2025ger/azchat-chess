@@ -400,12 +400,12 @@ span.computer-v2-light-figurine { display: none; }
   /* Use the desktop Analysis engine, notation and action surfaces in Training.
      The shared card and its mobile appearance stay unchanged. */
   .desktop-analysis-panel :is(.computer-v2, .computer-v2-result-nav) {
-    --computer-border: rgba(192, 162, 109, .22);
+    --computer-border: rgba(176, 175, 170, .22);
     --computer-text: #eee9df;
     --computer-muted: #c5c7c3;
     --training-control: linear-gradient(165deg, #2c2d2a, #1a1c19);
     --training-control-border: rgba(171, 171, 167, .38);
-    --training-selected: #c4a362;
+    --training-selected: #b9b7af;
     font-family: Inter, system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
   }
 
@@ -415,30 +415,49 @@ span.computer-v2-light-figurine { display: none; }
 
   .desktop-analysis-panel .computer-v2-training-title .computer-v2-launcher-tile {
     border-color: var(--computer-border);
-    background: rgba(215, 198, 165, .12);
-    color: #c0a47c;
+    background: rgba(200, 199, 193, .1);
+    color: #bdbbb3;
   }
 
   .desktop-analysis-panel :is(.computer-v2, .computer-v2-result-nav) button {
     background: var(--training-control);
     border-color: var(--training-control-border);
-    color: #dad6cc;
+    color: #d6d5d0;
+    box-shadow: inset 0 0 0 60px rgba(206, 205, 199, 0), 0 0 0 0 rgba(206, 205, 199, 0);
+    transition: border-color 260ms ease, color 260ms ease, box-shadow 260ms ease, transform 140ms ease;
   }
 
   .desktop-analysis-panel :is(.computer-v2, .computer-v2-result-nav) button:hover:not(:disabled) {
-    border-color: rgba(224, 186, 122, .65);
-    color: #f3ead7;
+    border-color: rgba(200, 199, 193, .62);
+    color: #f1f0ec;
+    box-shadow: inset 0 0 0 60px rgba(206, 205, 199, .05), 0 0 0 0 rgba(206, 205, 199, 0);
   }
 
+  /* The choice fades in as silver ash over the same graphite: an inset layer animates, a gradient cannot. */
   .desktop-analysis-panel .computer-v2 button[aria-pressed="true"],
-  .desktop-analysis-panel .computer-v2 .computer-v2-primary:not(:disabled) {
-    background: linear-gradient(165deg, #33302a, #24231d);
+  .desktop-analysis-panel .computer-v2 button[aria-pressed="true"]:hover:not(:disabled) {
+    background: var(--training-control);
     border-color: var(--training-selected);
-    color: #fff7e7;
+    color: #fff;
+    box-shadow: inset 0 0 0 60px rgba(206, 205, 199, .17), 0 0 14px 0 rgba(206, 205, 199, .16);
+  }
+
+  .desktop-analysis-panel :is(.computer-v2, .computer-v2-result-nav) button:active:not(:disabled) { transform: scale(.975); }
+
+  /* Start: the graphite and pine of the Play button. */
+  .desktop-analysis-panel .computer-v2 .computer-v2-primary:not(:disabled) {
+    background: linear-gradient(110deg, #363f45, #2f4239 55%, #363f45);
+    border-color: rgba(185, 183, 175, .55);
+    color: #f1f4f3;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .desktop-analysis-panel :is(.computer-v2, .computer-v2-result-nav) button { transition: none; }
+    .desktop-analysis-panel :is(.computer-v2, .computer-v2-result-nav) button:active:not(:disabled) { transform: none; }
   }
 
   .desktop-analysis-panel :is(.computer-v2, .computer-v2-result-nav) button:focus-visible {
-    outline-color: #e0c080;
+    outline-color: #d5d4ce;
   }
 
   .desktop-analysis-panel :is(.computer-v2, .computer-v2-result-nav) button:disabled {
@@ -507,19 +526,25 @@ span.computer-v2-light-figurine { display: none; }
   }
 
   .desktop-analysis-panel .computer-v2-status[data-player-turn="true"] {
-    border-color: rgba(192, 162, 109, .44);
+    border-color: rgba(185, 183, 175, .5);
   }
 
   .desktop-analysis-panel .computer-v2-dot[data-active="true"] {
-    background: #c0ad91;
+    background: #bdbbb3;
   }
 
   .desktop-analysis-panel .computer-v2-status[data-thinking="true"]::after {
-    background: #c0ad91;
+    background: #bdbbb3;
   }
 
   .desktop-analysis-panel .computer-v2 .computer-v2-finish {
     background: transparent;
+  }
+
+  .desktop-analysis-panel .computer-v2 .computer-v2-result-actions .computer-v2-result-primary {
+    border-color: rgba(185, 183, 175, .55);
+    background: linear-gradient(110deg, #363f45, #2f4239 55%, #363f45);
+    color: #f1f4f3;
   }
 
 
@@ -547,7 +572,8 @@ span.computer-v2-light-figurine { display: none; }
   }
 
   .desktop-analysis-panel .computer-v2-strength button {
-    font-size: .75rem;
+    font-size: .71rem;
+    letter-spacing: -.02em;
   }
 
   .desktop-analysis-panel .computer-v2-strength b {
