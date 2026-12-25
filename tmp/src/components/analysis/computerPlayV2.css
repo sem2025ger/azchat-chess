@@ -405,7 +405,7 @@ span.computer-v2-light-figurine { display: none; }
     --computer-muted: #c5c7c3;
     --training-control: linear-gradient(165deg, #2c2d2a, #1a1c19);
     --training-control-border: rgba(171, 171, 167, .38);
-    --training-selected: #b9b7af;
+    --training-selected: #8d8c86;
     font-family: Inter, system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
   }
 
@@ -428,8 +428,8 @@ span.computer-v2-light-figurine { display: none; }
   }
 
   .desktop-analysis-panel :is(.computer-v2, .computer-v2-result-nav) button:hover:not(:disabled) {
-    border-color: rgba(200, 199, 193, .62);
-    color: #f1f0ec;
+    border-color: rgba(200, 199, 193, .42);
+    color: #ebeae5;
     box-shadow: inset 0 0 0 60px rgba(206, 205, 199, .05), 0 0 0 0 rgba(206, 205, 199, 0);
   }
 
@@ -439,7 +439,7 @@ span.computer-v2-light-figurine { display: none; }
     background: var(--training-control);
     border-color: var(--training-selected);
     color: #fff;
-    box-shadow: inset 0 0 0 60px rgba(206, 205, 199, .17), 0 0 14px 0 rgba(206, 205, 199, .16);
+    box-shadow: inset 0 0 0 60px rgba(206, 205, 199, .1), 0 0 10px 0 rgba(206, 205, 199, .07);
   }
 
   .desktop-analysis-panel :is(.computer-v2, .computer-v2-result-nav) button:active:not(:disabled) { transform: scale(.975); }
