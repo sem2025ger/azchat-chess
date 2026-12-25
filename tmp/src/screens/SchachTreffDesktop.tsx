@@ -144,6 +144,8 @@ function SchachTreffRoom({ hideRooms = false, worldChat = false, desktop, snapsh
   const [pinEdit, setPinEdit] = useState(false);
   const [pinDraft, setPinDraft] = useState('');
   const [member, setMember] = useState(Boolean(openEntry));
+  const [worldJoinFailed, setWorldJoinFailed] = useState(false);
+  const worldJoinAttempt = useRef('');
   const [messages, setMessages] = useState<ClubMessage[]>(openEntry?.messages ?? []);
   const [profiles, setProfiles] = useState<Profile[]>(openEntry?.profiles ?? []);
   const [roster, setRoster] = useState<string[]>(openEntry?.roster ?? []);
@@ -668,6 +670,23 @@ function SchachTreffRoom({ hideRooms = false, worldChat = false, desktop, snapsh
     const timer = window.setInterval(() => { if (!document.hidden && !isLoading) void update(); }, 12000);
     return () => { active = false; if (moderationEnabled || mobileV2) refreshVersion.current++; window.clearInterval(timer); };
   }, [refresh, isLoading, mobileV2]);
+  // World Chat is open to every signed-in player: join on first visit instead of asking.
+  // The database still allows only the player's own 'member' row in an open club.
+  // If joining fails, the join button is shown again.
+  const joiningWorld = worldChat && Boolean(user) && !worldJoinFailed;
+  useEffect(() => {
+    if (!joiningWorld || !user || !clubId || member || isLoading || initialLoading) return;
+    const key = user.id + ':' + clubId;
+    if (worldJoinAttempt.current === key) return;
+    worldJoinAttempt.current = key;
+    void (async () => {
+      const { error: joinError } = await supabase.from('chess_club_members')
+        .insert({ club_id: clubId, user_id: user.id, role: 'member' });
+      // 23505: already joined, for example in another tab.
+      if (joinError && joinError.code !== '23505') throw joinError;
+      await refresh();
+    })().catch(() => { setWorldJoinFailed(true); setError(t.error); });
+  }, [joiningWorld, user, clubId, member, isLoading, initialLoading, refresh, t.error]);
   // Check only the newest visible message (including replies) between the regular
   // full refreshes. The normal Supabase reads still enforce room membership/RLS;
   // no message data or room activity is broadcast on the presence channel.
@@ -868,7 +887,7 @@ function SchachTreffRoom({ hideRooms = false, worldChat = false, desktop, snapsh
       {(v2Enabled || menu) && <nav hidden={!menu} aria-label={t.more}>{(['tournaments', 'members', 'ranking', 'about'] as const).map(key => <button key={key} onClick={() => { setPanel(key); setMenu(false); }}>{t[key]}{key === 'tournaments' && <small>{t.soon}</small>}</button>)}{v2Enabled && <FeedbackButton />}</nav>}
     </div></header>}
     {error && (v2Enabled ? <Toast message={error} closeLabel={t.close} onClose={() => setError('')} /> : <p role="alert">{error}</p>)}
-    {(isLoading || (loading && !loadingClubShell && !(!warmOnEntry && mobileV2 && !worldChat && !isClub && member && clubId))) ? <p role="status">{t.loading}</p> : !clubId && !loadingClubShell ? <p>{worldChat ? world('unavailable') : t.noClub}</p> : !member && !loadingClubShell ? <div className="st-surface">{mobileClubNavigation}<p>{worldChat ? world('joinHint') : t.joinHint}</p>{user ? <button disabled={busy} onClick={() => void perform(() => supabase.from('chess_club_members').insert({ club_id: clubId, user_id: user.id, role: 'member' }))}>{t.join}</button> : <Link to={worldChat ? "/profile?returnTo=%2Fworld-chat" : "/profile?returnTo=%2Fchat"}>{t.login}</Link>}</div> :
+    {(isLoading || (loading && !loadingClubShell && !(!warmOnEntry && mobileV2 && !worldChat && !isClub && member && clubId))) ? <p role="status">{t.loading}</p> : !clubId && !loadingClubShell ? <p>{worldChat ? world('unavailable') : t.noClub}</p> : !member && joiningWorld ? <p role="status">{t.loading}</p> : !member && !loadingClubShell ? <div className="st-surface">{mobileClubNavigation}<p>{worldChat ? world('joinHint') : t.joinHint}</p>{user ? <button disabled={busy} onClick={() => void perform(() => supabase.from('chess_club_members').insert({ club_id: clubId, user_id: user.id, role: 'member' }))}>{t.join}</button> : <Link to={worldChat ? "/profile?returnTo=%2Fworld-chat" : "/profile?returnTo=%2Fchat"}>{t.login}</Link>}</div> :
     <div className={hideRooms && v2Enabled ? 'st-columns st2-no-rooms' : seekInRooms ? 'st-columns st2-seek-in-rooms' : 'st-columns'}>{!hideRooms && <aside className="st-surface st-rooms">{generalLink('st-general-link')}<ClubRooms currentClubId={clubId} heading={v2Enabled ? copy1.myClubs : undefined} />{v2Enabled && <DirectList currentClubId={clubId} />}{seekInRooms && <div className="st2-rooms-seek"><SeekButton /></div>}</aside>}
       <section className="st-surface st-chat" inert={mobileV2 && Boolean(thread && v2?.reactions)}>
         {(showCachedSettings || showCachedInvite || (mobileV2 ? mobileClubRoom || hasChatActions || Boolean(dmChat) || canInvite : isClub || hasChatActions || v2Enabled)) && <div className={desktopClubRoom ? "st-chat-header st-club-board-header" : "st-chat-header"}>
