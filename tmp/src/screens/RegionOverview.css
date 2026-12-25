@@ -628,7 +628,10 @@
 .nrw-overview[data-layout="v3"] :is(.nrw-v3-today-tag,.nrw-v3-sources-label,.nrw-v3-news-group-title){
  color:var(--v3-label);font-size:12px;letter-spacing:.09em;text-transform:uppercase
 }
-.nrw-overview[data-layout="v3"] .nrw-v3-today-tag{font-weight:650}
+.nrw-overview[data-layout="v3"] .nrw-v3-today-tag{
+ max-width:100%;padding:3px 9px;font-weight:650;
+ border:1px solid currentColor;border-color:color-mix(in srgb,currentColor 40%,transparent);border-radius:7px
+}
 .nrw-overview[data-layout="v3"] [data-kind="nrw"]>.nrw-v3-today-tag{color:#AABAB2}
 .nrw-overview[data-layout="v3"] [data-kind="bundesliga"]>.nrw-v3-today-tag{color:#C1B7A3}
 .nrw-overview[data-layout="v3"] [data-kind="bochum"]>.nrw-v3-today-tag{color:#B0B7C0}
