@@ -81,6 +81,7 @@ function cx(...inputs: (string | undefined | null | false)[]) {
 }
 
 type LiveMoveBlockReason = ChessBoardMoveRefusal;
+const DESKTOP_ANALYSIS_DEPTH = 24;
 
 function isLiveMoveGuardQaHost(hostname: string) {
   return hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '[::1]'
@@ -843,10 +844,8 @@ export default function GameScreen({ mode }: GameScreenProps) {
   const [engineResult, setEngineResult] = useState<EngineResult | null>(null);
   const [isAnalysing, setIsAnalysing] = useState(false);
   const [engineFailed, setEngineFailed] = useState(false);
-  const [desktopAnalysisDepth, setDesktopAnalysisDepth] = useState(24);
   const [mobileAnalysisDepth, setMobileAnalysisDepth] = useState(18);
-  const analysisDepth = isWideDesktop ? desktopAnalysisDepth : mobileAnalysisDepth;
-  const setAnalysisDepth = isWideDesktop ? setDesktopAnalysisDepth : setMobileAnalysisDepth;
+  const analysisDepth = isWideDesktop ? DESKTOP_ANALYSIS_DEPTH : mobileAnalysisDepth;
 
   const loadWorkspaceAnalysis = (analysis: AnalysisLoad, title = '', details?: { white: string; black: string; timeControl?: string }) => {
     if (mode !== 'review') return;
@@ -1587,7 +1586,7 @@ export default function GameScreen({ mode }: GameScreenProps) {
           mobile={mobile}
           onMobileTool={mobile ? openMobileTool : undefined}
           mobileDepth={mobile ? analysisDepth : undefined}
-          onMobileDepth={mobile ? (direction) => setAnalysisDepth(depth => Math.max(6, Math.min(36, depth + direction * 6))) : undefined}
+          onMobileDepth={mobile ? (direction) => setMobileAnalysisDepth(depth => Math.max(6, Math.min(36, depth + direction * 6))) : undefined}
           currentResult={mobile ? currentEngineResult : undefined}
           title={loadedGameTitle}
           initialFen={positionHistory[0] || DEFAULT_POSITION}
@@ -2230,8 +2229,6 @@ export default function GameScreen({ mode }: GameScreenProps) {
                 lines={currentEngineResult?.analyzedFen === displayedGame.fen() ? analysisData?.lines : undefined}
                 reviewLayout={mode === 'review'}
                 stableLines={isMultiplayer}
-                requestedDepth={mode === 'review' ? analysisDepth : undefined}
-                onIncreaseDepth={mode === 'review' ? () => setAnalysisDepth(depth => Math.min(36, depth + 6)) : undefined}
                 error={engineFailed}
               />
             )}

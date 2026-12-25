@@ -117,8 +117,6 @@
   .play-lobby-board-column { position:relative; left:clamp(0px,calc((100% - min(646px,100dvh - 92px)) / 2),18px); }
   .play-lobby-panel-column {
     position:relative;
-    /* The closed card (364 px) starts just inside rank 6; opening the time list grows it evenly both ways. */
-    top:calc(var(--play-analysis-gutter) + (var(--play-review-board-size, 618px) - 2 * var(--play-analysis-gutter)) / 4 + 6px + 182px - 50%);
     left:calc(-1 * clamp(0px,calc((150% - min(646px,100dvh - 92px)) / 2),18px));
     align-self:stretch;
     justify-self:center;
@@ -127,7 +125,11 @@
     max-width:444px;
     margin:0;
   }
-  .arena-play-panel { width:93%; margin-inline:auto; transform:none; will-change:transform; border-radius:32px; }
+  .arena-play-panel {
+    /* The closed card (364 px) starts just inside rank 6; opening the time list grows it evenly both ways.
+       Only the card moves, not its column, so short windows do not gain a scrollbar. */
+    position:relative; top:calc(var(--play-analysis-gutter) + (var(--play-review-board-size, 618px) - 2 * var(--play-analysis-gutter)) / 4 + 6px + 182px - 50%);
+    width:93%; margin-inline:auto; transform:none; will-change:transform; border-radius:32px; }
   .arena-panel-main { padding:23px 23px 0; }
   .arena-time-picker { margin-bottom:14px; }
   .arena-selected-time { min-height:58px; border-radius:16px; }

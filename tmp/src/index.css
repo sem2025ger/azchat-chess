@@ -2193,18 +2193,6 @@
     line-height:1.4;
     text-shadow:none;
   }
-  .desktop-analysis-screen .analysis-stockfish-depth {
-    color:#e6ddce!important;
-    font-family:Inter,system-ui,-apple-system,"Segoe UI",Arial,sans-serif;
-    font-size:0.75rem!important;
-    font-weight:600!important;
-    font-style:italic!important;
-    letter-spacing:.005em;
-    background:rgba(215,198,165,.12)!important;
-    border:1px solid rgba(207,188,148,.25)!important;
-    white-space:nowrap;
-    text-shadow:none;
-  }
 }
 
 /* Compact review toolbar and sidebar-dark matched desktop analysis surfaces. */
@@ -2244,19 +2232,6 @@
   .desktop-analysis-screen .analysis-stockfish-name {
     font-size:0.9375rem!important;
     line-height:1.3!important;
-    flex-shrink:0;
-  }
-  .desktop-analysis-screen .analysis-stockfish-depth {
-    display:inline-flex;
-    align-items:center;
-    line-height:1.25!important;
-    flex-shrink:0;
-  }
-  .desktop-analysis-screen .analysis-depth-action {
-    display:inline-flex;
-    align-items:center;
-    line-height:1.25;
-    min-height:26px;
     flex-shrink:0;
   }
 }
@@ -2537,7 +2512,9 @@ aside .site-nav-link--schach-treff .schach-treff-chat-dot {display:none}
 
 /* PR168 owner follow-up: layout finish */
 @media (min-width:1024px) {
-  #root .desktop-analysis-screen h2.desktop-analysis-panel-title {display:flex;align-items:center;justify-content:center;flex:0 0 44px;margin:0;padding:5px 12px;border-bottom:1px solid rgba(192,162,109,.22);font-family:'Bodoni Moda',Georgia,serif!important;font-style:normal!important;font-size:1.35rem;font-weight:600;letter-spacing:.02em;background-image:linear-gradient(110deg,#B9AA92,#D9AE5B 35%,#A98954 70%,#C0AD91);background-clip:text;-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+  #root .desktop-analysis-screen h2.desktop-analysis-panel-title {display:flex;align-items:center;justify-content:center;flex:0 0 44px;margin:0;padding:5px 12px;border-bottom:1px solid rgba(192,162,109,.22);font-family:'Bodoni Moda',Georgia,serif!important;font-style:normal!important;font-size:1.35rem;font-weight:600;letter-spacing:.02em;}
+  /* One silver-gilt finish for the panel title and the engine name. */
+  #root .desktop-analysis-screen :is(h2.desktop-analysis-panel-title > span:first-child, .analysis-stockfish-name) {background-image:linear-gradient(110deg,#BDBAB3,#D6CAAF 30%,#AFA692 56%,#CBC9C4 78%,#B3A88F);background-clip:text;-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
   .desktop-analysis-screen .desktop-analysis-move-eval {font:500 .68rem/1.2 Inter,system-ui,sans-serif;color:#aaa49a;margin-left:8px;white-space:nowrap;flex:none;}
   .desktop-analysis-screen .desktop-analysis-stockfish {height:clamp(222px,43%,274px)!important;}
   .desktop-analysis-screen .analysis-engine-variations {gap:8px!important;}
