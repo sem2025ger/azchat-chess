@@ -36,8 +36,9 @@
 .live-player-flag { flex: none; font-size: 19px; line-height: 20px; }
 .live-player-rating { display: block; font-size: 13px; line-height: 16px; color: #b6b9b0; }
 .live-player-clock {
-  /* Reserve the normal clock range, including tenths (0:09.9), before it appears. */
-  padding: 2px 6px; min-width: 84px; min-height: 35px; display: grid; place-items:center;
+  /* Reserve the normal clock range, including tenths (0:09.9), even in wider
+     system fallback fonts while Inter loads. Keep space independent of ch metrics. */
+  padding: 2px 6px; min-width: 96px; min-height: 35px; display: grid; place-items:center;
   white-space: nowrap;
   border: 1px solid rgb(255 255 255 / 10%); border-radius: 8px;
   color: #b6b9b0; background: #1a1a1a; font-size: 22px; line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums;
@@ -320,7 +321,7 @@
   .live-player-name { font-size: 17px; }
   .live-result { scroll-margin-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px) + 8px); }
   .live-player-clock {
-    min-width: 98px;
+    min-width: 112px;
     min-height: 44px;
     font-size: 26px;
   }

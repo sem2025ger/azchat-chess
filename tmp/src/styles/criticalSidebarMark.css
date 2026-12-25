@@ -1,7 +1,7 @@
-/* Exact Chessaz.de glyph subset from bundled Inter 900 Latin (Fontsource 5.3.0).
-   SIL OFL 1.1: ../assets/mobile-nav-font/OFL.txt. Reproduce from the bundled
-   inter-latin-900-normal.woff2 via pyftsubset --text='Chessaz.de' --flavor=woff2.
-   Inline just the wordmark so a slow font request cannot move the king. */
+/* Byte-identical bundled Inter 900 Latin (Fontsource 5.3.0), including the
+   original glyph hinting tables. SIL OFL 1.1: ../assets/mobile-nav-font/OFL.txt.
+   Inline this face only for the wordmark so slow font requests cannot move
+   the king or cause raster differences when compared with the original. */
 @font-face {
   font-family: 'ChessAZ Sidebar Mark';
   font-style: normal;
