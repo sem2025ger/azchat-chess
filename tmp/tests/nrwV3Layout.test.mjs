@@ -184,9 +184,9 @@ test('NRW v3 is opt-in and its responsive directory, news groups and palette are
     assert.deepEqual(palette.title,['rgb(228, 226, 221)','none']);
     for(const steel of palette.headings.slice(0,2)){
      assert.match(steel,/linear-gradient.*rgb\(191, 195, 200\)/);
-     assert.doesNotMatch(steel,/rgb\(238, 223, 196\)/);
+     assert.doesNotMatch(steel,/rgb\(231, 220, 199\)/);
     }
-    assert.match(palette.headings[2],/linear-gradient.*rgb\(238, 223, 196\).*rgb\(214, 194, 158\).*rgb\(234, 219, 192\)/);
+    assert.match(palette.headings[2],/linear-gradient.*rgb\(231, 220, 199\).*rgb\(203, 188, 160\).*rgb\(226, 214, 193\)/);
     assert.doesNotMatch(palette.headings[2],/rgb\(191, 195, 200\)/);
     for(const [heading,clipped] of palette.headingClips)assert.ok(clipped,heading+' must clip its gradient to text');
     assert.ok(palette.wordVisible);
@@ -194,8 +194,8 @@ test('NRW v3 is opt-in and its responsive directory, news groups and palette are
      'rgb(22, 22, 23)','rgb(28, 28, 30)','rgb(28, 28, 30)','rgb(26, 26, 28)','rgb(30, 30, 32)',
     ].map(color=>[color,'none']));
     assert.equal(palette.chipBorder,'rgb(48, 48, 51)');
-    assert.deepEqual(palette.badge.slice(0,6),['48px','15px','9s','alternate','infinite','rgb(228, 226, 221)']);
-    assert.equal(palette.badge[7],17);
+    assert.deepEqual(palette.badge.slice(0,6),['42px','14px','9s','alternate','infinite','rgb(228, 226, 221)']);
+    assert.equal(palette.badge[7],16);
     assert.ok(palette.links.length>8);
     assert.ok(palette.links.every(color=>['rgb(201, 205, 211)','rgb(238, 240, 243)'].includes(color)),JSON.stringify([...new Set(palette.links)]));
     assert.ok(!palette.scroll);

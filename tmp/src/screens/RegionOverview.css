@@ -482,8 +482,8 @@
  --v3-small-surface:linear-gradient(180deg,#232325,#1F1F21);
  --v3-heading-solid:#E2E3E3;
  --v3-heading:linear-gradient(100deg,var(--v3-heading-solid),#BFC3C8,#CDBE9F);
- --v3-bochum-title:#EEDFC4;
- --v3-bochum-gradient:linear-gradient(100deg,var(--v3-bochum-title),#D6C29E,#EADBC0);
+ --v3-bochum-title:#E7DCC7;
+ --v3-bochum-gradient:linear-gradient(100deg,var(--v3-bochum-title),#CBBCA0,#E2D6C1);
  --v3-badge-fill:linear-gradient(110deg,#17181A 0%,#1E2022 30%,#303636 42%,#4C5652 50%,#303636 58%,#1E2022 70%,#17181A 100%);
  --v3-badge-border:linear-gradient(110deg,#44484A 0%,#A9B1AC 50%,#44484A 100%);
  --v3-badge-ink:#E4E2DD;
@@ -538,12 +538,12 @@
 .nrw-overview[data-layout="v3"] .nrw-bochum-emblem::before,
 .nrw-overview[data-layout="v3"] .nrw-bochum-emblem::after{background:linear-gradient(90deg,transparent,var(--v3-steel))}
 .nrw-overview[data-layout="v3"] .nrw-bochum-badge{
- min-height:48px;padding:0 28px;font-size:15px;letter-spacing:.2em;color:var(--v3-badge-ink);
+ min-height:42px;padding:0 24px;font-size:14px;letter-spacing:.2em;color:var(--v3-badge-ink);
  border:1px solid transparent;
  background:var(--v3-badge-fill) 50% 50%/185% 100% padding-box,var(--v3-badge-border) 50% 50%/185% 100% border-box;
  box-shadow:var(--v3-badge-shadow);animation:nrw-v3-city-sheen 9s ease-in-out infinite alternate;
 }
-.nrw-overview[data-layout="v3"] .nrw-bochum-badge svg{width:17px;height:17px}
+.nrw-overview[data-layout="v3"] .nrw-bochum-badge svg{width:16px;height:16px}
 @keyframes nrw-v3-city-sheen{from{background-position:0% 50%,0% 50%}to{background-position:100% 50%,100% 50%}}
 @media (prefers-reduced-motion:reduce),(prefers-contrast:more),(prefers-contrast:less),(prefers-contrast:custom),(forced-colors:active){
  .nrw-overview[data-layout="v3"] .nrw-bochum-badge{animation:none}
