@@ -73,13 +73,20 @@ test('desktop calm card: quick clock, localized groups, readiness and opponent t
         const nextMove = navigation.getByRole('button', {name:'Вперёд'});
         assert.ok(await previous.isDisabled() && await nextMove.isDisabled());
         const controls = await navigation.boundingBox();
-        const fileRail = await page.locator('.play-lobby-board [data-coordinate-axis="file"]').boundingBox();
-        assert.ok(Math.abs(controls.x + controls.width / 2 - fileRail.x - fileRail.width / 2) <= 1);
-        // One Home-style bar as wide as the playing field, just below the file letters.
+        // Coordinates sit inside the edge squares: ranks on the a-file, letters on the first rank.
+        assert.equal(await page.locator('.play-lobby-board [data-coordinate-axis]').count(), 0);
+        const labels = await page.locator('.play-lobby-board [data-live-coordinate]').evaluateAll(nodes => nodes.map(node => {
+          const label = node.getBoundingClientRect(), square = node.parentElement.getBoundingClientRect();
+          return { text: node.textContent, square: node.parentElement.dataset.square, shown: label.width > 0,
+            inside: label.left >= square.left && label.right <= square.right && label.top >= square.top && label.bottom <= square.bottom };
+        }));
+        assert.equal(labels.map(label => label.text).join(''), '87654321abcdefgh');
+        assert.ok(labels.every(label => label.shown && label.inside && label.square.includes(label.text)), JSON.stringify(labels));
+        // One Home-style bar as wide as the playing field, right under the board.
         const fieldBox = await page.locator('.play-lobby-board .aspect-square.border').boundingBox();
         assert.ok(Math.abs(controls.width - fieldBox.width) <= 1 && Math.abs(controls.x - fieldBox.x) <= 1, JSON.stringify({controls,fieldBox}));
-        const letterGap = controls.y - fileRail.y - fileRail.height;
-        assert.ok(letterGap >= 4 && letterGap <= 10, 'move bar gap ' + letterGap);
+        const barGap = controls.y - fieldBox.y - fieldBox.height;
+        assert.ok(barGap >= 6 && barGap <= 12, 'move bar gap ' + barGap);
         const prevRect = await previous.boundingBox();
         const nextRect = await nextMove.boundingBox();
         assert.ok(Math.abs(prevRect.width - nextRect.width) <= 1 && Math.abs(nextRect.x - prevRect.x - prevRect.width) <= 1);
@@ -89,7 +96,7 @@ test('desktop calm card: quick clock, localized groups, readiness and opponent t
           assert.equal(await button.evaluate(el => getComputedStyle(el).opacity), '0.7');
           assert.equal(await button.locator('svg').getAttribute('stroke-width'), '2.5');
         }
-        console.log('PLAY_MOVE_BUTTONS', width, height, controls.width, controls.height, controls.y - fileRail.y - fileRail.height);
+        console.log('PLAY_MOVE_BUTTONS', width, height, controls.width, controls.height, barGap);
         if (width === 1366 || width === 1920) {
           const board = page.locator('.play-lobby-board');
           const square = name => board.locator('[data-square="' + name + '"]:not([data-piece-square])');
@@ -210,11 +217,14 @@ test('desktop calm card: quick clock, localized groups, readiness and opponent t
         await search.waitFor();
         assert.ok(await previous.isDisabled() && await nextMove.isDisabled());
         if (width === 1366) assert.ok(await page.locator('.play-lobby-board [data-piece-square="f3"]').isVisible());
+        if (width === 1366) await capture('Play-search-1366');
+        assert.equal(await navigation.evaluate(el => getComputedStyle(el).opacity), '0');
         const searchBounds = await search.boundingBox();
         const boardBounds = await page.locator('.play-lobby-board').boundingBox();
         assert.ok(Math.abs(searchBounds.width - boardBounds.width) <= 1, JSON.stringify({searchBounds,boardBounds}));
         await search.locator('.chessaz-search-mobile__cancel').click();
         await search.waitFor({state:'detached'});
+        assert.equal(await navigation.evaluate(el => getComputedStyle(el).opacity), '1');
         {
           const metrics = el => {
             const css = getComputedStyle(el), r = el.getBoundingClientRect();
@@ -222,11 +232,9 @@ test('desktop calm card: quick clock, localized groups, readiness and opponent t
             const rect = selector => el.querySelector(selector)?.getBoundingClientRect();
             const tile = rect('[data-square="a8"]:not([data-piece-square])');
             const bottom = rect('[data-square="h1"]:not([data-piece-square])');
-            const rank = rect('[data-coordinate-axis="rank"]');
-            const file = rect('[data-coordinate-axis="file"]');
             return { width: r.width, height: r.height, border: css.borderWidth, radius: css.borderRadius, shadow: css.boxShadow,
               field: field?.getBoundingClientRect().width, tile: tile?.width, diagonalX: bottom && tile ? bottom.x - tile.x : undefined,
-              diagonalY: bottom && tile ? bottom.y - tile.y : undefined, fileRail: file?.width, rankRail: rank?.height };
+              diagonalY: bottom && tile ? bottom.y - tile.y : undefined };
           };
           const play = await page.locator('.play-lobby-board').evaluate(metrics);
           await page.evaluate(() => window.fixtureNavigate('/game'));
@@ -234,7 +242,7 @@ test('desktop calm card: quick clock, localized groups, readiness and opponent t
           await analysis.waitFor();
           const review = await analysis.evaluate(metrics);
           for (const key of ['border','radius','shadow']) assert.equal(play[key], review[key], key);
-          for (const key of ['width','height','field','tile','diagonalX','diagonalY','fileRail','rankRail']) assert.ok(Math.abs(play[key]-review[key]) <= 4, JSON.stringify({key,play,review}));
+          for (const key of ['width','height','field','tile','diagonalX','diagonalY']) assert.ok(Math.abs(play[key]-review[key]) <= 4, JSON.stringify({key,play,review}));
           console.log('PLAY_ANALYSIS_PARITY', width, height, JSON.stringify({play,review}));
           if (width === 1366) await capture('Analysis-board-1366');
         }
