@@ -490,6 +490,10 @@
   .schach-treff.st-v2.st-v2 .st-rooms .st-general-link .st-general-label{color:#e9d9b6}
   .schach-treff.st-v2.st-v2 :is(.st2-rooms-seek,.st-chat-header .st2-seek) .st2-seek-trigger.st2-seek-trigger{border:1px solid transparent;background:linear-gradient(110deg,#1b1f22,#23262a) padding-box,linear-gradient(110deg,#b5a88f,#d0b27f 45%,#8d7c61) border-box;color:#e6d4ad;transition:color .18s ease}
   .schach-treff.st-v2.st-v2 :is(.st2-rooms-seek,.st-chat-header .st2-seek) .st2-seek-trigger.st2-seek-trigger:hover{border-color:transparent;background:linear-gradient(110deg,#20252a,#2a2e32) padding-box,linear-gradient(110deg,#d0c4ab,#e6ca96 45%,#a8946f) border-box;color:#f3e4c2}
+  /* Find an opponent pairs with General chat: same box, same label line; the clock closes the row. */
+  .schach-treff.st-v2.st-v2 .st2-seek-in-rooms .st-rooms .st2-rooms-seek{margin-inline:0;padding-inline:0}
+  .schach-treff.st-v2.st-v2 .st2-seek-in-rooms .st-rooms .st2-rooms-seek .st2-seek-trigger.st2-seek-trigger{box-sizing:border-box;justify-content:flex-start;font-size:15px;letter-spacing:.01em;text-align:left}
+  .schach-treff.st-v2.st-v2 .st2-seek-in-rooms .st-rooms .st2-rooms-seek .st2-seek-trigger.st2-seek-trigger svg{order:1;margin-left:auto;margin-right:4px}
   .schach-treff.st-v2.st-v2 :is(.st-menu nav .st2-feedback,.st-back-general,.st-invite-trigger,.st-challenge-icon,.st2-position-trigger,.st-menu>button){color:#cfc6b2}
   /* All section headings share one soft gilt finish, dimmer than the mottos. */
   .schach-treff.st-v2.st-v2 :is(.st2-side:not(.st2-thread)>.st2-side-title,.st-rooms .st-room-list>.st-club-heading>span,.st-rooms .st2-direct>.st-club-heading){background-image:linear-gradient(110deg,#d6ccb6,#e6cf9f 38%,#c9ad7d 66%,#ddd3bf);background-clip:text;-webkit-background-clip:text;-webkit-text-fill-color:transparent}
