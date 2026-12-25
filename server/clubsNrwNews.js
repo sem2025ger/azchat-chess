@@ -37,6 +37,9 @@ function createNewsHandler({fetcher=fetch,now=Date.now}={}) {
 const MAX_BYTES = 250_000;
 const CACHE_MS = 15 * 60_000;
 const RETRY_MS = 60_000;
+// Public headlines may remain visible during a temporary outage, but never
+// serve a snapshot more than a day after its last successful source check.
+const STALE_MS = 24 * 60 * 60_000;
 const MAX_AGE_MS = 120 * 24 * 60 * 60_000;
 
 // Official discovery is documented in docs/clubs-nrw-v1.md. Confirm new URLs
@@ -200,20 +203,9 @@ function createAggregatedNewsHandler(feeds, fetcher, now, dedupeTitles = false) 
  let merged;
  let inflight;
 
- async function refresh() {
-  const due = feeds.filter(feed => (records.get(feed.id)?.until ?? -Infinity) <= now());
-  const results = await Promise.allSettled(due.map(async feed => parseOfficialFeed(
-   await fetchXml(feed.feedUrl, fetcher, 'application/rss+xml,application/atom+xml,application/xml'),
-   feed,
-  )));
-  const checkedAt = now();
-  due.forEach((feed, index) => {
-   const result = results[index];
-   const items = result.status === 'fulfilled' ? result.value : [];
-   records.set(feed.id, { until: checkedAt + (result.status === 'rejected' ? RETRY_MS : CACHE_MS), items });
-  });
-  const cutoff = new Date(checkedAt - MAX_AGE_MS).toISOString();
-  const available = [...records.values()].map(record => record.items.filter(item => !item.publishedAt || item.publishedAt >= cutoff));
+ // The original API contract still waits for a refresh and returns the
+ // original three keys. The desktop client opts into a public SWR snapshot.
+ function mergeItems(available) {
   const sorted = available.flat().sort((a, b) => (b.publishedAt || '').localeCompare(a.publishedAt || ''));
   const urls = new Set();
   const perSource = new Map();
@@ -232,18 +224,65 @@ function createAggregatedNewsHandler(feeds, fetcher, now, dedupeTitles = false) 
    perSource.set(item.sourceId, count + 1);
    if (items.length === 30) break;
   }
-  merged = {
-   until: Math.min(...[...records.values()].map(record => record.until)),
-   response: { items, updatedAt: new Date(checkedAt).toISOString(), sourcesOk: available.filter(list => list.length).length },
+  return items;
+ }
+
+ function snapshot(checkedAt) {
+  const cutoff = new Date(checkedAt - MAX_AGE_MS).toISOString();
+  const available = [...records.values()].filter(record => !record.failed)
+   .map(record => record.items.filter(item => !item.publishedAt || item.publishedAt >= cutoff));
+  const sourcesOk = available.filter(list => list.length).length;
+  return { items: mergeItems(available), updatedAt: new Date(checkedAt).toISOString(), sourcesOk };
+ }
+
+ function backgroundSnapshot(checkedAt, refreshPending) {
+  const cutoff = new Date(checkedAt - MAX_AGE_MS).toISOString();
+  const usable = [...records.values()].filter(record => record.fetchedAt !== null && checkedAt - record.fetchedAt < STALE_MS);
+  const items = mergeItems(usable.map(record => record.items.filter(item => !item.publishedAt || item.publishedAt >= cutoff)));
+  const lastSuccess = usable.length ? Math.max(...usable.map(record => record.fetchedAt)) : null;
+  const sourcesOk = usable.filter(record => !record.failed && record.items.some(item => !item.publishedAt || item.publishedAt >= cutoff)).length;
+  return {
+   items, updatedAt: lastSuccess === null ? null : new Date(lastSuccess).toISOString(), sourcesOk,
+   refreshPending, refreshFailed: [...records.values()].some(record => record.failed),
   };
  }
 
- return async (_req, res) => {
+ async function refresh() {
+  const due = feeds.filter(feed => (records.get(feed.id)?.until ?? -Infinity) <= now());
+  const results = await Promise.allSettled(due.map(async feed => parseOfficialFeed(
+   await fetchXml(feed.feedUrl, fetcher, 'application/rss+xml,application/atom+xml,application/xml'),
+   feed,
+  )));
+  const checkedAt = now();
+  due.forEach((feed, index) => {
+   const result = results[index];
+   const failed = result.status === 'rejected';
+   const previous = records.get(feed.id);
+   records.set(feed.id, {
+    until: checkedAt + (failed ? RETRY_MS : CACHE_MS), failed,
+    items: failed ? previous?.items ?? [] : result.value,
+    fetchedAt: failed ? previous?.fetchedAt ?? null : checkedAt,
+   });
+  });
+  merged = {
+   until: Math.min(...[...records.values()].map(record => record.until)),
+   response: snapshot(checkedAt),
+  };
+ }
+
+ return async (req, res) => {
+  const background = req?.query?.refresh === 'background';
   if (!merged || merged.until <= now()) {
    if (!inflight) inflight = refresh().finally(() => { inflight = null; });
+   // Serve a bounded public snapshot immediately while one shared refresh runs.
+   // First visit without a useful snapshot still awaits the bounded source fetches.
+   if (background && merged) {
+    const cached = backgroundSnapshot(now(), true);
+    if (cached.items.length) return res.json(cached);
+   }
    await inflight;
   }
-  return res.json(merged.response);
+  return res.json(background ? backgroundSnapshot(now(), false) : merged.response);
  };
 }
 

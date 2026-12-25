@@ -174,6 +174,8 @@ function FixtureControls() {
     <button id="fixture-sign-out" onClick={() => void signOut()}>Sign out</button>
     <button id="fixture-sign-in" onClick={() => void supabase.auth.signInWithPassword({email:'fixture-b@example.invalid',password:'synthetic'})}>Sign in as B</button>
     <Link id="fixture-private-link" to="/chat?club=${PRIVATE_CLUB}">Private deep link</Link>
+    <Link id="fixture-home-link" to="/home">Home</Link>
+    <Link id="fixture-general-link" to="/chat">General chat</Link>
   </div>;
 }
 createRoot(document.querySelector('#root')).render(<LanguageProvider><ThemeProvider>
@@ -340,7 +342,7 @@ async function startFixture({warm = false, positions = false, slowRole, voice = 
   return { server, rows, control, url: new URL('chat', server.resolvedUrls.local[0]) };
 }
 
-async function startPhone(url, account) {
+async function startPhone(url, account, viewport = {width:390,height:844,deviceScaleFactor:1,mobile:true}) {
   const bin = process.env.CHROME_BIN || ['/usr/bin/google-chrome','/usr/bin/chromium','/usr/bin/chromium-browser'].find(existsSync);
   assert.ok(bin, 'Chromium required for the Schach-Treff synchronization test');
   const profile = await mkdtemp(join(tmpdir(), 'chessaz-sync-phone-'));
@@ -409,7 +411,7 @@ async function startPhone(url, account) {
       try { await Promise.all([cdp(method,params),loaded]); }
       finally { clearTimeout(timer);ws.removeEventListener('message',onLifecycle); }
     };
-    await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
+    await cdp('Emulation.setDeviceMetricsOverride',viewport);
     const target = new URL(url);target.searchParams.set('account',account);
     await loadDocument('Page.navigate',{url:target.toString()});
     const wait = async (expression, label, timeout=8000) => {
@@ -645,6 +647,104 @@ test('Schach-Treff: mobile position thread keeps the 4→5 reply count visible a
       'A taller viewport did not restore the full-sized position card');
   } finally {
     await Promise.allSettled([phone?.close(), desktop?.close()]);
+    await server.close();
+  }
+});
+
+test('desktop General and private chat start pin and membership together and never show unconfirmed feeds',
+  {timeout:60000}, async () => {
+  const {server,url,control} = await startFixture({warm:true});
+  const gates = [];
+  let browser;
+  const hold = (...key) => {
+    const release = control.hold(...key);
+    gates.push(release);
+    return release;
+  };
+  const feed = text => bodyIn('.st-messages .st-message-content > p',text);
+  const waitReads = async (condition,label) => {
+    const end = performance.now() + 5000;
+    while (!condition() && performance.now() < end) await sleep(15);
+    assert.ok(condition(),label);
+  };
+  const checkRoom = async (room,link,message,member,{fromHome = false} = {}) => {
+    if (fromHome) {
+      await click(browser,'#fixture-home-link');
+      await browser.wait('document.querySelector("#fixture-home") && !document.querySelector(".st-messages")','Chat did not unmount');
+    }
+    const from = control.reads.length;
+    const read = kind => control.reads.slice(from).filter(r=>r.account===A && r.room===room && r.kind===kind);
+    const finishPin = hold(A,room,'pin');
+    const finishMembership = hold(A,room,'membership');
+    await click(browser,link);
+    await waitReads(()=>['pin','membership'].every(kind=>read(kind).some(r=>!r.complete)),
+      'Desktop membership and pin metadata must be in flight together');
+    assert.equal(read('feed').length,0,'Desktop feed started before fresh membership');
+    assert.equal(await browser.evaluate(feed(message)),false,'Message appeared before membership');
+    assert.equal(await browser.evaluate('Boolean(document.querySelector(".st-messages .st-message"))'),false,'Previous room message remained visible');
+    assert.equal(await browser.evaluate('window.desktopDocumentMarker'), 'same-document', 'Chat navigation reloaded the page');
+    finishPin();
+    await waitReads(()=>read('pin').some(r=>r.complete),'Pin metadata did not finish');
+    assert.equal(read('feed').length,0,'Pin metadata alone must not trigger the feed');
+    assert.equal(await browser.evaluate(feed(message)),false,'Message appeared with membership still pending');
+    finishMembership();
+    if (member) {
+      await browser.wait(feed(message),'Authorized desktop feed did not render');
+      assert.ok(read('feed').length > 0);
+    } else {
+      await browser.wait('Boolean(document.querySelector(".schach-treff > .st-surface button")) && !document.querySelector(".st-messages")',
+        'Denied room did not display the join/no-access state');
+      assert.equal(read('feed').length,0,'Revoked private room requested a feed');
+      assert.equal(await browser.evaluate(feed(message)),false,'Revoked private room exposed a message');
+    }
+  };
+  try {
+    browser = await startPhone(url,A,{width:1440,height:900,deviceScaleFactor:1,mobile:false});
+    await browser.wait(feed(GENERAL_BODY),'Desktop General did not load');
+    await browser.evaluate("window.desktopDocumentMarker = 'same-document'");
+    await checkRoom(CLUB,'#fixture-general-link',GENERAL_BODY,true,{fromHome:true});
+    const privateLink = '.st-room-list > a[href="/chat?club='+PRIVATE_CLUB+'"]';
+    await browser.wait('Boolean(document.querySelector('+quoted(privateLink)+'))','Private room link missing');
+    const nativeClicks = await browser.evaluate(`(() => {
+      const link = document.querySelector(${quoted(privateLink)});
+      const attempt = (options = {}) => {
+        let intercepted;
+        // Observe React's event handling, then suppress the native action so the fixture
+        // cannot actually open a new tab or follow an external link.
+        document.addEventListener('click',event=>{intercepted=event.defaultPrevented;event.preventDefault()},{once:true});
+        link.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,...options}));
+        return intercepted;
+      };
+      const modified = attempt({ctrlKey:true});
+      link.target='_blank'; const newTab=attempt(); link.removeAttribute('target');
+      const original=link.getAttribute('href');
+      link.href='https://example.invalid/chat'; const external=attempt(); link.setAttribute('href',original);
+      return [modified,newTab,external];
+    })()`);
+    assert.deepEqual(nativeClicks,[false,false,false],'Desktop room handling must preserve modifier, target and external-link navigation');
+    await checkRoom(PRIVATE_CLUB,privateLink,PRIVATE_BODY,true);
+    await checkRoom(CLUB,'.st-back-general',GENERAL_BODY,true);
+    control.joined.get(PRIVATE_CLUB).delete(A);
+    await checkRoom(PRIVATE_CLUB,'#fixture-private-link',PRIVATE_BODY,false);
+    // Account A's in-flight, now obsolete, grant cannot repopulate the same room for B.
+    control.joined.get(PRIVATE_CLUB).add(A);
+    await click(browser,'#fixture-home-link');
+    await browser.wait('document.querySelector("#fixture-home")','Home did not mount');
+    const finishOld = hold(A,PRIVATE_CLUB,'membership');
+    const from = control.reads.length;
+    await click(browser,'#fixture-private-link');
+    await waitReads(()=>control.reads.slice(from).some(r=>r.account===A && r.room===PRIVATE_CLUB && r.kind==='membership' && !r.complete),'Old identity membership gate not entered');
+    await click(browser,'#fixture-sign-out');
+    await browser.wait('document.querySelector("#fixture-identity").textContent==="guest"','Old identity did not sign out');
+    await click(browser,'#fixture-sign-in');
+    await browser.wait('document.querySelector("#fixture-identity").textContent==='+quoted(B),'New identity did not sign in');
+    finishOld();
+    await browser.wait('Boolean(document.querySelector(".schach-treff > .st-surface button")) && !document.querySelector(".st-messages")','New identity did not get no-access state');
+    assert.equal(await browser.evaluate(feed(PRIVATE_BODY)),false,'Old private message leaked after account switch');
+    assert.equal(control.reads.slice(from).filter(r=>r.room===PRIVATE_CLUB && r.kind==='feed').length,0,'Obsolete or unauthorized session requested a private feed');
+  } finally {
+    for (const release of gates) release();
+    await browser?.close();
     await server.close();
   }
 });

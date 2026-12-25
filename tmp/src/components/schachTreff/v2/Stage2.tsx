@@ -327,20 +327,25 @@ export function refusalMessage(error: unknown, copy: ReturnType<typeof useV2Copy
   return message in copy.refusals ? copy.refusals[message as keyof typeof copy.refusals] : null;
 }
 
-export function useOpenDirectChat() {
+export function useOpenDirectChat(sameDocument = false) {
+  const navigate = useNavigate();
+  const live = useRef(true);
+  useEffect(() => { live.current = true; return () => { live.current = false; }; }, []);
   const copy = useV2Copy2();
   const t = useSchachTreffCopy();
   const [error, setError] = useState('');
   const open = useCallback(async (userId: string) => {
     setError('');
     const result = await supabase.rpc('open_direct_chat', { p_user: userId });
+    if (sameDocument && !live.current) return;
     if (result.error || typeof result.data !== 'string') { setError(refusalMessage(result.error, copy) ?? t.error); return; }
-    window.location.assign('/chat?club=' + result.data);
-  }, [copy, t.error]);
+    if (sameDocument) navigate('/chat?club=' + result.data);
+    else window.location.assign('/chat?club=' + result.data);
+  }, [copy, t.error, sameDocument, navigate]);
   return { open, error, clear: () => setError('') };
 }
 
-export function DirectList({ currentClubId, prepared }: { currentClubId: string | null; prepared?: ReturnType<typeof useDirectChats> }) {
+export function DirectList({ currentClubId, prepared, showFailure = Boolean(prepared) }: { currentClubId: string | null; prepared?: ReturnType<typeof useDirectChats>; showFailure?: boolean }) {
   const copy = useV2Copy2();
   const t = useSchachTreffCopy();
   const { user } = useAuth();
@@ -348,7 +353,7 @@ export function DirectList({ currentClubId, prepared }: { currentClubId: string 
   const { chats, available, failed, reload } = prepared ?? local;
   const [settings, setSettings] = useState(false);
   if (!user) return null;
-  if (!available) return prepared && failed ? <div className="st2-direct">
+  if (!available) return showFailure && failed ? <div className="st2-direct">
     <h2 className="st-club-heading">{copy.direct}</h2><p role="status">{t.error}</p>
     <button type="button" className="st2-settings-link" onClick={() => void reload()}>{t.retryRoomList}</button>
   </div> : null;

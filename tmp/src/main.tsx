@@ -11,9 +11,11 @@ import '@fontsource/inter/900.css'
 import '@fontsource/cormorant-garamond/cyrillic-600.css'
 import '@fontsource/cormorant-garamond/latin-ext-600.css'
 import '@fontsource/cormorant-garamond/latin-600.css'
+import './styles/criticalSidebarMark.css'
 import './index.css'
 import App from './App.tsx'
 import AppRecoveryBoundary from './components/AppRecoveryBoundary.tsx'
+import { prepareSidebarMark } from './utils/prepareSidebarMark.ts'
 
 // Preserve the recovery intent if the auth provider falls back to its Site URL.
 // Route before React/Supabase mounts so URL fragments cannot be consumed first.
@@ -54,11 +56,14 @@ function render(options?: RootOptions) {
 }
 
 function mount(options?: RootOptions) {
-  createRoot(document.getElementById('root')!, options).render(
+  const renderApp = () => createRoot(document.getElementById('root')!, options).render(
     <StrictMode>
       <AppRecoveryBoundary><App /></AppRecoveryBoundary>
     </StrictMode>,
   )
+  const ready = import.meta.env.VITE_MAINTENANCE_MODE === 'true' ? null : prepareSidebarMark();
+  if (ready) void ready.then(renderApp);
+  else renderApp();
 }
 
 if (import.meta.env.VITE_SENTRY_DSN?.trim()) {

@@ -32,6 +32,7 @@ export type NewsState = {
  sourcesOk: number | null;
  newsLoading: boolean;
  newsError: boolean;
+ newsRefreshing?: boolean;
 };
 
 export const isRegion = (value: unknown): value is NewsRegion =>

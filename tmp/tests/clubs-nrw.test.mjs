@@ -23,8 +23,12 @@ test('all NRW flags off preserves the main routing and navigation entry points',
   // Normalize only the mobile tab loader changes for the historical routing comparison.
   if(path==='src/App.tsx'){
    restore("import { mobileTab } from './mobileTab';\n");
-   for(const key of ['home','play','game','chat','profile','settings','spieltag']){
+   for(const key of ['play','game']){
     restore(`mobileTab(routeLoaders.${key})`,`lazy(routeLoaders.${key})`);
+   }
+   // Opt-in non-game module reuse changes only the wrapper, not route or flag semantics.
+   for(const key of ['home','chat','profile','settings','spieltag','worldChat','regionNw']){
+    restore(`mobileTab(routeLoaders.${key}, true)`,`lazy(routeLoaders.${key})`);
    }
   }
   if(path==='src/routeLoaders.ts'){
@@ -224,6 +228,15 @@ test('all NRW flags off preserves the main routing and navigation entry points',
    assert.equal(homeSource.split(anchor).length,2,'approved mobile style insertion anchor');
    homeSource=homeSource.replace(anchor,previous+anchor);
   }
+ }
+ // Arena typography stability: reverse only the exact new inline font sources.
+ const approvedArenaFontChanges=[
+  ["import arenaFontCyrillic from '@fontsource/cormorant-garamond/files/cormorant-garamond-cyrillic-700-italic.woff2?inline';\nimport arenaFontLatinExt from '@fontsource/cormorant-garamond/files/cormorant-garamond-latin-ext-700-italic.woff2?inline';\nimport arenaFontLatin from '@fontsource/cormorant-garamond/files/cormorant-garamond-latin-700-italic.woff2?inline';\n", ""],
+  ["          /* Self-contained italic slogan faces: no external request or late font swap. */\n          @font-face {\n            font-family: 'Cormorant Garamond';\n            font-style: italic;\n            font-weight: 700;\n            font-display: block;\n            src: url('${arenaFontCyrillic}') format('woff2');\n            unicode-range: U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116;\n          }\n          @font-face {\n            font-family: 'Cormorant Garamond';\n            font-style: italic;\n            font-weight: 700;\n            font-display: block;\n            src: url('${arenaFontLatinExt}') format('woff2');\n            unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;\n          }\n          @font-face {\n            font-family: 'Cormorant Garamond';\n            font-style: italic;\n            font-weight: 700;\n            font-display: block;\n            src: url('${arenaFontLatin}') format('woff2');\n            unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;\n          }", "          @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,700&display=swap');"],
+ ];
+ for(const [approved,original] of approvedArenaFontChanges){
+  assert.equal(homeSource.split(approved).length,2,'approved Arena font fragment must occur exactly once');
+  homeSource=homeSource.replace(approved,original);
  }
  // Reverse only the explicitly approved, default-off Home feature additions.
  // Any other change to routing, flags, layout or the play button still fails.

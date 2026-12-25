@@ -93,6 +93,7 @@ const regionText: Record<string,Record<'en'|'de'|'az'|'tr'|'ua'|'ru',string>> = 
  "Städtischer Verweis auf Vereine mit Schachlokalen": {"de": "Städtischer Verweis auf Vereine mit Schachlokalen", "en": "City page pointing to clubs with chess venues", "az": "Şəhərin şahmat məkanı olan klublara keçidi", "tr": "Belediyeden oyun mekânı olan satranç kulüplerine bağlantı", "ua": "Посилання міста на клуби з приміщеннями для гри", "ru": "Городская ссылка на клубы с местами для игры в шахматы"},
  "Neue Meldungen heute: {count}": {de:"Neue Meldungen heute: {count}", en:"New today: {count}", az:"Bu gün yeni xəbərlər: {count}", tr:"Bugün yeni haberler: {count}", ua:"Нових за сьогодні: {count}", ru:"Новых за сегодня: {count}"},
  "Heute keine neuen Meldungen": {de:"Heute keine neuen Meldungen", en:"No new stories today", az:"Bu gün yeni xəbər yoxdur", tr:"Bugün yeni haber yok", ua:"Сьогодні нових повідомлень немає", ru:"Сегодня новых публикаций нет"},
+ "Nachrichten werden aktualisiert …": {de:"Nachrichten werden aktualisiert …", en:"Refreshing news…", az:"Xəbərlər yenilənir…", tr:"Haberler güncelleniyor…", ua:"Новини оновлюються…", ru:"Новости обновляются…"},
  "Nachrichten konnten nicht aktualisiert werden.": {de:"Nachrichten konnten nicht aktualisiert werden.", en:"Could not refresh the news.", az:"Xəbərləri yeniləmək mümkün olmadı.", tr:"Haberler güncellenemedi.", ua:"Не вдалося оновити новини.", ru:"Не удалось обновить новости."},
  "Stand {time} · {count} Quellen": {"de": "Stand {time} · {count} Quellen", "en": "Updated at {time} · {count} sources", "az": "Yenilənib {time} · {count} mənbə", "tr": "Güncelleme {time} · {count} kaynak", "ua": "Оновлено о {time} · джерел {count}", "ru": "Обновлено в {time} · источников {count}"},
  "Nach Region filtern": {"de": "Nach Region filtern", "en": "Filter by region", "az": "Bölgə üzrə süzgəc", "tr": "Bölgeye göre filtrele", "ua": "Фільтр за регіоном", "ru": "Фильтр по региону"},
@@ -328,12 +329,79 @@ function RegionalNewsFeed({ state, language, tr, detail, layoutV3 }: Omit<Parame
   tabs={!layoutV3 && enabled ? <>{tabs}{sources}</> : undefined} v3Tabs={tabs} v3Sources={sources} layoutV3={layoutV3}/>;
 }
 
+type NewsPayload = Pick<NewsState, 'news' | 'updatedAt' | 'sourcesOk' | 'now'>;
+const NEWS_CACHE_MS = 24 * 60 * 60_000;
+const emptyNews = (): NewsPayload => ({ news: [], updatedAt: null, sourcesOk: null, now: Date.now() });
+const newsCacheKey = (germany: boolean) => 'chessaz-public-news-v1:' + server + ':' + (germany ? 'de' : 'nrw');
+
+function parseNewsPayload(data: unknown, germany: boolean) {
+ if (!data || typeof data !== 'object') throw new Error('Invalid news response');
+ const body = data as Record<string, unknown>;
+ const hasRefreshStatus = typeof body.refreshPending === 'boolean' && typeof body.refreshFailed === 'boolean';
+ const updatedAt = isDate(body.updatedAt) ? body.updatedAt : null;
+ const aggregated = Boolean(updatedAt || hasRefreshStatus);
+ if (germany && !aggregated) throw new Error('Germany news unavailable');
+ const news: News[] = [];
+ const urls = new Set<string>();
+ for (const item of Array.isArray(body.items) ? body.items : []) {
+  const url = httpsLink(item?.url);
+  if (!url || urls.has(url) || typeof item?.title !== 'string' || !item.title.trim()) continue;
+  if (aggregated) {
+   const validScope = germany ? item.region === 'de' && item.category === 'deutschland'
+    : isRegion(item.region) && isCategory(item.category);
+   if (!validScope || typeof item.source !== 'string' || typeof item.shortName !== 'string') continue;
+  }
+  urls.add(url);
+  news.push({
+   title: item.title, url, source: aggregated ? item.source : '', shortName: aggregated ? item.shortName : '',
+   region: aggregated ? item.region : 'bochum', category: aggregated ? item.category : 'region',
+   publishedAt: isDate(item.publishedAt) ? item.publishedAt : null,
+  });
+  if (news.length === 30) break;
+ }
+ const payload: NewsPayload = {
+  news, updatedAt,
+  sourcesOk: typeof body.sourcesOk === 'number' && Number.isSafeInteger(body.sourcesOk) && body.sourcesOk >= 0 ? body.sourcesOk : null,
+  now: Date.now(),
+ };
+ return { payload, hasRefreshStatus, refreshPending: body.refreshPending === true, refreshFailed: body.refreshFailed === true };
+}
+
+const withinNewsCacheAge = (payload: NewsPayload) => {
+ const checked = payload.updatedAt ? Date.parse(payload.updatedAt) : NaN;
+ return Number.isFinite(checked) && checked <= Date.now() && Date.now() - checked < NEWS_CACHE_MS;
+};
+
+// Only public RSS headline metadata is cached, separately for NRW/Germany
+// and per API origin. No session, member, club or private player data.
+function readNewsCache(germany: boolean): NewsPayload | undefined {
+ try {
+  const saved = sessionStorage.getItem(newsCacheKey(germany));
+  if (!saved || saved.length > 100_000) return undefined;
+  const { payload, hasRefreshStatus } = parseNewsPayload(JSON.parse(saved), germany);
+  if (hasRefreshStatus && withinNewsCacheAge(payload) && payload.news.length) return payload;
+ } catch { /* Storage is optional. */ }
+}
+
+function rememberNews(payload: NewsPayload, germany: boolean, refreshFailed: boolean) {
+ try {
+  if (!payload.news.length || !withinNewsCacheAge(payload)) {
+   if (!refreshFailed) sessionStorage.removeItem(newsCacheKey(germany));
+   return;
+  }
+  sessionStorage.setItem(newsCacheKey(germany), JSON.stringify({
+   items: payload.news, updatedAt: payload.updatedAt, sourcesOk: payload.sourcesOk,
+   refreshPending: false, refreshFailed,
+  }));
+ } catch { /* Storage is optional. */ }
+}
+
 function useClubNews(enabled: boolean, legacyName: string, germany = false): NewsState {
- const [payload, setPayload] = useState<{ news: News[]; updatedAt: string | null; sourcesOk: number | null; now: number }>(
-  () => ({ news: [], updatedAt: null, sourcesOk: null, now: Date.now() }),
- );
- const [newsLoading, setNewsLoading] = useState(enabled && Boolean(server));
+ const [payload, setPayload] = useState<NewsPayload>(() => server && window.matchMedia('(min-width: 1024px)').matches
+  ? readNewsCache(germany) ?? emptyNews() : emptyNews());
+ const [newsLoading, setNewsLoading] = useState(enabled && Boolean(server) && !payload.news.length);
  const [newsError, setNewsError] = useState(enabled && !server);
+ const [newsRefreshing, setNewsRefreshing] = useState(Boolean(payload.news.length));
 
  useEffect(() => {
   if (!enabled || !server) return;
@@ -343,62 +411,68 @@ function useClubNews(enabled: boolean, legacyName: string, germany = false): New
   const retryMs = 60_000;
   let nextCheck = 0;
   let pending = false;
+  let timer: number | undefined;
+  let quickRetries = 0;
   const load = () => {
    pending = true;
-   void fetch(server + (germany ? '/api/clubs-nrw/germany-news' : '/api/clubs-nrw/news'), {
+   window.clearTimeout(timer);
+   const fast = desktop.matches;
+   if (fast) {
+    setNewsRefreshing(true);
+    setPayload(previous => previous.updatedAt && !withinNewsCacheAge(previous) ? emptyNews() : previous);
+   }
+   void fetch(server + (germany ? '/api/clubs-nrw/germany-news' : '/api/clubs-nrw/news') + (fast ? '?refresh=background' : ''), {
     signal: AbortSignal.any([abort.signal, AbortSignal.timeout(12000)]),
     headers: { Accept: 'application/json' },
-    ...(desktop.matches ? { cache: 'no-store' as const } : {}),
+    ...(fast ? { cache: 'no-store' as const } : {}),
    }).then(async response => {
     if (!response.ok) throw new Error('Club news unavailable');
     const data = await response.json();
     if (abort.signal.aborted) return;
-    const news: News[] = [];
-    const urls = new Set<string>();
-    const aggregated = isDate(data?.updatedAt);
-    if (germany && !aggregated) throw new Error('Germany news unavailable');
-    for (const item of Array.isArray(data?.items) ? data.items : []) {
-     const url = httpsLink(item?.url);
-     if (!url || urls.has(url) || typeof item?.title !== 'string' || !item.title.trim()) continue;
-     if (aggregated) {
-      const validScope = germany ? item.region === 'de' && item.category === 'deutschland'
-       : isRegion(item.region) && isCategory(item.category);
-      if (!validScope || typeof item.source !== 'string' || typeof item.shortName !== 'string') continue;
-     }
-     urls.add(url);
-     news.push({
-      title: item.title, url, source: aggregated ? item.source : '', shortName: aggregated ? item.shortName : '',
-      region: aggregated ? item.region : 'bochum', category: aggregated ? item.category : 'region',
-      publishedAt: isDate(item.publishedAt) ? item.publishedAt : null,
-     });
-     if (news.length === 30) break;
+    const parsed = parseNewsPayload(data, germany);
+    const next = parsed.payload;
+    const managed = fast && parsed.hasRefreshStatus;
+    const refreshing = managed && parsed.refreshPending;
+    const failed = managed && parsed.refreshFailed;
+    setNewsError(failed);
+    setNewsRefreshing(refreshing);
+    if (failed && !next.news.length && !next.sourcesOk) {
+     // A source outage must not wipe a recent successful browser snapshot.
+     setPayload(previous => withinNewsCacheAge(previous) ? { ...previous, now: Date.now() } : next);
+    } else {
+     setPayload(next);
+     if (managed && !refreshing) rememberNews(next, germany, failed);
     }
-    setNewsError(false);
-    setPayload({
-     news, updatedAt: aggregated ? data.updatedAt : null,
-     sourcesOk: Number.isSafeInteger(data?.sourcesOk) && data.sourcesOk >= 0 ? data.sourcesOk : null,
-     now: Date.now(),
-    });
-    nextCheck = Date.now() + refreshMs;
+    // A cached server response is not a completed refresh. Recheck promptly
+    // twice, then fall back to the bounded one-minute retry cadence.
+    nextCheck = Date.now() + (refreshing ? (quickRetries++ < 2 ? 5_000 : retryMs) : failed ? retryMs : refreshMs);
+    if (!refreshing) quickRetries = 0;
    }).catch(() => {
-    if (!abort.signal.aborted) setNewsError(true);
+    if (!abort.signal.aborted) {
+     setNewsError(true);
+     setNewsRefreshing(false);
+     setPayload(previous => fast && previous.updatedAt && !withinNewsCacheAge(previous) ? emptyNews() : { ...previous, now: Date.now() });
+    }
+    quickRetries = 0;
     nextCheck = Date.now() + retryMs;
    }).finally(() => {
     pending = false;
-    if (!abort.signal.aborted) setNewsLoading(false);
+    if (!abort.signal.aborted) {
+     setNewsLoading(false);
+     if (desktop.matches) timer = window.setTimeout(refresh, Math.max(0, nextCheck - Date.now()));
+    }
    });
   };
   const refresh = () => {
    if (desktop.matches && document.visibilityState === 'visible' && !pending && Date.now() >= nextCheck) load();
   };
   load();
-  const timer = window.setInterval(refresh, retryMs);
   document.addEventListener('visibilitychange', refresh);
   window.addEventListener('focus', refresh);
   desktop.addEventListener('change', refresh);
   return () => {
    abort.abort();
-   window.clearInterval(timer);
+   window.clearTimeout(timer);
    document.removeEventListener('visibilitychange', refresh);
    window.removeEventListener('focus', refresh);
    desktop.removeEventListener('change', refresh);
@@ -407,9 +481,9 @@ function useClubNews(enabled: boolean, legacyName: string, germany = false): New
 
  const news = payload.updatedAt ? payload.news : payload.news.map(item => ({ ...item, source: legacyName, shortName: legacyName }));
  if (germany && enabled) {
-  return { ...payload, news, newsLoading: Boolean(server && !payload.updatedAt && !newsError), newsError: !server || newsError };
+  return { ...payload, news, newsRefreshing, newsLoading: Boolean(server && !payload.updatedAt && !newsError), newsError: !server || newsError };
  }
- return { ...payload, news, newsLoading, newsError };
+ return { ...payload, news, newsLoading: newsLoading || newsRefreshing && !news.length, newsError, newsRefreshing };
 }
 
 const NRW_NEWS_SOURCE_GROUPS = [

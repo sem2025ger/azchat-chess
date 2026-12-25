@@ -138,7 +138,8 @@ export function NewsFeed({ state, language, tr, detail = false, germany = false,
  const [featured, ...remaining] = visible;
  const groups = layoutV3 ? groupNewsByBerlinDate(visible, state.now) : [];
  const todayCount = filtered.filter(item => isPublishedToday(item.publishedAt, state.now)).length;
- const freshness = newsError && news.length ? tr('Nachrichten konnten nicht aktualisiert werden.')
+ const freshness = state.newsRefreshing && news.length ? tr('Nachrichten werden aktualisiert …')
+  : newsError && news.length ? tr('Nachrichten konnten nicht aktualisiert werden.')
   : updatedAt && sourcesOk && isPublishedToday(updatedAt, state.now)
    ? todayCount
     ? tr('Neue Meldungen heute: {count}').replace('{count}', formats.number.format(todayCount))
@@ -149,9 +150,11 @@ export function NewsFeed({ state, language, tr, detail = false, germany = false,
   setSelection({ query: requestedRegion, value });
   setExpanded(false);
  };
- const update = updatedAt && sourcesOk !== null
+ const checkedTime = updatedAt && (isPublishedToday(updatedAt, state.now)
+  ? formats.clock.format(new Date(updatedAt)) : formats.absolute.format(new Date(updatedAt)));
+ const update = checkedTime && sourcesOk !== null
   ? tr('Stand {time} · {count} Quellen')
-   .replace('{time}', formats.clock.format(new Date(updatedAt)))
+   .replace('{time}', checkedTime)
    .replace('{count}', formats.number.format(sourcesOk))
   : null;
 
@@ -161,9 +164,12 @@ export function NewsFeed({ state, language, tr, detail = false, germany = false,
     <Newspaper size={22} aria-hidden="true"/>
     <span>{tr(layoutV3 ? 'Nachrichten' : germany ? 'Schach in Deutschland' : 'Schach-Nachrichten aus NRW')}</span>
    </h2>
-   {layoutV3 ? v3Tabs : update && <time dateTime={updatedAt!} title={update + ' · ' + formats.absolute.format(new Date(updatedAt!))}>
+   {layoutV3 && v3Tabs}
+   {layoutV3 ? <div className="nrw-v3-news-freshness">{update && <time dateTime={updatedAt!} title={update}>
+    {freshness ? <>{freshness} · {checkedTime}</> : update}
+   </time>}</div> : update && <time dateTime={updatedAt!} title={update + ' · ' + formats.absolute.format(new Date(updatedAt!))}>
     <span className={freshness ? 'nrw-news-full-update' : undefined}>{update}</span>
-    {freshness && <span className="nrw-news-today">{freshness} · {formats.clock.format(new Date(updatedAt!))}</span>}
+    {freshness && <span className="nrw-news-today">{freshness} · {checkedTime}</span>}
    </time>}
   </div>
   {layoutV3 ? v3Sources : tabs}

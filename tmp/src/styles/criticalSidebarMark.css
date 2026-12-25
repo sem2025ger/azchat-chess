@@ -1,0 +1,15 @@
+/* Byte-identical bundled Inter 900 Latin (Fontsource 5.3.0), including the
+   original glyph hinting tables. SIL OFL 1.1: ../assets/mobile-nav-font/OFL.txt.
+   Inline this face only for the wordmark so slow font requests cannot move
+   the king or cause raster differences when compared with the original. */
+@font-face {
+  font-family: 'ChessAZ Sidebar Mark';
+  font-style: normal;
+  font-weight: 900;
+  font-display: block;
+  src: url('../assets/mobile-nav-font/inter-sidebar-brand.woff2?inline') format('woff2');
+  unicode-range: U+002E,U+0043,U+0061,U+0064,U+0065,U+0068,U+0073,U+007A;
+}
+aside [aria-label="Chessaz.de"] {
+  font-family: 'ChessAZ Sidebar Mark', Inter, system-ui, -apple-system, 'Segoe UI', Arial, sans-serif;
+}

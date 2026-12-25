@@ -165,6 +165,11 @@
 }
 .nrw-news-heading svg{color:#C9A46A}
 .nrw-news-today{display:none}
+.nrw-v3-news-freshness{display:none}
+@media (min-width:1024px){
+ .nrw-v3-news-freshness{display:block;flex-basis:100%;min-height:18px;line-height:18px}
+ .nrw-v3-news-freshness time{display:inline}
+}
 @media (min-width:1024px){
  .nrw-news-full-update{display:none}
  .nrw-news-today{display:inline}

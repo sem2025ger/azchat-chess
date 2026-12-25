@@ -103,6 +103,7 @@ async function geometrySnapshot(page) {
 
 async function assertResultGeometry(page, before, [width,height]) {
   const after = await geometrySnapshot(page);
+  await playerRowGeometry(page);
   // Centering intentionally ends on game_over; in the stacked layout only the
   // vertical position may change. The desktop geometry must stay unchanged.
   const dimensions = width < 1024 ? ['x','width','height'] : ['x','y','width','height'];
@@ -170,7 +171,7 @@ async function assertStablePv(page, game) {
   }
 }
 
-async function fixture(browser, base, size, lang, color, initial = {}) {
+async function fixture(browser, base, size, lang, color, initial = {}, fixtureUsers = users) {
   const page = await browser.newPage({ viewport:{width:size[0],height:size[1]}, reducedMotion:'reduce', ...(size[0]<768?{isMobile:true,hasTouch:true}:{}) });
   const errors = [];
   const commands = [];
@@ -180,7 +181,7 @@ async function fixture(browser, base, size, lang, color, initial = {}) {
   const game = new Chess();
   const snapshots = () => ({
     roomId, fen:game.fen(), initialFen:new Chess().fen(), history:game.history(), color,
-    playerIds:{w:users.w.id,b:users.b.id}, whiteTime:53, blackTime:51, status:'active', ...initial,
+    playerIds:{w:fixtureUsers.w.id,b:fixtureUsers.b.id}, whiteTime:53, blackTime:51, status:'active', ...initial,
   });
   await page.addInitScript(({lang,u})=>{
     window.__resultScrolls = [];
@@ -204,7 +205,7 @@ async function fixture(browser, base, size, lang, color, initial = {}) {
       terminate() {}
       constructor(){ window.__engineReply = data => this.onmessage?.({data}); }
     };
-  },{lang,u:users[color]});
+  },{lang,u:fixtureUsers[color]});
   await page.routeWebSocket('**/*',ws=>ws.close());
   await page.routeWebSocket(socketPattern,ws=>{
     send=(name,data)=>ws.send('42'+JSON.stringify([name,data]));
@@ -221,7 +222,7 @@ async function fixture(browser, base, size, lang, color, initial = {}) {
   });
   await page.route('**/*', route=>{
     const url=new URL(route.request().url());
-    if(url.hostname==='fixture.supabase.co')return route.fulfill({json:url.searchParams.has('id') && url.searchParams.get('id').startsWith('eq.') ? users[color] : Object.values(users),headers:{'access-control-allow-origin':'*'}});
+    if(url.hostname==='fixture.supabase.co')return route.fulfill({json:url.searchParams.has('id') && url.searchParams.get('id').startsWith('eq.') ? fixtureUsers[color] : Object.values(fixtureUsers),headers:{'access-control-allow-origin':'*'}});
     return url.origin===new URL(base).origin ? route.continue() : route.abort();
   });
   page.setDefaultTimeout(7000);
@@ -234,7 +235,7 @@ async function fixture(browser, base, size, lang, color, initial = {}) {
       for(let i=0;i<80 && !resync;i++)await page.waitForTimeout(25);
       assert.ok(resync,'real client requested a snapshot');
       resync();
-      await page.getByText(users[color==='w'?'b':'w'].username,{exact:true}).waitFor();
+      await page.getByText(fixtureUsers[color==='w'?'b':'w'].username,{exact:true}).waitFor();
     },
     play(){
       for(const san of moves)game.move(san);
@@ -271,6 +272,120 @@ export async function verifyActiveClockMilliseconds(browser, base) {
       'LiveGameView must render server milliseconds instead of legacy seconds for both player colors');
   } finally {
     await Promise.all(pages.map(page => page.close()));
+  }
+}
+
+// Verify actual content clearance, not merely the player-card outer rectangles.
+async function playerRowGeometry(page) {
+  const rows = await page.locator('[data-live-game-player]').evaluateAll(elements => elements.map(row => {
+    const rect = el => {
+      const {x,y,width,height,right,bottom}=el.getBoundingClientRect();
+      return {x,y,width,height,right,bottom};
+    };
+    const avatar = row.querySelector('.live-player-avatar');
+    const info = row.querySelector('.live-player-info');
+    const name = row.querySelector('.live-player-name');
+    const flag = row.querySelector('.live-player-flag');
+    const clock = row.querySelector('.live-player-clock');
+    const rating = row.querySelector('.live-player-rating');
+    const text = document.createRange(); text.selectNodeContents(clock);
+    const contrast = (fg,bg) => {
+      const luminance = value => {
+        const rgb = value.match(/[\d.]+/g).slice(0,3).map(Number).map(v => {
+          v/=255; return v<=.04045 ? v/12.92 : ((v+.055)/1.055)**2.4;
+        });
+        return .2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2];
+      };
+      const [a,b]=[luminance(fg),luminance(bg)].sort((a,b)=>a-b);
+      return (b+.05)/(a+.05);
+    };
+    const bg=getComputedStyle(row).backgroundColor, clockStyle=getComputedStyle(clock);
+    return {side:row.dataset.liveGamePlayer, row:rect(row), avatar:rect(avatar), info:rect(info), name:rect(name),
+      flag:flag&&rect(flag), clock:rect(clock), clockText:rect(text), rating:rect(rating),
+      title:name.title, nameText:name.textContent, nameOverflow:name.scrollWidth>name.clientWidth+1,
+      ellipsis:getComputedStyle(name).textOverflow,
+      contrast:[contrast(getComputedStyle(name).color,bg), contrast(getComputedStyle(rating).color,bg),
+        contrast(clockStyle.color,clockStyle.backgroundColor)]};
+  }));
+  assert.equal(rows.length,2,'Both player cards are laid out');
+  const contained = (parent, child, inset = 0) => child.x >= parent.x + inset - .5 && child.right <= parent.right - inset + .5
+      && child.y >= parent.y + inset - .5 && child.bottom <= parent.bottom - inset + .5;
+  for(const row of rows) {
+    for (const block of ['avatar','info','clock']) {
+      assert.ok(contained(row.row,row[block],4), `Player card needs padding: ${block} ${JSON.stringify(row)}`);
+    }
+    assert.ok(row.avatar.right+6 <= row.info.x+.5 && row.info.right+6 <= row.clock.x+.5,
+      `Avatar, player info and clock must not overlap: ${JSON.stringify(row)}`);
+    assert.ok(contained(row.info,row.name) && contained(row.info,row.rating), JSON.stringify(row));
+    assert.ok(row.name.width >= 24 && row.rating.width >= 24, `Player identification is squeezed: ${JSON.stringify(row)}`);
+    if(row.flag) assert.ok(contained(row.info,row.flag) && row.name.right+4<=row.flag.x+.5,JSON.stringify(row));
+    assert.ok(contained(row.clock,row.clockText,1), `Clock digits are clipped: ${JSON.stringify(row)}`);
+    assert.ok(row.contrast.every(x=>x>=4.5), `Player name/rating/clock contrast: ${JSON.stringify(row)}`);
+    assert.equal(row.title,row.nameText,'Full player name remains available as a title');
+    if(row.nameOverflow) assert.equal(row.ellipsis,'ellipsis');
+  }
+  return rows;
+}
+
+// Synthetic players with long names exercise the clock transition that otherwise
+// risks resizing their identity column just as the countdown reaches 10 seconds.
+export async function verifyLivePlayerRows(browser,base) {
+  const longUsers = {
+    w:{...users.w,username:'Александра-Шахматистка-Международная'},
+    b:{...users.b,username:'Maximilian-Schachspieler-Deutschland'},
+  };
+  for(const size of [[360,640],[390,844],[1024,600],[1440,900]]) {
+    const color='b'; // black stationary while white counts down
+    const f=await fixture(browser,base,size,'ru',color,{whiteTime:60,blackTime:60,whiteTimeMs:60_000,blackTimeMs:60_000},longUsers);
+    const {page}=f;
+    try {
+      await f.start();
+      const clock=page.locator(clockSelector('self'));
+      await page.waitForFunction(()=>document.querySelector('[data-live-game-player="self"] .live-player-clock')?.textContent.trim()==='1:00');
+      await page.evaluate(()=>document.fonts.ready);
+      const before=await playerRowGeometry(page);
+      const startBoard=await geometrySnapshot(page);
+      const compact = rows => rows.map(({side,row,avatar,info,clock,clockText})=>({side,row,avatar,info,clock,clockText}));
+      const assertRowsStable = (after, label) => {
+        for(const row of after) assert.ok(Object.values(longUsers).some(u=>u.username===row.title), 'Full synthetic name is retained');
+        for(let i=0;i<before.length;i++) for(const key of ['row','avatar','info','clock']) {
+          for(const dim of ['x','y','width','height']) assert.ok(Math.abs(before[i][key][dim]-after[i][key][dim])<=1,
+            `${size.join('x')}: ${before[i].side} ${key}.${dim} moved after ${label} (${before[i][key][dim]} -> ${after[i][key][dim]})`);
+        }
+      };
+      // 30+0 is an allowed time control; the stationary clock stays exact.
+      f.send('update_board',{...f.snapshot(),whiteTime:1800,blackTime:1800,whiteTimeMs:1_800_000,blackTimeMs:1_800_000});
+      await page.waitForFunction(()=>document.querySelector('[data-live-game-player="self"] .live-player-clock')?.textContent.trim()==='30:00');
+      const longTime=await playerRowGeometry(page);
+      assertRowsStable(longTime,'30:00');
+      f.send('update_board',{...f.snapshot(),whiteTime:9,blackTime:9,whiteTimeMs:8_700,blackTimeMs:8_700});
+      await page.waitForFunction(()=>document.querySelector('[data-live-game-player="self"] .live-player-clock')?.textContent.trim()==='0:08.7');
+      const after=await playerRowGeometry(page);
+      assert.equal(await clock.innerText(),'0:08.7');
+      console.info('live-player-clearance',size.join('x'),JSON.stringify({before:compact(before),longTime:compact(longTime),after:compact(after)}));
+      assertRowsStable(after,'entering tenths');
+      // A late font load must not resize the identity column at the widest clock text.
+      for (const family of ['system-ui','Arial']) {
+        const style=await page.addStyleTag({content:`.live-player-clock{font-family:${family},sans-serif!important}`});
+        try { assertRowsStable(await playerRowGeometry(page),`clock font fallback: ${family}`); }
+        finally { await style.evaluate(el=>el.remove()); }
+      }
+      assert.deepEqual((await geometrySnapshot(page)).blocks[2],startBoard.blocks[2],'The board must stay stable when tenths appear');
+      f.send('game_over',{reason:'timeout',endedBy:'w',winnerColor:'b',whiteTimeMs:0,blackTimeMs:8_100});
+      await page.locator(resultSelector).waitFor();
+      assert.equal(await page.locator(clockSelector('opponent')).innerText(),'0:00');
+      assert.equal(await clock.innerText(),'0:08.1');
+      // Deliberately allow an active tenths clock to have advanced had it not stopped.
+      await page.waitForTimeout(300);
+      assert.equal(await page.locator(clockSelector('opponent')).innerText(),'0:00');
+      assert.equal(await clock.innerText(),'0:08.1');
+      const terminal=await playerRowGeometry(page);
+      for(let i=0;i<before.length;i++) {
+        assert.ok(Math.abs(terminal[i].clock.width-before[i].clock.width)<=1,'Result does not resize the clocks');
+        assert.ok(Math.abs(terminal[i].info.width-before[i].info.width)<=1,'Result does not resize player identification');
+      }
+      assert.deepEqual(f.errors,[]);
+    } finally {await page.close();}
   }
 }
 
@@ -336,6 +451,7 @@ async function activeGeometry(page, color, size, lang, state) {
     assert.match(style.fontFamily,/\bsans-serif\b/);
     assert.doesNotMatch(style.fontFamily,/mono/i);
   }
+  await playerRowGeometry(page);
   await assertLocale(page,lang);
   return geometry;
 }

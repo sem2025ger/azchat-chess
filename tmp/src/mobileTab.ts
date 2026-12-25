@@ -10,10 +10,11 @@ export function rememberTab(load: Loader, screen: Screen) {
 
 // React.lazy suspends on first render even when its import has already resolved.
 // Keep the selected component stable until the user actually leaves the tab.
-export function mobileTab(load: Loader) {
+export function mobileTab(load: Loader, desktopReady = false) {
   const LazyScreen = lazy(load);
   return function Tab() {
-    const [Screen] = useState(() => window.matchMedia('(max-width: 767px)').matches
+    // Cache only a component definition, never its mounted state or session data.
+    const [Screen] = useState(() => desktopReady || window.matchMedia('(max-width: 767px)').matches
       ? ready.get(load) ?? LazyScreen : LazyScreen);
     return createElement(Screen);
   };
