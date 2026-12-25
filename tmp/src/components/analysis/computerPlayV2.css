@@ -405,7 +405,7 @@ span.computer-v2-light-figurine { display: none; }
     --computer-muted: #c5c7c3;
     --training-control: linear-gradient(165deg, #2c2d2a, #1a1c19);
     --training-control-border: rgba(171, 171, 167, .38);
-    --training-selected: #8d8c86;
+    --training-selected: #9ba7b2;
     font-family: Inter, system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
   }
 
@@ -433,21 +433,21 @@ span.computer-v2-light-figurine { display: none; }
     box-shadow: inset 0 0 0 60px rgba(206, 205, 199, .05), 0 0 0 0 rgba(206, 205, 199, 0);
   }
 
-  /* The choice fades in as silver ash over the same graphite: an inset layer animates, a gradient cannot. */
+  /* The choice fades in as blued steel over the same graphite: an inset layer animates, a gradient cannot. */
   .desktop-analysis-panel .computer-v2 button[aria-pressed="true"],
   .desktop-analysis-panel .computer-v2 button[aria-pressed="true"]:hover:not(:disabled) {
     background: var(--training-control);
     border-color: var(--training-selected);
-    color: #ecebe6;
-    box-shadow: inset 0 0 0 60px rgba(206, 205, 199, .12), 0 0 10px 0 rgba(206, 205, 199, .07), inset 0 0 0 1px rgba(190, 189, 183, .3), inset 0 2px 0 rgba(255, 255, 255, .16);
+    color: #f1f3f5;
+    box-shadow: inset 0 0 0 60px rgba(58, 67, 77, .85), 0 0 12px 0 rgba(130, 146, 162, .16), inset 0 0 0 1.5px rgba(164, 177, 189, .75), inset 0 2px 0 rgba(255, 255, 255, .12);
   }
 
   .desktop-analysis-panel :is(.computer-v2, .computer-v2-result-nav) button:active:not(:disabled) { transform: scale(.975); }
 
-  /* Start: deep graphite of the Analysis panel with a silver frame, no green (owner, 25.12.2026). */
+  /* Start: graphite with a deep steel-blue sheen and a silver frame, no green (owner, 25.12.2026). */
   .desktop-analysis-panel .computer-v2 .computer-v2-primary:not(:disabled) {
-    background: linear-gradient(110deg, #222423, #343634 50%, #222423);
-    border-color: rgba(185, 183, 175, .55);
+    background: linear-gradient(110deg, #282f36, #3d4853 50%, #282f36);
+    border-color: #95a4b2;
     color: #f4f3f0;
   }
 
@@ -542,8 +542,8 @@ span.computer-v2-light-figurine { display: none; }
   }
 
   .desktop-analysis-panel .computer-v2 .computer-v2-result-actions .computer-v2-result-primary {
-    border-color: rgba(185, 183, 175, .55);
-    background: linear-gradient(110deg, #222423, #343634 50%, #222423);
+    border-color: #95a4b2;
+    background: linear-gradient(110deg, #282f36, #3d4853 50%, #282f36);
     color: #f4f3f0;
   }
 
@@ -553,6 +553,15 @@ span.computer-v2-light-figurine { display: none; }
     gap: .75rem;
     padding: .85rem;
     font-size: .875rem;
+  }
+
+  /* A light gilt on the heading, like the panel title. */
+  .desktop-analysis-panel .computer-v2 .computer-v2-title {
+    width: fit-content;
+    background: linear-gradient(110deg, #dad6cb, #dcc695 40%, #c3ac7c 65%, #d8d4c9);
+    background-clip: text;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
   }
 
   .desktop-analysis-panel .computer-v2-title {
