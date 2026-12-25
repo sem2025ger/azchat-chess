@@ -113,16 +113,17 @@ test('saving a pin cannot call the RPC when its migration is unavailable', async
   assert.equal(attempted, false);
 });
 
-test('only mobile Schach-Treff overlaps profile and thread reads after membership approval', async () => {
+test('desktop chats overlap independent loading stages after fresh membership; mobile path stays unchanged', async () => {
   const current = read('../src/screens/SchachTreffDesktop.tsx');
   const source = current.split('const refresh = useCallback(async () => {')[1].split('\n  }, [')[0];
   const wrapped = ts.transpileModule('async function fixture() {\n' + source + '\n}', {
     compilerOptions: { target: ts.ScriptTarget.ESNext },
   }).outputText;
   const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
-  for (const [mobileV2, worldChat, member] of [[true,false,true], [false,false,true], [true,true,true], [true,false,false]]) {
+  for (const [mobileV2, worldChat, member, stale = false] of [[true,false,true], [false,false,true], [false,true,true], [true,true,true], [true,false,false], [false,false,false], [false,true,false], [false,false,true,true], [false,true,true,true]]) {
     const state = {};
     let approved = false, profilesDone = false, overlap = false;
+    let pinStarted = false, pinDone = false, membershipOverlapped = false;
     const supabase = { from(table) {
       let columns;
       const query = {
@@ -130,8 +131,20 @@ test('only mobile Schach-Treff overlaps profile and thread reads after membershi
         eq() { return query; }, is() { return query; }, order() { return query; },
         limit() { return query; }, in() { return query; }, maybeSingle() { return query; },
         then(resolve) {
-          if (table === 'chess_clubs') return resolve({ data: { id: 'club' } });
+          if (table === 'chess_clubs') {
+            if (columns.includes('pinned_body')) {
+              pinStarted = true;
+              return setImmediate(() => {
+                pinDone = true;
+                // Navigation/account cleanup invalidates the old read while both queries are pending.
+                if (stale) inputs.refreshVersion.current++;
+                resolve({ data: null });
+              });
+            }
+            return resolve({ data: { id: 'club' } });
+          }
           if (columns.includes('role')) {
+            membershipOverlapped = pinStarted && !pinDone;
             approved = member;
             return resolve({ data: member ? { role: 'member' } : null });
           }
@@ -156,8 +169,16 @@ test('only mobile Schach-Treff overlaps profile and thread reads after membershi
     };
     for (const name of current.match(/set[A-Z]\w+(?=\()/g)) inputs[name] = value => { state[name] = value; };
     const run = new AsyncFunction(...Object.keys(inputs), wrapped.slice(wrapped.indexOf('{') + 1, wrapped.lastIndexOf('}')));
-    assert.equal(await run(...Object.values(inputs)), member);
-    assert.equal(overlap, mobileV2 && !worldChat && member);
+    assert.equal(await run(...Object.values(inputs)), member && !stale);
+    assert.ok(membershipOverlapped, 'membership read must start before independent pin metadata finishes');
+    if (stale) {
+      assert.equal(state.setMember, undefined, 'obsolete membership must not update state');
+      assert.equal(state.setMessages, undefined, 'obsolete chat must not paint a feed');
+      assert.equal(profilesDone, false);
+      assert.equal(overlap, false);
+      continue;
+    }
+    assert.equal(overlap, (!mobileV2 || !worldChat) && member);
     assert.equal(profilesDone, member);
     assert.equal(state.setMessages[0]?.id, member ? 'post' : undefined);
     assert.equal(state.setV2Data?.newestId, member ? 'post' : undefined);

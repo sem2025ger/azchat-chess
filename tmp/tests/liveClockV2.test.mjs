@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '../../server/node_modules/playwright/index.mjs';
 import { build, preview } from 'vite';
-import { verifyActiveClockMilliseconds, verifyGameResult } from './gameResult.browser.mjs';
+import { verifyActiveClockMilliseconds, verifyGameResult, verifyLivePlayerRows } from './gameResult.browser.mjs';
 import vm from 'node:vm';
 import ts from 'typescript';
 import { Chess } from 'chess.js';
@@ -255,6 +255,9 @@ test('mobile timeout paints 0:00 with the result on both clock modes; 3 widths Ã
 test('flag ON: active LiveGameView renders server milliseconds for both player colors at 390x844', {timeout: 90_000}, async () => {
   const browser = await launchClockBrowser();
   try {
-    await withClockPreview(true, base => verifyActiveClockMilliseconds(browser, base));
+    await withClockPreview(true, async base => {
+      await verifyActiveClockMilliseconds(browser, base);
+      await verifyLivePlayerRows(browser, base);
+    });
   } finally { await browser.close(); }
 });

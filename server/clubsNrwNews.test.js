@@ -221,3 +221,89 @@ test('flag off uses exactly the legacy JSON bytes on success, cache hit and fail
   assert.equal(calls, 2);
  }
 });
+
+test('desktop SWR returns a last successful snapshot immediately, refreshes all due feeds once and keeps real dates', async () => {
+ let clock = now;
+ const calls = new Map();
+ let release;
+ const gate = new Promise(resolve => { release = resolve; });
+ const handler = createNrwNewsHandler({ enabled: true, now: () => clock, fetcher: async url => {
+  const count = (calls.get(url) || 0) + 1;
+  calls.set(url, count);
+  if (count > 1) await gate;
+  const title = count === 1 ? 'First' : 'New';
+  return new Response(rss(story(new URL('/' + title, url).href, new Date(clock - 1000).toISOString(), title)));
+ } });
+ const read = () => handler({query:{refresh:'background'}}, {json: data => data});
+ const first = await read();
+ assert.equal(first.refreshPending, false);
+ assert.equal(first.refreshFailed, false);
+ assert.equal(first.updatedAt, new Date(now).toISOString());
+ clock = now + 15 * 60_000 - 1;
+ assert.deepEqual(await read(), first);
+ clock++;
+ try {
+  // Gate is still closed, so completing these calls proves the response
+  // does not wait for any slow source to respond.
+  const [a, b] = await Promise.race([
+   Promise.all([read(), read()]),
+   new Promise((_, reject) => { const timer = setTimeout(() => reject(new Error('cached response waited for feeds')), 500); timer.unref(); }),
+  ]);
+  assert.equal(a.refreshPending, true);
+  assert.deepEqual(a, b);
+  assert.equal(a.updatedAt, first.updatedAt);
+  assert.deepEqual(a.items, first.items);
+  assert.equal(calls.size, 10);
+  assert.ok([...calls.values()].every(count => count === 2));
+ } finally { release(); }
+ // A legacy caller can still await the in-flight refresh using the old API.
+ await reply(handler);
+ const refreshed = await read();
+ assert.equal(refreshed.refreshPending, false);
+ assert.equal(refreshed.refreshFailed, false);
+ assert.equal(refreshed.updatedAt, new Date(clock).toISOString());
+ assert.ok(refreshed.items.every(item => item.title === 'New' && item.publishedAt === new Date(clock - 1000).toISOString()));
+});
+
+test('desktop SWR retains bounded last-good headlines on outage, without advancing last-success time', async () => {
+ let clock = now;
+ let fail = false;
+ const handler = createNrwNewsHandler({ enabled: true, now: () => clock, fetcher: async url => {
+  if (fail) throw new Error('test outage');
+  return new Response(rss(story(new URL('/headline', url).href, new Date(now).toISOString())));
+ } });
+ const read = () => handler({query:{refresh:'background'}}, {json: data => data});
+ const first = await read();
+ fail = true;
+ clock += 15 * 60_000;
+ const pending = await read();
+ assert.equal(pending.refreshPending, true);
+ await reply(handler);
+ const outage = await read();
+ assert.equal(outage.refreshPending, false);
+ assert.equal(outage.refreshFailed, true);
+ assert.equal(outage.sourcesOk, 0);
+ assert.equal(outage.updatedAt, first.updatedAt);
+ assert.deepEqual(outage.items, first.items);
+ // A caller without the SWR opt-in still gets the original response shape.
+ assert.deepEqual(Object.keys(await reply(handler)), ['items','updatedAt','sourcesOk']);
+ clock += 59_999;
+ assert.deepEqual(await read(), outage);
+ clock++;
+ fail = false;
+ await reply(handler);
+ const recovered = await read();
+ assert.equal(recovered.refreshFailed, false);
+ assert.equal(recovered.updatedAt, new Date(clock).toISOString());
+ assert.deepEqual(recovered.items, first.items);
+ assert.equal(recovered.sourcesOk, 10);
+
+ fail = true;
+ clock += 24 * 60 * 60_000;
+ const expired = await read();
+ assert.equal(expired.refreshPending, false);
+ assert.equal(expired.refreshFailed, true);
+ assert.equal(expired.updatedAt, null);
+ assert.equal(expired.sourcesOk, 0);
+ assert.deepEqual(expired.items, []);
+});

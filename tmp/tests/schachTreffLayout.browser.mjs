@@ -132,9 +132,9 @@ export const supabase = {
       },
       then(resolve,reject) {
         let rows=[];
-        if(roomReadSignal && table==='chess_clubs' && columns==='id,dm_key' && filters.get('kind')==='dm'){
+        if(table==='chess_clubs' && columns==='id,dm_key' && filters.get('kind')==='dm'){
           window.fixtureDirectListRequests=(window.fixtureDirectListRequests??0)+1;
-          if(window.fixtureDirectListRequests===1 && new URLSearchParams(location.search).has('clubDirectSlow')){
+          if(roomReadSignal && window.fixtureDirectListRequests===1 && new URLSearchParams(location.search).has('clubDirectSlow')){
             return new Promise(done=>{window.releaseDirectList=()=>done({data:[{id:dm,dm_key:uid+':'+guest}],error:null});}).then(resolve,reject);
           }
         }
@@ -307,8 +307,15 @@ export async function checkRoomLayout(moderation = false, polish = false, worldF
      await wait("document.querySelector('.st-chat-header h2')?.textContent==='Schachverein'");
      assert.equal(await evaluate("Boolean(document.querySelector('.st2-welcome'))"), false, 'club room');
      await open('chat?mobileFixture=1&club=44444444-4444-4444-8444-444444444444&role=member');
-     await wait("document.querySelector('.st2-dm-title')?.textContent==='Maksim'");
+     await wait("document.querySelector('.st2-dm-title')?.textContent==='Maksim' && document.querySelector('.st2-direct-name')?.textContent==='Maksim'");
+     assert.equal(await evaluate("window.fixtureDirectListRequests"), 1, 'desktop DM header and sidebar share one authorized directory query');
      assert.equal(await evaluate("Boolean(document.querySelector('.st2-welcome'))"), false, 'direct message');
+     await evaluate("window.desktopChatDocumentMarker = 'DM navigation'");
+     await evaluate("document.querySelector('.st-back-general').click()");
+     await wait("!new URLSearchParams(location.search).has('club') && document.querySelector('.st2-welcome') && document.querySelector('.st-message') && document.querySelector('.st2-direct > a')");
+     await evaluate("document.querySelector('.st2-direct > a').click()");
+     await wait("document.querySelector('.st2-dm-title')?.textContent==='Maksim' && document.querySelector('.st-message')");
+     assert.equal(await evaluate("window.desktopChatDocumentMarker"), 'DM navigation', 'DM and General links do not reload the desktop document');
      for (const width of [375, 390]) {
        await resize(width, true);
        await open('chat?mobileFixture=1&role=member');

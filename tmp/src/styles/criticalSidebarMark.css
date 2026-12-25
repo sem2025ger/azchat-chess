@@ -1,0 +1,15 @@
+/* Exact Chessaz.de glyph subset from bundled Inter 900 Latin (Fontsource 5.3.0).
+   SIL OFL 1.1: ../assets/mobile-nav-font/OFL.txt. Reproduce from the bundled
+   inter-latin-900-normal.woff2 via pyftsubset --text='Chessaz.de' --flavor=woff2.
+   Inline just the wordmark so a slow font request cannot move the king. */
+@font-face {
+  font-family: 'ChessAZ Sidebar Mark';
+  font-style: normal;
+  font-weight: 900;
+  font-display: block;
+  src: url('../assets/mobile-nav-font/inter-sidebar-brand.woff2?inline') format('woff2');
+  unicode-range: U+002E,U+0043,U+0061,U+0064,U+0065,U+0068,U+0073,U+007A;
+}
+aside [aria-label="Chessaz.de"] {
+  font-family: 'ChessAZ Sidebar Mark', Inter, system-ui, -apple-system, 'Segoe UI', Arial, sans-serif;
+}
