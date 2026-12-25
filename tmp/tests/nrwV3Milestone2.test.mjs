@@ -259,21 +259,34 @@ test('NRW v3 milestone 2 uses the existing feed and adapts the landing page', {t
   await page.setViewportSize({width:1024,height:950});
   assert.deepEqual(await layout(),[2,2]);
   const feed=root.locator('.nrw-news-feed'), heading=feed.locator('.nrw-news-heading');
-  const tabs=heading.locator('.nrw-v3-news-tabs');
+  const tabs=root.locator('.nrw-v3-news-tabs');
+  assert.equal(await tabs.count(),1);
   assert.deepEqual(await tabs.locator('button').evaluateAll(buttons=>buttons.map(el=>[
    getComputedStyle(el).minHeight,getComputedStyle(el).fontSize,
-  ])),[['36px','13px'],['36px','13px']]);
+  ])),[['46px','17px'],['46px','17px']]);
   const tabColors=button=>button.evaluate(el=>{
    const style=getComputedStyle(el);
    return [style.backgroundColor,style.borderTopColor];
   });
   assert.deepEqual(await tabColors(tabs.getByRole('button',{name:'NRW',exact:true})),['rgb(41, 56, 50)','rgb(130, 125, 103)']);
   assert.deepEqual(await tabColors(tabs.getByRole('button',{name:'Deutschland',exact:true})),['rgb(30, 30, 32)','rgb(101, 91, 71)']);
-  assert.equal(await heading.getByRole('heading',{name:'Nachrichten',exact:true}).count(),1);
-  assert.ok(await heading.evaluate(el=>{
-   const h=el.querySelector('h2').getBoundingClientRect(),t=el.querySelector('.nrw-v3-news-tabs').getBoundingClientRect();
-   return t.left>=h.right&&h.top<t.bottom&&t.top<h.bottom;
-  }));
+  // Desktop: the switch sits beside the page title, above the today cards, and the news heading names the region.
+  assert.equal(await heading.getByRole('heading',{name:'Nachrichten · NRW',exact:true}).count(),1);
+  assert.equal(await heading.locator('.nrw-v3-news-tabs').count(),0);
+  for(const width of [1024,1366])for(const code of ['de','en','az','tr','ua','ru']){
+   await page.setViewportSize({width,height:950});
+   await page.evaluate(locale=>window.fixtureLanguage(locale),code);
+   await page.waitForFunction(c=>document.querySelector('.nrw-overview').lang===(c==='ua'?'uk':c),code);
+   assert.ok(await root.evaluate(el=>{
+    const box=selector=>el.querySelector(selector).getBoundingClientRect();
+    const title=box('.nrw-header h1'),tabs=box('.nrw-header>.nrw-v3-header-tabs'),today=box('.nrw-v3-today');
+    return tabs.left>=title.right&&title.top<tabs.bottom&&tabs.top<title.bottom&&tabs.bottom<=today.top
+     &&Math.abs(tabs.right-today.right)<=1&&el.scrollWidth<=el.clientWidth;
+   }),code+' '+width);
+  }
+  await page.setViewportSize({width:1024,height:950});
+  await page.evaluate(()=>window.fixtureLanguage('de'));
+  await heading.getByRole('heading',{name:'Nachrichten · NRW',exact:true}).waitFor();
   assert.equal(await feed.locator('.nrw-news-featured').count(),0);
   assert.ok(await feed.locator('.nrw-v3-news-initials').evaluateAll(els=>els.length>0&&els.every(e=>
    /^\p{Lu}{2,3}$/u.test(e.textContent)&&e.getBoundingClientRect().width===36&&e.getBoundingClientRect().height===36)));
@@ -299,6 +312,9 @@ test('NRW v3 milestone 2 uses the existing feed and adapts the landing page', {t
   assert.equal(await root.locator('.nrw-v3-sources-search svg[aria-hidden=true]').count(),1);
   await page.setViewportSize({width:390,height:900});
   assert.deepEqual(await layout(),[1,1,1,1]);
+  assert.equal(await heading.locator('.nrw-v3-news-tabs').count(),1);
+  assert.equal(await root.locator('.nrw-v3-header-tabs').count(),0);
+  assert.equal(await heading.getByRole('heading',{name:'Nachrichten',exact:true}).count(),1);
   const copy={
    de:['Deutschland','Wichtigste','Turniere, Mannschaften, Vereine und News an einem Ort'],
    en:['Germany','Key sources','Tournaments, teams, clubs and news in one place'],

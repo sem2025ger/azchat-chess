@@ -117,8 +117,8 @@ function NewsStatus({ loading, error, tr, germany }: { loading: boolean; error: 
  </div>;
 }
 
-export function NewsFeed({ state, language, tr, detail = false, germany = false, tabs, v3Tabs, v3Sources, layoutV3 = false }: {
- state: NewsState; language: NewsLocale; tr: Copy; detail?: boolean; germany?: boolean; tabs?: ReactNode; v3Tabs?: ReactNode; v3Sources?: ReactNode; layoutV3?: boolean;
+export function NewsFeed({ state, language, tr, detail = false, germany = false, tabs, v3Tabs, v3Sources, layoutV3 = false, scope }: {
+ state: NewsState; language: NewsLocale; tr: Copy; detail?: boolean; germany?: boolean; tabs?: ReactNode; v3Tabs?: ReactNode; v3Sources?: ReactNode; layoutV3?: boolean; scope?: string;
 }) {
  const [query] = useSearchParams();
  const requestedRegion = detail ? query.get('region') : null;
@@ -162,7 +162,7 @@ export function NewsFeed({ state, language, tr, detail = false, germany = false,
   <div className="nrw-news-heading">
    <h2 id="nrw-club-news">
     <Newspaper size={22} aria-hidden="true"/>
-    <span>{tr(layoutV3 ? 'Nachrichten' : germany ? 'Schach in Deutschland' : 'Schach-Nachrichten aus NRW')}</span>
+    <span>{tr(layoutV3 ? 'Nachrichten' : germany ? 'Schach in Deutschland' : 'Schach-Nachrichten aus NRW')}{scope && ' · ' + scope}</span>
    </h2>
    {layoutV3 && v3Tabs}
    {layoutV3 ? <div className="nrw-v3-news-freshness">{update && <time dateTime={updatedAt!} title={update}>
