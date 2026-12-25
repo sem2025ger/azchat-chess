@@ -484,10 +484,10 @@
  --v3-heading:linear-gradient(100deg,var(--v3-heading-solid),#BFC3C8,#CDBE9F);
  --v3-bochum-title:#EEDFC4;
  --v3-bochum-gradient:linear-gradient(100deg,var(--v3-bochum-title),#D6C29E,#EADBC0);
- --v3-badge-fill:linear-gradient(110deg,#151716 0%,#171B19 25%,#1A2420 42%,#1D2C26 50%,#1A2420 58%,#171B19 75%,#151716 100%);
- --v3-badge-border:linear-gradient(110deg,#2C3F37 0%,#4A6B5D 50%,#2C3F37 100%);
+ --v3-badge-fill:linear-gradient(110deg,#17181A 0%,#1E2022 30%,#303636 42%,#4C5652 50%,#303636 58%,#1E2022 70%,#17181A 100%);
+ --v3-badge-border:linear-gradient(110deg,#44484A 0%,#A9B1AC 50%,#44484A 100%);
  --v3-badge-ink:#E4E2DD;
- --v3-badge-shadow:inset 0 1px 0 #FFFFFF0D, inset 0 -2px 0 #00000040, 0 10px 24px -12px #000000CC, 0 0 18px -12px #36745C26;
+ --v3-badge-shadow:inset 0 1px 0 #FFFFFF0D, inset 0 -2px 0 #00000040, 0 10px 24px -12px #000000CC, 0 0 18px -12px #C9CDD326;
  background:#161617;color:var(--v3-ivory);-webkit-font-smoothing:antialiased;
 }
 #root .nrw-overview[data-layout="v3"] .nrw-header h1{
@@ -540,11 +540,11 @@
 .nrw-overview[data-layout="v3"] .nrw-bochum-badge{
  min-height:48px;padding:0 28px;font-size:15px;letter-spacing:.2em;color:var(--v3-badge-ink);
  border:1px solid transparent;
- background:var(--v3-badge-fill) 50% 50%/185% 100% padding-box,var(--v3-badge-border) 0 0/100% 100% border-box;
- box-shadow:var(--v3-badge-shadow);animation:nrw-v3-city-sheen 14s ease-in-out infinite alternate;
+ background:var(--v3-badge-fill) 50% 50%/185% 100% padding-box,var(--v3-badge-border) 50% 50%/185% 100% border-box;
+ box-shadow:var(--v3-badge-shadow);animation:nrw-v3-city-sheen 6s ease-in-out infinite alternate;
 }
 .nrw-overview[data-layout="v3"] .nrw-bochum-badge svg{width:17px;height:17px}
-@keyframes nrw-v3-city-sheen{from{background-position:12% 50%,0 0}to{background-position:88% 50%,0 0}}
+@keyframes nrw-v3-city-sheen{from{background-position:0% 50%,0% 50%}to{background-position:100% 50%,100% 50%}}
 @media (prefers-reduced-motion:reduce),(prefers-contrast:more),(prefers-contrast:less),(prefers-contrast:custom),(forced-colors:active){
  .nrw-overview[data-layout="v3"] .nrw-bochum-badge{animation:none}
 }
@@ -693,12 +693,15 @@
 }
 .nrw-overview[data-layout="v3"] .nrw-v3-news-row:hover{background:var(--v3-hover)}
 
+/* Bochum headlines: room for the same hover frame as the news cards. */
+.nrw-overview[data-layout="v3"] .nrw-bochum .nrw-news-row{padding-inline:10px;border-radius:10px}
+
 /* Mouse feedback without reflow; keep the outline when reduced motion is requested. */
 @media (hover:hover) and (pointer:fine){
- .nrw-overview[data-layout="v3"] :is(.nrw-v3-today-card,.nrw-v3-news-row,.nrw-grid>.nrw-card){
+ .nrw-overview[data-layout="v3"] :is(.nrw-v3-today-card,.nrw-v3-news-row,.nrw-bochum .nrw-news-row,.nrw-grid>.nrw-card){
   transition:transform 150ms ease,box-shadow 150ms ease,background-color 150ms ease
  }
- .nrw-overview[data-layout="v3"] :is(.nrw-v3-today-card,.nrw-v3-news-row,.nrw-grid>.nrw-card):hover{
+ .nrw-overview[data-layout="v3"] :is(.nrw-v3-today-card,.nrw-v3-news-row,.nrw-bochum .nrw-news-row,.nrw-grid>.nrw-card):hover{
   transform:translateY(-2px);background-color:var(--v3-hover);background-image:none;
   box-shadow:inset 0 0 0 1px rgba(214,194,158,.78),0 6px 16px #00000038
  }
@@ -710,7 +713,7 @@
  }
 }
 @media (prefers-reduced-motion:reduce){
- .nrw-overview[data-layout="v3"] :is(.nrw-v3-today-card,.nrw-v3-news-row,.nrw-grid>.nrw-card):hover{
+ .nrw-overview[data-layout="v3"] :is(.nrw-v3-today-card,.nrw-v3-news-row,.nrw-bochum .nrw-news-row,.nrw-grid>.nrw-card):hover{
   transform:none;transition:none
  }
 }

@@ -241,8 +241,10 @@ test('NRW v3 milestone 2 uses the existing feed and adapts the landing page', {t
   const targets=[
    ...await cards.all(),
    ...(await root.locator('.nrw-v3-news-group').all()).map(group=>group.locator('.nrw-v3-news-row').first()),
+   ...await root.locator('.nrw-bochum .nrw-news-row').all(),
    ...await root.locator('.nrw-grid>.nrw-card').all(),
   ];
+  assert.ok(await root.locator('.nrw-bochum .nrw-news-row').count()>0);
   for(const card of targets){
    assert.equal((await hoverStyle(card))[0],'none');
    await card.hover();
