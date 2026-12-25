@@ -16,7 +16,7 @@ test('oversized chunked RSS is rejected before reading the entire body',async()=
  let result;await handler({}, {json(x){result=x;return x;}});assert.deepEqual(result,{items:[]});assert.equal(reads<=3,true);
 });
 
-const { parseOfficialFeed, createNrwNewsHandler, RSS_URL } = require('./clubsNrwNews');
+const { OFFICIAL_FEEDS, parseOfficialFeed, createNrwNewsHandler, RSS_URL } = require('./clubsNrwNews');
 const now = Date.parse('2026-11-23T12:00:00Z');
 const feed = {
  id: 'bochumer-sv-02', name: 'Bochumer Schachverein 02', shortName: 'Bochumer SV 02',
@@ -48,6 +48,25 @@ test('official RSS extracts only headline fields, validates the origin and suppo
    category: 'region', region: 'bochum', publishedAt: null,
   },
  ]);
+});
+
+test('untitled Bochumer SV 02 posts use their opening words; other feeds still require a title', () => {
+ const post = (title, description, path) => `<item><title>${title}</title><link>https://bochumersv02.de/${path}/</link>`
+  + `<pubDate>Sat, 19 Dec 2026 16:56:02 +0000</pubDate><description><![CDATA[${description}]]></description></item>`;
+ const xml = '<rss version="2.0"><channel>'
+  + post('', '<p>19.12.2026 Jugendblitz</p><p>Beim Turnier spielte die Rekordzahl von 18 Jugendlichen &#8211; danke an alle Helfer im Verein.</p>', 'a')
+  + post('', '<p>Kurz &amp;lt;b&amp;gt;notiert&amp;lt;/b&amp;gt;</p>', 'b')
+  + post('Echter Titel', '<p>Body</p>', 'c')
+  + post('', '<p>  </p>', 'd') + '</channel></rss>';
+ const feed = OFFICIAL_FEEDS.find(source => source.id === 'bochumer-sv-02');
+ const items = parseOfficialFeed(xml, feed);
+ assert.deepEqual(items.map(item => item.title), [
+  'Jugendblitz Beim Turnier spielte die Rekordzahl von 18 Jugendlichen – danke an…', 'Kurz notiert', 'Echter Titel',
+ ]);
+ assert.equal(items[0].publishedAt, '2026-12-19T16:56:02.000Z');
+ assert.equal('description' in items[0], false);
+ assert.deepEqual(OFFICIAL_FEEDS.filter(source => source.untitledPosts).map(source => source.id), ['bochumer-sv-02']);
+ assert.deepEqual(parseOfficialFeed(xml, { ...feed, untitledPosts: undefined }).map(item => item.title), ['Echter Titel']);
 });
 
 test('official RSS repairs the Münsterland article query without altering normal encoded URLs', () => {
@@ -140,7 +159,7 @@ test('one unavailable feed and one oversized feed are isolated and retry after o
 });
 
 test('a valid feed without usable items is cached for 15 minutes while a failed feed retries after one minute', async () => {
- const emptyUrl = 'https://bochumersv02.de/feed/';
+ const emptyUrl = 'https://www.nsv1901.de/feed/';
  const failedUrl = 'https://svr-schach.de/feed';
  const attempts = new Map();
  let clock = now;
@@ -153,7 +172,7 @@ test('a valid feed without usable items is cached for 15 minutes while a failed 
  } });
 
  const first = await reply(handler);
- assert.ok(!first.items.some(item => item.sourceId === feed.id));
+ assert.ok(!first.items.some(item => item.sourceId === 'nsv-niederrhein'));
  assert.deepEqual([attempts.get(emptyUrl), attempts.get(failedUrl)], [1, 1]);
 
  clock = now + 59_999;
