@@ -1,3 +1,4 @@
+import { useDesktop } from '../components/schachTreff/useDesktop';
 import { translateSectionCopy } from '../i18n/sectionCopy';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
@@ -312,21 +313,32 @@ function ExternalLink({href,children,className}:{href:string;children:ReactNode;
  </a>;
 }
 
-function RegionalNewsFeed({ state, language, tr, detail, layoutV3 }: Omit<Parameters<typeof NewsFeed>[0], 'tabs' | 'v3Tabs' | 'v3Sources'>) {
- const enabled = import.meta.env.VITE_NRW_GERMANY_FEED_ENABLED === 'true';
- const [selected, setSelected] = useState<'nrw' | 'germany'>('nrw');
- const germany = enabled && selected === 'germany';
+type NewsScope = 'nrw' | 'germany';
+const germanyFeedEnabled = import.meta.env.VITE_NRW_GERMANY_FEED_ENABLED === 'true';
+
+function NewsScopeSwitch({ scope, onSelect, tr, layoutV3, header }: {
+ scope: NewsScope; onSelect: (scope: NewsScope) => void; tr: (value: string) => string; layoutV3?: boolean; header?: boolean;
+}) {
+ return <div className={'nrw-news-filters' + (layoutV3 ? ' nrw-v3-news-tabs' : '') + (header ? ' nrw-v3-header-tabs' : '')} role="group" aria-label={tr('Nachrichten')}>
+  <button type="button" aria-pressed={scope === 'nrw'} onClick={() => onSelect('nrw')}>{tr('NRW')}</button>
+  <button type="button" aria-pressed={scope === 'germany'} onClick={() => onSelect('germany')}>{layoutV3 && <span className="nrw-v3-germany-mark" aria-hidden="true"/>}{tr('Deutschland')}</button>
+ </div>;
+}
+
+// headerScope: the switch sits in the page header, so the news heading names the selected region.
+function RegionalNewsFeed({ state, language, tr, detail, layoutV3, headerScope }: Omit<Parameters<typeof NewsFeed>[0], 'tabs' | 'v3Tabs' | 'v3Sources' | 'scope'> & { headerScope?: NewsScope }) {
+ const [selected, setSelected] = useState<NewsScope>('nrw');
+ const scope = headerScope ?? selected;
+ const germany = germanyFeedEnabled && scope === 'germany';
  const germanyState = useClubNews(germany, '', true);
- const tabs = enabled && <div className={layoutV3 ? 'nrw-news-filters nrw-v3-news-tabs' : 'nrw-news-filters'} role="group" aria-label={tr('Nachrichten')}>
-   <button type="button" aria-pressed={!germany} onClick={() => setSelected('nrw')}>{tr('NRW')}</button>
-   <button type="button" aria-pressed={germany} onClick={() => setSelected('germany')}>{layoutV3 && <span className="nrw-v3-germany-mark" aria-hidden="true"/>}{tr('Deutschland')}</button>
-  </div>;
+ const tabs = germanyFeedEnabled && !headerScope && <NewsScopeSwitch scope={scope} onSelect={setSelected} tr={tr} layoutV3={layoutV3}/>;
  const sources = germany && <small id="nrw-germany-sources">{tr('Quellen:')}{' '}
    {NRW_EXTERNAL_URLS.germanyNewsSources.map(({ name, url }, index) =>
     <span key={url}>{index > 0 && ', '}<ExternalLink href={url}>{name}</ExternalLink></span>)}
   </small>;
  return <NewsFeed state={germany ? germanyState : state} language={language} tr={tr} detail={detail} germany={germany}
-  tabs={!layoutV3 && enabled ? <>{tabs}{sources}</> : undefined} v3Tabs={tabs} v3Sources={sources} layoutV3={layoutV3}/>;
+  tabs={!layoutV3 && germanyFeedEnabled ? <>{tabs}{sources}</> : undefined} v3Tabs={tabs} v3Sources={sources} layoutV3={layoutV3}
+  scope={headerScope && tr(germany ? 'Deutschland' : 'NRW')}/>;
 }
 
 type NewsPayload = Pick<NewsState, 'news' | 'updatedAt' | 'sourcesOk' | 'now'>;
@@ -603,11 +615,15 @@ function NrwLanding(){
  const tr=(value:string)=>regionText[value]?.[language]||regional(value);
  const newsState = useClubNews(true, tr('Schachbezirk Bochum · externe Quelle'));
  const layoutV3 = import.meta.env.VITE_NRW_LAYOUT_V3 === 'true';
+ // Desktop: the switch complements the page title. Smaller screens keep it beside the news.
+ const headerSwitch = useDesktop() && layoutV3 && germanyFeedEnabled;
+ const [scope, setScope] = useState<NewsScope>('nrw');
 
  return <div className="nrw-shell nrw-overview" lang={language==='ua'?'uk':language} data-region-overview="nrw" data-layout={layoutV3 ? 'v3' : undefined}>
   <header className="nrw-header">
    <h1>{tr('Schach in Nordrhein-Westfalen')}</h1>
    <p>{tr('Turniere, Mannschaften, Vereine und News an einem Ort')}</p>
+   {headerSwitch && <NewsScopeSwitch scope={scope} onSelect={setScope} tr={tr} layoutV3 header/>}
   </header>
 
   {layoutV3 && <TodayStrip state={newsState} language={language} tr={tr}
@@ -615,7 +631,7 @@ function NrwLanding(){
    bochumDistrict={NRW_EXTERNAL_URLS.bochumDirectory[0]}/>}
 
   <div className="nrw-news-grid">
-   <RegionalNewsFeed state={newsState} language={language} tr={tr} layoutV3={layoutV3}/>
+   <RegionalNewsFeed state={newsState} language={language} tr={tr} layoutV3={layoutV3} headerScope={headerSwitch ? scope : undefined}/>
    <BochumNews state={newsState} language={language} tr={tr} directory={NRW_EXTERNAL_URLS.bochumDirectory}/>
   </div>
 
