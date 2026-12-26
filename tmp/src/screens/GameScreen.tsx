@@ -1150,6 +1150,9 @@ export default function GameScreen({ mode }: GameScreenProps) {
 
   const computerGame = useMemo(() => computerBranch ? replayMultiverseBranch(computerBranch) : null, [computerBranch]);
   const showPracticeOnly = practiceV2 && computerBranch !== null;
+  // The finished online game: the computer block is open from the choice until it is left.
+  const [practiceChosenRoom, setPracticeChosenRoom] = useState<string | null>(null);
+  const practiceChosen = finishedPractice && practiceChosenRoom === roomId;
   const compactPractice = practiceV2 && multiverseEnabled && mode === 'review' && !isDesktop;
   useLayoutEffect(() => {
     const target = practiceFocusTarget.current;
@@ -1180,6 +1183,7 @@ export default function GameScreen({ mode }: GameScreenProps) {
       setPracticeSetupOpen(false);
     }
     endComputer();
+    setPracticeChosenRoom(null);
     setWorkspaceTab('analysis');
   };
   const beginComputer = (fen: string) => {
@@ -1417,6 +1421,7 @@ export default function GameScreen({ mode }: GameScreenProps) {
         item: drillItem, side: computerSide, index: activeDrill.index, total: practiceMistakes.length, solved: activeDrill.solved,
         status: activeDrill.status, onReveal: revealPracticeDrill, onAdvance: advancePracticeDrill, onBack: () => setPracticeDrill(null),
       } : undefined,
+      onClose: practiceChosen ? returnFromPractice : undefined,
       onOpenInAnalysis: practiceFinishedLine ? () => {
         if (compactPractice) setPracticeSetupOpen(false);
         openSavedBranch(practiceFinishedLine);
@@ -1696,7 +1701,8 @@ export default function GameScreen({ mode }: GameScreenProps) {
       history={moveHistory} viewed={viewMoveIndex} onPosition={setViewMoveIndex} canAct={canSendGameAction}
       drawPending={drawOfferBy !== null} onDraw={handleOfferDraw} onResign={handleResign} notice={notice}
       analysis={analysis} result={gameOverMessage ? {message: confirmedResult ? mapGameOverReason(confirmedResult) : gameOverMessage, score: confirmedResult && finalScore(confirmedResult), onNewGame:() => navigate('/play'), onAnalysis:dismissResult,
-        practiceLabel: multiverseFlag && finishedPractice ? computerPlayCopy[language].launcher : undefined} : undefined} practice={multiversePanel} practicing={computerBranch !== null} analysisMode={isPostGameAnalysis} />;
+        practiceLabel: multiverseFlag && finishedPractice ? computerPlayCopy[language].launcher : undefined} : undefined} practice={multiversePanel} practiceStage={!finishedPractice ? 'closed' : computerBranch ? 'playing' : practiceChosen ? 'chosen' : 'closed'}
+      onPractice={() => setPracticeChosenRoom(practiceChosen ? null : roomId)} analysisMode={isPostGameAnalysis} />;
   }
 
   return (

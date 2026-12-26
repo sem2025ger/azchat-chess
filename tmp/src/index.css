@@ -2677,5 +2677,5 @@ aside .site-nav-link--schach-treff .schach-treff-chat-dot {display:none}
   [data-mobile-play] .play-lobby-screen { overscroll-behavior-y: none; }
   [data-mobile-play] [data-play-grid] { position: absolute; inset: 0; touch-action: pinch-zoom; }
   /* The game is over: a swipe that starts on the board scrolls the page. */
-  [data-mobile-play] [data-live-game-layout]:not([data-live-active]) [data-play-grid] { touch-action: pan-y pinch-zoom; }
+  [data-mobile-play] [data-live-game-layout]:not([data-live-active], [data-practice-open]) [data-play-grid] { touch-action: pan-y pinch-zoom; }
 }

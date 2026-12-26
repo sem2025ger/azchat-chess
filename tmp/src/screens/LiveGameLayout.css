@@ -308,7 +308,8 @@
 .live-result-actions button[aria-pressed="true"] { border-color: #6b89a0; box-shadow: 0 0 0 1px rgb(107 137 160 / 45%); color: #f3f4f5; }
 .live-page[data-practice-open] > .live-postgame-practice .computer-v2[data-computer-v2] { border-color: #6b89a0; box-shadow: 0 0 0 1px rgb(107 137 160 / 60%); }
 /* It comes right under the player's row, so the board and the block are seen together. */
-@media (width < 1024px) {
+@media (768px <= width < 1024px) {
+  .live-page > .live-postgame-practice .computer-v2[data-computer-v2="before"] .computer-v2-icon { display: none; }
   .live-page[data-practice-open] > :is(.live-result, .live-action-bar, .live-notice, .live-postgame-analysis) { order: 1; }
 }
 /* In the narrow side column the five strengths take two rows instead of running out of the card. */
@@ -513,5 +514,55 @@
   }
   @media (prefers-reduced-motion: reduce) {
     .live-page[data-live-active] [data-piece-square] { transition-duration: 0s; }
+  }
+}
+
+/* Phone, computer block open: only the board and the block, in one screen above the menu.
+   The board keeps its size unless the block would not fit; the space under it belongs to the block,
+   so nothing moves when the game starts, a move is made or a message appears. */
+@media (width < 768px) {
+  .live-page[data-practice-open] > :not(.live-game-board-row, .live-postgame-practice, dialog),
+  .live-page[data-practice-open] .computer-v2-variations { display: none; }
+  .live-page[data-practice-open] {
+    /* 4.5rem menu + 6px + 8px page edges + 8px gap + 214px, the smallest block with 44px buttons. */
+    --live-reserved: calc(4.5rem + 236px);
+    --live-gap: 8px;
+    padding-top: calc(6px + env(safe-area-inset-top, 0px));
+  }
+  .live-page[data-practice-open] .computer-v2[data-computer-v2] { position: relative; }
+  .live-page[data-practice-open] .computer-v2[data-computer-v2="during"] > .computer-v2-note[role="status"] {
+    position: absolute; top: 14px; right: 62px; max-width: calc(100% - 76px); padding: 5px 10px;
+    border: 1px solid #6b89a0; border-radius: 8px; background: #202e40; color: #f3f4f5;
+  }
+  @media (height >= 560px) {
+    .live-page[data-practice-open] {
+      box-sizing: border-box;
+      flex: none;
+      height: 100dvh;
+      grid-template-rows: auto minmax(0, 1fr);
+      align-content: stretch;
+      padding-bottom: calc(var(--live-dock-height) + 8px);
+    }
+    .live-page[data-practice-open] > .live-postgame-practice {
+      container: live-practice / size;
+      padding: 1px;
+      overflow-y: auto;
+      background: transparent;
+    }
+    @container live-practice (height < 345px) {
+      .live-page[data-practice-open] .computer-v2[data-computer-v2] { gap: 4px; padding: 6px 8px; }
+      .live-page[data-practice-open] .computer-v2[data-computer-v2="before"] :is(legend, .computer-v2-caption) {
+        position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+      }
+      .live-page[data-practice-open] .computer-v2[data-computer-v2="during"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .live-page[data-practice-open] .computer-v2[data-computer-v2="during"] > :not(.computer-v2-status, .computer-v2-finish),
+      .live-page[data-practice-open] .computer-v2[data-computer-v2="during"]:not(:has(> .computer-v2-finish)) > .computer-v2-status { grid-column: 1 / -1; }
+      .live-page[data-practice-open] .computer-v2[data-computer-v2="during"] > .computer-v2-status { grid-row: 2; }
+      .live-page[data-practice-open] .computer-v2[data-computer-v2="during"] > .computer-v2-finish { grid-column: 2; grid-row: 2; justify-self: stretch; padding-inline: 4px; }
+      .live-page[data-practice-open] .computer-v2-status-text { line-height: 1.1; }
+    }
+    @container live-practice (height < 232px) {
+      .live-page[data-practice-open] .computer-v2[data-computer-v2="before"] > .computer-v2-note:not([role]) { display: none; }
+    }
   }
 }

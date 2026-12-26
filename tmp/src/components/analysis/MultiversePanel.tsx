@@ -41,6 +41,8 @@ export interface ComputerPlayV2Props {
     onAdvance: () => void;
     onBack: () => void;
   };
+  /** Leaves the settings before a game starts; without it there is no way-back button. */
+  onClose?: () => void;
   /** Loads the finished practice line into Analysis. */
   onOpenInAnalysis?: () => void;
   result?: { state: 'loading' | 'error' } | {
@@ -346,7 +348,7 @@ function ComputerPlayCard({ panel, v2, thinking }: { panel: MultiversePanelProps
         <span className="computer-v2-card-title">{words.title}{titleSuffix && <span className="computer-v2-legacy-title">{titleSuffix}</span>}</span>
         <span className="computer-v2-training-title"><span className="computer-v2-launcher-tile" aria-hidden="true"><Cpu size={17} /></span>{words.launcher}</span>
       </h2>
-      {computerBranch && <button type="button" className="computer-v2-icon" onClick={panel.onReturn} aria-label={mw.stop} title={mw.stop}><ArrowLeft size={18} aria-hidden="true" /></button>}
+      {(computerBranch || v2.onClose) && <button type="button" className="computer-v2-icon" onClick={computerBranch ? panel.onReturn : v2.onClose} aria-label={mw.stop} title={mw.stop}><ArrowLeft size={18} aria-hidden="true" /></button>}
     </header>
 
     {computerBranch ? <>

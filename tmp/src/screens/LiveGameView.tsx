@@ -22,7 +22,9 @@ type Props = {
   analysis?: ReactNode;
   result?: {message: string; score?: GameScore | null; onNewGame: () => void; onAnalysis: () => void; practiceLabel?: string};
   practice?: ReactNode;
-  practicing?: boolean;
+  /** The game against the computer after this one: not open, settings, or running. */
+  practiceStage?: 'closed' | 'chosen' | 'playing';
+  onPractice?: () => void;
   analysisMode?: boolean;
 };
 
@@ -85,7 +87,7 @@ function ResignDialog({open, onCancel, onConfirm}: {open: boolean; onCancel: () 
   </dialog>;
 }
 
-export default function LiveGameView({board, opponent, self, active, ready, history, viewed, onPosition, canAct, drawPending, onDraw, onResign, notice, analysis, practice, practicing = false, analysisMode, result}: Props) {
+export default function LiveGameView({board, opponent, self, active, ready, history, viewed, onPosition, canAct, drawPending, onDraw, onResign, notice, analysis, practice, practiceStage = 'closed', onPractice, analysisMode, result}: Props) {
   const { t } = useLanguage();
   const moves = useRef<HTMLDivElement>(null);
   const analysisArea = useRef<HTMLDivElement>(null);
@@ -106,20 +108,22 @@ export default function LiveGameView({board, opponent, self, active, ready, hist
   const [resigning, setResigning] = useState(false);
   // The question disappears when the game ends or the connection drops while it is open.
   const askingToResign = resigning && active && canAct;
-  // The game against the computer stands next to the board from the moment it is chosen until it is left.
-  const [practiceChosen, setPracticeChosen] = useState(false);
-  const canPractice = showResult && !!result?.practiceLabel;
-  const practiceStage = !canPractice ? 'closed' : practicing ? 'playing' : practiceChosen ? 'chosen' : 'closed';
   const pageSection = useRef<HTMLElement>(null);
   const lastStage = useRef(practiceStage);
   useLayoutEffect(() => {
     const previous = lastStage.current;
     lastStage.current = practiceStage;
     if (previous === practiceStage) return;
-    if (previous === 'playing') setPracticeChosen(false);
+    // A phone shows only the board and the block, in one screen: there is nothing to scroll to.
+    // On the way back the result, where the block was opened, is in view again.
+    if (window.matchMedia('(width < 768px)').matches) {
+      if (practiceStage === 'closed') resultSection.current?.scrollIntoView({block:'nearest', behavior:'instant'});
+      else pageSection.current?.closest('[data-route-scroll]')?.scrollTo({top:0, behavior:'instant'});
+      return;
+    }
     if (practiceStage === 'closed') return;
     const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth';
-    // Desktop shows both side by side. A phone shows the settings first and the whole board once the game starts.
+    // Desktop shows both side by side. A tablet shows the settings first and the whole board once the game starts.
     if (window.matchMedia('(width >= 1024px)').matches) pageSection.current?.scrollIntoView({block:'start', behavior});
     else if (practiceStage === 'playing') pageSection.current?.querySelector('.live-game-board-row')?.scrollIntoView({block:'start', behavior});
     else pageSection.current?.querySelector('.live-postgame-practice')?.scrollIntoView({block:'end', behavior});
@@ -166,7 +170,7 @@ export default function LiveGameView({board, opponent, self, active, ready, hist
         <button type="button" onClick={result.onNewGame}>{t('game.result.newGame')}</button>
         {/* The analysis is already open below, so the second button leads to the game against the computer. */}
         {result.practiceLabel
-          ? <button type="button" aria-pressed={practiceStage !== 'closed'} disabled={practiceStage === 'playing'} onClick={() => setPracticeChosen(chosen => !chosen)}>{result.practiceLabel}</button>
+          ? <button type="button" aria-pressed={practiceStage !== 'closed'} disabled={practiceStage === 'playing'} onClick={onPractice}>{result.practiceLabel}</button>
           : <button type="button" onClick={openAnalysis}>{t('game.tabs.analysis')}</button>}
       </div>
     </section>}
