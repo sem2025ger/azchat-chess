@@ -4,7 +4,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { mobileAnalysisCopy } from '../components/analysis/mobileAnalysisCopy';
 
 export type GameScore = '1-0' | '0-1' | '1/2-1/2';
-type Player = { color: 'w' | 'b'; name: string; flag?: string | null; clock: string; active: boolean };
+type Player = { color: 'w' | 'b'; name: string; flag?: string | null; clock?: string; active?: boolean };
 type Props = {
   board: ReactNode;
   opponent: Player;
@@ -38,9 +38,9 @@ function LivePlayer({player, side}: {player: Player; side: 'opponent' | 'self'})
         <span className="live-player-name" title={player.name}>{player.name}</span>
         {player.flag && <span className="live-player-flag" aria-hidden="true">{player.flag}</span>}
       </div>
-      <span className="live-player-rating">{t('profile.unrated')}</span>
+      {player.clock !== undefined && <span className="live-player-rating">{t('profile.unrated')}</span>}
     </div>
-    <span className="live-player-clock" data-clock-active={player.active}>{player.clock}</span>
+    {player.clock !== undefined && <span className="live-player-clock" data-clock-active={!!player.active}>{player.clock}</span>}
   </div>;
 }
 
@@ -108,6 +108,7 @@ export default function LiveGameView({board, opponent, self, active, ready, hist
   const [resigning, setResigning] = useState(false);
   // The question disappears when the game ends or the connection drops while it is open.
   const askingToResign = resigning && active && canAct;
+  const canPractice = showResult && !!result?.practiceLabel;
   const pageSection = useRef<HTMLElement>(null);
   const lastStage = useRef(practiceStage);
   useLayoutEffect(() => {
@@ -121,11 +122,11 @@ export default function LiveGameView({board, opponent, self, active, ready, hist
       else pageSection.current?.closest('[data-route-scroll]')?.scrollTo({top:0, behavior:'instant'});
       return;
     }
-    if (practiceStage === 'closed') return;
+    // Desktop shows every mode in the same place.
+    if (practiceStage === 'closed' || window.matchMedia('(width >= 1024px)').matches) return;
     const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth';
-    // Desktop shows both side by side. A tablet shows the settings first and the whole board once the game starts.
-    if (window.matchMedia('(width >= 1024px)').matches) pageSection.current?.scrollIntoView({block:'start', behavior});
-    else if (practiceStage === 'playing') pageSection.current?.querySelector('.live-game-board-row')?.scrollIntoView({block:'start', behavior});
+    // A tablet shows the settings first and the whole board once the game starts.
+    if (practiceStage === 'playing') pageSection.current?.querySelector('.live-game-board-row')?.scrollIntoView({block:'start', behavior});
     else pageSection.current?.querySelector('.live-postgame-practice')?.scrollIntoView({block:'end', behavior});
   }, [practiceStage]);
   const openAnalysis = () => {
@@ -149,7 +150,7 @@ export default function LiveGameView({board, opponent, self, active, ready, hist
     {key:'next', icon: ChevronRight, value:position + 1 >= last ? -1 : position+1, disabled:position>=last},
     {key:'last', icon: FastForward, value:-1, disabled:position>=last},
   ] as const;
-  return <section ref={pageSection} data-practice-open={practiceStage === 'closed' ? undefined : practiceStage} data-live-game-layout data-postgame-analysis={analysisMode || showResult ? '' : undefined} data-live-active={active ? '' : undefined} className="live-page">
+  return <section ref={pageSection} data-practice-open={practiceStage === 'closed' ? undefined : practiceStage} data-live-game-layout data-postgame-analysis={analysisMode || showResult ? '' : undefined} data-live-active={active ? '' : undefined} data-panel-modes={canPractice ? 'computer' : showResult ? 'analysis' : undefined} className="live-page">
     <LivePlayer player={opponent} side="opponent" />
     <div className="live-move-strip" data-live-moves ref={moves} tabIndex={0} role="region" aria-label={t('game.tabs.moves')}>
       {history.length ? history.map((san, i) => <span className="live-move" key={i} data-current={position===i+1 ? '' : undefined}>

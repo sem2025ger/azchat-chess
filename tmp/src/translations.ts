@@ -159,6 +159,7 @@ export const translations: TranslationDictionary = {
   'game.white': { en: 'White', de: 'Weiß', ua: 'Білі', ru: 'Белые', az: 'Ağ', tr: 'Beyaz' },
   'game.black': { en: 'Black', de: 'Schwarz', ua: 'Чорні', ru: 'Черные', az: 'Qara', tr: 'Siyah' },
   'game.resign.confirm': { en: 'Are you sure you want to resign?', de: 'Bist du sicher, dass du aufgeben möchtest?', ua: 'Ви впевнені, що хочете здатися?', ru: 'Вы уверены, что хотите сдаться?', az: 'Təslim olmaq istədiyinizə əminsiniz?', tr: 'Teslim olmak istediğinizden emin misiniz?' },
+  'game.practice.you': { en: 'You', de: 'Du', ua: 'Ви', ru: 'Вы', az: 'Siz', tr: 'Sen' },
   'game.result.whiteWins': { en: 'White wins', de: 'Weiß gewinnt', ua: 'Перемога білих', ru: 'Победа белых', az: 'Ağlar qalib gəldi', tr: 'Beyaz kazandı' },
   'game.result.blackWins': { en: 'Black wins', de: 'Schwarz gewinnt', ua: 'Перемога чорних', ru: 'Победа чёрных', az: 'Qaralar qalib gəldi', tr: 'Siyah kazandı' },
   'game.resign.hint': { en: 'The game ends and your opponent wins.', de: 'Die Partie endet und dein Gegner gewinnt.', ua: 'Партія завершиться, перемога дістанеться супернику.', ru: 'Партия закончится, победа достанется сопернику.', az: 'Partiya bitəcək və rəqib qalib gələcək.', tr: 'Oyun biter ve rakibin kazanır.' },

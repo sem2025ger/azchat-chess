@@ -32,6 +32,8 @@ export default function Layout() {
   const [activeRoom, setActiveRoom] = useState<string | null>(null);
   const immersiveGame = location.pathname === '/play' && activeRoom !== null
     && new URLSearchParams(location.search).get('roomId') === activeRoom;
+  // One online game: on desktop the menu and the page share the height of the window.
+  const isLiveGameRoute = location.pathname === '/play' && new URLSearchParams(location.search).has('roomId');
   const showSpieltag = import.meta.env.VITE_SPIELTAG_ENABLED === 'true' ||
     import.meta.env.VITE_TEAM_TOURNAMENTS_ENABLED === 'true';
   const routeScrollRef = useRef<HTMLDivElement>(null);
@@ -75,12 +77,12 @@ export default function Layout() {
   return (
     <div className={cx(
       needsConstrainedScroll ? "h-[100dvh] overflow-hidden" : "min-h-screen max-md:h-[100dvh] max-md:min-h-0 max-md:overflow-hidden",
-      isDesktopAnalysisRoute && "lg:h-[100dvh] lg:min-h-0 lg:overflow-hidden",
+      (isDesktopAnalysisRoute || isLiveGameRoute) && "lg:h-[100dvh] lg:min-h-0 lg:overflow-hidden",
       isReadingRoute && "md:h-[100dvh] md:min-h-0 md:overflow-hidden",
       isHomeRoute && "xl:h-[100dvh] xl:min-h-0 xl:overflow-hidden",
       "w-full flex selection:bg-chess-gold/30 selection:text-white",
       currentBgClass
-    )} data-analysis-route={isDesktopAnalysisRoute || undefined} data-reading-route={isReadingRoute || undefined} data-home-route={isHomeRoute || undefined}>
+    )} data-analysis-route={isDesktopAnalysisRoute || undefined} data-live-game-route={isLiveGameRoute || undefined} data-reading-route={isReadingRoute || undefined} data-home-route={isHomeRoute || undefined}>
 
       {/* Premium Sidebar Navigation - Hidden on Mobile */}
       <aside className="hidden md:flex w-20 xl:w-[240px] bg-[#11110f]/95 border-r border-white/[0.05] flex-col justify-between shrink-0 relative z-50 transition-all duration-500 overflow-hidden">

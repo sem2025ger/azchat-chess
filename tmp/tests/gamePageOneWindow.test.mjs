@@ -63,7 +63,9 @@ async function openGame({ width, height, color = 'w', sans = ['e4', 'c5', 'Nf3',
     if (branches.length) localStorage.setItem('chessaz.multiverse.branches.v1', JSON.stringify(branches));
     localStorage.setItem('sb-fixture-auth-token', JSON.stringify({ access_token: 'mv', refresh_token: 'mv', expires_at: Math.floor(Date.now() / 1000) + 3600, user: { id: user.id, user_metadata: { username: user.username } } }));
     // Counts engine searches, so a mode change cannot silently repeat a finished one.
-    window.__searches = [];
+    window.__searches = []; window.__done = 0;
+    const NativeWorker = Worker;
+    window.Worker = class extends NativeWorker { constructor(...args) { super(...args); this.addEventListener('message', e => { if (typeof e.data === 'string' && e.data.startsWith('bestmove')) window.__done++; }); } };
     const post = Worker.prototype.postMessage;
     Worker.prototype.postMessage = function (message, ...rest) {
       if (typeof message === 'string' && message.startsWith('go')) window.__searches.push(message);
@@ -119,6 +121,7 @@ async function openGame({ width, height, color = 'w', sans = ['e4', 'c5', 'Nf3',
         self: rect(document.querySelector('[data-live-game-player=self]')),
         moves: rect(document.querySelector('[data-live-moves]')),
         settings: rect(document.querySelector('aside a[href="/settings"]')),
+        languages: rect(document.querySelector('aside [role=group]')),
         menu: [...document.querySelectorAll('aside nav a')].map(rect),
         dock: rect(document.querySelector('[data-mobile-app-nav]')),
         overflow: { document: document.documentElement.scrollHeight - innerHeight, route: route.scrollHeight - route.clientHeight },
@@ -210,4 +213,182 @@ test('the move list of the finished game ends where the computer game starts', {
     await f.page.waitForFunction(() => document.querySelectorAll('[data-live-moves] .live-move').length === 3);
     assert.equal(await strip.locator('[data-current]').innerText(), 'Nc6', 'The selected move is restored');
   } finally { await f.page.context().close(); }
+});
+
+const desktops = [[1280, 720], [1366, 641], [1366, 768], [1440, 900], [1536, 864], [1920, 1080], [2560, 1440]];
+test('desktop: menu, board and panel fit one window in every mode', { timeout: 400_000 }, async t => {
+  for (const [width, height] of desktops) for (const color of ['w', 'b']) await t.test(`${width}x${height} ${color}`, async () => {
+    const f = await openGame({ width, height, color });
+    try {
+      let first;
+      const fits = async label => {
+        await f.page.mouse.move(1, 1);
+        const seen = await f.measure();
+        if (color === 'w') await f.shot(label);
+        assert.ok(seen.overflow.document <= 0 && seen.overflow.route <= 0, `${label}: no page scroll ${JSON.stringify(seen.overflow)}`);
+        assert.ok(Math.abs(seen.board.width - seen.board.height) <= 1, 'square board');
+        const room = await f.page.evaluate(() => document.querySelector('.live-page').clientWidth);
+        assert.ok(seen.board.width >= Math.min(height - 40, room - 32 - 316) - 1, `${label}: the board uses the window ${seen.board.width} of ${room}`);
+        assert.ok(seen.settings && seen.settings.bottom <= height, `${label}: settings in the menu ${JSON.stringify(seen.settings)}`);
+        for (const [i, item] of seen.menu.entries()) assert.ok(item.y >= 0 && item.bottom <= seen.languages.y && (!i || item.y >= seen.menu[i - 1].bottom), `${label}: menu item ${i}`);
+        assert.ok(seen.board.y >= 0 && seen.board.bottom <= height && seen.self.bottom <= height, `${label}: board and own panel`);
+        assert.ok(Math.abs(seen.opponent.y - seen.board.y) <= 1 && Math.abs(seen.self.bottom - seen.board.bottom) <= 1, `${label}: panels at the edges of the board ${seen.opponent.y} ${seen.self.bottom} ${JSON.stringify(seen.board)}`);
+        const titles = await f.page.evaluate(() => [...document.querySelectorAll('.live-page .computer-v2-title, .live-page .live-player-name')].filter(el => el.clientWidth && el.scrollWidth > el.clientWidth).map(el => el.textContent));
+        assert.deepEqual(titles, [], `${label}: titles are not cut`);
+        const gap = seen.moves.y - seen.opponent.bottom;
+        assert.ok(gap >= 8 && gap <= 12, `${label}: gap above the moves ${gap}`);
+        const cut = await f.page.evaluate(() => [...document.querySelectorAll('.live-page > *')].filter(el => el.getClientRects().length && !el.matches('dialog,.live-game-board-row,[data-live-moves]') && (el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1)).map(el => `${el.className} ${el.scrollWidth}x${el.scrollHeight} in ${el.clientWidth}x${el.clientHeight}`));
+        assert.deepEqual(cut, [], `${label}: nothing needs scrolling`);
+        if (first) for (const key of ['board', 'opponent', 'self']) sameBox(first[key], seen[key], `${label} ${key}`); else first = seen;
+        return seen;
+      };
+      await fits('live');
+      await f.finish();
+      const tabs = f.page.locator('.live-analysis-tabs');
+      await tabs.getByRole('button', { name: 'Анализ', exact: true }).click();
+      await fits('analysis');
+      assert.equal(await f.panel.isVisible(), false, 'One mode at a time');
+      await tabs.getByRole('button', { name: 'Ходы', exact: true }).click();
+      await fits('history');
+      await tabs.getByRole('button', { name: 'Анализ', exact: true }).click();
+      await f.result.getByRole('button', { name: play, exact: true }).click();
+      await fits('chosen');
+      assert.equal(await f.result.isVisible(), false, 'One mode at a time');
+      await f.panel.locator('.computer-v2-icon').click();
+      await f.result.waitFor(); await fits('returned');
+      await f.result.getByRole('button', { name: play, exact: true }).click();
+      await f.panel.getByRole('button', { name: color === 'w' ? 'Чёрными' : 'Белыми', exact: true }).click();
+      await f.panel.getByRole('button', { name: start, exact: true }).click();
+      await f.stage('during');
+      const names = await f.page.locator('[data-live-game-player] .live-player-name').allInnerTexts();
+      assert.deepEqual(names, ['Компьютер', 'Вы']);
+      assert.deepEqual(await f.page.locator('[data-live-game-player]').evaluateAll(all => all.map(el => el.dataset.side)), color === 'w' ? ['w', 'b'] : ['b', 'w']);
+      assert.equal(await f.page.locator('.live-player-clock').count(), 0, 'No clock of the finished game');
+      await fits('playing');
+      await f.page.waitForFunction(() => document.querySelector('.computer-v2-status[data-player-turn]'), null, { timeout: 30_000 });
+      await fits('moved');
+      await f.panel.locator('.computer-v2-icon').click();
+      await f.result.waitFor(); await fits('back');
+      assert.deepEqual(await f.page.locator('[data-live-game-player] .live-player-name').allInnerTexts(), color === 'w' ? ['QA Black', 'QA White'] : ['QA White', 'QA Black']);
+      assert.deepEqual(f.errors, []);
+    } finally { await f.page.context().close(); }
+  });
+});
+
+test('desktop: a long game and many saved variations scroll only inside their own lists', { timeout: 120_000 }, async () => {
+  const shuffle = ['Nf3', 'Nf6', 'Ng1', 'Ng8'];
+  const sans = Array.from({ length: 121 }, (_, i) => shuffle[i % 4]);
+  const branches = ['e4', 'd4', 'c4', 'g3', 'b3', 'f4', 'a3', 'h3', 'e3', 'd3'].map((san, i) => {
+    const game = new Chess(); const rootFen = game.fen(); game.move(san);
+    return { id: `b${i}`, label: `Вариант ${i + 1}`, rootFen, moves: [san], positions: [rootFen, game.fen()], createdAt: i };
+  });
+  const f = await openGame({ width: 1366, height: 641, sans, branches });
+  try {
+    await f.finish({ reason: 'draw_agreement', endedBy: 'w' });
+    assert.equal(await f.page.locator('.live-result-score').innerText(), '½ : ½');
+    const own = () => f.page.evaluate(() => { const route = document.querySelector('[data-route-scroll]'); return [document.documentElement.scrollHeight - innerHeight, route.scrollHeight - route.clientHeight]; });
+    await f.page.locator('.live-analysis-tabs').getByRole('button', { name: 'Ходы', exact: true }).click();
+    assert.deepEqual(await own(), [0, 0]);
+    const list = f.page.locator('.live-postgame-moves');
+    assert.ok(await list.evaluate(el => el.scrollHeight > el.clientHeight + 200), 'The moves scroll in their list');
+    // Any position can be chosen, and the choice survives a visit to the computer game.
+    await list.getByRole('button').nth(20).click();
+    const chosen = await f.page.locator('[data-live-moves] [data-current]').innerText();
+    await f.result.getByRole('button', { name: play, exact: true }).click();
+    await f.shot('many-variations');
+    assert.deepEqual(await own(), [0, 0]);
+    const saved = f.page.getByTestId('multiverse-variations');
+    assert.ok(await saved.locator('li').count() >= 10);
+    assert.ok(await saved.evaluate(el => el.scrollHeight > el.clientHeight && el.clientHeight >= 60), 'The variations scroll in their list');
+    assert.ok(await f.panel.getByRole('button', { name: start, exact: true }).isVisible());
+    await f.panel.locator('.computer-v2-icon').click();
+    assert.equal(await f.page.locator('[data-live-moves] [data-current]').innerText(), chosen);
+    assert.ok(await list.isVisible(), 'The same tab is open again');
+    assert.deepEqual(f.errors, []);
+  } finally { await f.page.context().close(); }
+});
+
+test('desktop: switching modes again and again repeats no finished search', { timeout: 120_000 }, async () => {
+  const f = await openGame({ width: 1440, height: 900, outcome: { reason: 'timeout', endedBy: 'w' } });
+  try {
+    await f.finish();
+    assert.equal(await f.page.locator('.live-result-score').innerText(), '0 : 1');
+    await f.page.locator('.live-analysis-tabs').getByRole('button', { name: 'Анализ', exact: true }).click();
+    await f.page.waitForFunction(() => window.__searches.length > 0);
+    // The status word changes only when the search is over; wait for a quiet engine.
+    await f.page.waitForFunction(() => window.__done > 0, null, { timeout: 90_000 });
+    const lines = await f.page.locator('.analysis-engine-variations').innerText();
+    const before = await f.page.evaluate(() => window.__searches.length);
+    for (let i = 0; i < 4; i++) {
+      await f.result.getByRole('button', { name: play, exact: true }).click();
+      await f.panel.locator('.computer-v2-icon').click();
+    }
+    await f.result.getByRole('button', { name: play, exact: true }).click();
+    await f.panel.getByRole('button', { name: start, exact: true }).click();
+    await f.stage('during');
+    const playing = await f.page.evaluate(() => window.__searches.length);
+    await f.panel.locator('.computer-v2-icon').click();
+    await f.result.waitFor();
+    await f.page.waitForTimeout(400);
+    assert.ok(playing - before <= 1, 'Opening the block starts no analysis');
+    assert.equal(await f.page.evaluate(() => window.__searches.length), playing, 'The finished analysis is shown again, not repeated');
+    assert.equal(await f.page.locator('.analysis-engine-variations').innerText(), lines);
+    assert.deepEqual(f.errors, []);
+  } finally { await f.page.context().close(); }
+});
+
+test('desktop: every language fits, and a very small window keeps everything reachable', { timeout: 180_000 }, async () => {
+  const names = { en: ['Computer', 'You'], de: ['Computer', 'Du'], ru: ['Компьютер', 'Вы'], az: ['Kompüter', 'Siz'], tr: ['Bilgisayar', 'Sen'], ua: ['Комп’ютер', 'Ви'] };
+  for (const [language, expected] of Object.entries(names)) {
+    const f = await openGame({ width: 1280, height: 720, language });
+    try {
+      await f.finish();
+      await f.result.locator('.live-result-actions button').nth(1).click();
+      await f.shot(`language-${language}`);
+      const cut = () => f.page.evaluate(() => {
+        const route = document.querySelector('[data-route-scroll]');
+        const panel = document.querySelector('.live-postgame-practice');
+        return { route: route.scrollHeight - route.clientHeight, panel: panel.scrollHeight - panel.clientHeight,
+          text: [...document.querySelectorAll('.live-page button, .live-page h2, .live-player-name')].filter(el => el.clientWidth && el.scrollWidth > el.clientWidth + 1).map(el => el.textContent) };
+      });
+      assert.deepEqual(await cut(), { route: 0, panel: 0, text: [] }, `${language}: settings`);
+      await f.panel.locator('.computer-v2-primary').click();
+      await f.stage('during');
+      assert.deepEqual(await f.page.locator('.live-player-name').allInnerTexts(), expected);
+      assert.deepEqual(await cut(), { route: 0, panel: 0, text: [] }, `${language}: game`);
+      assert.deepEqual(f.errors, []);
+    } finally { await f.page.context().close(); }
+  }
+  for (const [width, height] of [[1024, 768], [1024, 420], [1280, 360]]) {
+    const f = await openGame({ width, height });
+    try {
+      await f.finish();
+      const reach = async locator => { await locator.scrollIntoViewIfNeeded(); const box = await locator.boundingBox(); assert.ok(box.y >= -1 && box.y + Math.min(box.height, 40) <= height + 1, `${width}x${height}: ${JSON.stringify(box)}`); };
+      await reach(f.page.locator('.analysis-engine-line').last());
+      await reach(f.page.locator('[data-live-game-player=self]'));
+      await reach(f.page.locator('aside a[href="/settings"]'));
+      await reach(f.page.locator('aside nav a').last());
+      await f.result.getByRole('button', { name: play, exact: true }).click();
+      await reach(f.panel.getByRole('button', { name: start, exact: true }));
+      await reach(f.page.getByTestId('multiverse-variations'));
+    } finally { await f.page.context().close(); }
+  }
+});
+
+test('desktop: mate, draw and time results fit with the panel in place', { timeout: 60_000 }, async () => {
+  for (const [sans, outcome, score] of [
+    [['f3', 'e5', 'g4', 'Qh4#'], { reason: 'checkmate', winnerColor: 'b' }, '0 : 1'],
+    [['e4', 'e5'], { reason: 'draw_agreement', endedBy: 'w' }, '½ : ½'],
+    [['e4', 'e5'], { reason: 'timeout', endedBy: 'b' }, '1 : 0'],
+  ]) {
+    const f = await openGame({ width: 1280, height: 720, sans, outcome });
+    try {
+      await f.finish();
+      const seen = await f.measure();
+      assert.equal(await f.page.locator('.live-result-score').innerText(), score);
+      assert.ok(seen.overflow.route <= 0 && seen.overflow.document <= 0);
+      sameBox({ ...seen.self, y: seen.self.bottom }, { ...seen.self, y: seen.board.bottom }, outcome.reason);
+      await f.shot(`end-${outcome.reason}`);
+    } finally { await f.page.context().close(); }
+  }
 });

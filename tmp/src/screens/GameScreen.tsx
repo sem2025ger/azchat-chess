@@ -15,6 +15,7 @@ import AnalysisPanel from '../components/AnalysisPanel';
 import AnalysisWorkspaceHeader from '../components/analysis/AnalysisWorkspaceHeader';
 import { MobileAnalysisHeader, MobileAnalysisDetails } from '../components/analysis/MobileAnalysis';
 import { formatPlayedMoves } from '../utils/mobileAnalysisNotation';
+import { useDesktop } from '../components/schachTreff/useDesktop';
 import { mobileAnalysisCopy } from '../components/analysis/mobileAnalysisCopy';
 import { PRACTICE_LEVELS, type PracticeStrength, type StockfishEngine, type EngineResult } from '../utils/StockfishEngine';
 import { acquireAnalysisEngine, releaseAnalysisEngine } from '../utils/analysisEngineSession';
@@ -543,6 +544,7 @@ export default function GameScreen({ mode }: GameScreenProps) {
   }, [setImmersiveRoom, isLiveMultiplayer, roomId]);
   const liveClockV2 = import.meta.env.VITE_LIVE_CLOCK_V2 === 'true' && isMultiplayer;
   const { receive: receiveClock, display: clockDisplay } = useLiveClock(liveClockV2, isLiveMultiplayer, roomId);
+  const wideDesktop = useDesktop();
   const analysisActive = !isLiveMultiplayer && !computerBranch && (isDesktop || activeTab === 'analysis');
   const canSendGameAction =
     isMultiplayer && isConnected && syncedRoom === roomId && Boolean(socket) && Boolean(roomId) && !gameOverMessage;
@@ -860,6 +862,7 @@ export default function GameScreen({ mode }: GameScreenProps) {
 
   // Analysis States
   const engineRef = useRef<StockfishEngine | null>(null);
+  const completedAnalysis = useRef<string | null>(null);
   const [engineResult, setEngineResult] = useState<EngineResult | null>(null);
   const [isAnalysing, setIsAnalysing] = useState(false);
   const [engineFailed, setEngineFailed] = useState(false);
@@ -951,6 +954,7 @@ export default function GameScreen({ mode }: GameScreenProps) {
       engineRef.current = acquireAnalysisEngine();
       engineRef.current.onResult((res) => {
         setEngineResult(res);
+        if (res.final) completedAnalysis.current = res.analyzedFen ?? null;
         if (mode === 'review' && res.analyzedFen && res.depth >= 5) {
           const fen = res.analyzedFen;
           setEvaluations(previous => {
@@ -989,6 +993,12 @@ export default function GameScreen({ mode }: GameScreenProps) {
           ? liveFen
           : positionHistory[historyIndex] || liveFen;
 
+      // The finished game may be left for the computer game and opened again: a completed search is still on screen.
+      if (mode !== 'review' && completedAnalysis.current === targetFen) {
+        setIsAnalysing(false);
+        return;
+      }
+      completedAnalysis.current = null;
       engineRef.current.analyze(targetFen, mode === 'review' ? analysisDepth : 18, mode === 'review' ? effectivePvLines : 3);
     } else if (engineRef.current) {
       engineRef.current.stop();
@@ -1660,6 +1670,8 @@ export default function GameScreen({ mode }: GameScreenProps) {
             && (viewMoveIndex !== -1 || playerColor !== game.turn())))}
       />
     </div>;
+    // The desktop panels name who plays now; the finished game's names and clocks return with it.
+    const practicePlayers = wideDesktop && finishedPractice && computerBranch !== null;
     // The connection dropped in the middle of a game: say so, instead of only stopping the clock and the buttons.
     const connectionLost = isLiveMultiplayer && moveHistory.length > 0 && (!isConnected || syncedRoom !== roomId);
     const noticeText = disconnectNotice || (connectionLost ? t('game.connection.recovering') : null) || moveRejectMessage || (liveMoveGuard && liveMoveNotice ? t(`game.liveMove.${liveMoveNotice}`) : null)
@@ -1696,8 +1708,8 @@ export default function GameScreen({ mode }: GameScreenProps) {
           </li>)}</ol>}
     </>;
     return <LiveGameView board={board} active={isLiveMultiplayer} ready={syncedRoom === roomId}
-      opponent={{color: playerColor === 'w' ? 'b' : 'w', name: opponentName, flag: countryCodeToFlag(opponentCard?.countryCode || ''), clock: displayClock(playerColor === 'w' ? 'black' : 'white'), active: currentTurn === opponentColor}}
-      self={{color: playerColor === 'b' ? 'b' : 'w', name: selfName, flag: playerFlag, clock: displayClock(playerColor === 'w' ? 'white' : 'black'), active: currentTurn === playerColor}}
+      opponent={practicePlayers ? {color: computerSide === 'w' ? 'b' : 'w', name: computerPlayCopy[language].computer} : {color: playerColor === 'w' ? 'b' : 'w', name: opponentName, flag: countryCodeToFlag(opponentCard?.countryCode || ''), clock: displayClock(playerColor === 'w' ? 'black' : 'white'), active: currentTurn === opponentColor}}
+      self={practicePlayers ? {color: computerSide, name: t('game.practice.you')} : {color: playerColor === 'b' ? 'b' : 'w', name: selfName, flag: playerFlag, clock: displayClock(playerColor === 'w' ? 'white' : 'black'), active: currentTurn === playerColor}}
       history={computerBranch ? moveHistory.slice(0, practicePly) : moveHistory} viewed={computerBranch ? -1 : viewMoveIndex} onPosition={setViewMoveIndex} canAct={canSendGameAction}
       drawPending={drawOfferBy !== null} onDraw={handleOfferDraw} onResign={handleResign} notice={notice}
       analysis={analysis} result={gameOverMessage ? {message: confirmedResult ? mapGameOverReason(confirmedResult) : gameOverMessage, score: confirmedResult && finalScore(confirmedResult), onNewGame:() => navigate('/play'), onAnalysis:dismissResult,

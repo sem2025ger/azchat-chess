@@ -365,37 +365,35 @@
 /* Tablets keep the stacked layout; desktop gets a height-sized board and a separate control column. */
 .live-page .live-analysis-display .live-game-evaluation { display: none; }
 @media (min-width: 1024px) {
+  /* One window: the board takes the free height or width, and the panel has exactly the height of the board.
+     Only the middle of the panel changes with the mode, so the board and both names never move. */
   .live-page {
-    max-width: 1540px;
-    grid-template-columns: minmax(0, min(calc(100dvh - 40px), calc(100% - 316px))) minmax(300px, 1fr);
+    max-width: none;
+    grid-template-columns: min(100dvh - 40px, 100% - 316px) minmax(300px, 460px);
+    justify-content: center;
     /* Names stand where their pieces stand: the opponent at the top edge of the board, the player at the bottom edge. */
-    grid-template-areas: "board opponent" "board moves" "board result" "board actions" "board notice" "board analysis" "board ." "board self" ". practice";
-    grid-template-rows: repeat(6, min-content) 1fr repeat(2, min-content);
-    column-gap: 16px;
-    align-items: start;
-    padding: 16px 16px 20px;
-  }
-  /* A finished game has no live notice. Omit its empty track and extra gap. */
-  .live-page:not([data-live-active]):not(:has(> .live-notice)) {
-    grid-template-areas: "board opponent" "board moves" "board result" "board actions" "board analysis" "board ." "board self" ". practice";
-    grid-template-rows: repeat(5, min-content) 1fr repeat(2, min-content);
-  }
-  .live-page[data-live-active] {
     grid-template-areas: "board opponent" "board moves" "board ." "board notice" "board actions" "board self";
-    grid-template-rows: repeat(2, min-content) 1fr repeat(3, min-content);
+    grid-template-rows: repeat(2, min-content) minmax(0, 1fr) repeat(3, min-content);
+    column-gap: 16px;
+    align-items: stretch;
+    padding: 20px 16px;
   }
-  /* Short windows: the engine lines go under the board, so the player's own row never leaves its place. */
-  @media (max-height: 720px) {
-    .live-page:not([data-live-active]):not(:has(> .live-notice)) {
-      grid-template-areas: "board opponent" "board moves" "board result" "board actions" "board ." "board self" ". analysis" ". practice";
-      grid-template-rows: repeat(4, min-content) 1fr repeat(3, min-content);
-    }
+  .live-page[data-panel-modes] {
+    grid-template-areas: "board opponent" "board moves" "board result" "board actions" "board analysis" "board self";
+    grid-template-rows: repeat(4, min-content) minmax(0, 1fr) min-content;
   }
-  .live-page[data-practice-open]:not([data-live-active]):not(:has(> .live-notice)),
-  .live-page[data-practice-open]:has(> .live-notice) {
-    grid-template-areas: "board opponent" "board moves" "board practice" "board ." "board self" ". result" ". actions" ". notice" ". analysis";
-    grid-template-rows: repeat(3, min-content) 1fr repeat(5, min-content);
+  .live-page[data-panel-modes][data-practice-open] {
+    grid-template-areas: "board opponent" "board moves" "board practice" "board self";
+    grid-template-rows: repeat(2, min-content) minmax(0, 1fr) min-content;
   }
+  /* The older training block has no mode of its own and stays under the panel. */
+  .live-page[data-panel-modes="analysis"]:has(> .live-postgame-practice) {
+    grid-template-areas: "board opponent" "board moves" "board result" "board actions" "board analysis" "board self" ". practice";
+    grid-template-rows: repeat(4, min-content) minmax(0, 1fr) repeat(2, min-content);
+  }
+  .live-page[data-panel-modes="computer"]:not([data-practice-open]) > .live-postgame-practice,
+  .live-page[data-practice-open] > :is(.live-result, .live-action-bar, .live-postgame-analysis) { display: none; }
+  .live-page > [data-live-moves] { margin-top: 4px; }
   .live-page > [data-live-game-player="opponent"] { grid-area: opponent; }
   .live-page > [data-live-moves] { grid-area: moves; }
   .live-page > [data-live-game-player="self"] { grid-area: self; }
@@ -408,6 +406,44 @@
   .live-page > .live-postgame-practice { grid-area: practice; }
   .live-page .live-analysis-display { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: stretch; }
   .live-page .live-analysis-display .live-game-evaluation { display: block; padding: 16px 0 16px 10px; }
+
+  /* The middle of the panel takes the room that is left; what does not fit scrolls there, never the page. */
+  .live-page[data-panel-modes]:not([data-practice-open]) > .live-postgame-analysis {
+    container: live-analysis / size;
+    display: flex; flex-direction: column;
+    min-height: 190px;
+    overflow: hidden;
+  }
+  .live-page[data-panel-modes] .live-analysis-tabs { flex: none; }
+  .live-page[data-panel-modes] :is(.live-analysis-display, .live-postgame-moves) { flex: 1 1 0; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #4b544b #111611; }
+  .live-page[data-panel-modes] .live-postgame-moves { display: grid; align-content: start; gap: 2px; }
+  .live-page[data-panel-modes] .live-postgame-moves button { min-height: 34px; }
+  .live-page[data-panel-modes] .live-analysis-display { align-content: start; }
+  .live-page[data-panel-modes][data-practice-open] > .live-postgame-practice {
+    container: live-practice / size;
+    min-height: 190px;
+    padding: 1px;
+    overflow-y: auto;
+    background: transparent;
+    scrollbar-width: thin; scrollbar-color: #4b544b #111611;
+  }
+  .live-page[data-practice-open] > .live-postgame-practice > div { display: flex; flex-direction: column; max-height: 100%; }
+  .live-page[data-practice-open] .computer-v2[data-computer-v2] { flex: none; }
+  .live-page[data-practice-open] .computer-v2-variations { flex: 0 1 auto; min-height: 72px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #4b544b #111611; }
+  /* A low panel keeps every control and gives up only spare room and the title that repeats its tab. */
+  @container live-analysis (height < 326px) {
+    .live-page .analysis-engine-content .analysis-engine-decoration { display: none; }
+    .live-page .analysis-engine-content { gap: 8px; padding-block: 8px; }
+    .live-page .live-analysis-display .live-game-evaluation { padding-block: 8px; }
+  }
+  /* The heading and the way back share one line in the narrowest panel. */
+  @container live-practice (width < 350px) {
+    .live-page > .live-postgame-practice .computer-v2-title { font-size: 1rem; letter-spacing: -.03em; }
+  }
+  @container live-practice (height < 470px) {
+    .live-page[data-practice-open] .computer-v2[data-computer-v2] { gap: 6px; padding: 8px 12px; }
+    .live-page[data-practice-open] .computer-v2-variations { padding-block: 8px; }
+  }
 }
 
 @media (width < 1024px) {
@@ -565,4 +601,15 @@
       .live-page[data-practice-open] .computer-v2[data-computer-v2="before"] > .computer-v2-note:not([role]) { display: none; }
     }
   }
+}
+
+/* The left menu on the game page: names, icons and order as everywhere, only the vertical gaps follow a low window.
+   From 716px the full menu fits as it is. */
+@media (width >= 1024px) and (height < 716px) {
+  [data-live-game-route] > aside nav { padding-block: 8px 6px !important; }
+  [data-live-game-route] > aside nav > * + * { margin-top: 3px; }
+  [data-live-game-route] > aside .site-nav-link.sidebar-item { height: 46px; min-height: 46px; }
+  [data-live-game-route] > aside [role="img"] { margin-top: 6px !important; }
+  [data-live-game-route] > aside > div:last-child { padding-block: 8px; }
+  [data-live-game-route] > aside > div:last-child > * + * { margin-top: 8px; }
 }

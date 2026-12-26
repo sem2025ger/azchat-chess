@@ -54,6 +54,10 @@ test('all NRW flags off preserves the main routing and navigation entry points',
   }
   if(path===layoutPath){
    // Owner 26.12.2026: the wheel scrolls the page from any place on tablets and desktop; tested in multiversePostgame.test.mjs.
+   // Owner, 26.12.2026: on desktop the page of one online game shares the height of the window with the menu.
+   restore("  // One online game: on desktop the menu and the page share the height of the window.\n  const isLiveGameRoute = location.pathname === '/play' && new URLSearchParams(location.search).has('roomId');\n");
+   restore("(isDesktopAnalysisRoute || isLiveGameRoute) && \"lg:h-[100dvh]","isDesktopAnalysisRoute && \"lg:h-[100dvh]");
+   restore(" data-live-game-route={isLiveGameRoute || undefined}");
    restore(' : isReadingRoute ? "overscroll-y-auto touch-pan-y"\n            // From tablets up the whole document scrolls, so this box must pass the wheel on instead of swallowing it.\n            : isHomeRoute ? "overscroll-none" : "overscroll-none md:overscroll-auto",',' : isReadingRoute ? "overscroll-y-auto touch-pan-y" : "overscroll-none",');
    // Normalize exactly the opt-in desktop palette D theme lock, tested in settingsSurfaceD.test.mjs.
    restore("  const { background: savedBackground, specialThemesEnabled } = useThemeContext();\n  const fixedDesktopTheme = desktop && import.meta.env.VITE_SURFACES_D === 'true';\n  const background = fixedDesktopTheme ? 'Soft Graphite' : savedBackground;","  const { background, specialThemesEnabled } = useThemeContext();");

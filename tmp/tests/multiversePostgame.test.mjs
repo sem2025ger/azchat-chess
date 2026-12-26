@@ -220,7 +220,9 @@ test('current practice block: visible right after the game, reached from the res
       send('game_over', { roomId: snapshot.roomId, ...snapshot.outcome });
       const result = page.locator('[data-live-result]');
       await result.waitFor();
-      await panel.waitFor();
+      // Owner, 26.12.2026 (one window): the desktop panel shows one mode at a time, so the block opens from the result.
+      if (phone) await panel.waitFor();
+      else assert.equal(await panel.isVisible(), false, `${width}: the analysis has the panel until the computer game is chosen`);
       assert.deepEqual(await result.getByRole('button').allInnerTexts(), ['Новая партия', 'Играть с компьютером'], `${width}: result buttons`);
       if (process.env.MULTIVERSE_QA_SCREENSHOT_DIR) await page.screenshot({ path: join(process.env.MULTIVERSE_QA_SCREENSHOT_DIR, `finished-${width}.png`) });
       if (process.env.MULTIVERSE_QA_SCREENSHOT_DIR) for (const side of ['opponent', 'self']) await page.locator(`[data-live-game-player=${side}]`).screenshot({ path: join(process.env.MULTIVERSE_QA_SCREENSHOT_DIR, `card-${side}-${width}.png`) });
