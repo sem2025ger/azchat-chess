@@ -392,3 +392,22 @@ test('desktop: mate, draw and time results fit with the panel in place', { timeo
     } finally { await f.page.context().close(); }
   }
 });
+
+test('player panels: the side keeps its colour in both orientations, the light one is calm and readable', { timeout: 60_000 }, async () => {
+  const luminance = rgb => { const [r, g, b] = rgb.match(/[\d.]+/g).map(Number).map(v => { v /= 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * r + .7152 * g + .0722 * b; };
+  for (const [width, height, limit] of [[1366, 768, .3], [390, 844, .36]]) for (const color of ['w', 'b']) {
+    const f = await openGame({ width, height, color });
+    try {
+      const rows = await f.page.locator('[data-live-game-player]').evaluateAll(all => all.map(el => ({ side: el.dataset.side, height: el.offsetHeight, width: el.offsetWidth,
+        background: getComputedStyle(el).backgroundColor, texts: [...el.querySelectorAll('.live-player-name,.live-player-rating')].map(text => getComputedStyle(text).color) })));
+      assert.deepEqual(rows.map(row => row.side), color === 'w' ? ['b', 'w'] : ['w', 'b']);
+      assert.ok(rows[0].height === rows[1].height && rows[0].width === rows[1].width, 'Equal panels');
+      if (width >= 1024) assert.ok(rows[0].height < 52, 'Lower than before on desktop');
+      for (const row of rows) {
+        const back = luminance(row.background);
+        assert.ok(row.side === 'w' ? back > .2 && back < limit : back < .02, `${row.side}: ${back}`);
+        for (const text of row.texts) { const ink = luminance(text); assert.ok((Math.max(back, ink) + .05) / (Math.min(back, ink) + .05) >= 4.5, `${row.side} ${text} on ${row.background}`); }
+      }
+    } finally { await f.page.context().close(); }
+  }
+});

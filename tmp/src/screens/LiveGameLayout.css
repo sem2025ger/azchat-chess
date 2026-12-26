@@ -613,3 +613,20 @@
   [data-live-game-route] > aside > div:last-child { padding-block: 8px; }
   [data-live-game-route] > aside > div:last-child > * + * { margin-top: 8px; }
 }
+
+/* Player panels: the same colours of the sides, lower and calmer. Tablets keep the values above. */
+@media (width >= 1024px) {
+  .live-player { min-height: 46px; grid-template-columns: 32px 19px minmax(0, 1fr) auto; padding-block: 3px; }
+  .live-player-avatar { width: 32px; height: 32px; font-size: 15px; }
+  .live-player-clock { min-height: 32px; font-size: 21px; }
+  .live-player[data-side="w"] { border-color: #aaa394; background: #968f81 linear-gradient(170deg, #a19a8c, #968f81); }
+  .live-player[data-side="w"] > .live-player-avatar { border-color: #6f695d; background: #b4ad9f; }
+  .live-player[data-side="w"] .live-player-rating { color: #1d1b16; }
+  .live-player[data-side="w"] > .live-player-clock[data-clock-active="false"] { border-color: #6f695d; background: #aea798; color: #1d1b16; }
+}
+@media (width < 768px) {
+  .live-player[data-side="w"] { border-color: #bdb49f; background: #a69c87 linear-gradient(170deg, #b8ae99, #a69c87); }
+  .live-player[data-side="w"] > .live-player-avatar { border-color: #7d745f; background: #cac1ad; }
+  .live-player[data-side="w"] .live-player-rating { color: #232018; }
+  .live-player[data-side="w"] > .live-player-clock[data-clock-active="false"] { border-color: #7d745f; background: #c3baa6; color: #232018; }
+}
