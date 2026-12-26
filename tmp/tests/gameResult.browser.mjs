@@ -177,7 +177,7 @@ async function fixture(browser, base, size, lang, color, initial = {}, fixtureUs
   const commands = [];
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
   page.on('pageerror', e=>errors.push(e.message));
-  let send, resync;
+  let send, resync, drop;
   const game = new Chess();
   const snapshots = () => ({
     roomId, fen:game.fen(), initialFen:new Chess().fen(), history:game.history(), color,
@@ -209,6 +209,7 @@ async function fixture(browser, base, size, lang, color, initial = {}, fixtureUs
   await page.routeWebSocket('**/*',ws=>ws.close());
   await page.routeWebSocket(socketPattern,ws=>{
     send=(name,data)=>ws.send('42'+JSON.stringify([name,data]));
+    drop=()=>{resync=undefined;return ws.close();};
     ws.onMessage(message=>{
       if(message.startsWith('40'))ws.send('40'+JSON.stringify({sid:'live-fixture'}));
       if(!message.startsWith('42'))return;
@@ -240,6 +241,13 @@ async function fixture(browser, base, size, lang, color, initial = {}, fixtureUs
     play(){
       for(const san of moves)game.move(san);
       send('update_board',snapshots());
+    },
+    async reconnect(whileOffline){
+      await drop();
+      await whileOffline();
+      for(let i=0;i<200 && !resync;i++)await page.waitForTimeout(25);
+      assert.ok(resync,'the client asks for the game again after a lost connection');
+      resync();
     },
     send(name,data){send(name,{roomId,...data});},
     snapshot:snapshots,
@@ -532,6 +540,26 @@ export async function verifyGameResult(browser,base,{captureDir=process.env.LIVE
         await nav.getByRole('button',{name:t('game.draw'),exact:true}).click();
         await page.waitForFunction(()=>!!document.querySelector('.live-notice'));
         assert.ok(commands.some(([name])=>name==='draw_offer'));
+        // A draw offer must not move or resize the board, and its answer stays inside the screen.
+        const boardStays=async kind=>{
+          const box=await page.locator('.live-game-chessboard > .aspect-square').boundingBox();
+          for(const key of ['x','y','width'])assert.ok(Math.abs(box[key]-active.board[key])<=(size[1]>=700?2:18),`${lang} ${size} ${kind}: board ${key} moved ${active.board[key]} -> ${box[key]}`);
+        };
+        await boardStays('offered');
+        f.send('draw_offer_received',{offeredBy:color==='w'?'b':'w'});
+        await page.locator('.live-draw-response').waitFor();
+        await boardStays('received');
+        const answer=await page.locator('.live-draw-response').evaluate(el=>[el,...el.children].map(e=>{const r=e.getBoundingClientRect();return [r.left,r.right,r.top,r.bottom];}));
+        assert.ok(answer.every(([left,right,top,bottom])=>left>=0&&right<=size[0]+1&&top>=0&&bottom<=size[1]+1),`${lang} ${size}: draw answer fits ${JSON.stringify(answer)}`);
+        if(color==='w')await shot(page,'draw-received');
+        f.send('draw_offer_declined',{});
+        await page.locator('.live-draw-response').waitFor({state:'detached'});
+        if(lang==='ru'&&size[0]===390){
+          // A lost connection is named on screen and disappears once the game is back.
+          const lost=page.locator('.live-notice').getByText(t('game.connection.recovering'),{exact:true});
+          await f.reconnect(async()=>{await lost.waitFor();await boardStays('offline');});
+          await lost.waitFor({state:'detached'});
+        }
         page.once('dialog',d=>d.dismiss());
         await nav.getByRole('button',{name:t('game.resign'),exact:true}).click();
         assert.ok(!commands.some(([name])=>name==='resign_game'));

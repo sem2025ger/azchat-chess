@@ -192,7 +192,7 @@ export default function Layout() {
           immersiveGame && "overflow-hidden",
           needsConstrainedScroll ? "overscroll-y-contain touch-pan-y min-h-0" : isReadingRoute ? "overscroll-y-auto touch-pan-y"
             // From tablets up the whole document scrolls, so this box must pass the wheel on instead of swallowing it.
-            : "overscroll-none md:overscroll-auto",
+            : isHomeRoute ? "overscroll-none" : "overscroll-none md:overscroll-auto",
           isDesktopAnalysisRoute && "lg:overflow-hidden lg:min-h-0"
         )}>
           <Suspense key={location.pathname} fallback={<RouteLoadingFallback />}>

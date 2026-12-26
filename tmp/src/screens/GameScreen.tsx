@@ -1638,10 +1638,12 @@ export default function GameScreen({ mode }: GameScreenProps) {
             && (viewMoveIndex !== -1 || playerColor !== game.turn())))}
       />
     </div>;
-    const noticeText = disconnectNotice || moveRejectMessage || (liveMoveGuard && liveMoveNotice ? t(`game.liveMove.${liveMoveNotice}`) : null)
+    // The connection dropped in the middle of a game: say so, instead of only stopping the clock and the buttons.
+    const connectionLost = isLiveMultiplayer && moveHistory.length > 0 && (!isConnected || syncedRoom !== roomId);
+    const noticeText = disconnectNotice || (connectionLost ? t('game.connection.recovering') : null) || moveRejectMessage || (liveMoveGuard && liveMoveNotice ? t(`game.liveMove.${liveMoveNotice}`) : null)
       || gameActionMessage || (drawOfferBy === playerColor ? t('game.draw.pending') : null)
       || (viewMoveIndex !== -1 ? t('game.navigation.replayHint') : null);
-    const notice = isLiveMultiplayer && (drawOfferBy && drawOfferBy !== playerColor
+    const notice = isLiveMultiplayer && (drawOfferBy && drawOfferBy !== playerColor && !connectionLost
       ? <div className="live-draw-response">
         <span role="status">{t('game.draw.received')}</span>
         <button type="button" disabled={!canSendGameAction} onClick={handleAcceptDraw}>{t('game.draw.accept')}</button>

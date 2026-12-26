@@ -619,6 +619,48 @@ span.computer-v2-light-figurine { display: none; }
   }
 }
 
+/* Under a finished online game on phones and tablets: the same calm style, with the phone sizes kept. */
+@media (max-width: 1023.98px) {
+  .live-postgame-practice .computer-v2 {
+    --computer-border: rgba(176, 175, 170, .22);
+    --computer-text: #eee9df;
+    --computer-muted: #c5c7c3;
+    background: linear-gradient(170deg, #171916, #101210);
+  }
+  .live-postgame-practice .computer-v2 button {
+    background: linear-gradient(180deg,#32353a 0%,#232528 46%,#191b1d 54%,#27292d 100%);
+    border-color: rgba(214, 222, 231, .22);
+    color: #c6cbd0;
+    transition: border-color 140ms ease-out, box-shadow 140ms ease-out;
+  }
+  .live-postgame-practice .computer-v2 button[aria-pressed="true"] {
+    border-color: #6b89a0;
+    color: #f3f4f5;
+    box-shadow: 0 0 0 1px rgba(107, 137, 160, .45);
+  }
+  .live-postgame-practice .computer-v2 button:disabled { background: #232420; color: #a7a69d; }
+  .live-postgame-practice .computer-v2 .computer-v2-primary:not(:disabled) {
+    background: linear-gradient(180deg, rgba(255, 255, 255, .09), transparent 46%, rgba(0, 0, 0, .14)), linear-gradient(100deg, #22252a, #26384b 50%, #22252a);
+    border-color: rgba(196, 210, 224, .75);
+    color: #f4f3f0;
+  }
+  .live-postgame-practice .computer-v2-strength button { font-weight: 500; }
+  .live-postgame-practice .computer-v2-strength b { font-size: 14px; font-weight: 600; color: #d5dade; font-variant-numeric: tabular-nums; }
+  .live-postgame-practice .computer-v2-card-title { display: none; }
+  .live-postgame-practice .computer-v2-training-title { display: flex; align-items: center; gap: 8px; }
+  .live-postgame-practice .computer-v2-training-title .computer-v2-launcher-tile {
+    flex: none; border-color: var(--computer-border); background: rgba(200, 199, 193, .1); color: #bdbbb3;
+  }
+  .live-postgame-practice .computer-v2-header .computer-v2-title {
+    width: fit-content;
+    max-width: 100%;
+    background: linear-gradient(110deg, #dad6cb, #dcc695 40%, #c3ac7c 65%, #d8d4c9);
+    background-clip: text;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+}
+
 /* Owner QA 12.12: under the phone's browser bar the Analysis header and the practice board need visible
    breathing room. Phones with at least 680px of viewport (e.g. 390x717 in Chrome on Android) get it;
    very short screens keep the compact values above so nothing is pushed below the dock. */

@@ -78,7 +78,7 @@ export default function LiveGameView({board, opponent, self, active, ready, hist
     {key:'next', icon: ChevronRight, value:position + 1 >= last ? -1 : position+1, disabled:position>=last},
     {key:'last', icon: FastForward, value:-1, disabled:position>=last},
   ] as const;
-  return <section data-live-game-layout data-postgame-analysis={analysisMode ? '' : undefined} data-live-active={active ? '' : undefined} className="live-page">
+  return <section data-live-game-layout data-postgame-analysis={analysisMode || showResult ? '' : undefined} data-live-active={active ? '' : undefined} className="live-page">
     <LivePlayer player={opponent} side="opponent" />
     <div className="live-move-strip" data-live-moves ref={moves} tabIndex={0} role="region" aria-label={t('game.tabs.moves')}>
       {history.length ? history.map((san, i) => <span className="live-move" key={i} data-current={position===i+1 ? '' : undefined}>

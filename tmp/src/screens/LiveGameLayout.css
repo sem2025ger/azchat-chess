@@ -345,9 +345,17 @@
     --live-reserved: 258px;
   }
   .live-page:has(.live-notice) {
-    /* 258px core + 82px notice allowance (wrap + draw controls) + 10px gap. */
-    --live-reserved: 350px;
+    /* 250px core without its bottom padding + 44px notice (the draw question and its two buttons share one row) + 10px gap. */
+    --live-reserved: 304px;
+    /* What is still empty when the notice is on screen. */
+    --live-free: calc(100dvh - var(--live-reserved) - min(100vw - 16px, 604px, 100dvh - var(--live-reserved)));
   }
+  .live-page .live-draw-response { flex-wrap: nowrap; gap: 8px; }
+  .live-page .live-draw-response span { flex: 1 1 0; min-width: 0; line-height: 1.25; }
+  .live-page .live-draw-response button { flex: none; padding-inline: 10px; }
+  /* A notice uses the free space under the buttons, so the board and the names do not jump when it appears. */
+  .live-page[data-live-active]:has(> .live-notice) { padding-bottom: 0; }
+  .live-page[data-live-active] > .live-notice { margin-bottom: calc(-1 * clamp(0px, var(--live-free), 54px)); }
   .live-page[data-live-active] {
     min-height: 100dvh;
     align-content: center;
