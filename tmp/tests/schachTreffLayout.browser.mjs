@@ -375,6 +375,7 @@ export async function checkRoomLayout(moderation = false, polish = false, worldF
    assert.deepEqual(await coordinatesOutside('.st-messages .st2-position .st2-board'),coordsBlack);
 
    assert.deepEqual(await cardActions('.st-messages'),['Открыть в анализе']);
+   assert.equal(await evaluate("getComputedStyle(document.querySelector('.st-messages .st2-bronze-outline')).color"),'rgb(211, 206, 194)');
    assert.ok(await evaluate("Boolean(document.querySelector('.st-composer button[aria-label=\"Отправить позицию\"]'))"));
    await click('.st-messages .st2-replies');
    await wait("document.querySelector('.st2-thread-list .st2-position')");
@@ -405,6 +406,7 @@ export async function checkRoomLayout(moderation = false, polish = false, worldF
    assert.equal(await evaluate("Boolean(document.querySelector('[data-world-chat]'))"),false);
    await wait("document.querySelector('.st-messages .st2-position')");
    assert.deepEqual(await cardActions('.st-messages'),['Ответить позицией','Открыть в анализе']);
+   assert.equal(await evaluate("getComputedStyle(document.querySelector('.st-messages .st2-bronze-outline')).color"),'rgb(211, 206, 194)');
    assert.deepEqual(await coordinatesOutside('.st-messages .st2-position .st2-board'),coordsWhite);
    assert.equal(await evaluate("Boolean(document.querySelector('.st-club-board-header,.kb'))"),false);
    if (welcomeLayout) {
@@ -1491,6 +1493,9 @@ export async function checkRoomLayout(moderation = false, polish = false, worldF
      assert.equal(await evaluate("document.querySelector('.st-menu nav').hidden"),true);
      await evaluate("document.querySelector('.st-menu>button').click()");
      await wait("!document.querySelector('.st-menu nav').hidden");
+     if(width>=1024){
+       assert.deepEqual(await evaluate("[...document.querySelectorAll('.st-menu nav>button:not(.st2-feedback)')].map(button=>getComputedStyle(button).color)"),Array(4).fill('rgb(211, 206, 194)'));
+     }
      await evaluate("document.querySelector('.st-menu .st2-feedback').click()");
      await wait("document.querySelector('.st2-feedback-dialog[open] textarea')");
      await evaluate("document.querySelector('.st2-feedback-dialog .st2-icon-button').click()");

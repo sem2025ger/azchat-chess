@@ -510,4 +510,7 @@
   .schach-treff.st-v2.st-v2 .st-rooms .st-room-list>a[aria-current=page]{border-color:#a8946f}
   .schach-treff.st-v2.st-v2 .st-challenge-card>:is(button,.st-challenge-open){border:1px solid transparent;background:linear-gradient(110deg,#1b1f22,#23262a) padding-box,linear-gradient(110deg,#b5a88f,#d0b27f 45%,#8d7c61) border-box;color:#e6d4ad}
   .schach-treff.st-v2.st-v2 .st-chat .st-pin{border-color:#5d5341;background:rgba(206,200,188,.04);color:#d9c49b}
+  /* Members menu and Open in analysis: metallic silver with a slight gilt, also on hover. */
+  .schach-treff.st-v2.st-v2 .st-menu nav>button:not(.st2-feedback),.schach-treff.st-v2.st-v2 .st2-bronze-outline{color:#d3cec2}
+  .schach-treff.st-v2.st-v2 .st-menu nav>button:not(.st2-feedback):hover,.schach-treff.st-v2.st-v2 .st2-bronze-outline:hover{border-color:#a39e92;color:#ece8dd}
 }
