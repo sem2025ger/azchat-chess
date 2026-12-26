@@ -478,3 +478,44 @@
   .schach-treff.st-v2 .st2-welcome-items{font-size:13px}
   .schach-treff.st-v2 .st2-welcome-items li{padding-inline:12px}
 }
+
+/* Owner 26.12.2026: warm champagne (gold mixed with silver) in Schach-Treff and World Chat on desktop. Fills stay
+   dark graphite without brown; only thin frames and headings carry the gilt. The two mottos, the DACH line and the
+   welcome items keep their gold. The doubled class only outranks the older rules. */
+@media(min-width:1024px){
+  .schach-treff.st-v2.st-v2 .st-rooms .st-general-link{border:1px solid transparent;background:linear-gradient(110deg,#181b1e,#1e2124) padding-box,linear-gradient(110deg,#6d675c,#8a7857 45%,#57503f) border-box}
+  .schach-treff.st-v2.st-v2 .st-rooms .st-general-link[aria-current=page]{border-color:transparent;background:linear-gradient(110deg,#1b1f22,#23262a) padding-box,linear-gradient(110deg,#b5a88f,#d0b27f 45%,#8d7c61) border-box;box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}
+  .schach-treff.st-v2.st-v2 .st-rooms .st-general-link:hover{border-color:transparent;background:linear-gradient(110deg,#20252a,#2a2e32) padding-box,linear-gradient(110deg,#d0c4ab,#e6ca96 45%,#a8946f) border-box}
+  .schach-treff.st-v2.st-v2 .st-rooms .st-general-link{box-sizing:border-box;min-height:44px;padding:8px 16px;font-size:15px}
+  .schach-treff.st-v2.st-v2 .st-rooms .st-general-link .st-general-label{color:#e9d9b6}
+  .schach-treff.st-v2.st-v2 :is(.st2-rooms-seek,.st-chat-header .st2-seek) .st2-seek-trigger.st2-seek-trigger{border:1px solid transparent;background:linear-gradient(110deg,#1b1f22,#23262a) padding-box,linear-gradient(110deg,#b5a88f,#d0b27f 45%,#8d7c61) border-box;color:#e6d4ad;transition:color .18s ease}
+  .schach-treff.st-v2.st-v2 :is(.st2-rooms-seek,.st-chat-header .st2-seek) .st2-seek-trigger.st2-seek-trigger:hover{border-color:transparent;background:linear-gradient(110deg,#20252a,#2a2e32) padding-box,linear-gradient(110deg,#d0c4ab,#e6ca96 45%,#a8946f) border-box;color:#f3e4c2}
+  /* Find an opponent pairs with General chat: same box, same label line; the clock closes the row. */
+  .schach-treff.st-v2.st-v2 .st2-seek-in-rooms .st-rooms .st2-rooms-seek{margin-inline:0;padding-inline:0}
+  .schach-treff.st-v2.st-v2 .st2-seek-in-rooms .st-rooms .st2-rooms-seek .st2-seek-trigger.st2-seek-trigger{box-sizing:border-box;justify-content:flex-start;padding:8px 16px;font-size:15px;letter-spacing:.01em;text-align:left}
+  .schach-treff.st-v2.st-v2 .st2-seek-in-rooms .st-rooms .st2-rooms-seek .st2-seek-trigger.st2-seek-trigger svg{order:1;margin-left:auto}
+  .schach-treff.st-v2.st-v2 :is(.st-menu nav .st2-feedback,.st-back-general,.st-invite-trigger,.st-challenge-icon,.st2-position-trigger,.st-menu>button){color:#cfc6b2}
+  /* All section headings share one soft gilt finish, dimmer than the mottos. */
+  .schach-treff.st-v2.st-v2 :is(.st2-side:not(.st2-thread)>.st2-side-title,.st-rooms .st-room-list>.st-club-heading>span,.st-rooms .st2-direct>.st-club-heading){background-image:linear-gradient(110deg,#d6ccb6,#e6cf9f 38%,#c9ad7d 66%,#ddd3bf);background-clip:text;-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+  .schach-treff.st-v2.st-v2 .st2-side:not(.st2-thread)>.st2-side-title{color:#d9c49b}
+  .schach-treff.st-v2.st-v2 .st-rooms :is(.st-room-list,.st2-direct)>.st-club-heading{margin:4px 0 10px;gap:9px;font-size:16px;letter-spacing:.01em;text-transform:none;color:#d9c49b}
+  .schach-treff.st-v2.st-v2 .st-rooms .st-create-room{color:#e0cda3}
+  .schach-treff.st-v2.st-v2 .st-rooms .st-club-empty{padding:12px 14px;border-color:rgba(206,204,197,.2);border-radius:12px;background:rgba(206,204,197,.03);color:#c4c3bf;font-size:13px;line-height:1.55;text-wrap:pretty}
+  .schach-treff.st-v2.st-v2 .st-challenge-card{border-color:#3d382e;background:#151617}
+  .schach-treff.st-v2.st-v2 .st-challenge-card>small{color:#c9b68f}
+  .schach-treff.st-v2.st-v2 .st-chat .st-composer .st-send{background:linear-gradient(110deg,#b9ab8f,#c9b083)}
+  .schach-treff.st-v2.st-v2 .st-chat .st-composer .st-send:hover:not(:disabled){background:linear-gradient(110deg,#c9bca2,#dac397)}
+  .schach-treff.st-v2.st-v2 .st2-modal .st2-position-form .st2-primary{border:1px solid transparent;background:linear-gradient(110deg,#1b1f22,#23262a) padding-box,linear-gradient(110deg,#b5a88f,#d0b27f 45%,#8d7c61) border-box;color:#e6d4ad}
+  .schach-treff.st-v2.st-v2 .st2-modal .st2-position-form .st2-primary:hover:not(:disabled){background:linear-gradient(110deg,#20252a,#2a2e32) padding-box,linear-gradient(110deg,#d0c4ab,#e6ca96 45%,#a8946f) border-box;color:#f3e4c2}
+  .schach-treff.st-v2.st-v2 .st-rooms .st-room-list>a[aria-current=page]{border-color:#a8946f}
+  .schach-treff.st-v2.st-v2 .st-challenge-card>:is(button,.st-challenge-open){border:1px solid transparent;background:linear-gradient(110deg,#1b1f22,#23262a) padding-box,linear-gradient(110deg,#b5a88f,#d0b27f 45%,#8d7c61) border-box;color:#e6d4ad}
+  .schach-treff.st-v2.st-v2 .st-chat .st-pin{border-color:#5d5341;background:rgba(206,200,188,.04);color:#d9c49b}
+  /* Members menu and Open in analysis: metallic silver with a slight gilt, also on hover. */
+  .schach-treff.st-v2.st-v2 .st-menu nav>button:not(.st2-feedback),.schach-treff.st-v2.st-v2 .st2-bronze-outline{color:#d3cec2}
+  .schach-treff.st-v2.st-v2 .st-menu nav>button:not(.st2-feedback):hover{border-color:#a39e92;color:#ece8dd}
+  /* Position card buttons: calm dark graphite for Open in analysis, dark green graphite for the reply; no brown, no metal. */
+  .schach-treff.st-v2.st-v2 .st2-bronze-outline{border-color:#454b50;background:#24282b}
+  .schach-treff.st-v2.st-v2 .st2-bronze-outline:hover{border-color:#626a70;background:#2c3135;color:#ece8dd}
+  .schach-treff.st-v2.st-v2 .st2-position .st2-secondary{border-color:#3d4a44;background:#1f2925;color:#cbd6cf}
+  .schach-treff.st-v2.st-v2 .st2-position .st2-secondary:hover{border-color:#586a61;background:#27332e;color:#e2ebe5}
+}

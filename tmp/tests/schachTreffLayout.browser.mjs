@@ -375,6 +375,8 @@ export async function checkRoomLayout(moderation = false, polish = false, worldF
    assert.deepEqual(await coordinatesOutside('.st-messages .st2-position .st2-board'),coordsBlack);
 
    assert.deepEqual(await cardActions('.st-messages'),['Открыть в анализе']);
+   assert.equal(await evaluate("getComputedStyle(document.querySelector('.st-messages .st2-bronze-outline')).color"),'rgb(211, 206, 194)');
+   assert.equal(await evaluate("getComputedStyle(document.querySelector('.st-messages .st2-bronze-outline')).backgroundColor"),'rgb(36, 40, 43)');
    assert.ok(await evaluate("Boolean(document.querySelector('.st-composer button[aria-label=\"Отправить позицию\"]'))"));
    await click('.st-messages .st2-replies');
    await wait("document.querySelector('.st2-thread-list .st2-position')");
@@ -405,6 +407,9 @@ export async function checkRoomLayout(moderation = false, polish = false, worldF
    assert.equal(await evaluate("Boolean(document.querySelector('[data-world-chat]'))"),false);
    await wait("document.querySelector('.st-messages .st2-position')");
    assert.deepEqual(await cardActions('.st-messages'),['Ответить позицией','Открыть в анализе']);
+   assert.equal(await evaluate("getComputedStyle(document.querySelector('.st-messages .st2-bronze-outline')).color"),'rgb(211, 206, 194)');
+   assert.equal(await evaluate("getComputedStyle(document.querySelector('.st-messages .st2-bronze-outline')).backgroundColor"),'rgb(36, 40, 43)');
+   assert.equal(await evaluate("getComputedStyle(document.querySelector('.st-messages .st2-position .st2-secondary')).backgroundColor"),'rgb(31, 41, 37)');
    assert.deepEqual(await coordinatesOutside('.st-messages .st2-position .st2-board'),coordsWhite);
    assert.equal(await evaluate("Boolean(document.querySelector('.st-club-board-header,.kb'))"),false);
    if (welcomeLayout) {
@@ -1491,6 +1496,9 @@ export async function checkRoomLayout(moderation = false, polish = false, worldF
      assert.equal(await evaluate("document.querySelector('.st-menu nav').hidden"),true);
      await evaluate("document.querySelector('.st-menu>button').click()");
      await wait("!document.querySelector('.st-menu nav').hidden");
+     if(width>=1024){
+       assert.deepEqual(await evaluate("[...document.querySelectorAll('.st-menu nav>button:not(.st2-feedback)')].map(button=>getComputedStyle(button).color)"),Array(4).fill('rgb(211, 206, 194)'));
+     }
      await evaluate("document.querySelector('.st-menu .st2-feedback').click()");
      await wait("document.querySelector('.st2-feedback-dialog[open] textarea')");
      await evaluate("document.querySelector('.st2-feedback-dialog .st2-icon-button').click()");
@@ -1498,7 +1506,7 @@ export async function checkRoomLayout(moderation = false, polish = false, worldF
      await evaluate("document.querySelector('.st-menu>button').click()");
      }
      if (width>=1024) {
-       assert.equal(await evaluate("getComputedStyle(document.querySelector('.st2-side:not(.st2-thread)>.st2-side-title')).color"),'rgb(195, 161, 122)');
+       assert.equal(await evaluate("getComputedStyle(document.querySelector('.st2-side:not(.st2-thread)>.st2-side-title')).color"),'rgb(217, 196, 155)');
        const compact=await evaluate(`(()=>{
          const header=document.querySelector('.schach-treff>header'),title=header.querySelector('h1'),nrw=header.querySelector('.st-region-entry'),menu=header.querySelector('.st-menu>button'),chat=document.querySelector('.st-chat'),style=getComputedStyle(header),r=title.getBoundingClientRect();
          return {titleWidth:r.width,titleHeight:r.height,titleText:title.textContent,nrwHidden:!!nrw&&getComputedStyle(nrw).display==='none',menuHeight:menu.getBoundingClientRect().height,headerHeight:header.getBoundingClientRect().height,margin:style.marginBottom,chatHeight:chat.getBoundingClientRect().height,chatTop:chat.getBoundingClientRect().top,chatBottom:chat.getBoundingClientRect().bottom,menuInSide:(()=>{const m=menu.getBoundingClientRect(),side=document.querySelector('.st2-side').getBoundingClientRect(),range=document.createRange();range.selectNodeContents(document.querySelector('.st2-side>.st2-side-title'));const t=range.getBoundingClientRect();return m.left>=side.left&&m.right<=side.right&&m.top>=side.top&&m.bottom<=side.bottom&&m.left>=t.right+8&&Math.abs((m.top+m.bottom)/2-(t.top+t.bottom)/2)<=6})()};
@@ -1554,11 +1562,11 @@ export async function checkRoomLayout(moderation = false, polish = false, worldF
          await wait(`document.documentElement.lang==='${lang==='ua'?'uk':lang}'`);
          const layout=await evaluate(`(()=>{
            const chat=document.querySelector('.st-chat'),feed=chat.querySelector('.st-messages'),composer=chat.querySelector('.st-composer'),online=chat.querySelector('.st2-online'),seek=document.querySelector('.st2-rooms-seek .st2-seek-trigger'),settings=document.querySelector('.st-rooms .st2-settings-link'),motto=chat.querySelector('.st2-general-motto'),menu=document.querySelector('.st-menu>button'),nrw=document.querySelector('.st-region-entry'),title=document.querySelector('.schach-treff>header h1');
-           const dimensions=el=>{const style=getComputedStyle(el);return [el.getBoundingClientRect().height,style.fontSize,style.padding];};
+           const dimensions=el=>{const style=getComputedStyle(el),box=el.getBoundingClientRect(),text=document.createRange();text.selectNodeContents([...el.childNodes].find(node=>node.textContent.trim()));return [box.left,box.right,box.height,Math.round(text.getBoundingClientRect().left),style.fontSize,style.padding];};
            const general=document.querySelector('.st-rooms .st-general-link');
            return {general:dimensions(general),seek:dimensions(seek),onlineHidden:!!online&&getComputedStyle(online).display==='none',nrwHidden:!!nrw&&getComputedStyle(nrw).display==='none',titleHidden:title.getBoundingClientRect().width<=1,seekVisible:!!seek&&seek.getBoundingClientRect().width>0,seekUnique:document.querySelectorAll('.st2-seek-trigger').length===1,seekBelowSettings:!!settings&&!!seek&&seek.getBoundingClientRect().top>=settings.getBoundingClientRect().bottom,seekNearComposer:!!seek&&Math.abs(seek.getBoundingClientRect().bottom-composer.getBoundingClientRect().bottom)<=20,mottoCentered:getComputedStyle(motto).textAlign==='center'&&Math.abs((motto.getBoundingClientRect().left+motto.getBoundingClientRect().right-chat.getBoundingClientRect().left-chat.getBoundingClientRect().right)/2)<=2,menuVisible:menu.getBoundingClientRect().height>=44,feedHeight:feed.clientHeight,chatHeight:chat.getBoundingClientRect().height,composerBottom:composer.getBoundingClientRect().bottom,chatBottom:chat.getBoundingClientRect().bottom,docWidth:document.documentElement.scrollWidth};
          })()`);
-         assert.deepEqual(layout.general,layout.seek,'General chat matches Seek height, font size and padding: '+lang);
+         assert.deepEqual(layout.general,layout.seek,'General chat matches Seek size, font size and padding: '+lang);
          assert.ok(layout.onlineHidden&&layout.nrwHidden&&layout.titleHidden&&layout.seekVisible&&layout.seekUnique&&layout.seekBelowSettings&&layout.seekNearComposer&&layout.mottoCentered&&layout.menuVisible,'desktop controls '+lang+' '+JSON.stringify(layout));
          assert.ok(layout.feedHeight>0&&Math.abs(layout.chatHeight-(900-32))<=1&&layout.composerBottom<=layout.chatBottom+1&&layout.chatBottom<=901&&layout.docWidth<=width+1,'chat fits '+lang+' '+JSON.stringify(layout));
        }

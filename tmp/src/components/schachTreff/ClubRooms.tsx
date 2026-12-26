@@ -95,7 +95,7 @@ export default function ClubRooms({ currentClubId, heading, showHeading = true, 
   const loading=mobileList?.phase==='loading';
   const readFailed=mobileList?.phase==='failed';
   if (!user || (!available && !error && !loading && !readFailed)) return null;
-  return <div className="st-room-list">{(available || mobilePicker) && showHeading && <h2 className="st-club-heading"><LockKeyhole size={16} aria-hidden="true" />{heading ?? t.clubs}</h2>}
+  return <div className="st-room-list">{(available || mobilePicker) && showHeading && <h2 className="st-club-heading"><LockKeyhole size={16} aria-hidden="true" /><span>{heading ?? t.clubs}</span></h2>}
     {loading && <p role="status">{t.loading}</p>}
     {readFailed && <div role="alert"><p>{t.roomListError}</p><button type="button" className="st-create-room" onClick={() => void load()}>{t.retryRoomList}</button></div>}
     {rooms.map(room => {
