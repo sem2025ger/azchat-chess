@@ -30,14 +30,15 @@
 .arena-readiness-track::before { content:''; position:absolute; inset:3px auto auto 3px; width:14px; height:14px; border-radius:50%; background:linear-gradient(180deg,#e9edf2,#9aa3ad); }
 .arena-lobby-action[aria-checked=true] .arena-readiness-track { background:#2f6b55; }
 .arena-lobby-action[aria-checked=true] .arena-readiness-track::before { inset-inline-start:19px; background:#d8f2e4; }
-.arena-start-game { display:flex; align-items:center; justify-content:center; width:100%; min-height:58px; margin-top:16px; border:1px solid #b9cdcd66; border-radius:18px; background-size:250% 100%; background-image:linear-gradient(110deg,#262c31 0%,#363f45 14%,#4b565d 26%,#363f45 36%,#2f4239 52%,#456152 60%,#2f4239 70%,#363f45 88%,#262c31 100%); color:#f1f4f3; font:700 18px/1.2 Inter,Arial,sans-serif; text-transform:none; }
+.arena-start-game { display:flex; align-items:center; justify-content:center; width:100%; min-height:58px; margin-top:16px; border:1px solid #b9cdcd66; border-radius:18px; background-size:250% 100%; background-image:linear-gradient(110deg,#2a3a33 0%,#2f4239 6%,#456152 18%,#2f4239 32%,#30393d 46%,#363f45 56%,#4b565d 72%,#363f45 86%,#262c31 100%); color:#f1f4f3; font:700 18px/1.2 Inter,Arial,sans-serif; text-transform:none; }
 .arena-panel-footer { display:grid; grid-template-columns:minmax(0,1fr); padding:0 clamp(12px,3.7cqw,20px) clamp(12px,3.7cqw,20px); }
 .arena-panel-footer button { display:flex; align-items:center; justify-content:center; gap:7px; min-height:46px; padding:6px; border:1px solid #ffffff16; border-radius:12px; background:#ffffff05; color:#dfe3e8; font-size:.9375rem; font-weight:700; }
 .arena-play-panel button { touch-action:manipulation; }
 .arena-play-panel button:focus-visible { outline:2px solid #c3cbd5; outline-offset:2px; }
 .arena-play-panel button:not(:disabled):hover { border-color:#c3cbd5; }
+/* Dark graphite green is in view and moving as soon as the card opens; graphite grey follows. */
 @media (min-width:768px) and (prefers-reduced-motion:no-preference) {
-  .arena-play-panel .arena-start-game { animation:arenaStartPremiumShift 22s cubic-bezier(.45,0,.55,1) infinite alternate; }
+  .arena-play-panel .arena-start-game { animation:arenaStartPremiumShift 16s cubic-bezier(.3,.2,.7,.8) infinite alternate; }
 }
 @keyframes arenaStartPremiumShift { from { background-position:0% 50%; } to { background-position:100% 50%; } }
 @media (min-width:1024px) { .arena-play-panel { transform:translateX(-6px); } }
