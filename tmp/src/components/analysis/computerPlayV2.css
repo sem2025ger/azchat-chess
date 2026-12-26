@@ -407,7 +407,7 @@ span.computer-v2-light-figurine { display: none; }
     --training-control: linear-gradient(180deg,#32353a 0%,#232528 46%,#191b1d 54%,#27292d 100%);
     --training-control-border: rgba(214, 222, 231, .22);
     /* Steel blue, from the Start button: the one colour that marks the chosen button (owner, 26.12.2026). */
-    --training-selected: #78a8cc;
+    --training-selected: #6b89a0;
     font-family: Inter, system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
   }
 
@@ -435,13 +435,13 @@ span.computer-v2-light-figurine { display: none; }
     box-shadow: 0 0 0 0 rgba(120, 168, 204, 0), 0 0 0 0 rgba(120, 168, 204, 0);
   }
 
-  /* The fill stays dark steel grey and only the steel-blue frame marks the choice; it fades in with the ring around it. */
+  /* The fill stays dark steel grey and only the steel-blue frame marks the choice; a matte line without a glow (owner, 26.12.2026). */
   .desktop-analysis-panel .computer-v2 button[aria-pressed="true"],
   .desktop-analysis-panel .computer-v2 button[aria-pressed="true"]:hover:not(:disabled) {
     background: var(--training-control);
     border-color: var(--training-selected);
     color: #f3f4f5;
-    box-shadow: 0 0 0 1px var(--training-selected), 0 0 0 4px rgba(120, 168, 204, .16);
+    box-shadow: 0 0 0 1px rgba(107, 137, 160, .45), 0 0 0 0 rgba(120, 168, 204, 0);
   }
 
   .desktop-analysis-panel :is(.computer-v2, .computer-v2-result-nav) button:active:not(:disabled) { transform: scale(.975); }
