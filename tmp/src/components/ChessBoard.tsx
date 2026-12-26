@@ -388,7 +388,9 @@ function ChessBoard({
 
   const handledTouch = useRef(false);
   const mobilePlayTouch = (element: HTMLElement) =>
-    window.matchMedia('(max-width: 767px)').matches && !!element.closest('[data-mobile-play]');
+    window.matchMedia('(max-width: 767px)').matches && !!element.closest('[data-mobile-play]')
+    // After the game a swipe on the board scrolls the page; pieces move by taps, as in Analysis.
+    && !element.closest('[data-live-game-layout]:not([data-live-active])');
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     handledTouch.current = !readOnly && !pendingPromotion && e.pointerType === 'touch' && mobilePlayTouch(e.currentTarget);

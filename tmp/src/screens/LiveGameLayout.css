@@ -17,7 +17,7 @@
   box-sizing: border-box;
   min-height: 52px;
   display: grid;
-  grid-template-columns: 34px minmax(0, 1fr) auto;
+  grid-template-columns: 34px 21px minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px;
   padding: 4px 8px;
@@ -30,6 +30,29 @@
   border: 1px solid rgb(255 255 255 / 12%); border-radius: 8px;
   font-size: 16px; font-weight: 600; background: #222720;
 }
+/* Who plays which side: an ivory card with dark text for White, a near-black card with a graphite frame for Black. */
+.live-player[data-side="w"] { border-color: #d2c8b0; background: #b3a78d linear-gradient(170deg, #cabfa8, #b3a78d); color: #14120e; }
+.live-player[data-side="b"] { border-color: #4a5055; background: #121415 linear-gradient(170deg, #121415, #070808); }
+.live-player[data-side="w"] > .live-player-avatar { border-color: #877d67; background: #dcd3bf; color: #14120e; }
+.live-player[data-side="b"] > .live-player-avatar { border-color: #575e63; background: linear-gradient(160deg, #2b2f32, #0b0c0d); color: #e6e8ea; }
+.live-player[data-side="w"] .live-player-rating { color: #2b2820; }
+.live-player[data-side="w"] > .live-player-clock[data-clock-active="false"] { border-color: #877d67; background: #d6ccb7; color: #2b2820; }
+/* The king of the site logo in polished white or black.
+   Each keeps a thin edge of the opposite tone, so its shape stays sharp on its card. */
+.live-player-king { display: block; width: 100%; aspect-ratio: 1 / 2; }
+.live-player-king[data-king="w"] {
+  filter: drop-shadow(0 0 .5px #1c1a16) drop-shadow(0 0 .5px #1c1a16) drop-shadow(0 1px 1px rgb(40 34 22 / 60%));
+}
+.live-player-king > span {
+  display: block; width: 100%; height: 100%;
+  background: linear-gradient(100deg, #ddc389 14%, #fffaf0 32%, #fff 52%, #fbf3df 68%, #d2b577 90%);
+  -webkit-mask: url('/brand/sidebar-king.svg') center / 100% 100% no-repeat;
+  mask: url('/brand/sidebar-king.svg') center / 100% 100% no-repeat;
+}
+.live-player-king[data-king="b"] {
+  filter: drop-shadow(0 0 .5px #d5d9db) drop-shadow(0 0 .5px #c3c8cb) drop-shadow(0 0 .4px #c3c8cb);
+}
+.live-player-king[data-king="b"] > span { background: linear-gradient(98deg, #7b8184 8%, #454b4e 30%, #15171a 56%, #08090a 72%, #4b5154 96%); }
 .live-player-info, .live-player-identity { min-width: 0; }
 .live-player-identity { display: flex; align-items: center; gap: 6px; min-height: 20px; }
 .live-player-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: inherit; font-size: 16px; line-height: 20px; font-weight: 700; }
@@ -44,7 +67,11 @@
   color: #b6b9b0; background: #1a1a1a; font-size: 22px; line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum";
 }
-.live-player-clock[data-clock-active="true"] { color: #f3f1eb; border-color: rgb(0 206 209 / 62%); background: #202e40; }
+.live-player-clock[data-clock-active="true"] { color: #f3f1eb; border-color: #6b89a0; background: #202e40; box-shadow: 0 0 0 1px rgb(107 137 160 / 45%); }
+/* Whose move it is: a matte steel ring around the card and the clock, as on the chosen button in Analysis; the frame of the side stays. */
+.live-player, .live-player-clock { transition: border-color 140ms ease-out, box-shadow 140ms ease-out; }
+.live-page[data-live-active] .live-player:has(> [data-clock-active="true"]) { box-shadow: 0 0 0 2px #6b89a0; }
+@media (prefers-reduced-motion: reduce) { .live-player, .live-player-clock { transition: none; } }
 .live-move-strip { min-width: 0; height: 32px; display: flex; align-items: center; gap: 8px; overflow-x: auto; overflow-y:hidden; white-space: nowrap; scrollbar-width: none; padding-inline: 8px; border-radius: 8px; background: #111310; font-size: 13px; }
 .live-move-strip::-webkit-scrollbar { display:none; }
 .live-move { flex: none; display:flex; gap: 4px; align-items:center; padding: 2px 4px; border-radius: 4px; }
@@ -67,6 +94,8 @@
 .live-draw-response { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .live-draw-response span { flex-basis: 100%; }
 .live-analysis-tabs { display:flex; gap:6px; padding: 6px 6px 0; }
+.live-analysis-tabs .live-copy-moves { display: flex; align-items: center; justify-content: center; gap: 7px; margin-left: auto; padding-inline: 11px; color: #d5dade; }
+.live-copy-moves svg { flex: none; color: #9fb4c4; }
 .live-postgame-analysis, .live-postgame-practice { min-width:0; border-radius:12px; background:#111310; }
 .live-postgame-moves { padding: 6px 10px; font-size: 13px; }
 .live-postgame-moves li { display:grid; grid-template-columns: 34px minmax(0,1fr) minmax(0,1fr); gap:6px; align-items:center; }
@@ -123,16 +152,17 @@
 [data-live-game-layout] .analysis-engine-moves > span { flex-shrink: 0; }
 [data-live-game-layout] .analysis-engine-moves:focus-visible { outline: 1px solid #a8ae9e; outline-offset: 1px; }
 
-/* Postgame PV scrollbar: dark colours, unchanged width and pointer target. */
-[data-postgame-analysis] .analysis-engine-moves,
+/* Engine line scrollbars: dark as soon as the result shows, not only after Analysis is opened.
+   Unchanged width and pointer target. */
+[data-live-game-layout] .analysis-engine-moves,
 [data-postgame-analysis] [data-postgame-mobile-analysis] .overflow-x-auto {
   scrollbar-color: #4b544b #111611;
 }
-[data-postgame-analysis] .analysis-engine-moves::-webkit-scrollbar-track,
+[data-live-game-layout] .analysis-engine-moves::-webkit-scrollbar-track,
 [data-postgame-analysis] [data-postgame-mobile-analysis] .overflow-x-auto::-webkit-scrollbar-track {
   background-color: #111611;
 }
-[data-postgame-analysis] .analysis-engine-moves::-webkit-scrollbar-thumb,
+[data-live-game-layout] .analysis-engine-moves::-webkit-scrollbar-thumb,
 [data-postgame-analysis] [data-postgame-mobile-analysis] .overflow-x-auto::-webkit-scrollbar-thumb {
   background-color: #4b544b;
   border-radius: 6px;
@@ -254,14 +284,82 @@
 }
 
 .live-result { min-width: 0; padding: 10px 12px; border: 1px solid rgb(255 255 255 / 9%); border-radius: 12px; background: #111310; }
-.live-result h2 { font-size: 17px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+.live-result-head { display: flex; align-items: center; gap: 12px; }
+.live-result-score {
+  flex: none; padding: 5px 12px; border: 1px solid #6b89a0; border-radius: 9px; background: #202e40; color: #fff;
+  font-size: 25px; font-weight: 700; line-height: 1.2; white-space: nowrap; font-variant-numeric: tabular-nums;
+}
+.live-result-text { min-width: 0; }
+.live-result h2 { font-size: 18px; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+.live-result-text p { margin-top: 1px; font-size: 14px; line-height: 1.25; color: #b6b9b0; }
+@media (width < 768px) and (max-height: 700px) {
+  .live-result-head { gap: 10px; }
+  .live-result-score { padding: 2px 10px; font-size: 24px; line-height: 1.15; }
+  .live-result h2 { font-size: 17px; line-height: 1.15; }
+  .live-result-text p { margin-top: 0; font-size: 13px; line-height: 1.15; }
+}
 .live-result-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 8px; }
 .live-result-actions button { min-width: 40px; min-height: 40px; padding: 4px 6px; border-radius: 8px; border: 1px solid rgb(255 255 255 / 10%); background: #1a1a1a; font-size: 13px; overflow-wrap: anywhere; }
+@media (width < 768px) { .live-result-actions { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); } }
 .live-result-actions button:first-child { background: #202e40; }
+.live-postgame-practice { scroll-margin-bottom: 16px; }
+.live-page > .live-game-board-row { scroll-margin-top: 8px; }
+/* The chosen game against the computer: the steel frame of every chosen button, on the button and on the block. */
+.live-result-actions button[aria-pressed="true"] { border-color: #6b89a0; box-shadow: 0 0 0 1px rgb(107 137 160 / 45%); color: #f3f4f5; }
+.live-page[data-practice-open] > .live-postgame-practice .computer-v2[data-computer-v2] { border-color: #6b89a0; box-shadow: 0 0 0 1px rgb(107 137 160 / 60%); }
+/* It comes right under the player's row, so the board and the block are seen together. */
+@media (width < 1024px) {
+  .live-page[data-practice-open] > :is(.live-result, .live-action-bar, .live-notice, .live-postgame-analysis) { order: 1; }
+}
+/* In the narrow side column the five strengths take two rows instead of running out of the card. */
+@media (width >= 1024px) {
+  .live-page > .live-postgame-practice { container: live-practice / inline-size; }
+  @container live-practice (width < 350px) {
+    .live-page > .live-postgame-practice .computer-v2-strength { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+    .live-page > .live-postgame-practice .computer-v2-strength > * { grid-column: span 2; }
+    .live-page > .live-postgame-practice .computer-v2-strength > :nth-child(n + 4) { grid-column: span 3; }
+  }
+}
+
+.live-resign-dialog {
+  width: min(360px, calc(100vw - 32px)); max-width: none; margin: auto; padding: 0;
+  border: 1px solid rgb(107 137 160 / 45%); border-radius: 16px;
+  background: linear-gradient(170deg, #1b1e1f, #121413); color: #f3f1eb;
+  box-shadow: 0 24px 60px rgb(0 0 0 / 60%);
+}
+.live-resign-dialog::backdrop { background: rgb(8 9 9 / 62%); }
+.live-resign-dialog[open] { animation: liveResignIn 160ms cubic-bezier(.22, .8, .3, 1); }
+@keyframes liveResignIn { from { opacity: 0; transform: translateY(8px) scale(.985); } }
+@media (prefers-reduced-motion: reduce) { .live-resign-dialog[open] { animation: none; } }
+.live-resign-body { display: grid; justify-items: center; gap: 8px; padding: 22px 20px 20px; text-align: center; }
+.live-resign-body > svg { color: #9fb4c4; }
+.live-resign-body h2 { font-size: 18px; font-weight: 600; line-height: 1.3; }
+.live-resign-body p { font-size: 14px; line-height: 1.45; color: #b6b9b0; }
+.live-resign-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; width: 100%; margin-top: 10px; }
+.live-resign-actions button {
+  min-height: 46px; padding: 6px 10px; border: 1px solid rgb(214 222 231 / 22%); border-radius: 10px;
+  background: #24282b; color: #e3e6e9; font-size: 15px; font-weight: 600;
+}
+.live-resign-actions button:hover { border-color: rgb(214 222 231 / 50%); }
+.live-resign-actions [data-resign-confirm] { border-color: #7d5450; background: #38211f; color: #f0d9d5; }
+.live-resign-actions [data-resign-confirm]:hover { border-color: #a5706a; }
 .live-page .analysis-engine-content .uppercase { text-transform: none; }
 .live-page .analysis-engine-content .analysis-engine-decoration span,
 .live-page .analysis-engine-content .analysis-engine-status span,
 .live-page .analysis-engine-content .analysis-engine-moves span { font-size: max(13px, .75rem); }
+
+/* The title over the engine lines uses the calm silver-gilt title of the Analysis page. */
+.live-page .analysis-engine-decoration { border-color: rgb(192 162 109 / 22%); background: transparent; box-shadow: none; }
+.live-page .analysis-engine-decoration > .pointer-events-none,
+.live-page .analysis-engine-decoration div:has(> svg) { display: none; }
+.live-page .analysis-engine-content .analysis-engine-decoration .text-glow-cycle {
+  font: 600 1.35rem/1.2 'Bodoni Moda', Georgia, serif;
+  letter-spacing: .02em;
+  background: linear-gradient(110deg, #C8C4BA, #D7C192 32%, #B8A275 58%, #D1CDC4 84%, #C1B18E);
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
 
 /* Tablets keep the stacked layout; desktop gets a height-sized board and a separate control column. */
 .live-page .live-analysis-display .live-game-evaluation { display: none; }
@@ -269,16 +367,33 @@
   .live-page {
     max-width: 1540px;
     grid-template-columns: minmax(0, min(calc(100dvh - 40px), calc(100% - 316px))) minmax(300px, 1fr);
-    grid-template-areas: "board opponent" "board moves" "board self" "board result" "board actions" "board notice" "board analysis" "board practice";
-    grid-template-rows: repeat(8, min-content);
+    /* Names stand where their pieces stand: the opponent at the top edge of the board, the player at the bottom edge. */
+    grid-template-areas: "board opponent" "board moves" "board result" "board actions" "board notice" "board analysis" "board ." "board self" ". practice";
+    grid-template-rows: repeat(6, min-content) 1fr repeat(2, min-content);
     column-gap: 16px;
     align-items: start;
     padding: 16px 16px 20px;
   }
   /* A finished game has no live notice. Omit its empty track and extra gap. */
   .live-page:not([data-live-active]):not(:has(> .live-notice)) {
-    grid-template-areas: "board opponent" "board moves" "board self" "board result" "board actions" "board analysis" "board practice";
-    grid-template-rows: repeat(7, min-content);
+    grid-template-areas: "board opponent" "board moves" "board result" "board actions" "board analysis" "board ." "board self" ". practice";
+    grid-template-rows: repeat(5, min-content) 1fr repeat(2, min-content);
+  }
+  .live-page[data-live-active] {
+    grid-template-areas: "board opponent" "board moves" "board ." "board notice" "board actions" "board self";
+    grid-template-rows: repeat(2, min-content) 1fr repeat(3, min-content);
+  }
+  /* Short windows: the engine lines go under the board, so the player's own row never leaves its place. */
+  @media (max-height: 720px) {
+    .live-page:not([data-live-active]):not(:has(> .live-notice)) {
+      grid-template-areas: "board opponent" "board moves" "board result" "board actions" "board ." "board self" ". analysis" ". practice";
+      grid-template-rows: repeat(4, min-content) 1fr repeat(3, min-content);
+    }
+  }
+  .live-page[data-practice-open]:not([data-live-active]):not(:has(> .live-notice)),
+  .live-page[data-practice-open]:has(> .live-notice) {
+    grid-template-areas: "board opponent" "board moves" "board practice" "board ." "board self" ". result" ". actions" ". notice" ". analysis";
+    grid-template-rows: repeat(3, min-content) 1fr repeat(5, min-content);
   }
   .live-page > [data-live-game-player="opponent"] { grid-area: opponent; }
   .live-page > [data-live-moves] { grid-area: moves; }
@@ -302,16 +417,24 @@
     --live-reserved: 258px;
   }
   .live-page:has(.live-notice) {
-    /* 258px core + 82px notice allowance (wrap + draw controls) + 10px gap. */
-    --live-reserved: 350px;
+    /* 250px core without its bottom padding + 44px notice (the draw question and its two buttons share one row) + 10px gap. */
+    --live-reserved: 304px;
+    /* What is still empty when the notice is on screen. */
+    --live-free: calc(100dvh - var(--live-reserved) - min(100vw - 16px, 604px, 100dvh - var(--live-reserved)));
   }
+  .live-page .live-draw-response { flex-wrap: nowrap; gap: 8px; }
+  .live-page .live-draw-response span { flex: 1 1 0; min-width: 0; line-height: 1.25; }
+  .live-page .live-draw-response button { flex: none; padding-inline: 10px; }
+  /* A notice uses the free space under the buttons, so the board and the names do not jump when it appears. */
+  .live-page[data-live-active]:has(> .live-notice) { padding-bottom: 0; }
+  .live-page[data-live-active] > .live-notice { margin-bottom: calc(-1 * clamp(0px, var(--live-free), 54px)); }
   .live-page[data-live-active] {
     min-height: 100dvh;
     align-content: center;
   }
   .live-player {
     min-height: 64px;
-    grid-template-columns: 44px minmax(0, 1fr) auto;
+    grid-template-columns: 44px 26px minmax(0, 1fr) auto;
   }
   .live-player-avatar {
     width: 44px;

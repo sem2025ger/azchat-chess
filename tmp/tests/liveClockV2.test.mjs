@@ -71,7 +71,7 @@ function clockFixture(flag) {
     decodeLiveSnapshot, playChessSound: noop, setMoveRejectMessage: noop, setPositionHistory: noop,
     setViewMoveIndex: noop, setMoveHistory: noop, setDrawOfferBy: noop, setGameActionMessage: noop,
     setDisconnectNotice: noop, setActiveTab: noop, readPlayerIds: noop, setSyncedRoom: noop,
-    setGame(next) { game = next; }, setGameOverMessage(value) { ended = value !== null; if (ended) atResult = flag ? { ...hooks[1].value } : { ...legacy }; },
+    setGame(next) { game = next; }, setFinalResult() {}, setGameOverMessage(value) { ended = value !== null; if (ended) atResult = flag ? { ...hooks[1].value } : { ...legacy }; },
     setTimeLeft(value) { legacy = typeof value === 'function' ? value(legacy) : value; },
   });
   const legacyTimer = source.text.match(/\/\/ Authoritative server clock countdown\s*(useEffect\([\s\S]*?\}, \[isLiveMultiplayer, liveClockV2, game, roomId\]\);)/)?.[1];

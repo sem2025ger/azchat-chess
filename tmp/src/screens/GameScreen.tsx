@@ -3,7 +3,7 @@ import { useSearchParams, useNavigate, useOutletContext } from 'react-router-dom
 import { useSocket } from '../context/SocketContext';
 import ChessBoard, { type ChessBoardMoveRefusal } from '../components/ChessBoard';
 import GameResultDialog from '../components/GameResultDialog';
-import LiveGameView from './LiveGameView';
+import LiveGameView, { CopyMovesButton, type GameScore } from './LiveGameView';
 import './LiveGameLayout.css';
 import { Flag, Handshake, ChevronLeft, ChevronRight, FastForward, Rewind, History, Cpu, RotateCcw, Clock, Map, FolderOpen, Pencil, X, ArrowUpDown, Undo2 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
@@ -14,6 +14,7 @@ import EvaluationBar from '../components/EvaluationBar';
 import AnalysisPanel from '../components/AnalysisPanel';
 import AnalysisWorkspaceHeader from '../components/analysis/AnalysisWorkspaceHeader';
 import { MobileAnalysisHeader, MobileAnalysisDetails } from '../components/analysis/MobileAnalysis';
+import { formatPlayedMoves } from '../utils/mobileAnalysisNotation';
 import { mobileAnalysisCopy } from '../components/analysis/mobileAnalysisCopy';
 import { PRACTICE_LEVELS, type PracticeStrength, type StockfishEngine, type EngineResult } from '../utils/StockfishEngine';
 import { acquireAnalysisEngine, releaseAnalysisEngine } from '../utils/analysisEngineSession';
@@ -115,6 +116,15 @@ type LiveClockAnchor = {
   active: ClockSide | null;
   deadline: number;
 };
+
+// The final score in chess notation; null when the server did not say who won.
+function finalScore(data: LiveClockPayload): GameScore | null {
+  if (data.result === '1-0' || data.result === '0-1') return data.result;
+  if (data.result === '1/2-1/2' || ['draw', 'stalemate', 'draw_agreement'].includes(data.reason ?? '')) return '1/2-1/2';
+  if (data.winnerColor === 'w' || data.winnerColor === 'b') return data.winnerColor === 'w' ? '1-0' : '0-1';
+  if (data.endedBy === 'w' || data.endedBy === 'b') return data.endedBy === 'b' ? '1-0' : '0-1';
+  return null;
+}
 
 function flaggedSide(data?: LiveClockPayload) {
   return data?.endedBy === 'w' || data?.endedBy === 'b' ? data.endedBy
@@ -501,12 +511,17 @@ export default function GameScreen({ mode }: GameScreenProps) {
   const [moveRejectMessage, setMoveRejectMessage] = useState<string | null>(null);
   const [disconnectNotice, setDisconnectNotice] = useState<string | null>(null);
   const [gameOverMessage, setGameOverMessage] = useState<string | null>(null);
+  // Kept as data, not as text, so the reason follows a later change of the language.
+  const [finalResult, setFinalResult] = useState<LiveClockPayload | null>(null);
   const confirmedEndedRoomRef = useRef<string | null>(null);
   const postGameAnalysisRoomRef = useRef<string | null>(null);
   const [postGameAnalysisRoom, setPostGameAnalysisRoom] = useState<string | null>(null);
   const isPostGameAnalysis = isMultiplayer && postGameAnalysisRoom === roomId;
-  // Training is available in Analysis and, after the result is dismissed, on the finished online game.
-  const multiverseEnabled = multiverseFlag && (mode === 'review' || isPostGameAnalysis);
+  // Training is available in Analysis and on the finished online game: at once with the current practice block,
+  // after the result is dismissed with the older one.
+  const confirmedResult = confirmedEndedRoomRef.current === roomId ? finalResult : null;
+  const finishedPractice = practiceV2 && isMultiplayer && !!gameOverMessage && confirmedEndedRoomRef.current === roomId;
+  const multiverseEnabled = multiverseFlag && (mode === 'review' || isPostGameAnalysis || finishedPractice);
   const dismissResult = useCallback(() => {
     // A connection error is not confirmation that the online game has ended.
     if (isMultiplayer && roomId && confirmedEndedRoomRef.current === roomId) {
@@ -515,6 +530,8 @@ export default function GameScreen({ mode }: GameScreenProps) {
     }
     setActiveTab('analysis');
   }, [isMultiplayer, roomId, setActiveTab]);
+  // With the current practice block the finished game opens in analysis by itself: no extra button before the pieces move.
+  useEffect(() => { if (multiverseFlag && finishedPractice) dismissResult(); }, [multiverseFlag, finishedPractice, dismissResult]);
   const [drawOfferBy, setDrawOfferBy] = useState<'w' | 'b' | null>(null);
   const [gameActionMessage, setGameActionMessage] = useState<string | null>(null);
   const isLiveMultiplayer = isMultiplayer && !gameOverMessage;
@@ -669,6 +686,7 @@ export default function GameScreen({ mode }: GameScreenProps) {
       setGameActionMessage(null);
       setDisconnectNotice(null);
       setGameOverMessage(mapGameOverReasonRef.current(final, playerColorRef.current));
+      setFinalResult(final);
       setActiveTab('analysis');
     };
 
@@ -767,6 +785,7 @@ export default function GameScreen({ mode }: GameScreenProps) {
         const final = { ...data, ...data.outcome };
         applyFinalClocks(final);
         setGameOverMessage(mapGameOverReasonRef.current(final, playerColorRef.current));
+        setFinalResult(final);
         setActiveTab('analysis');
       } else {
         setGameOverMessage(null);
@@ -1073,8 +1092,6 @@ export default function GameScreen({ mode }: GameScreenProps) {
 
   const handleResign = () => {
     if (!canSendGameAction || !socket || !roomId) return;
-    if (!window.confirm(t('game.resign.confirm'))) return;
-
     socket.emit('resign_game', { roomId });
   };
 
@@ -1638,10 +1655,12 @@ export default function GameScreen({ mode }: GameScreenProps) {
             && (viewMoveIndex !== -1 || playerColor !== game.turn())))}
       />
     </div>;
-    const noticeText = disconnectNotice || moveRejectMessage || (liveMoveGuard && liveMoveNotice ? t(`game.liveMove.${liveMoveNotice}`) : null)
+    // The connection dropped in the middle of a game: say so, instead of only stopping the clock and the buttons.
+    const connectionLost = isLiveMultiplayer && moveHistory.length > 0 && (!isConnected || syncedRoom !== roomId);
+    const noticeText = disconnectNotice || (connectionLost ? t('game.connection.recovering') : null) || moveRejectMessage || (liveMoveGuard && liveMoveNotice ? t(`game.liveMove.${liveMoveNotice}`) : null)
       || gameActionMessage || (drawOfferBy === playerColor ? t('game.draw.pending') : null)
       || (viewMoveIndex !== -1 ? t('game.navigation.replayHint') : null);
-    const notice = isLiveMultiplayer && (drawOfferBy && drawOfferBy !== playerColor
+    const notice = isLiveMultiplayer && (drawOfferBy && drawOfferBy !== playerColor && !connectionLost
       ? <div className="live-draw-response">
         <span role="status">{t('game.draw.received')}</span>
         <button type="button" disabled={!canSendGameAction} onClick={handleAcceptDraw}>{t('game.draw.accept')}</button>
@@ -1652,6 +1671,7 @@ export default function GameScreen({ mode }: GameScreenProps) {
       <div className="live-analysis-tabs" role="group" aria-label={t('game.tabs.analysis')}>
         <button type="button" aria-pressed={activeTab === 'analysis'} onClick={() => setActiveTab('analysis')}>{t('game.tabs.analysis')}</button>
         <button type="button" aria-pressed={activeTab === 'moves'} onClick={() => setActiveTab('moves')}>{t('game.tabs.moves')}</button>
+        {activeTab === 'moves' && <CopyMovesButton moves={formatPlayedMoves(movePairs)} />}
       </div>
       {activeTab === 'analysis'
         ? <div className="live-analysis-display">
@@ -1671,11 +1691,12 @@ export default function GameScreen({ mode }: GameScreenProps) {
           </li>)}</ol>}
     </>;
     return <LiveGameView board={board} active={isLiveMultiplayer} ready={syncedRoom === roomId}
-      opponent={{name: opponentName, flag: countryCodeToFlag(opponentCard?.countryCode || ''), clock: displayClock(playerColor === 'w' ? 'black' : 'white'), active: currentTurn === opponentColor}}
-      self={{name: selfName, flag: playerFlag, clock: displayClock(playerColor === 'w' ? 'white' : 'black'), active: currentTurn === playerColor}}
+      opponent={{color: playerColor === 'w' ? 'b' : 'w', name: opponentName, flag: countryCodeToFlag(opponentCard?.countryCode || ''), clock: displayClock(playerColor === 'w' ? 'black' : 'white'), active: currentTurn === opponentColor}}
+      self={{color: playerColor === 'b' ? 'b' : 'w', name: selfName, flag: playerFlag, clock: displayClock(playerColor === 'w' ? 'white' : 'black'), active: currentTurn === playerColor}}
       history={moveHistory} viewed={viewMoveIndex} onPosition={setViewMoveIndex} canAct={canSendGameAction}
       drawPending={drawOfferBy !== null} onDraw={handleOfferDraw} onResign={handleResign} notice={notice}
-      analysis={analysis} result={gameOverMessage ? {message:gameOverMessage, onNewGame:() => navigate('/play'), onAnalysis:dismissResult} : undefined} practice={multiversePanel} analysisMode={isPostGameAnalysis} />;
+      analysis={analysis} result={gameOverMessage ? {message: confirmedResult ? mapGameOverReason(confirmedResult) : gameOverMessage, score: confirmedResult && finalScore(confirmedResult), onNewGame:() => navigate('/play'), onAnalysis:dismissResult,
+        practiceLabel: multiverseFlag && finishedPractice ? computerPlayCopy[language].launcher : undefined} : undefined} practice={multiversePanel} practicing={computerBranch !== null} analysisMode={isPostGameAnalysis} />;
   }
 
   return (
