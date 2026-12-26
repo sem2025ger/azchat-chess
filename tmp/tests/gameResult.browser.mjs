@@ -800,6 +800,8 @@ async function verifyClockAndReplay(browser,base,timeoutMatrix,clockV2,captureDi
       if(width<768) await assertResultAboveDock(page);
       await assertResultGeometry(page,before,[width,height]);
       if (width>=768) await page.locator('[data-engine-slot]').first().waitFor();
+      if (width>=768) assert.ok((await page.locator('[data-live-game-layout] .analysis-engine-moves').first()
+        .evaluate(el => getComputedStyle(el).scrollbarColor)).startsWith('rgb(75, 84, 75)'), 'Scrollbars are dark before Analysis is opened');
       // Opening Analysis scrolls the route. Compare positions in layout coordinates.
       const relativeGeometry = () => page.evaluate(selectors => {
         const origin = document.querySelector('[data-live-game-layout]').getBoundingClientRect();
