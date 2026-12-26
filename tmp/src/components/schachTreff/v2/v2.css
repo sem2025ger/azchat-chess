@@ -512,5 +512,8 @@
   .schach-treff.st-v2.st-v2 .st-chat .st-pin{border-color:#5d5341;background:rgba(206,200,188,.04);color:#d9c49b}
   /* Members menu and Open in analysis: metallic silver with a slight gilt, also on hover. */
   .schach-treff.st-v2.st-v2 .st-menu nav>button:not(.st2-feedback),.schach-treff.st-v2.st-v2 .st2-bronze-outline{color:#d3cec2}
-  .schach-treff.st-v2.st-v2 .st-menu nav>button:not(.st2-feedback):hover,.schach-treff.st-v2.st-v2 .st2-bronze-outline:hover{border-color:#a39e92;color:#ece8dd}
+  .schach-treff.st-v2.st-v2 .st-menu nav>button:not(.st2-feedback):hover{border-color:#a39e92;color:#ece8dd}
+  /* Open in analysis: neutral graphite inside a thin silver frame, no brown. */
+  .schach-treff.st-v2.st-v2 .st2-bronze-outline{border:1px solid transparent;background:linear-gradient(110deg,#22262a,#2d3236) padding-box,linear-gradient(110deg,#85878a,#c9c6bd 45%,#7d7f82) border-box}
+  .schach-treff.st-v2.st-v2 .st2-bronze-outline:hover{border-color:transparent;background:linear-gradient(110deg,#2a2f33,#363c41) padding-box,linear-gradient(110deg,#a3a5a7,#e4e1d8 45%,#999b9e) border-box;color:#ece8dd}
 }

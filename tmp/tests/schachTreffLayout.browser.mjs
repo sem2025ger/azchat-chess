@@ -376,6 +376,7 @@ export async function checkRoomLayout(moderation = false, polish = false, worldF
 
    assert.deepEqual(await cardActions('.st-messages'),['Открыть в анализе']);
    assert.equal(await evaluate("getComputedStyle(document.querySelector('.st-messages .st2-bronze-outline')).color"),'rgb(211, 206, 194)');
+   assert.match(await evaluate("getComputedStyle(document.querySelector('.st-messages .st2-bronze-outline')).backgroundImage"),/rgb\(34, 38, 42\)/);
    assert.ok(await evaluate("Boolean(document.querySelector('.st-composer button[aria-label=\"Отправить позицию\"]'))"));
    await click('.st-messages .st2-replies');
    await wait("document.querySelector('.st2-thread-list .st2-position')");
@@ -407,6 +408,7 @@ export async function checkRoomLayout(moderation = false, polish = false, worldF
    await wait("document.querySelector('.st-messages .st2-position')");
    assert.deepEqual(await cardActions('.st-messages'),['Ответить позицией','Открыть в анализе']);
    assert.equal(await evaluate("getComputedStyle(document.querySelector('.st-messages .st2-bronze-outline')).color"),'rgb(211, 206, 194)');
+   assert.match(await evaluate("getComputedStyle(document.querySelector('.st-messages .st2-bronze-outline')).backgroundImage"),/rgb\(34, 38, 42\)/);
    assert.deepEqual(await coordinatesOutside('.st-messages .st2-position .st2-board'),coordsWhite);
    assert.equal(await evaluate("Boolean(document.querySelector('.st-club-board-header,.kb'))"),false);
    if (welcomeLayout) {
