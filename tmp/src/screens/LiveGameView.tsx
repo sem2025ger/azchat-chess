@@ -1,7 +1,8 @@
-import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { ChevronLeft, ChevronRight, FastForward, Flag, Handshake, Rewind } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 
+export type GameScore = '1-0' | '0-1' | '1/2-1/2';
 type Player = { color: 'w' | 'b'; name: string; flag?: string | null; clock: string; active: boolean };
 type Props = {
   board: ReactNode;
@@ -18,14 +19,14 @@ type Props = {
   onResign: () => void;
   notice?: ReactNode;
   analysis?: ReactNode;
-  result?: {message: string; onNewGame: () => void; onAnalysis: () => void};
+  result?: {message: string; score?: GameScore | null; onNewGame: () => void; onAnalysis: () => void; practiceLabel?: string};
   practice?: ReactNode;
   analysisMode?: boolean;
 };
 
 function LivePlayer({player, side}: {player: Player; side: 'opponent' | 'self'}) {
   const { t } = useLanguage();
-  return <div data-live-game-player={side} className="live-player">
+  return <div data-live-game-player={side} data-side={player.color} className="live-player">
     <span className="live-player-avatar" aria-hidden="true">{Array.from(player.name.trim())[0]?.toLocaleUpperCase() ?? '·'}</span>
     <span className="live-player-king" data-king={player.color} role="img" aria-label={t(player.color === 'w' ? 'game.white' : 'game.black')}><span /></span>
     <div className="live-player-info">
@@ -37,6 +38,28 @@ function LivePlayer({player, side}: {player: Player; side: 'opponent' | 'self'})
     </div>
     <span className="live-player-clock" data-clock-active={player.active}>{player.clock}</span>
   </div>;
+}
+
+/* The site's own question before resigning, instead of the browser's white window. */
+function ResignDialog({open, onCancel, onConfirm}: {open: boolean; onCancel: () => void; onConfirm: () => void}) {
+  const { t } = useLanguage();
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (open && !dialog.current?.open) dialog.current?.showModal();
+    if (!open && dialog.current?.open) dialog.current.close();
+  }, [open]);
+  return <dialog ref={dialog} className="live-resign-dialog" aria-labelledby="live-resign-title" aria-describedby="live-resign-hint"
+    onClose={onCancel} onClick={event => { if (event.target === event.currentTarget) onCancel(); }}>
+    <div className="live-resign-body">
+      <Flag size={20} aria-hidden="true" />
+      <h2 id="live-resign-title">{t('game.resign.confirm')}</h2>
+      <p id="live-resign-hint">{t('game.resign.hint')}</p>
+      <div className="live-resign-actions">
+        <button type="button" autoFocus onClick={onCancel}>{t('game.resign.cancel')}</button>
+        <button type="button" data-resign-confirm onClick={onConfirm}>{t('game.resign')}</button>
+      </div>
+    </div>
+  </dialog>;
 }
 
 export default function LiveGameView({board, opponent, self, active, ready, history, viewed, onPosition, canAct, drawPending, onDraw, onResign, notice, analysis, practice, analysisMode, result}: Props) {
@@ -57,6 +80,19 @@ export default function LiveGameView({board, opponent, self, active, ready, hist
     });
     return () => cancelAnimationFrame(frame);
   }, [active, showResult]);
+  const [resigning, setResigning] = useState(false);
+  // The question disappears when the game ends or the connection drops while it is open.
+  const askingToResign = resigning && active && canAct;
+  const openPractice = () => {
+    result?.onAnalysis();
+    // The block mounts with the next render; then bring it into view.
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const block = document.querySelector<HTMLElement>('.live-postgame-practice');
+      if (!block) return;
+      block.focus({preventScroll:true});
+      block.scrollIntoView({block:'end', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'});
+    }));
+  };
   const openAnalysis = () => {
     result?.onAnalysis();
     requestAnimationFrame(() => {
@@ -88,10 +124,19 @@ export default function LiveGameView({board, opponent, self, active, ready, hist
     <div className="live-game-board-row">{board}</div>
     <LivePlayer player={self} side="self" />
     {!active && result && <section ref={resultSection} data-live-result className="live-result" aria-labelledby="live-result-title">
-      <h2 id="live-result-title" aria-live="polite">{result.message}</h2>
+      <div className="live-result-head">
+        {result.score && <span className="live-result-score" data-score={result.score}>{result.score === '1/2-1/2' ? '½ : ½' : result.score.replace('-', ' : ')}</span>}
+        <div className="live-result-text">
+          <h2 id="live-result-title" aria-live="polite">{result.message}</h2>
+          {result.score && result.score !== '1/2-1/2' && <p>{t(result.score === '1-0' ? 'game.result.whiteWins' : 'game.result.blackWins')}</p>}
+        </div>
+      </div>
       <div className="live-result-actions">
         <button type="button" onClick={result.onNewGame}>{t('game.result.newGame')}</button>
-        <button type="button" onClick={openAnalysis}>{t('game.tabs.analysis')}</button>
+        {/* The analysis is already open below, so the second button leads to the game against the computer. */}
+        {result.practiceLabel
+          ? <button type="button" onClick={openPractice}>{result.practiceLabel}</button>
+          : <button type="button" onClick={openAnalysis}>{t('game.tabs.analysis')}</button>}
       </div>
     </section>}
     <div className="live-action-bar" data-live-game-navigation role="group" aria-label={t('game.live.actions')}>
@@ -101,11 +146,12 @@ export default function LiveGameView({board, opponent, self, active, ready, hist
       })}
       {active && <>
         <button type="button" onClick={onDraw} disabled={!canAct || drawPending} aria-label={t('game.draw')} title={t('game.draw')}><Handshake size={20} aria-hidden="true" /></button>
-        <button type="button" onClick={onResign} disabled={!canAct} aria-label={t('game.resign')} title={t('game.resign')}><Flag size={20} aria-hidden="true" /></button>
+        <button type="button" onClick={() => setResigning(true)} disabled={!canAct} aria-label={t('game.resign')} title={t('game.resign')}><Flag size={20} aria-hidden="true" /></button>
       </>}
     </div>
     {notice && <div className="live-notice">{notice}</div>}
     {!active && analysis && <div className="live-postgame-analysis" data-postgame-mobile-analysis ref={analysisArea} tabIndex={-1}>{analysis}</div>}
-    {!active && practice && <div className="live-postgame-practice" data-postgame-multiverse-mobile>{practice}</div>}
+    {!active && practice && <div className="live-postgame-practice" data-postgame-multiverse-mobile tabIndex={-1}>{practice}</div>}
+    <ResignDialog open={askingToResign} onCancel={() => setResigning(false)} onConfirm={() => { setResigning(false); onResign(); }} />
   </section>;
 }

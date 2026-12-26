@@ -560,12 +560,26 @@ export async function verifyGameResult(browser,base,{captureDir=process.env.LIVE
           await f.reconnect(async()=>{await lost.waitFor();await boardStays('offline');});
           await lost.waitFor({state:'detached'});
         }
-        page.once('dialog',d=>d.dismiss());
-        await nav.getByRole('button',{name:t('game.resign'),exact:true}).click();
+        page.on('dialog',d=>{errors.push('browser dialog: '+d.message());void d.dismiss();});
+        const question=page.getByRole('dialog',{name:t('game.resign.confirm'),exact:true});
+        const askToResign=async()=>{await nav.getByRole('button',{name:t('game.resign'),exact:true}).click();await question.waitFor();};
+        await askToResign();
+        const questionBox=await question.boundingBox();
+        assert.ok(questionBox.x>=0&&questionBox.x+questionBox.width<=size[0]&&questionBox.y>=0&&questionBox.y+questionBox.height<=size[1],'Resign question fits the screen');
+        assert.ok(await question.getByRole('button',{name:t('game.resign.cancel'),exact:true}).evaluate(el=>el===document.activeElement),'Cancel has the focus, so Enter never resigns');
+        await page.waitForTimeout(200);
+        await boardStays('resign question');
+        await shot(page,'resign-question');
+        await page.keyboard.press('Escape');
+        await question.waitFor({state:'hidden'});
+        await askToResign();
+        await question.getByRole('button',{name:t('game.resign.cancel'),exact:true}).click();
+        await question.waitFor({state:'hidden'});
         assert.ok(!commands.some(([name])=>name==='resign_game'));
         if(color==='w'){
-          page.once('dialog',d=>d.accept());
-          await nav.getByRole('button',{name:t('game.resign'),exact:true}).click();
+          await askToResign();
+          await question.getByRole('button',{name:t('game.resign'),exact:true}).click();
+          await question.waitFor({state:'hidden'});
           await f.page.waitForTimeout(100);
           assert.ok(commands.some(([name])=>name==='resign_game'));
         }

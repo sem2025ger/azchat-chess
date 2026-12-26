@@ -17,7 +17,7 @@
   box-sizing: border-box;
   min-height: 52px;
   display: grid;
-  grid-template-columns: 34px 16px minmax(0, 1fr) auto;
+  grid-template-columns: 34px 21px minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px;
   padding: 4px 8px;
@@ -30,19 +30,29 @@
   border: 1px solid rgb(255 255 255 / 12%); border-radius: 8px;
   font-size: 16px; font-weight: 600; background: #222720;
 }
-/* The king of the site logo, in white or black, tells who plays which side.
-   The black one keeps a thin light edge so it stays visible on the dark card. */
+/* Who plays which side: an ivory card with dark text for White, a near-black card with a graphite frame for Black. */
+.live-player[data-side="w"] { border-color: #f1ead9; background: #c6bda9 linear-gradient(170deg, #ddd6c5, #c6bda9); color: #171613; }
+.live-player[data-side="b"] { border-color: #4a5055; background: #121415 linear-gradient(170deg, #121415, #070808); }
+.live-player[data-side="w"] > .live-player-avatar { border-color: #a79e8a; background: #f3eee1; color: #171613; }
+.live-player[data-side="b"] > .live-player-avatar { border-color: #575e63; background: linear-gradient(160deg, #2b2f32, #0b0c0d); color: #e6e8ea; }
+.live-player[data-side="w"] .live-player-rating { color: #45413a; }
+.live-player[data-side="w"] > .live-player-clock[data-clock-active="false"] { border-color: #a79e8a; background: #ece5d5; color: #3a3731; }
+/* The king of the site logo in polished white or black.
+   Each keeps a thin edge of the opposite tone, so its shape stays sharp on its card. */
 .live-player-king { display: block; width: 100%; aspect-ratio: 1 / 2; }
+.live-player-king[data-king="w"] {
+  filter: drop-shadow(0 0 .5px #1c1a16) drop-shadow(0 0 .5px #1c1a16) drop-shadow(0 1px 1px rgb(40 34 22 / 60%));
+}
 .live-player-king > span {
   display: block; width: 100%; height: 100%;
-  background: linear-gradient(180deg, #f4f2ec, #cdc9be);
+  background: linear-gradient(100deg, #b3ab99 12%, #fff 38%, #fffdf7 48%, #d9d2c2 66%, #978f7e 92%);
   -webkit-mask: url('/brand/sidebar-king.svg') center / 100% 100% no-repeat;
   mask: url('/brand/sidebar-king.svg') center / 100% 100% no-repeat;
 }
 .live-player-king[data-king="b"] {
   filter: drop-shadow(0 0 .5px #d5d9db) drop-shadow(0 0 .5px #c3c8cb) drop-shadow(0 0 .4px #c3c8cb);
 }
-.live-player-king[data-king="b"] > span { background: linear-gradient(180deg, #24272a, #0d0e0f); }
+.live-player-king[data-king="b"] > span { background: linear-gradient(100deg, #050606 14%, #2a2f32 30%, #8d969b 41%, #23272a 52%, #070808 74%, #33383b 94%); }
 .live-player-info, .live-player-identity { min-width: 0; }
 .live-player-identity { display: flex; align-items: center; gap: 6px; min-height: 20px; }
 .live-player-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: inherit; font-size: 16px; line-height: 20px; font-weight: 700; }
@@ -58,9 +68,9 @@
   font-feature-settings: "tnum";
 }
 .live-player-clock[data-clock-active="true"] { color: #f3f1eb; border-color: #6b89a0; background: #202e40; box-shadow: 0 0 0 1px rgb(107 137 160 / 45%); }
-/* Whose move it is: the same matte steel frame as the chosen button in Analysis. */
+/* Whose move it is: a matte steel ring around the card and the clock, as on the chosen button in Analysis; the frame of the side stays. */
 .live-player, .live-player-clock { transition: border-color 140ms ease-out, box-shadow 140ms ease-out; }
-.live-page[data-live-active] .live-player:has(> [data-clock-active="true"]) { border-color: #6b89a0; box-shadow: 0 0 0 1px rgb(107 137 160 / 45%); }
+.live-page[data-live-active] .live-player:has(> [data-clock-active="true"]) { box-shadow: 0 0 0 2px #6b89a0; }
 @media (prefers-reduced-motion: reduce) { .live-player, .live-player-clock { transition: none; } }
 .live-move-strip { min-width: 0; height: 32px; display: flex; align-items: center; gap: 8px; overflow-x: auto; overflow-y:hidden; white-space: nowrap; scrollbar-width: none; padding-inline: 8px; border-radius: 8px; background: #111310; font-size: 13px; }
 .live-move-strip::-webkit-scrollbar { display:none; }
@@ -272,10 +282,56 @@
 }
 
 .live-result { min-width: 0; padding: 10px 12px; border: 1px solid rgb(255 255 255 / 9%); border-radius: 12px; background: #111310; }
-.live-result h2 { font-size: 17px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+.live-result-head { display: flex; align-items: center; gap: 12px; }
+.live-result-score {
+  flex: none; padding: 5px 12px; border: 1px solid #6b89a0; border-radius: 9px; background: #202e40; color: #fff;
+  font-size: 25px; font-weight: 700; line-height: 1.2; white-space: nowrap; font-variant-numeric: tabular-nums;
+}
+.live-result-text { min-width: 0; }
+.live-result h2 { font-size: 18px; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+.live-result-text p { margin-top: 1px; font-size: 14px; line-height: 1.25; color: #b6b9b0; }
+@media (width < 768px) and (max-height: 700px) {
+  .live-result-head { gap: 10px; }
+  .live-result-score { padding: 2px 10px; font-size: 24px; line-height: 1.15; }
+  .live-result h2 { font-size: 17px; line-height: 1.15; }
+  .live-result-text p { margin-top: 0; font-size: 13px; line-height: 1.15; }
+}
 .live-result-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 8px; }
 .live-result-actions button { min-width: 40px; min-height: 40px; padding: 4px 6px; border-radius: 8px; border: 1px solid rgb(255 255 255 / 10%); background: #1a1a1a; font-size: 13px; overflow-wrap: anywhere; }
 .live-result-actions button:first-child { background: #202e40; }
+.live-postgame-practice { outline: none; scroll-margin-bottom: 16px; }
+/* In the narrow side column the five strengths take two rows instead of running out of the card. */
+@media (width >= 1024px) {
+  .live-page > .live-postgame-practice { container: live-practice / inline-size; }
+  @container live-practice (width < 350px) {
+    .live-page > .live-postgame-practice .computer-v2-strength { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+    .live-page > .live-postgame-practice .computer-v2-strength > * { grid-column: span 2; }
+    .live-page > .live-postgame-practice .computer-v2-strength > :nth-child(n + 4) { grid-column: span 3; }
+  }
+}
+
+.live-resign-dialog {
+  width: min(360px, calc(100vw - 32px)); max-width: none; margin: auto; padding: 0;
+  border: 1px solid rgb(107 137 160 / 45%); border-radius: 16px;
+  background: linear-gradient(170deg, #1b1e1f, #121413); color: #f3f1eb;
+  box-shadow: 0 24px 60px rgb(0 0 0 / 60%);
+}
+.live-resign-dialog::backdrop { background: rgb(8 9 9 / 62%); }
+.live-resign-dialog[open] { animation: liveResignIn 160ms cubic-bezier(.22, .8, .3, 1); }
+@keyframes liveResignIn { from { opacity: 0; transform: translateY(8px) scale(.985); } }
+@media (prefers-reduced-motion: reduce) { .live-resign-dialog[open] { animation: none; } }
+.live-resign-body { display: grid; justify-items: center; gap: 8px; padding: 22px 20px 20px; text-align: center; }
+.live-resign-body > svg { color: #9fb4c4; }
+.live-resign-body h2 { font-size: 18px; font-weight: 600; line-height: 1.3; }
+.live-resign-body p { font-size: 14px; line-height: 1.45; color: #b6b9b0; }
+.live-resign-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; width: 100%; margin-top: 10px; }
+.live-resign-actions button {
+  min-height: 46px; padding: 6px 10px; border: 1px solid rgb(214 222 231 / 22%); border-radius: 10px;
+  background: #24282b; color: #e3e6e9; font-size: 15px; font-weight: 600;
+}
+.live-resign-actions button:hover { border-color: rgb(214 222 231 / 50%); }
+.live-resign-actions [data-resign-confirm] { border-color: #7d5450; background: #38211f; color: #f0d9d5; }
+.live-resign-actions [data-resign-confirm]:hover { border-color: #a5706a; }
 .live-page .analysis-engine-content .uppercase { text-transform: none; }
 .live-page .analysis-engine-content .analysis-engine-decoration span,
 .live-page .analysis-engine-content .analysis-engine-status span,
@@ -362,7 +418,7 @@
   }
   .live-player {
     min-height: 64px;
-    grid-template-columns: 44px 18px minmax(0, 1fr) auto;
+    grid-template-columns: 44px 26px minmax(0, 1fr) auto;
   }
   .live-player-avatar {
     width: 44px;
