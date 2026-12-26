@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback, type CSSProperties } from 'react';
+import { lazy, startTransition, Suspense, useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback, type CSSProperties } from 'react';
 import { useSearchParams, useNavigate, useOutletContext } from 'react-router-dom';
 import { useSocket } from '../context/SocketContext';
 import ChessBoard, { type ChessBoardMoveRefusal } from '../components/ChessBoard';
@@ -846,6 +846,14 @@ export default function GameScreen({ mode }: GameScreenProps) {
   const [engineFailed, setEngineFailed] = useState(false);
   const [mobileAnalysisDepth, setMobileAnalysisDepth] = useState(18);
   const analysisDepth = isWideDesktop ? DESKTOP_ANALYSIS_DEPTH : mobileAnalysisDepth;
+  // Fetch the other desktop sections once the board has settled, so their first opening is instant.
+  useEffect(() => {
+    if (mode !== 'review' || !isWideDesktop) return;
+    const timer = window.setTimeout(() => {
+      void Promise.allSettled([import('../components/analysis/PositionMapVariations'), import('../components/analysis/SavedGamesPanel')]);
+    }, 1200);
+    return () => window.clearTimeout(timer);
+  }, [mode, isWideDesktop]);
 
   const loadWorkspaceAnalysis = (analysis: AnalysisLoad, title = '', details?: { white: string; black: string; timeControl?: string }) => {
     if (mode !== 'review') return;
@@ -2186,8 +2194,11 @@ export default function GameScreen({ mode }: GameScreenProps) {
                   if (activeDrill && tab !== 'multiverse') setPracticeDrill(null);
                   setEditingPosition(false);
                   setPlanHighlight(null);
-                  if (tab === 'map') openPositionMap();
-                  else setWorkspaceTab(tab);
+                  // A transition keeps the open section on screen instead of flashing the loading line.
+                  startTransition(() => {
+                    if (tab === 'map') openPositionMap();
+                    else setWorkspaceTab(tab);
+                  });
                 }} className={cx("min-h-9 min-w-0 flex-1 rounded-xl px-2 text-xs font-bold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-200", workspaceTab === tab ? "border border-amber-200/20 bg-gradient-to-br from-amber-200/10 via-[#1c1c18] to-teal-900/15 text-amber-100" : "border border-transparent text-neutral-500 hover:bg-white/5 hover:text-neutral-200")}>
                   {tab === 'map' ? positionMapLabel[language] : tab === 'multiverse' ? mw.tab : words[tab]}
                 </button>
