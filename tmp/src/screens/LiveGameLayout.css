@@ -630,3 +630,18 @@
   .live-player[data-side="w"] .live-player-rating { color: #232018; }
   .live-player[data-side="w"] > .live-player-clock[data-clock-active="false"] { border-color: #7d745f; background: #c3baa6; color: #232018; }
 }
+
+/* Desktop: the thin frames of the analysis and of the computer game stand out about a tenth more.
+   Same thickness and tones; the chosen frame gains as much as the quiet ones. */
+@media (width >= 1024px) {
+  .live-page > .live-postgame-practice :is(.computer-v2, .computer-v2-result-nav) {
+    --computer-border: rgba(176, 175, 170, .26);
+    --training-control-border: rgba(214, 222, 231, .26);
+  }
+  .live-page .live-postgame-practice .computer-v2 button[aria-pressed="true"],
+  .live-page .live-postgame-practice .computer-v2 button[aria-pressed="true"]:hover:not(:disabled) { box-shadow: 0 0 0 1px rgb(107 137 160 / 55%); }
+  .live-page[data-practice-open] > .live-postgame-practice .computer-v2[data-computer-v2] { box-shadow: 0 0 0 1px rgb(107 137 160 / 70%); }
+  .live-page .live-analysis-tabs button { border-color: rgb(255 255 255 / 13%); }
+  .live-page .analysis-engine-decoration { border-color: rgb(192 162 109 / 26%); }
+  .live-page .analysis-engine-status { border-color: rgb(255 255 255 / 6%); }
+}

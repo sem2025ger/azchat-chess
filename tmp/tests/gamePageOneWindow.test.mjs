@@ -134,7 +134,9 @@ async function openGame({ width, height, color = 'w', sans = ['e4', 'c5', 'Nf3',
 const sameBox = (a, b, label) => { for (const key of ['x', 'y', 'width', 'height']) assert.ok(Math.abs(a[key] - b[key]) <= .5, `${label}: ${key} ${a[key]} -> ${b[key]}`); };
 const play = 'Играть с компьютером', start = 'Начать игру';
 
-const phones = [[360, 640], [360, 800], [390, 711], [390, 844], [412, 750], [412, 915], [430, 932]];
+// CI runs the tightest, the usual and the largest window; GAME_PAGE_ALL=1 runs the owner's whole list.
+const all = process.env.GAME_PAGE_ALL === '1';
+const phones = [[360, 640], [390, 711], [430, 932], ...(all ? [[360, 800], [390, 844], [412, 750], [412, 915]] : [])];
 test('phone: the board and the computer block stay still from the choice to the last move', { timeout: 300_000 }, async t => {
   for (const [width, height] of phones) await t.test(`${width}x${height}`, async () => {
     const f = await openGame({ width, height });
@@ -215,9 +217,9 @@ test('the move list of the finished game ends where the computer game starts', {
   } finally { await f.page.context().close(); }
 });
 
-const desktops = [[1280, 720], [1366, 641], [1366, 768], [1440, 900], [1536, 864], [1920, 1080], [2560, 1440]];
+const desktops = [[1280, 720], [1366, 641], [1920, 1080], ...(all ? [[1366, 768], [1440, 900], [1536, 864], [2560, 1440]] : [])];
 test('desktop: menu, board and panel fit one window in every mode', { timeout: 400_000 }, async t => {
-  for (const [width, height] of desktops) for (const color of ['w', 'b']) await t.test(`${width}x${height} ${color}`, async () => {
+  for (const [width, height] of desktops) for (const color of all || height === 641 ? ['w', 'b'] : ['w']) await t.test(`${width}x${height} ${color}`, async () => {
     const f = await openGame({ width, height, color });
     try {
       let first;
@@ -407,6 +409,26 @@ test('player panels: the side keeps its colour in both orientations, the light o
         const back = luminance(row.background);
         assert.ok(row.side === 'w' ? back > .2 && back < limit : back < .02, `${row.side}: ${back}`);
         for (const text of row.texts) { const ink = luminance(text); assert.ok((Math.max(back, ink) + .05) / (Math.min(back, ink) + .05) >= 4.5, `${row.side} ${text} on ${row.background}`); }
+      }
+    } finally { await f.page.context().close(); }
+  }
+});
+
+test('desktop frames stand out about a tenth more, phone frames stay as they were', { timeout: 60_000 }, async () => {
+  const contrast = ([r, g, b, a], back) => { const lum = c => { const [x, y, z] = c.map(v => { v /= 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * x + .7152 * y + .0722 * z; };
+    return (lum([r, g, b].map((v, i) => v * a + back[i] * (1 - a))) + .05) / (lum(back) + .05); };
+  for (const [width, height] of [[1366, 768], [390, 844]]) {
+    const f = await openGame({ width, height });
+    try {
+      await f.finish();
+      const read = selector => f.page.locator(selector).first().evaluate(el => { const c = getComputedStyle(el); return { color: c.borderTopColor.match(/[\d.]+/g).map(Number), width: c.borderTopWidth }; });
+      const tab = await read('.live-analysis-tabs button');
+      await f.act(f.result.getByRole('button', { name: play, exact: true }));
+      const quiet = await read('.computer-v2-strength button[aria-pressed=false]');
+      for (const [frame, old, back] of [[tab, [255, 255, 255, .10], [26, 26, 26]], [quiet, [214, 222, 231, .22], [35, 37, 40]]]) {
+        const gain = contrast(frame.color, back) / contrast(old, back);
+        assert.equal(frame.width, '1px');
+        assert.ok(width < 768 ? Math.abs(gain - 1) < .005 : gain > 1.05 && gain < 1.16, `${width}: ${gain}`);
       }
     } finally { await f.page.context().close(); }
   }
