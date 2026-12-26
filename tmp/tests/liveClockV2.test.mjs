@@ -71,12 +71,12 @@ function clockFixture(flag) {
     decodeLiveSnapshot, playChessSound: noop, setMoveRejectMessage: noop, setPositionHistory: noop,
     setViewMoveIndex: noop, setMoveHistory: noop, setDrawOfferBy: noop, setGameActionMessage: noop,
     setDisconnectNotice: noop, setActiveTab: noop, readPlayerIds: noop, setSyncedRoom: noop,
-    setGame(next) { game = next; }, setGameScore() {}, setGameOverMessage(value) { ended = value !== null; if (ended) atResult = flag ? { ...hooks[1].value } : { ...legacy }; },
+    setGame(next) { game = next; }, setFinalResult() {}, setGameOverMessage(value) { ended = value !== null; if (ended) atResult = flag ? { ...hooks[1].value } : { ...legacy }; },
     setTimeLeft(value) { legacy = typeof value === 'function' ? value(legacy) : value; },
   });
   const legacyTimer = source.text.match(/\/\/ Authoritative server clock countdown\s*(useEffect\([\s\S]*?\}, \[isLiveMultiplayer, liveClockV2, game, roomId\]\);)/)?.[1];
   assert.ok(legacyTimer);
-  const functions = ['finalScore', 'finalLiveClocks', 'clockMillis', 'flaggedSide', 'remainingLiveClock', 'formatLiveClock', 'useLiveClock', 'onStart', 'onUpdate', 'applyFinalClocks', 'onGameOver', 'onReconnectSuccess'];
+  const functions = ['finalLiveClocks', 'clockMillis', 'flaggedSide', 'remainingLiveClock', 'formatLiveClock', 'useLiveClock', 'onStart', 'onUpdate', 'applyFinalClocks', 'onGameOver', 'onReconnectSuccess'];
   const js = ts.transpileModule(functions.map(extract).join('\n') + '\n' +
     'const render = (game, isLiveMultiplayer) => {const result = useLiveClock(liveClockV2, isLiveMultiplayer, roomId); ' +
     'receiveClock = result.receive; ' + legacyTimer + 'return result.display;};', {

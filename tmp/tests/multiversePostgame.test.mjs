@@ -178,9 +178,9 @@ test('current practice block: visible right after the game, reached from the res
     const base = server.resolvedUrls.local[0];
     const executablePath = process.env.CHROME_BIN || ['/usr/bin/google-chrome', '/usr/bin/chromium'].find(existsSync);
     browser = await chromium.launch({ executablePath, args: ['--no-sandbox', '--disable-gpu'], timeout: 12_000 });
-    for (const [width, height] of [[1440, 900], [1366, 768], [390, 711]]) {
+    for (const [width, height] of [[1440, 900], [1366, 641], [390, 711], [360, 640]]) {
       const phone = width < 768;
-      const page = await browser.newPage({ viewport: { width, height }, reducedMotion: 'reduce', ...(phone ? { isMobile: true, hasTouch: true } : {}) });
+      const page = await browser.newPage({ viewport: { width, height }, reducedMotion: 'reduce', deviceScaleFactor: process.env.MULTIVERSE_QA_SCREENSHOT_DIR ? 3 : 1, ...(phone ? { isMobile: true, hasTouch: true } : {}) });
       const errors = [], commands = [];
       page.on('pageerror', error => errors.push(error.message));
       const game = new Chess();
@@ -223,10 +223,30 @@ test('current practice block: visible right after the game, reached from the res
       await panel.waitFor();
       assert.deepEqual(await result.getByRole('button').allInnerTexts(), ['Новая партия', 'Играть с компьютером'], `${width}: result buttons`);
       if (process.env.MULTIVERSE_QA_SCREENSHOT_DIR) await page.screenshot({ path: join(process.env.MULTIVERSE_QA_SCREENSHOT_DIR, `finished-${width}.png`) });
+      if (process.env.MULTIVERSE_QA_SCREENSHOT_DIR) for (const side of ['opponent', 'self']) await page.locator(`[data-live-game-player=${side}]`).screenshot({ path: join(process.env.MULTIVERSE_QA_SCREENSHOT_DIR, `card-${side}-${width}.png`) });
 
       assert.equal(await result.locator('.live-result-score').innerText(), '1 : 0', `${width}: Black resigned, so the score is 1:0`);
       assert.equal(await result.locator('.live-result-text p').innerText(), 'Победа белых');
       assert.ok(await result.locator('.live-result-score').evaluate(el => parseFloat(getComputedStyle(el).fontSize)) >= 24, 'The score is easy to notice');
+
+      if (!phone) {
+        // A change of the language after the game also changes the reason, not only the labels around it.
+        await page.locator('button', { hasText: /^de$/i }).first().evaluate(button => button.click());
+        await page.waitForFunction(() => document.querySelector('#live-result-title').textContent === 'Gegner hat aufgegeben.');
+        await page.locator('button', { hasText: /^ru$/i }).first().evaluate(button => button.click());
+        await page.waitForFunction(() => document.querySelector('#live-result-title').textContent === 'Соперник сдался.');
+      }
+
+      // The played moves can be copied from the Moves tab.
+      await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+      const tabs = page.locator('.live-analysis-tabs');
+      assert.equal(await tabs.getByRole('button', { name: 'Копировать ходы' }).count(), 0, 'Only in the Moves tab');
+      await act(tabs.getByRole('button', { name: 'Ходы', exact: true }));
+      await act(tabs.getByRole('button', { name: 'Копировать ходы', exact: true }));
+      await tabs.getByRole('button', { name: 'Скопировано', exact: true }).waitFor();
+      assert.equal(await page.evaluate(() => navigator.clipboard.readText()), '1. e4 c5 2. Nf3 d6');
+      if (process.env.MULTIVERSE_QA_SCREENSHOT_DIR) await page.locator('.live-postgame-analysis').screenshot({ path: join(process.env.MULTIVERSE_QA_SCREENSHOT_DIR, `moves-${width}.png`) });
+      await act(tabs.getByRole('button', { name: 'Анализ', exact: true }));
 
       // Pieces move at once, without opening Analysis first.
       for (const square of ['f1', 'b5']) {
@@ -239,6 +259,7 @@ test('current practice block: visible right after the game, reached from the res
       await page.locator('[data-piece-square="b5"]').waitFor();
 
       await act(result.getByRole('button', { name: 'Играть с компьютером', exact: true }));
+      assert.equal(await page.locator('.live-postgame-practice .computer-v2[data-computer-v2]').evaluate(el => getComputedStyle(el).borderTopColor), 'rgb(107, 137, 160)', `${width}: the chosen block has the steel frame`);
       const start = panel.getByRole('button', { name: 'Начать игру', exact: true });
       await page.waitForFunction(() => {
         const button = [...document.querySelectorAll('[data-testid=multiverse-play] button')].find(el => el.textContent.trim() === 'Начать игру');
@@ -251,6 +272,16 @@ test('current practice block: visible right after the game, reached from the res
       assert.deepEqual(outside, [], `${width}: every button stays inside the card`);
       await act(start);
       await page.waitForFunction(() => document.querySelector('[data-testid=multiverse-play]')?.dataset.computerV2 === 'during');
+      // Owner, 26.12.2026: after "Start" the whole board is on screen, with the state of the game next to it.
+      await page.waitForTimeout(300);
+      const seen = await page.evaluate(() => {
+        const box = selector => { const { top, bottom } = document.querySelector(selector).getBoundingClientRect(); return { top, bottom }; };
+        const dock = document.querySelector('[data-mobile-app-nav]')?.getBoundingClientRect();
+        return { board: box('.live-game-chessboard'), status: box('[data-testid=multiverse-play] .computer-v2-status'), end: dock?.height ? dock.top : window.innerHeight };
+      });
+      if (process.env.MULTIVERSE_QA_SCREENSHOT_DIR) await page.screenshot({ path: join(process.env.MULTIVERSE_QA_SCREENSHOT_DIR, `playing-${width}.png`) });
+      assert.ok(seen.board.top >= 0 && seen.board.bottom <= seen.end, `${width}: whole board after the start ${JSON.stringify(seen)}`);
+      assert.ok(seen.status.top >= 0 && seen.status.bottom <= seen.end || width < 390, `${width}: whose move it is stays in view ${JSON.stringify(seen)}`);
       assert.equal(commands.filter(([name]) => name === 'make_move').length, 0, 'Nothing is sent to the finished game');
       assert.deepEqual(errors, []);
       await page.close();

@@ -43,7 +43,7 @@ test('unknown recovery expires within 30 seconds including an in-flight retry an
   let message, redirect;
   const expireScreen = screenHandler('onSessionExpired', {
     isLocalAnalysis: () => false,
-    setSyncedRoom: () => {}, setDisconnectNotice: () => {}, setGameScore: () => {}, setGameOverMessage: value => { message = value; },
+    setSyncedRoom: () => {}, setDisconnectNotice: () => {}, setFinalResult: () => {}, setGameOverMessage: value => { message = value; },
     tRef: { current: key => translations[key].en },
     navigateRef: { current: path => { redirect = path; } },
     timeoutManagerRef: { current: { clear() {}, set: (_, fn, ms) => setTimeout(fn, ms) } },

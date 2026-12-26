@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { ChevronLeft, ChevronRight, FastForward, Flag, Handshake, Rewind } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Copy, FastForward, Flag, Handshake, Rewind } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
+import { mobileAnalysisCopy } from '../components/analysis/mobileAnalysisCopy';
 
 export type GameScore = '1-0' | '0-1' | '1/2-1/2';
 type Player = { color: 'w' | 'b'; name: string; flag?: string | null; clock: string; active: boolean };
@@ -21,6 +22,7 @@ type Props = {
   analysis?: ReactNode;
   result?: {message: string; score?: GameScore | null; onNewGame: () => void; onAnalysis: () => void; practiceLabel?: string};
   practice?: ReactNode;
+  practicing?: boolean;
   analysisMode?: boolean;
 };
 
@@ -38,6 +40,27 @@ function LivePlayer({player, side}: {player: Player; side: 'opponent' | 'self'})
     </div>
     <span className="live-player-clock" data-clock-active={player.active}>{player.clock}</span>
   </div>;
+}
+
+/* Copies the moves of the finished game; the label confirms it, or says that the browser refused. */
+export function CopyMovesButton({moves}: {moves: string}) {
+  const { language } = useLanguage();
+  const copy = mobileAnalysisCopy[language];
+  const [status, setStatus] = useState<{moves: string; ok: boolean} | null>(null);
+  useEffect(() => {
+    if (!status) return;
+    const timer = window.setTimeout(() => setStatus(null), status.ok ? 2000 : 5000);
+    return () => window.clearTimeout(timer);
+  }, [status]);
+  const shown = status?.moves === moves ? status : null;
+  const copyMoves = async () => {
+    try { await navigator.clipboard.writeText(moves); setStatus({moves, ok:true}); }
+    catch { setStatus({moves, ok:false}); }
+  };
+  return <button type="button" className="live-copy-moves" disabled={!moves} onClick={() => void copyMoves()}>
+    {shown?.ok ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}
+    <span aria-live="polite">{shown ? shown.ok ? copy.copied : copy.copyFailed : copy.copyMoves}</span>
+  </button>;
 }
 
 /* The site's own question before resigning, instead of the browser's white window. */
@@ -62,7 +85,7 @@ function ResignDialog({open, onCancel, onConfirm}: {open: boolean; onCancel: () 
   </dialog>;
 }
 
-export default function LiveGameView({board, opponent, self, active, ready, history, viewed, onPosition, canAct, drawPending, onDraw, onResign, notice, analysis, practice, analysisMode, result}: Props) {
+export default function LiveGameView({board, opponent, self, active, ready, history, viewed, onPosition, canAct, drawPending, onDraw, onResign, notice, analysis, practice, practicing = false, analysisMode, result}: Props) {
   const { t } = useLanguage();
   const moves = useRef<HTMLDivElement>(null);
   const analysisArea = useRef<HTMLDivElement>(null);
@@ -83,16 +106,24 @@ export default function LiveGameView({board, opponent, self, active, ready, hist
   const [resigning, setResigning] = useState(false);
   // The question disappears when the game ends or the connection drops while it is open.
   const askingToResign = resigning && active && canAct;
-  const openPractice = () => {
-    result?.onAnalysis();
-    // The block mounts with the next render; then bring it into view.
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-      const block = document.querySelector<HTMLElement>('.live-postgame-practice');
-      if (!block) return;
-      block.focus({preventScroll:true});
-      block.scrollIntoView({block:'end', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'});
-    }));
-  };
+  // The game against the computer stands next to the board from the moment it is chosen until it is left.
+  const [practiceChosen, setPracticeChosen] = useState(false);
+  const canPractice = showResult && !!result?.practiceLabel;
+  const practiceStage = !canPractice ? 'closed' : practicing ? 'playing' : practiceChosen ? 'chosen' : 'closed';
+  const pageSection = useRef<HTMLElement>(null);
+  const lastStage = useRef(practiceStage);
+  useLayoutEffect(() => {
+    const previous = lastStage.current;
+    lastStage.current = practiceStage;
+    if (previous === practiceStage) return;
+    if (previous === 'playing') setPracticeChosen(false);
+    if (practiceStage === 'closed') return;
+    const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth';
+    // Desktop shows both side by side. A phone shows the settings first and the whole board once the game starts.
+    if (window.matchMedia('(width >= 1024px)').matches) pageSection.current?.scrollIntoView({block:'start', behavior});
+    else if (practiceStage === 'playing') pageSection.current?.querySelector('.live-game-board-row')?.scrollIntoView({block:'start', behavior});
+    else pageSection.current?.querySelector('.live-postgame-practice')?.scrollIntoView({block:'end', behavior});
+  }, [practiceStage]);
   const openAnalysis = () => {
     result?.onAnalysis();
     requestAnimationFrame(() => {
@@ -114,7 +145,7 @@ export default function LiveGameView({board, opponent, self, active, ready, hist
     {key:'next', icon: ChevronRight, value:position + 1 >= last ? -1 : position+1, disabled:position>=last},
     {key:'last', icon: FastForward, value:-1, disabled:position>=last},
   ] as const;
-  return <section data-live-game-layout data-postgame-analysis={analysisMode || showResult ? '' : undefined} data-live-active={active ? '' : undefined} className="live-page">
+  return <section ref={pageSection} data-practice-open={practiceStage === 'closed' ? undefined : practiceStage} data-live-game-layout data-postgame-analysis={analysisMode || showResult ? '' : undefined} data-live-active={active ? '' : undefined} className="live-page">
     <LivePlayer player={opponent} side="opponent" />
     <div className="live-move-strip" data-live-moves ref={moves} tabIndex={0} role="region" aria-label={t('game.tabs.moves')}>
       {history.length ? history.map((san, i) => <span className="live-move" key={i} data-current={position===i+1 ? '' : undefined}>
@@ -135,7 +166,7 @@ export default function LiveGameView({board, opponent, self, active, ready, hist
         <button type="button" onClick={result.onNewGame}>{t('game.result.newGame')}</button>
         {/* The analysis is already open below, so the second button leads to the game against the computer. */}
         {result.practiceLabel
-          ? <button type="button" onClick={openPractice}>{result.practiceLabel}</button>
+          ? <button type="button" aria-pressed={practiceStage !== 'closed'} disabled={practiceStage === 'playing'} onClick={() => setPracticeChosen(chosen => !chosen)}>{result.practiceLabel}</button>
           : <button type="button" onClick={openAnalysis}>{t('game.tabs.analysis')}</button>}
       </div>
     </section>}
@@ -151,7 +182,7 @@ export default function LiveGameView({board, opponent, self, active, ready, hist
     </div>
     {notice && <div className="live-notice">{notice}</div>}
     {!active && analysis && <div className="live-postgame-analysis" data-postgame-mobile-analysis ref={analysisArea} tabIndex={-1}>{analysis}</div>}
-    {!active && practice && <div className="live-postgame-practice" data-postgame-multiverse-mobile tabIndex={-1}>{practice}</div>}
+    {!active && practice && <div className="live-postgame-practice" data-postgame-multiverse-mobile>{practice}</div>}
     <ResignDialog open={askingToResign} onCancel={() => setResigning(false)} onConfirm={() => { setResigning(false); onResign(); }} />
   </section>;
 }

@@ -31,12 +31,12 @@
   font-size: 16px; font-weight: 600; background: #222720;
 }
 /* Who plays which side: an ivory card with dark text for White, a near-black card with a graphite frame for Black. */
-.live-player[data-side="w"] { border-color: #f1ead9; background: #c6bda9 linear-gradient(170deg, #ddd6c5, #c6bda9); color: #171613; }
+.live-player[data-side="w"] { border-color: #d2c8b0; background: #b3a78d linear-gradient(170deg, #cabfa8, #b3a78d); color: #14120e; }
 .live-player[data-side="b"] { border-color: #4a5055; background: #121415 linear-gradient(170deg, #121415, #070808); }
-.live-player[data-side="w"] > .live-player-avatar { border-color: #a79e8a; background: #f3eee1; color: #171613; }
+.live-player[data-side="w"] > .live-player-avatar { border-color: #877d67; background: #dcd3bf; color: #14120e; }
 .live-player[data-side="b"] > .live-player-avatar { border-color: #575e63; background: linear-gradient(160deg, #2b2f32, #0b0c0d); color: #e6e8ea; }
-.live-player[data-side="w"] .live-player-rating { color: #45413a; }
-.live-player[data-side="w"] > .live-player-clock[data-clock-active="false"] { border-color: #a79e8a; background: #ece5d5; color: #3a3731; }
+.live-player[data-side="w"] .live-player-rating { color: #2b2820; }
+.live-player[data-side="w"] > .live-player-clock[data-clock-active="false"] { border-color: #877d67; background: #d6ccb7; color: #2b2820; }
 /* The king of the site logo in polished white or black.
    Each keeps a thin edge of the opposite tone, so its shape stays sharp on its card. */
 .live-player-king { display: block; width: 100%; aspect-ratio: 1 / 2; }
@@ -45,14 +45,14 @@
 }
 .live-player-king > span {
   display: block; width: 100%; height: 100%;
-  background: linear-gradient(100deg, #b3ab99 12%, #fff 38%, #fffdf7 48%, #d9d2c2 66%, #978f7e 92%);
+  background: linear-gradient(100deg, #ddc389 14%, #fffaf0 32%, #fff 52%, #fbf3df 68%, #d2b577 90%);
   -webkit-mask: url('/brand/sidebar-king.svg') center / 100% 100% no-repeat;
   mask: url('/brand/sidebar-king.svg') center / 100% 100% no-repeat;
 }
 .live-player-king[data-king="b"] {
   filter: drop-shadow(0 0 .5px #d5d9db) drop-shadow(0 0 .5px #c3c8cb) drop-shadow(0 0 .4px #c3c8cb);
 }
-.live-player-king[data-king="b"] > span { background: linear-gradient(100deg, #050606 14%, #2a2f32 30%, #8d969b 41%, #23272a 52%, #070808 74%, #33383b 94%); }
+.live-player-king[data-king="b"] > span { background: linear-gradient(98deg, #7b8184 8%, #454b4e 30%, #15171a 56%, #08090a 72%, #4b5154 96%); }
 .live-player-info, .live-player-identity { min-width: 0; }
 .live-player-identity { display: flex; align-items: center; gap: 6px; min-height: 20px; }
 .live-player-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: inherit; font-size: 16px; line-height: 20px; font-weight: 700; }
@@ -94,6 +94,8 @@
 .live-draw-response { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .live-draw-response span { flex-basis: 100%; }
 .live-analysis-tabs { display:flex; gap:6px; padding: 6px 6px 0; }
+.live-analysis-tabs .live-copy-moves { display: flex; align-items: center; justify-content: center; gap: 7px; margin-left: auto; padding-inline: 11px; color: #d5dade; }
+.live-copy-moves svg { flex: none; color: #9fb4c4; }
 .live-postgame-analysis, .live-postgame-practice { min-width:0; border-radius:12px; background:#111310; }
 .live-postgame-moves { padding: 6px 10px; font-size: 13px; }
 .live-postgame-moves li { display:grid; grid-template-columns: 34px minmax(0,1fr) minmax(0,1fr); gap:6px; align-items:center; }
@@ -298,8 +300,17 @@
 }
 .live-result-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 8px; }
 .live-result-actions button { min-width: 40px; min-height: 40px; padding: 4px 6px; border-radius: 8px; border: 1px solid rgb(255 255 255 / 10%); background: #1a1a1a; font-size: 13px; overflow-wrap: anywhere; }
+@media (width < 768px) { .live-result-actions { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); } }
 .live-result-actions button:first-child { background: #202e40; }
-.live-postgame-practice { outline: none; scroll-margin-bottom: 16px; }
+.live-postgame-practice { scroll-margin-bottom: 16px; }
+.live-page > .live-game-board-row { scroll-margin-top: 8px; }
+/* The chosen game against the computer: the steel frame of every chosen button, on the button and on the block. */
+.live-result-actions button[aria-pressed="true"] { border-color: #6b89a0; box-shadow: 0 0 0 1px rgb(107 137 160 / 45%); color: #f3f4f5; }
+.live-page[data-practice-open] > .live-postgame-practice .computer-v2[data-computer-v2] { border-color: #6b89a0; box-shadow: 0 0 0 1px rgb(107 137 160 / 60%); }
+/* It comes right under the player's row, so the board and the block are seen together. */
+@media (width < 1024px) {
+  .live-page[data-practice-open] > :is(.live-result, .live-action-bar, .live-notice, .live-postgame-analysis) { order: 1; }
+}
 /* In the narrow side column the five strengths take two rows instead of running out of the card. */
 @media (width >= 1024px) {
   .live-page > .live-postgame-practice { container: live-practice / inline-size; }
@@ -378,6 +389,11 @@
       grid-template-areas: "board opponent" "board moves" "board result" "board actions" "board ." "board self" ". analysis" ". practice";
       grid-template-rows: repeat(4, min-content) 1fr repeat(3, min-content);
     }
+  }
+  .live-page[data-practice-open]:not([data-live-active]):not(:has(> .live-notice)),
+  .live-page[data-practice-open]:has(> .live-notice) {
+    grid-template-areas: "board opponent" "board moves" "board practice" "board ." "board self" ". result" ". actions" ". notice" ". analysis";
+    grid-template-rows: repeat(3, min-content) 1fr repeat(5, min-content);
   }
   .live-page > [data-live-game-player="opponent"] { grid-area: opponent; }
   .live-page > [data-live-moves] { grid-area: moves; }
