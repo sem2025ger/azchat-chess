@@ -1698,7 +1698,7 @@ export default function GameScreen({ mode }: GameScreenProps) {
     return <LiveGameView board={board} active={isLiveMultiplayer} ready={syncedRoom === roomId}
       opponent={{color: playerColor === 'w' ? 'b' : 'w', name: opponentName, flag: countryCodeToFlag(opponentCard?.countryCode || ''), clock: displayClock(playerColor === 'w' ? 'black' : 'white'), active: currentTurn === opponentColor}}
       self={{color: playerColor === 'b' ? 'b' : 'w', name: selfName, flag: playerFlag, clock: displayClock(playerColor === 'w' ? 'white' : 'black'), active: currentTurn === playerColor}}
-      history={moveHistory} viewed={viewMoveIndex} onPosition={setViewMoveIndex} canAct={canSendGameAction}
+      history={computerBranch ? moveHistory.slice(0, practicePly) : moveHistory} viewed={computerBranch ? -1 : viewMoveIndex} onPosition={setViewMoveIndex} canAct={canSendGameAction}
       drawPending={drawOfferBy !== null} onDraw={handleOfferDraw} onResign={handleResign} notice={notice}
       analysis={analysis} result={gameOverMessage ? {message: confirmedResult ? mapGameOverReason(confirmedResult) : gameOverMessage, score: confirmedResult && finalScore(confirmedResult), onNewGame:() => navigate('/play'), onAnalysis:dismissResult,
         practiceLabel: multiverseFlag && finishedPractice ? computerPlayCopy[language].launcher : undefined} : undefined} practice={multiversePanel} practiceStage={!finishedPractice ? 'closed' : computerBranch ? 'playing' : practiceChosen ? 'chosen' : 'closed'}

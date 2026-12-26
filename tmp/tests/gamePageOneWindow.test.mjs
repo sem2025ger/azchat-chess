@@ -192,3 +192,22 @@ test('phone: the board and the computer block stay still from the choice to the 
     } finally { await f.page.context().close(); }
   });
 });
+
+test('the move list of the finished game ends where the computer game starts', { timeout: 60_000 }, async () => {
+  const f = await openGame({ width: 1366, height: 768, sans: ['Nf3', 'Nc6'] });
+  try {
+    await f.finish();
+    const strip = f.page.locator('[data-live-moves]');
+    await f.cell('e2'); await f.cell('e4');
+    await f.page.locator('[data-piece-square="e4"]').waitFor();
+    assert.equal((await strip.innerText()).replace(/\s+/g, ' '), '1. Nf3 Nc6 2. e4');
+    await f.page.locator('[data-live-game-navigation] button').nth(1).click();
+    await f.act(f.result.getByRole('button', { name: play, exact: true }));
+    await f.act(f.panel.getByRole('button', { name: start, exact: true }));
+    await f.stage('during');
+    assert.equal((await strip.innerText()).replace(/\s+/g, ' '), '1. Nf3 Nc6', 'No move tried on the analysis board');
+    await f.act(f.panel.locator('.computer-v2-icon'));
+    await f.page.waitForFunction(() => document.querySelectorAll('[data-live-moves] .live-move').length === 3);
+    assert.equal(await strip.locator('[data-current]').innerText(), 'Nc6', 'The selected move is restored');
+  } finally { await f.page.context().close(); }
+});
