@@ -1671,8 +1671,8 @@ export default function GameScreen({ mode }: GameScreenProps) {
           </li>)}</ol>}
     </>;
     return <LiveGameView board={board} active={isLiveMultiplayer} ready={syncedRoom === roomId}
-      opponent={{name: opponentName, flag: countryCodeToFlag(opponentCard?.countryCode || ''), clock: displayClock(playerColor === 'w' ? 'black' : 'white'), active: currentTurn === opponentColor}}
-      self={{name: selfName, flag: playerFlag, clock: displayClock(playerColor === 'w' ? 'white' : 'black'), active: currentTurn === playerColor}}
+      opponent={{color: playerColor === 'w' ? 'b' : 'w', name: opponentName, flag: countryCodeToFlag(opponentCard?.countryCode || ''), clock: displayClock(playerColor === 'w' ? 'black' : 'white'), active: currentTurn === opponentColor}}
+      self={{color: playerColor === 'b' ? 'b' : 'w', name: selfName, flag: playerFlag, clock: displayClock(playerColor === 'w' ? 'white' : 'black'), active: currentTurn === playerColor}}
       history={moveHistory} viewed={viewMoveIndex} onPosition={setViewMoveIndex} canAct={canSendGameAction}
       drawPending={drawOfferBy !== null} onDraw={handleOfferDraw} onResign={handleResign} notice={notice}
       analysis={analysis} result={gameOverMessage ? {message:gameOverMessage, onNewGame:() => navigate('/play'), onAnalysis:dismissResult} : undefined} practice={multiversePanel} analysisMode={isPostGameAnalysis} />;

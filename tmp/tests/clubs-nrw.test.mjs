@@ -53,6 +53,8 @@ test('all NRW flags off preserves the main routing and navigation entry points',
    restore("  ...(import.meta.env.VITE_WORLD_CHAT_ENABLED === 'true' ? { '/world-chat': routeLoaders.worldChat } : {}),\n");
   }
   if(path===layoutPath){
+   // Owner 26.12.2026: the wheel scrolls the page from any place on tablets and desktop; tested in multiversePostgame.test.mjs.
+   restore(' : isReadingRoute ? "overscroll-y-auto touch-pan-y"\n            // From tablets up the whole document scrolls, so this box must pass the wheel on instead of swallowing it.\n            : "overscroll-none md:overscroll-auto",',' : isReadingRoute ? "overscroll-y-auto touch-pan-y" : "overscroll-none",');
    // Normalize exactly the opt-in desktop palette D theme lock, tested in settingsSurfaceD.test.mjs.
    restore("  const { background: savedBackground, specialThemesEnabled } = useThemeContext();\n  const fixedDesktopTheme = desktop && import.meta.env.VITE_SURFACES_D === 'true';\n  const background = fixedDesktopTheme ? 'Soft Graphite' : savedBackground;","  const { background, specialThemesEnabled } = useThemeContext();");
    restore("  const currentBgClass = (fixedDesktopTheme || specialThemesEnabled) ?","  const currentBgClass = specialThemesEnabled ?");

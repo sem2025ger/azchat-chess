@@ -418,7 +418,9 @@ async function activeGeometry(page, color, size, lang, state) {
     if(width===390) assert.ok(board.width>=width*.92);
   } else if (width>=1024) {
     for(const i of [0,1,3,4]) assert.ok(board.right<=children[i].x,JSON.stringify(geometry));
-    for(const [i,j] of [[0,1],[1,3],[3,4]]) assert.ok(children[i].bottom<=children[j].y+.5,JSON.stringify(geometry));
+    for(const [i,j] of [[0,1],[1,4],[4,3]]) assert.ok(children[i].bottom<=children[j].y+.5,JSON.stringify(geometry));
+    // Names stand at the edges of the board where their pieces stand.
+    assert.ok(Math.abs(children[0].y-board.y)<=4&&Math.abs(children[3].bottom-board.bottom)<=4,JSON.stringify(geometry));
   }
   // The route container is the scrolling element, not just documentElement.
   assert.ok(scroll[0]<=height+1 && scroll[1]<=scroll[2]+1,JSON.stringify(geometry));
@@ -452,6 +454,7 @@ async function activeGeometry(page, color, size, lang, state) {
     assert.doesNotMatch(style.fontFamily,/mono/i);
   }
   await playerRowGeometry(page);
+  assert.deepEqual(await page.locator('.live-player-king').evaluateAll(kings=>kings.map(king=>king.dataset.king)),color==='w'?['b','w']:['w','b'],'Each name shows the king of its side');
   await assertLocale(page,lang);
   return geometry;
 }

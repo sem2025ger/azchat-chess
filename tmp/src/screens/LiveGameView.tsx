@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { ChevronLeft, ChevronRight, FastForward, Flag, Handshake, Rewind } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 
-type Player = { name: string; flag?: string | null; clock: string; active: boolean };
+type Player = { color: 'w' | 'b'; name: string; flag?: string | null; clock: string; active: boolean };
 type Props = {
   board: ReactNode;
   opponent: Player;
@@ -27,6 +27,7 @@ function LivePlayer({player, side}: {player: Player; side: 'opponent' | 'self'})
   const { t } = useLanguage();
   return <div data-live-game-player={side} className="live-player">
     <span className="live-player-avatar" aria-hidden="true">{Array.from(player.name.trim())[0]?.toLocaleUpperCase() ?? '·'}</span>
+    <span className="live-player-king" data-king={player.color} role="img" aria-label={t(player.color === 'w' ? 'game.white' : 'game.black')}><span /></span>
     <div className="live-player-info">
       <div className="live-player-identity">
         <span className="live-player-name" title={player.name}>{player.name}</span>

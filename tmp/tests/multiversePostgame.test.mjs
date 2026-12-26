@@ -29,7 +29,7 @@ test('MULTIVERSE after a finished online game: open analysis, play Stockfish fro
     browser = await chromium.launch({ executablePath, args: ['--no-sandbox', '--disable-gpu'], timeout: 12_000 });
 
     for (const [width, height] of [[1440, 900], [390, 844]]) {
-      const page = await browser.newPage({ viewport: { width, height }, reducedMotion: 'reduce' });
+      const page = await browser.newPage({ viewport: { width, height }, reducedMotion: 'reduce', ...(width < 768 ? { isMobile: true, hasTouch: true } : {}) });
       const errors = [];
       page.on('pageerror', error => errors.push(error.message));
       const game = new Chess();
@@ -87,6 +87,33 @@ test('MULTIVERSE after a finished online game: open analysis, play Stockfish fro
           assert.ok(panelBox.y >= boardBox.y + boardBox.height, `Mobile: training panel below the board (${panelBox.y} vs ${boardBox.y + boardBox.height})`);
         }
         assert.equal(await page.locator('[data-piece-square="f3"]').count(), 1, 'Final position shown');
+        // Owner, 26.12.2026: after the game the page scrolls from any place, the board included.
+        const scrolled = () => page.evaluate(() => Math.max(window.scrollY, document.querySelector('[data-route-scroll]').scrollTop));
+        const toTop = () => page.evaluate(() => { window.scrollTo(0, 0); document.querySelector('[data-route-scroll]').scrollTop = 0; });
+        const range = Math.round(await page.evaluate(() => { const route = document.querySelector('[data-route-scroll]');
+          return Math.max(document.documentElement.scrollHeight - window.innerHeight, route.scrollHeight - route.clientHeight); }));
+        assert.ok(range > 10, `${width}: the finished game is longer than the window`);
+        for (const square of ['e5', 'd4', 'e4', 'd2']) {
+          await toTop();
+          const box = await page.locator(`[data-square="${square}"]`).first().boundingBox();
+          const x = box.x + box.width / 2, y = box.y + box.height / 2;
+          if (width >= 768) {
+            await page.mouse.move(x, y);
+            await page.mouse.wheel(0, 150);
+          } else {
+            const cdp = await page.context().newCDPSession(page);
+            await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+            for (let i = 1; i <= 10; i++) {
+              await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y - i * 15 }] });
+              await page.waitForTimeout(16);
+            }
+            await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+          }
+          await page.waitForTimeout(400);
+          assert.ok(await scrolled() >= Math.min(40, range), `${width}: scrolling from ${square} moves the page (${await scrolled()} of ${range})`);
+        }
+        assert.equal(await page.locator('[data-piece-square="d2"]').count(), 1, 'A swipe never moves a piece');
+        await toTop();
         const movesBefore = commands.filter(([name]) => name === 'make_move').length;
         const commandsBefore = commands.length;
 

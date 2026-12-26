@@ -397,9 +397,10 @@ span.computer-v2-light-figurine { display: none; }
 }
 
 @media (min-width: 1024px) {
-  /* Use the desktop Analysis engine, notation and action surfaces in Training.
+  /* Use the desktop Analysis engine, notation and action surfaces in Training
+     and in the practice block under a finished online game.
      The shared card and its mobile appearance stay unchanged. */
-  .desktop-analysis-panel :is(.computer-v2, .computer-v2-result-nav) {
+  :is(.desktop-analysis-panel, .live-postgame-practice) :is(.computer-v2, .computer-v2-result-nav) {
     --computer-border: rgba(176, 175, 170, .22);
     --computer-text: #eee9df;
     --computer-muted: #c5c7c3;
@@ -411,17 +412,17 @@ span.computer-v2-light-figurine { display: none; }
     font-family: Inter, system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
   }
 
-  .desktop-analysis-panel .computer-v2 {
+  :is(.desktop-analysis-panel, .live-postgame-practice) .computer-v2 {
     background: linear-gradient(170deg, #171916, #101210);
   }
 
-  .desktop-analysis-panel .computer-v2-training-title .computer-v2-launcher-tile {
+  :is(.desktop-analysis-panel, .live-postgame-practice) .computer-v2-training-title .computer-v2-launcher-tile {
     border-color: var(--computer-border);
     background: rgba(200, 199, 193, .1);
     color: #bdbbb3;
   }
 
-  .desktop-analysis-panel :is(.computer-v2, .computer-v2-result-nav) button {
+  :is(.desktop-analysis-panel, .live-postgame-practice) :is(.computer-v2, .computer-v2-result-nav) button {
     background: var(--training-control);
     border-color: var(--training-control-border);
     color: #c3c5c8;
@@ -429,70 +430,70 @@ span.computer-v2-light-figurine { display: none; }
     transition: border-color 140ms cubic-bezier(.22, .8, .3, 1), color 140ms cubic-bezier(.22, .8, .3, 1), box-shadow 140ms cubic-bezier(.22, .8, .3, 1), transform 100ms cubic-bezier(.22, .8, .3, 1);
   }
 
-  .desktop-analysis-panel :is(.computer-v2, .computer-v2-result-nav) button:hover:not(:disabled) {
+  :is(.desktop-analysis-panel, .live-postgame-practice) :is(.computer-v2, .computer-v2-result-nav) button:hover:not(:disabled) {
     border-color: rgba(214, 222, 231, .5);
     color: #ebeae5;
     box-shadow: 0 0 0 0 rgba(120, 168, 204, 0), 0 0 0 0 rgba(120, 168, 204, 0);
   }
 
   /* The fill stays dark steel grey and only the steel-blue frame marks the choice; a matte line without a glow (owner, 26.12.2026). */
-  .desktop-analysis-panel .computer-v2 button[aria-pressed="true"],
-  .desktop-analysis-panel .computer-v2 button[aria-pressed="true"]:hover:not(:disabled) {
+  :is(.desktop-analysis-panel, .live-postgame-practice) .computer-v2 button[aria-pressed="true"],
+  :is(.desktop-analysis-panel, .live-postgame-practice) .computer-v2 button[aria-pressed="true"]:hover:not(:disabled) {
     background: var(--training-control);
     border-color: var(--training-selected);
     color: #f3f4f5;
     box-shadow: 0 0 0 1px rgba(107, 137, 160, .45), 0 0 0 0 rgba(120, 168, 204, 0);
   }
 
-  .desktop-analysis-panel :is(.computer-v2, .computer-v2-result-nav) button:active:not(:disabled) { transform: scale(.975); }
+  :is(.desktop-analysis-panel, .live-postgame-practice) :is(.computer-v2, .computer-v2-result-nav) button:active:not(:disabled) { transform: scale(.975); }
 
   /* Start: smoke grey blended into deep steel blue, with a silver frame (owner, 25.12.2026). */
-  .desktop-analysis-panel .computer-v2 .computer-v2-primary:not(:disabled) {
+  :is(.desktop-analysis-panel, .live-postgame-practice) .computer-v2 .computer-v2-primary:not(:disabled) {
     background: linear-gradient(180deg, rgba(255, 255, 255, .09), transparent 46%, rgba(0, 0, 0, .14)), linear-gradient(100deg, #22252a, #26384b 50%, #22252a);
     border-color: rgba(196, 210, 224, .75);
     color: #f4f3f0;
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .desktop-analysis-panel :is(.computer-v2, .computer-v2-result-nav) button { transition: none; }
-    .desktop-analysis-panel :is(.computer-v2, .computer-v2-result-nav) button:active:not(:disabled) { transform: none; }
+    :is(.desktop-analysis-panel, .live-postgame-practice) :is(.computer-v2, .computer-v2-result-nav) button { transition: none; }
+    :is(.desktop-analysis-panel, .live-postgame-practice) :is(.computer-v2, .computer-v2-result-nav) button:active:not(:disabled) { transform: none; }
   }
 
-  .desktop-analysis-panel :is(.computer-v2, .computer-v2-result-nav) button:focus-visible {
+  :is(.desktop-analysis-panel, .live-postgame-practice) :is(.computer-v2, .computer-v2-result-nav) button:focus-visible {
     outline-color: #d5d4ce;
   }
 
-  .desktop-analysis-panel :is(.computer-v2, .computer-v2-result-nav) button:disabled {
+  :is(.desktop-analysis-panel, .live-postgame-practice) :is(.computer-v2, .computer-v2-result-nav) button:disabled {
     background: #232420;
     color: #a7a69d;
   }
 
-  .desktop-analysis-panel .computer-v2-status,
-  .desktop-analysis-panel .computer-v2-moves {
+  :is(.desktop-analysis-panel, .live-postgame-practice) .computer-v2-status,
+  :is(.desktop-analysis-panel, .live-postgame-practice) .computer-v2-moves {
     border-color: var(--computer-border);
     background: linear-gradient(180deg, #242421, #191a18);
   }
 
   /* Keep each numbered full move together when the ribbon wraps. */
-  .desktop-analysis-panel .computer-v2-moves {
+  :is(.desktop-analysis-panel, .live-postgame-practice) .computer-v2-moves {
     --computer-v2-move-row: 28px;
   }
 
-  .desktop-analysis-panel .computer-v2-numbered-turn {
+  :is(.desktop-analysis-panel, .live-postgame-practice) .computer-v2-numbered-turn {
     display: inline-flex;
     gap: .34rem;
   }
 
-  .desktop-analysis-panel .computer-v2-san {
+  :is(.desktop-analysis-panel, .live-postgame-practice) .computer-v2-san {
     background: #30312d;
     font-size: 15px;
   }
 
-  .desktop-analysis-panel .computer-v2-variation .computer-v2-legacy-action:has(+ .computer-v2-variation-preview) {
+  :is(.desktop-analysis-panel, .live-postgame-practice) .computer-v2-variation .computer-v2-legacy-action:has(+ .computer-v2-variation-preview) {
     display: none;
   }
 
-  .desktop-analysis-panel .computer-v2-variation .computer-v2-variation-preview {
+  :is(.desktop-analysis-panel, .live-postgame-practice) .computer-v2-variation .computer-v2-variation-preview {
     display: block;
     overflow: hidden;
     white-space: nowrap;
@@ -500,19 +501,19 @@ span.computer-v2-light-figurine { display: none; }
     font-size: 15px;
   }
 
-  .desktop-analysis-panel .computer-v2-preview-san { margin-inline-end: .3em; }
-  .desktop-analysis-panel .computer-v2-note > .computer-v2-preview-san { margin-inline-end: 0; }
+  :is(.desktop-analysis-panel, .live-postgame-practice) .computer-v2-preview-san { margin-inline-end: .3em; }
+  :is(.desktop-analysis-panel, .live-postgame-practice) .computer-v2-note > .computer-v2-preview-san { margin-inline-end: 0; }
 
-  .desktop-analysis-panel :is(.computer-v2-san, .computer-v2-preview-san) :is(img, .computer-v2-light-figurine) {
+  :is(.desktop-analysis-panel, .live-postgame-practice) :is(.computer-v2-san, .computer-v2-preview-san) :is(img, .computer-v2-light-figurine) {
     display: inline-block;
     width: 23px;
     height: 23px;
     vertical-align: -5px;
   }
 
-  .desktop-analysis-panel :is(.computer-v2-san, .computer-v2-preview-san) img[data-san-piece="w"] { display: none; }
+  :is(.desktop-analysis-panel, .live-postgame-practice) :is(.computer-v2-san, .computer-v2-preview-san) img[data-san-piece="w"] { display: none; }
 
-  .desktop-analysis-panel :is(.computer-v2-san, .computer-v2-preview-san) .computer-v2-light-figurine {
+  :is(.desktop-analysis-panel, .live-postgame-practice) :is(.computer-v2-san, .computer-v2-preview-san) .computer-v2-light-figurine {
     background-color: #F2F3ED;
     -webkit-mask-size: contain;
     mask-size: contain;
@@ -522,35 +523,35 @@ span.computer-v2-light-figurine { display: none; }
     mask-position: center;
   }
 
-  .desktop-analysis-panel :is(.computer-v2-san, .computer-v2-preview-san) img[data-san-piece="b"] {
+  :is(.desktop-analysis-panel, .live-postgame-practice) :is(.computer-v2-san, .computer-v2-preview-san) img[data-san-piece="b"] {
     filter: drop-shadow(.75px 0 #e2dacf) drop-shadow(-.75px 0 #e2dacf)
       drop-shadow(0 .75px #e2dacf) drop-shadow(0 -.75px #e2dacf);
   }
 
-  .desktop-analysis-panel .computer-v2-status[data-player-turn="true"] {
+  :is(.desktop-analysis-panel, .live-postgame-practice) .computer-v2-status[data-player-turn="true"] {
     border-color: rgba(185, 183, 175, .5);
   }
 
-  .desktop-analysis-panel .computer-v2-dot[data-active="true"] {
+  :is(.desktop-analysis-panel, .live-postgame-practice) .computer-v2-dot[data-active="true"] {
     background: #bdbbb3;
   }
 
-  .desktop-analysis-panel .computer-v2-status[data-thinking="true"]::after {
+  :is(.desktop-analysis-panel, .live-postgame-practice) .computer-v2-status[data-thinking="true"]::after {
     background: #bdbbb3;
   }
 
-  .desktop-analysis-panel .computer-v2 .computer-v2-finish {
+  :is(.desktop-analysis-panel, .live-postgame-practice) .computer-v2 .computer-v2-finish {
     background: transparent;
   }
 
-  .desktop-analysis-panel .computer-v2 .computer-v2-result-actions .computer-v2-result-primary {
+  :is(.desktop-analysis-panel, .live-postgame-practice) .computer-v2 .computer-v2-result-actions .computer-v2-result-primary {
     border-color: rgba(196, 210, 224, .75);
     background: linear-gradient(180deg, rgba(255, 255, 255, .09), transparent 46%, rgba(0, 0, 0, .14)), linear-gradient(100deg, #22252a, #26384b 50%, #22252a);
     color: #f4f3f0;
   }
 
 
-  .desktop-analysis-panel .computer-v2:not(.computer-v2-variations) {
+  :is(.desktop-analysis-panel, .live-postgame-practice) .computer-v2:not(.computer-v2-variations) {
     inline-size: 100%;
     gap: .75rem;
     padding: .85rem;
@@ -558,7 +559,7 @@ span.computer-v2-light-figurine { display: none; }
   }
 
   /* A light gilt on the heading, like the panel title. */
-  .desktop-analysis-panel .computer-v2 .computer-v2-title {
+  :is(.desktop-analysis-panel, .live-postgame-practice) .computer-v2 .computer-v2-title {
     width: fit-content;
     background: linear-gradient(110deg, #dad6cb, #dcc695 40%, #c3ac7c 65%, #d8d4c9);
     background-clip: text;
@@ -566,23 +567,23 @@ span.computer-v2-light-figurine { display: none; }
     -webkit-text-fill-color: transparent;
   }
 
-  .desktop-analysis-panel .computer-v2-title {
+  :is(.desktop-analysis-panel, .live-postgame-practice) .computer-v2-title {
     font-size: 1.125rem;
   }
 
-  .desktop-analysis-panel .computer-v2-card-title { display: none; }
-  .desktop-analysis-panel .computer-v2-training-title {
+  :is(.desktop-analysis-panel, .live-postgame-practice) .computer-v2-card-title { display: none; }
+  :is(.desktop-analysis-panel, .live-postgame-practice) .computer-v2-training-title {
     display: flex;
     align-items: center;
     gap: 8px;
   }
-  .desktop-analysis-panel .computer-v2-training-title .computer-v2-launcher-tile { flex: none; }
+  :is(.desktop-analysis-panel, .live-postgame-practice) .computer-v2-training-title .computer-v2-launcher-tile { flex: none; }
 
-  .desktop-analysis-panel .computer-v2-strength {
+  :is(.desktop-analysis-panel, .live-postgame-practice) .computer-v2-strength {
     grid-template-columns: repeat(5, minmax(max-content, 1fr));
   }
 
-  .desktop-analysis-panel .computer-v2-strength button {
+  :is(.desktop-analysis-panel, .live-postgame-practice) .computer-v2-strength button {
     font-size: 12px;
     font-weight: 500;
     letter-spacing: 0;
@@ -590,29 +591,29 @@ span.computer-v2-light-figurine { display: none; }
     color: #c6cbd0;
   }
 
-  .desktop-analysis-panel .computer-v2-strength button[aria-pressed="true"] { color: #e3e6e9; }
+  :is(.desktop-analysis-panel, .live-postgame-practice) .computer-v2-strength button[aria-pressed="true"] { color: #e3e6e9; }
 
   /* Narrow desktop panels: the long Russian, Ukrainian and Azerbaijani names still fit on one line. */
   @media (max-width: 1439.98px) {
-    .desktop-analysis-panel .computer-v2-strength { gap: 3px; }
-    .desktop-analysis-panel .computer-v2-strength button { font-size: 11px; letter-spacing: -.02em; padding-inline: 1px; }
+    :is(.desktop-analysis-panel, .live-postgame-practice) .computer-v2-strength { gap: 3px; }
+    :is(.desktop-analysis-panel, .live-postgame-practice) .computer-v2-strength button { font-size: 11px; letter-spacing: -.02em; padding-inline: 1px; }
   }
-  @media (max-width: 1100px) { .desktop-analysis-panel .computer-v2-strength button { font-size: 10.4px; } }
+  @media (max-width: 1100px) { :is(.desktop-analysis-panel, .live-postgame-practice) .computer-v2-strength button { font-size: 10.4px; } }
 
   /* Even, calm digits: medium weight and soft grey instead of heavy white. */
-  .desktop-analysis-panel .computer-v2-strength b {
+  :is(.desktop-analysis-panel, .live-postgame-practice) .computer-v2-strength b {
     font-size: 14px;
     font-weight: 600;
     color: #d5dade;
     font-variant-numeric: tabular-nums;
   }
 
-  .desktop-analysis-panel .computer-v2-strength button > span {
+  :is(.desktop-analysis-panel, .live-postgame-practice) .computer-v2-strength button > span {
     display: block;
     max-inline-size: 100%;
   }
 
-  .desktop-analysis-panel .computer-v2-actions button {
+  :is(.desktop-analysis-panel, .live-postgame-practice) .computer-v2-actions button {
     white-space: normal;
     font-size: .8125rem;
   }

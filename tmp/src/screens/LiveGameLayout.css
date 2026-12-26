@@ -17,7 +17,7 @@
   box-sizing: border-box;
   min-height: 52px;
   display: grid;
-  grid-template-columns: 34px minmax(0, 1fr) auto;
+  grid-template-columns: 34px 16px minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px;
   padding: 4px 8px;
@@ -30,6 +30,19 @@
   border: 1px solid rgb(255 255 255 / 12%); border-radius: 8px;
   font-size: 16px; font-weight: 600; background: #222720;
 }
+/* The king of the site logo, in white or black, tells who plays which side.
+   The black one keeps a thin light edge so it stays visible on the dark card. */
+.live-player-king { display: block; width: 100%; aspect-ratio: 1 / 2; }
+.live-player-king > span {
+  display: block; width: 100%; height: 100%;
+  background: linear-gradient(180deg, #f4f2ec, #cdc9be);
+  -webkit-mask: url('/brand/sidebar-king.svg') center / 100% 100% no-repeat;
+  mask: url('/brand/sidebar-king.svg') center / 100% 100% no-repeat;
+}
+.live-player-king[data-king="b"] {
+  filter: drop-shadow(0 0 .5px #d5d9db) drop-shadow(0 0 .5px #c3c8cb) drop-shadow(0 0 .4px #c3c8cb);
+}
+.live-player-king[data-king="b"] > span { background: linear-gradient(180deg, #24272a, #0d0e0f); }
 .live-player-info, .live-player-identity { min-width: 0; }
 .live-player-identity { display: flex; align-items: center; gap: 6px; min-height: 20px; }
 .live-player-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: inherit; font-size: 16px; line-height: 20px; font-weight: 700; }
@@ -44,7 +57,11 @@
   color: #b6b9b0; background: #1a1a1a; font-size: 22px; line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum";
 }
-.live-player-clock[data-clock-active="true"] { color: #f3f1eb; border-color: rgb(0 206 209 / 62%); background: #202e40; }
+.live-player-clock[data-clock-active="true"] { color: #f3f1eb; border-color: #6b89a0; background: #202e40; box-shadow: 0 0 0 1px rgb(107 137 160 / 45%); }
+/* Whose move it is: the same matte steel frame as the chosen button in Analysis. */
+.live-player, .live-player-clock { transition: border-color 140ms ease-out, box-shadow 140ms ease-out; }
+.live-page[data-live-active] .live-player:has(> [data-clock-active="true"]) { border-color: #6b89a0; box-shadow: 0 0 0 1px rgb(107 137 160 / 45%); }
+@media (prefers-reduced-motion: reduce) { .live-player, .live-player-clock { transition: none; } }
 .live-move-strip { min-width: 0; height: 32px; display: flex; align-items: center; gap: 8px; overflow-x: auto; overflow-y:hidden; white-space: nowrap; scrollbar-width: none; padding-inline: 8px; border-radius: 8px; background: #111310; font-size: 13px; }
 .live-move-strip::-webkit-scrollbar { display:none; }
 .live-move { flex: none; display:flex; gap: 4px; align-items:center; padding: 2px 4px; border-radius: 4px; }
@@ -264,22 +281,47 @@
 .live-page .analysis-engine-content .analysis-engine-status span,
 .live-page .analysis-engine-content .analysis-engine-moves span { font-size: max(13px, .75rem); }
 
+/* The title over the engine lines uses the calm silver-gilt title of the Analysis page. */
+.live-page .analysis-engine-decoration { border-color: rgb(192 162 109 / 22%); background: transparent; box-shadow: none; }
+.live-page .analysis-engine-decoration > .pointer-events-none,
+.live-page .analysis-engine-decoration div:has(> svg) { display: none; }
+.live-page .analysis-engine-content .analysis-engine-decoration .text-glow-cycle {
+  font: 600 1.35rem/1.2 'Bodoni Moda', Georgia, serif;
+  letter-spacing: .02em;
+  background: linear-gradient(110deg, #C8C4BA, #D7C192 32%, #B8A275 58%, #D1CDC4 84%, #C1B18E);
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
 /* Tablets keep the stacked layout; desktop gets a height-sized board and a separate control column. */
 .live-page .live-analysis-display .live-game-evaluation { display: none; }
 @media (min-width: 1024px) {
   .live-page {
     max-width: 1540px;
     grid-template-columns: minmax(0, min(calc(100dvh - 40px), calc(100% - 316px))) minmax(300px, 1fr);
-    grid-template-areas: "board opponent" "board moves" "board self" "board result" "board actions" "board notice" "board analysis" "board practice";
-    grid-template-rows: repeat(8, min-content);
+    /* Names stand where their pieces stand: the opponent at the top edge of the board, the player at the bottom edge. */
+    grid-template-areas: "board opponent" "board moves" "board result" "board actions" "board notice" "board analysis" "board ." "board self" ". practice";
+    grid-template-rows: repeat(6, min-content) 1fr repeat(2, min-content);
     column-gap: 16px;
     align-items: start;
     padding: 16px 16px 20px;
   }
   /* A finished game has no live notice. Omit its empty track and extra gap. */
   .live-page:not([data-live-active]):not(:has(> .live-notice)) {
-    grid-template-areas: "board opponent" "board moves" "board self" "board result" "board actions" "board analysis" "board practice";
-    grid-template-rows: repeat(7, min-content);
+    grid-template-areas: "board opponent" "board moves" "board result" "board actions" "board analysis" "board ." "board self" ". practice";
+    grid-template-rows: repeat(5, min-content) 1fr repeat(2, min-content);
+  }
+  .live-page[data-live-active] {
+    grid-template-areas: "board opponent" "board moves" "board ." "board notice" "board actions" "board self";
+    grid-template-rows: repeat(2, min-content) 1fr repeat(3, min-content);
+  }
+  /* Short windows: the engine lines go under the board, so the player's own row never leaves its place. */
+  @media (max-height: 720px) {
+    .live-page:not([data-live-active]):not(:has(> .live-notice)) {
+      grid-template-areas: "board opponent" "board moves" "board result" "board actions" "board ." "board self" ". analysis" ". practice";
+      grid-template-rows: repeat(4, min-content) 1fr repeat(3, min-content);
+    }
   }
   .live-page > [data-live-game-player="opponent"] { grid-area: opponent; }
   .live-page > [data-live-moves] { grid-area: moves; }
@@ -312,7 +354,7 @@
   }
   .live-player {
     min-height: 64px;
-    grid-template-columns: 44px minmax(0, 1fr) auto;
+    grid-template-columns: 44px 18px minmax(0, 1fr) auto;
   }
   .live-player-avatar {
     width: 44px;
