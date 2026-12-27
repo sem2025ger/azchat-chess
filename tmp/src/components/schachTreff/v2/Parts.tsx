@@ -1,3 +1,4 @@
+import Notation from '../../Notation';
 import '@fontsource/bodoni-moda/latin-700.css';
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { ArrowDown, ArrowUp, Lightbulb, LocateFixed, Mail, MessageSquare, SendHorizontal, Timer, X } from 'lucide-react';
@@ -383,7 +384,7 @@ export function ThreadPanel({ clubId, root, people, onClose, onChanged, revision
     <div ref={content} className="st2-thread-content">
       <blockquote className="st2-thread-root" style={nameStyle(root.author_id)}
         data-st-position-before-text={hasTextTail && !positionBeforeText && rootFen ? '' : undefined}>
-        <strong>{name(root.author_id)}</strong><p>{positionBody(root.body, Boolean(rootFen), copy2) ?? t.deleted}</p>
+        <strong>{name(root.author_id)}</strong><p><Notation text={positionBody(root.body, Boolean(rootFen), copy2) ?? t.deleted} /></p>
         {rootFen && renderPosition?.(rootFen)}
       </blockquote>
       {!mobile && replyCount}
@@ -391,7 +392,7 @@ export function ThreadPanel({ clubId, root, people, onClose, onChanged, revision
         data-st-position-before-text={reply.id === positionBeforeText ? '' : undefined}>
         <span className="st2-thread-author">{name(reply.author_id)}</span>
         <time dateTime={reply.created_at}>{new Date(reply.created_at).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}</time>
-        <p>{reply.deleted_at ? t.deleted : positionBody(reply.body, Boolean(reply.fen), copy2)}</p>
+        <p><Notation text={(reply.deleted_at ? t.deleted : positionBody(reply.body, Boolean(reply.fen), copy2)) ?? ''} /></p>
         {!reply.deleted_at && reply.fen && renderPosition && <div className="st2-thread-position">{renderPosition(reply.fen)}</div>}
       </li>)}</ol>
       {error && <p role="alert">{error}</p>}

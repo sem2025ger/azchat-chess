@@ -1,8 +1,9 @@
-import { useState, type ReactNode } from 'react';
+import { useState, type ReactNode, type CSSProperties } from 'react';
 import { ClipboardCopy, Check } from 'lucide-react';
 import { colorizeAnalysisMoves, formatPlayedMoves, type AnalysisSide } from '../../utils/mobileAnalysisNotation';
 import { useLanguage } from '../../context/LanguageContext';
 import type { EngineResult } from '../../utils/StockfishEngine';
+import Notation from '../Notation';
 import { analysisCopy } from './copy';
 import { mobileAnalysisCopy } from './mobileAnalysisCopy';
 import './mobileAnalysis.css';
@@ -44,7 +45,7 @@ function FigurineMove({ move, side }: { move: string; side: AnalysisSide }) {
       className="mobile-analysis-figurine" src={`/pieces/classic/${side}${piece}.svg`}
       width={33} height={33} alt="" aria-hidden="true" draggable={false} />
       {side === 'w' && <span className="computer-v2-light-figurine"
-        style={{ maskImage: `url(/pieces/classic/b${piece}.svg)`, WebkitMaskImage: `url(/pieces/classic/b${piece}.svg)` }}
+        style={{ '--san-white': `url(/pieces/notation/w${piece}.svg)` } as CSSProperties}
         aria-hidden="true" />}</span> : part;
   })}</span>;
 }
@@ -101,9 +102,9 @@ export function MobileAnalysisDetails({ activeTab, result, lines, loading, faile
       {moves.length ? <table><tbody>{moves.map(move => <tr key={move.n}>
         <th scope="row">{move.n}.</th>
         <td>{move.w && <button type="button" aria-current={currentIndex === move.wIndex ? 'step' : undefined}
-          onClick={() => onMove(move.wIndex)}>{move.w}</button>}</td>
+          onClick={() => onMove(move.wIndex)}><Notation text={move.w} /></button>}</td>
         <td>{move.b && <button type="button" aria-current={currentIndex === move.bIndex ? 'step' : undefined}
-          onClick={() => onMove(move.bIndex)}>{move.b}</button>}</td>
+          onClick={() => onMove(move.bIndex)}><Notation text={move.b} side="b" /></button>}</td>
       </tr>)}</tbody></table> : <p className="mobile-analysis-notice">{t('game.analysis.nomoves')}</p>}
       </div>
     </div>}

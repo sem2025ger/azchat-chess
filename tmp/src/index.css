@@ -10,11 +10,11 @@
    modestly enlarged within its column. Do not scale or translate the scene toward
    the viewer; balance the right-hand Arena and slogan in the same grid. */
 @media (min-width: 1024px) {
-  .desktop-analysis-screen {
+  .desktop-analysis-screen, .live-page {
     --home-field-inset: calc(.75rem + 1px);
     --home-board-width: min(588px, calc(100% - 6rem - 12px));
   }
-  .desktop-analysis-screen::before {
+  .desktop-analysis-screen::before, .live-page::before {
     /* Resolve the Home grid's responsive board width in the same route viewport. */
     content: '';
     position: absolute;
@@ -27,14 +27,14 @@
   }
 }
 @media (width: 1024px) {
-  .desktop-analysis-screen { --home-board-width: calc(100% - 6rem - 12px); }
+  .desktop-analysis-screen, .live-page { --home-board-width: calc(100% - 6rem - 12px); }
 }
 @media (min-width:1024px) and (max-width:1279px) {
   /* Reduce the desktop Home field by the same 12px used by the review geometry. */
   .home-screen-root .home-board-column {width:calc(100% - 12px);max-width:588px;}
 }
 @media(min-width:1280px){
- .desktop-analysis-screen {
+ .desktop-analysis-screen, .live-page {
    --home-grid-gap:clamp(24px,2.2vw,32px);
    --home-board-limit:min(658px,calc(100dvh - 80px));
    --home-grid-tracks:calc(min(100%,85rem) - 56px - var(--home-grid-gap));
@@ -2676,4 +2676,6 @@ aside .site-nav-link--schach-treff .schach-treff-chat-dot {display:none}
   [data-mobile-play] [data-route-scroll] { overflow: hidden; }
   [data-mobile-play] .play-lobby-screen { overscroll-behavior-y: none; }
   [data-mobile-play] [data-play-grid] { position: absolute; inset: 0; touch-action: pinch-zoom; }
+  /* The game is over: a swipe that starts on the board scrolls the page. */
+  [data-mobile-play] [data-live-game-layout]:not([data-live-active], [data-practice-open]) [data-play-grid] { touch-action: pan-y pinch-zoom; }
 }

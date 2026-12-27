@@ -61,7 +61,7 @@ test('mobile analysis keeps scores, move indices and export actions in their ded
     assert.doesNotMatch(failed, /0\.00/);
     const moves = render(createElement(MobileAnalysisDetails, { ...props, activeTab:'moves', currentIndex:1, moves:[{n:17,w:'',b:'Kf7',wIndex:0,bIndex:1}] }));
     assert.match(moves, /17\.<\/th>/);
-    assert.match(moves, /aria-current="step">Kf7<\/button>/);
+    assert.match(moves, /aria-current="step"><span class="san-line"><span class="san-piece" data-side="b" data-piece="K">K<\/span>f7<\/span><\/button>/);
     assert.equal((moves.match(/<button/g) || []).length, 2);
     assert.match(moves, /data-copy-moves/);
     assert.match(moves, /Копировать ходы/);

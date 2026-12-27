@@ -452,7 +452,7 @@ function reconnectPlayerToRoom(roomId, playerColor, newSocket) {
   let whiteTime = Math.ceil(room.whiteTimeMs / 1000);
   let blackTime = Math.ceil(room.blackTimeMs / 1000);
   if (room.lastMoveTimestamp) {
-    const elapsed = Math.floor((clockSampleAt - room.lastMoveTimestamp) / 1000);
+    const elapsed = Math.max(0, Math.floor((clockSampleAt - room.lastMoveTimestamp) / 1000));
     if (room.game.turn() === 'w') whiteTime = Math.max(0, whiteTime - elapsed);
     else blackTime = Math.max(0, blackTime - elapsed);
   }
@@ -660,6 +660,13 @@ function createPrivateRoom(socket, payload) {
     socket.emit('private_room_created', { roomId, timeControl: selectedTime });
   }
 
+// Owner, 27.12.2026: the clocks start with the first move. White has this long for it;
+// after that White's own time runs, so nobody waits forever for a player who never moves.
+const FIRST_MOVE_GRACE_MS = 30000;
+function firstClockStart() {
+  return Date.now() + (process.env.CLOCK_AFTER_FIRST_MOVE_ENABLED === 'true' ? FIRST_MOVE_GRACE_MS : 0);
+}
+
 function seatPrivateOpponent(roomData, socket, color) {
   roomData.players[color] = socket.id;
   if (!roomData.socketIds) roomData.socketIds = new Set();
@@ -670,7 +677,7 @@ function seatPrivateOpponent(roomData, socket, color) {
   roomData.drawOfferBy = null;
   roomData.whiteTimeMs = roomData.initialTime * 1000;
   roomData.blackTimeMs = roomData.initialTime * 1000;
-  roomData.lastMoveTimestamp = Date.now();
+  roomData.lastMoveTimestamp = firstClockStart();
 }
 
 async function joinPrivateRoom(socket, payload, limiterChecked = false) {
@@ -1029,7 +1036,7 @@ io.on('connection', (socket) => {
           initialFen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
           whiteTimeMs: initialTime * 1000,
           blackTimeMs: initialTime * 1000,
-          lastMoveTimestamp: Date.now(),
+          lastMoveTimestamp: firstClockStart(),
           persisted: false,
           socketIds: new Set([player1.id, player2.id]),
           disconnects: {

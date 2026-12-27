@@ -1,3 +1,4 @@
+import Notation from '../../Notation';
 import { VoiceButton } from './voice/VoiceButton';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -150,7 +151,7 @@ export function PositionDialog({ onVoice, initialFen, initialFlipped, reply = fa
           <div className="st2-line">
             {mobile ? <span className="st2-line-text">
               {moves && <span className="st2-line-moves" tabIndex={0}>{moves}</span>}
-            </span> : <span>{moves || copy.boardHint}</span>}
+            </span> : <span>{moves ? <Notation text={moves} /> : copy.boardHint}</span>}
             <button type="button" className="st2-icon-button" aria-label={copy.undoMove} title={copy.undoMove} disabled={!line.length} onClick={() => { setLine(line.slice(0, -1)); setSelected(null); }}><Undo2 size={16} aria-hidden="true" /></button>
             <button type="button" className="st2-icon-button" aria-label={copy.resetPosition} title={copy.resetPosition} disabled={!line.length} onClick={() => load(base)}><RotateCcw size={16} aria-hidden="true" /></button>
           </div>
@@ -258,8 +259,8 @@ export function GameViewer({ game, onClose }: { game: ChatGameResult; onClose: (
       <div className="st2-viewer-side">
         <ol className="st2-viewer-moves">{pairs.map(pair => <li key={pair.number}>
           <span>{pair.number}.</span>
-          {pair.white ? <button type="button" aria-current={ply === pair.white.ply || undefined} onClick={() => go(pair.white!.ply)}>{pair.white.san}</button> : <span>…</span>}
-          {pair.black && <button type="button" aria-current={ply === pair.black.ply || undefined} onClick={() => go(pair.black!.ply)}>{pair.black.san}</button>}
+          {pair.white ? <button type="button" aria-current={ply === pair.white.ply || undefined} onClick={() => go(pair.white!.ply)}><Notation text={pair.white.san} /></button> : <span>…</span>}
+          {pair.black && <button type="button" aria-current={ply === pair.black.ply || undefined} onClick={() => go(pair.black!.ply)}><Notation text={pair.black.san} side="b" /></button>}
         </li>)}</ol>
         <p className="st2-viewer-result"><Crown size={15} aria-hidden="true" /> {resultLabel(game.result, copy)}</p>
         <button type="button" className="st2-bronze-outline" onClick={() => open({ pgn: game.pgn!, initialFen: game.initial_fen, ply })}>{copy.openInAnalysis}</button>

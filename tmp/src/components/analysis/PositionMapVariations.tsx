@@ -1,3 +1,4 @@
+import Notation from '../Notation';
 import { useMemo } from 'react';
 import { positionMap, formatPositionPlan } from '../../utils/positionMap';
 import type { EngineResult } from '../../utils/StockfishEngine';
@@ -35,7 +36,7 @@ export default function PositionMapVariations({ fen, result, language, failed, o
           <strong>{positionMapLineLabel[language]} {index + 1}</strong>
           <span className="font-mono shrink-0">{score(plan.evaluation, plan.mate)}</span>
         </span>
-        <span className="mt-2 block leading-relaxed">{formatPositionPlan(fen, plan.moves)}</span>
+        <span className="mt-2 block leading-relaxed"><Notation text={formatPositionPlan(fen, plan.moves)} /></span>
       </button>)}
     </div>
   </section>;

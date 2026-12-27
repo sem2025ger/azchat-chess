@@ -1,3 +1,4 @@
+import Notation from '../Notation';
 import { useEffect, useMemo, useState } from 'react';
 import { positionMap } from '../../utils/positionMap';
 import type { EngineResult } from '../../utils/StockfishEngine';
@@ -51,11 +52,11 @@ export default function PositionMap({ fen, result, language, failed, onHighlight
       setSelected(next);
       if (!next) onHighlight(null);
     }}>
-      <span className="flex items-center justify-between gap-2"><strong>{ru ? 'Вариант' : 'Line'} {index + 1} · {plan.moves[0].san}</strong><span className="font-mono">{score(plan.evaluation, plan.mate)}</span></span>
-      <span className="mt-2 block leading-relaxed">{plan.moves.slice(0, 10).map(move => move.san).join(' ')}</span>
+      <span className="flex items-center justify-between gap-2"><strong>{ru ? 'Вариант' : 'Line'} {index + 1} · <Notation text={plan.moves[0].san} side={map.turn} /></strong><span className="font-mono">{score(plan.evaluation, plan.mate)}</span></span>
+      <span className="mt-2 block leading-relaxed"><Notation text={plan.moves.slice(0, 10).map(move => move.san).join(' ')} side={map.turn} /></span>
       <span className="position-map-note">Stockfish · {ru ? 'глубина' : 'depth'} {plan.depth}</span>
     </button>)}
     <h2 className="mt-5">{ru ? (map.turn === 'w' ? 'Ответ чёрных' : 'Ответ белых') : (map.turn === 'w' ? 'Black’s response' : 'White’s response')}</h2>
-    <p className="position-map-note">{chosen ? chosen.moves[1] ? `${chosen.moves[0].san} → ${chosen.moves[1].san}${chosen.moves[2] ? ` → ${chosen.moves[2].san}` : ''}` : (ru ? 'После выбранного хода ответов нет.' : 'There is no reply after the selected move.') : (ru ? 'Выберите план выше, чтобы увидеть ответ в том же варианте.' : 'Select a plan above to see the reply in the same line.')}</p>
+    <p className="position-map-note">{chosen ? chosen.moves[1] ? <Notation text={chosen.moves.slice(0, 3).map(move => move.san).join(' → ')} side={map.turn} /> : (ru ? 'После выбранного хода ответов нет.' : 'There is no reply after the selected move.') : (ru ? 'Выберите план выше, чтобы увидеть ответ в том же варианте.' : 'Select a plan above to see the reply in the same line.')}</p>
   </section>;
 }

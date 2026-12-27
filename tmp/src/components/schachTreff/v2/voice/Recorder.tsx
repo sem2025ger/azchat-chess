@@ -1,3 +1,4 @@
+import Notation from '../../../Notation';
 import { useState, useRef, useEffect } from 'react';
 import type { ClubMessage } from '../../Moderation';
 import { Chess, DEFAULT_POSITION } from 'chess.js';
@@ -270,7 +271,7 @@ export function Recorder({
             selected={selected}
             coordinates
           />
-          <small>{line.at(-1)?.san || c.boardHint}</small>
+          <small>{line.length ? <Notation text={line[line.length - 1].san} side={line[line.length - 1].fen.split(' ')[1] === 'w' ? 'b' : 'w'} /> : c.boardHint}</small>
         </>
       )}
       {error && <div role="alert">{error}</div>}

@@ -1,5 +1,6 @@
+import Notation from '../Notation';
 import type { PracticeMistake } from '../../utils/practiceMistakes';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { ArrowLeft, ArrowRight, Cpu, Trash2 } from 'lucide-react';
 import type { Chess } from 'chess.js';
 import { computerPlayCopy, samePositionVariationCount, type multiverseCopy } from '../../utils/multiverseCopy';
@@ -41,6 +42,8 @@ export interface ComputerPlayV2Props {
     onAdvance: () => void;
     onBack: () => void;
   };
+  /** Leaves the settings before a game starts; without it there is no way-back button. */
+  onClose?: () => void;
   /** Loads the finished practice line into Analysis. */
   onOpenInAnalysis?: () => void;
   result?: { state: 'loading' | 'error' } | {
@@ -202,7 +205,7 @@ export default function MultiversePanel(props: MultiversePanelProps) {
                 <td className="pr-2">{variationLabel(row.id, row.label)}</td>
                 <td className="pr-2 font-mono">{formatMultiverseScore(row.score)}</td>
                 <td className="pr-2 font-mono">{row.deltaFromRoot === undefined ? '…' : formatMultiverseDelta(row.deltaFromRoot)}</td>
-                <td>{row.pendingPositions > 0 ? '…' : row.critical ? `${row.critical.moveNumber}${row.critical.mover === 'w' ? '.' : '…'} ${row.critical.san} (−${row.critical.loss.toFixed(2)})` : mw.noMistake}</td>
+                <td>{row.pendingPositions > 0 ? '…' : row.critical ? <Notation text={`${row.critical.moveNumber}${row.critical.mover === 'w' ? '.' : '…'} ${row.critical.san} (−${row.critical.loss.toFixed(2)})`} /> : mw.noMistake}</td>
               </tr>)}</tbody></table>}
           </div>;
         })}
@@ -229,7 +232,7 @@ function FigurineSan({ san, side, prefix, preview = false }: { san: string; side
       return piece ? <span key={index}>{piece[1]}<img src={`/pieces/classic/${side}${piece[2]}.svg`}
         data-san-piece={side} alt="" aria-hidden="true" draggable={false} />
         {side === 'w' && <span className="computer-v2-light-figurine"
-          style={{ maskImage: `url(/pieces/classic/b${piece[2]}.svg)`, WebkitMaskImage: `url(/pieces/classic/b${piece[2]}.svg)` }}
+          style={{ '--san-white': `url(/pieces/notation/w${piece[2]}.svg)` } as CSSProperties}
           aria-hidden="true" />}</span> : token;
     })}
   </span>;
@@ -346,7 +349,7 @@ function ComputerPlayCard({ panel, v2, thinking }: { panel: MultiversePanelProps
         <span className="computer-v2-card-title">{words.title}{titleSuffix && <span className="computer-v2-legacy-title">{titleSuffix}</span>}</span>
         <span className="computer-v2-training-title"><span className="computer-v2-launcher-tile" aria-hidden="true"><Cpu size={17} /></span>{words.launcher}</span>
       </h2>
-      {computerBranch && <button type="button" className="computer-v2-icon" onClick={panel.onReturn} aria-label={mw.stop} title={mw.stop}><ArrowLeft size={18} aria-hidden="true" /></button>}
+      {(computerBranch || v2.onClose) && <button type="button" className="computer-v2-icon" onClick={computerBranch ? panel.onReturn : v2.onClose} aria-label={mw.stop} title={mw.stop}><ArrowLeft size={18} aria-hidden="true" /></button>}
     </header>
 
     {computerBranch ? <>
@@ -384,7 +387,7 @@ function ComputerPlayCard({ panel, v2, thinking }: { panel: MultiversePanelProps
       </button>}
     </> : <>
       <p className="computer-v2-note">{v2.lastMove ? <PositionAfter template={words.fromPosition} move={v2.lastMove} /> : words.fromStart}</p>
-      <fieldset>
+      <fieldset aria-label={mw.side}>
         <legend>{mw.side}</legend>
         <div className="computer-v2-split">
           {(['w', 'b'] as const).map(side => <button key={side} type="button" aria-pressed={side === computerSide} onClick={() => panel.onSideChange(side)}>
@@ -393,7 +396,7 @@ function ComputerPlayCard({ panel, v2, thinking }: { panel: MultiversePanelProps
           </button>)}
         </div>
       </fieldset>
-      <fieldset>
+      <fieldset aria-label={words.strength}>
         <legend>{words.strength}</legend>
         <div className="computer-v2-strength">
           {PRACTICE_LEVELS.map(([value, name]) =>

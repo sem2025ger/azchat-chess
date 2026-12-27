@@ -1,3 +1,4 @@
+import Notation from '../Notation';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Swords } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -133,7 +134,7 @@ export function useChallengeMessageIds(): ReadonlySet<string> {
 }
 export function ChallengeMessage({ messageId,body }: { messageId: string; body: string }) {
   const context=useContext(Context), row=context?.rows.find(item => item.message_id===messageId);
-  if (!context || !row) return <p>{body}</p>;
+  if (!context || !row) return <p><Notation text={body} /></p>;
   return <ChallengeCard now={context.now} row={row} me={context.me} people={context.people} busy={context.busy} act={context.act} finished={context.finished.has(row.id)} mobileV2={context.mobileV2} />;
 }
 export function ChallengeCard({now,row,me,people,busy,act,finished=false,mobileV2=false}: {now: number; row: Challenge; me: string; people: Person[]; busy: boolean; act: Controls['act']; finished?: boolean; mobileV2?: boolean}) {

@@ -107,7 +107,14 @@ async function assertResultGeometry(page, before, [width,height]) {
   // Centering intentionally ends on game_over; in the stacked layout only the
   // vertical position may change. The desktop geometry must stay unchanged.
   const dimensions = width < 1024 ? ['x','width','height'] : ['x','y','width','height'];
-  for (const index of [0,2,3]) {
+  // Owner, 27.12.2026: on a phone both players and the whole result are seen together after the game,
+  // so there the board may give up a little of its size; it stays centred and never falls under 280px.
+  if (width<768) {
+    const [was,now]=[before.blocks[2],after.blocks[2]];
+    assert.ok(now.width<=was.width+1&&now.width>=Math.min(was.width-1,280),`${width}x${height}: board ${was.width} -> ${now.width}`);
+    assert.ok(Math.abs(now.x+now.width/2-was.x-was.width/2)<=1,`${width}x${height}: the board stays centred`);
+  }
+  for (const index of width<768?[0,3]:[0,2,3]) {
     assert.ok(before.blocks[index] && after.blocks[index], `Missing game block ${index}`);
     for (const dimension of dimensions) {
       const delta = Math.abs(before.blocks[index][dimension] - after.blocks[index][dimension]);
@@ -177,7 +184,7 @@ async function fixture(browser, base, size, lang, color, initial = {}, fixtureUs
   const commands = [];
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
   page.on('pageerror', e=>errors.push(e.message));
-  let send, resync;
+  let send, resync, drop;
   const game = new Chess();
   const snapshots = () => ({
     roomId, fen:game.fen(), initialFen:new Chess().fen(), history:game.history(), color,
@@ -209,6 +216,7 @@ async function fixture(browser, base, size, lang, color, initial = {}, fixtureUs
   await page.routeWebSocket('**/*',ws=>ws.close());
   await page.routeWebSocket(socketPattern,ws=>{
     send=(name,data)=>ws.send('42'+JSON.stringify([name,data]));
+    drop=()=>{resync=undefined;return ws.close();};
     ws.onMessage(message=>{
       if(message.startsWith('40'))ws.send('40'+JSON.stringify({sid:'live-fixture'}));
       if(!message.startsWith('42'))return;
@@ -240,6 +248,13 @@ async function fixture(browser, base, size, lang, color, initial = {}, fixtureUs
     play(){
       for(const san of moves)game.move(san);
       send('update_board',snapshots());
+    },
+    async reconnect(whileOffline){
+      await drop();
+      await whileOffline();
+      for(let i=0;i<200 && !resync;i++)await page.waitForTimeout(25);
+      assert.ok(resync,'the client asks for the game again after a lost connection');
+      resync();
     },
     send(name,data){send(name,{roomId,...data});},
     snapshot:snapshots,
@@ -394,7 +409,8 @@ async function activeGeometry(page, color, size, lang, state) {
   const geometry=await page.evaluate(selectors=>{
     const box=s=>{const el=document.querySelector(s), r=el?.getBoundingClientRect();return r&&{x:r.x,y:r.y,right:r.right,bottom:r.bottom,width:r.width,height:r.height};};
     const board=box('.live-game-chessboard > .aspect-square');
-    const children=selectors.map(box);
+    // The computer shows the score sheet in place of the line of moves.
+    const children=selectors.map(selector=>{const found=box(selector);return selector==='[data-live-moves]'&&!found?.width?box('[data-live-score-sheet]'):found;});
     const viewport=box('[data-route-scroll]');
     const coordinates=[...document.querySelectorAll('[data-live-coordinate]')].map(e=>{
       const a=e.getBoundingClientRect(), b=e.closest('[data-square]').getBoundingClientRect();
@@ -418,7 +434,9 @@ async function activeGeometry(page, color, size, lang, state) {
     if(width===390) assert.ok(board.width>=width*.92);
   } else if (width>=1024) {
     for(const i of [0,1,3,4]) assert.ok(board.right<=children[i].x,JSON.stringify(geometry));
-    for(const [i,j] of [[0,1],[1,3],[3,4]]) assert.ok(children[i].bottom<=children[j].y+.5,JSON.stringify(geometry));
+    for(const [i,j] of [[0,1],[1,4],[4,3]]) assert.ok(children[i].bottom<=children[j].y+.5,JSON.stringify(geometry));
+    // Names stand at the edges of the board where their pieces stand.
+    assert.ok(Math.abs(children[0].y-board.y)<=4&&Math.abs(children[3].bottom-board.bottom)<=4,JSON.stringify(geometry));
   }
   // The route container is the scrolling element, not just documentElement.
   assert.ok(scroll[0]<=height+1 && scroll[1]<=scroll[2]+1,JSON.stringify(geometry));
@@ -452,6 +470,7 @@ async function activeGeometry(page, color, size, lang, state) {
     assert.doesNotMatch(style.fontFamily,/mono/i);
   }
   await playerRowGeometry(page);
+  assert.deepEqual(await page.locator('.live-player > .live-player-king').evaluateAll(kings=>kings.map(king=>king.dataset.king)),color==='w'?['b','w']:['w','b'],'Each name shows the king of its side');
   await assertLocale(page,lang);
   return geometry;
 }
@@ -510,7 +529,7 @@ export async function verifyGameResult(browser,base,{captureDir=process.env.LIVE
           f.game.undo();
         }
         f.play();
-        await page.locator('[data-live-moves]').getByText('Be7',{exact:false}).waitFor();
+        await page.locator(size[0]<1024?'[data-live-moves]':'[data-live-score-sheet]').getByText('Be7',{exact:false}).waitFor();
         const active=await activeGeometry(page,color,size,lang,'active');
         if (lang==='ru' && size[0]<768) {
           console.info('live-layout-metrics',JSON.stringify({viewport:size.join('x'),side:color,board:active.board.width,
@@ -529,12 +548,46 @@ export async function verifyGameResult(browser,base,{captureDir=process.env.LIVE
         await nav.getByRole('button',{name:t('game.draw'),exact:true}).click();
         await page.waitForFunction(()=>!!document.querySelector('.live-notice'));
         assert.ok(commands.some(([name])=>name==='draw_offer'));
-        page.once('dialog',d=>d.dismiss());
-        await nav.getByRole('button',{name:t('game.resign'),exact:true}).click();
+        // A draw offer must not move or resize the board, and its answer stays inside the screen.
+        const boardStays=async kind=>{
+          const box=await page.locator('.live-game-chessboard > .aspect-square').boundingBox();
+          for(const key of ['x','y','width'])assert.ok(Math.abs(box[key]-active.board[key])<=(size[1]>=700?2:18),`${lang} ${size} ${kind}: board ${key} moved ${active.board[key]} -> ${box[key]}`);
+        };
+        await boardStays('offered');
+        f.send('draw_offer_received',{offeredBy:color==='w'?'b':'w'});
+        await page.locator('.live-draw-response').waitFor();
+        await boardStays('received');
+        const answer=await page.locator('.live-draw-response').evaluate(el=>[el,...el.children].map(e=>{const r=e.getBoundingClientRect();return [r.left,r.right,r.top,r.bottom];}));
+        assert.ok(answer.every(([left,right,top,bottom])=>left>=0&&right<=size[0]+1&&top>=0&&bottom<=size[1]+1),`${lang} ${size}: draw answer fits ${JSON.stringify(answer)}`);
+        if(color==='w')await shot(page,'draw-received');
+        f.send('draw_offer_declined',{});
+        await page.locator('.live-draw-response').waitFor({state:'detached'});
+        if(lang==='ru'&&size[0]===390){
+          // A lost connection is named on screen and disappears once the game is back.
+          const lost=page.locator('.live-notice').getByText(t('game.connection.recovering'),{exact:true});
+          await f.reconnect(async()=>{await lost.waitFor();await boardStays('offline');});
+          await lost.waitFor({state:'detached'});
+        }
+        page.on('dialog',d=>{errors.push('browser dialog: '+d.message());void d.dismiss();});
+        const question=page.getByRole('dialog',{name:t('game.resign.confirm'),exact:true});
+        const askToResign=async()=>{await nav.getByRole('button',{name:t('game.resign'),exact:true}).click();await question.waitFor();};
+        await askToResign();
+        const questionBox=await question.boundingBox();
+        assert.ok(questionBox.x>=0&&questionBox.x+questionBox.width<=size[0]&&questionBox.y>=0&&questionBox.y+questionBox.height<=size[1],'Resign question fits the screen');
+        assert.ok(await question.getByRole('button',{name:t('game.resign.cancel'),exact:true}).evaluate(el=>el===document.activeElement),'Cancel has the focus, so Enter never resigns');
+        await page.waitForTimeout(200);
+        await boardStays('resign question');
+        await shot(page,'resign-question');
+        await page.keyboard.press('Escape');
+        await question.waitFor({state:'hidden'});
+        await askToResign();
+        await question.getByRole('button',{name:t('game.resign.cancel'),exact:true}).click();
+        await question.waitFor({state:'hidden'});
         assert.ok(!commands.some(([name])=>name==='resign_game'));
         if(color==='w'){
-          page.once('dialog',d=>d.accept());
-          await nav.getByRole('button',{name:t('game.resign'),exact:true}).click();
+          await askToResign();
+          await question.getByRole('button',{name:t('game.resign'),exact:true}).click();
+          await question.waitFor({state:'hidden'});
           await f.page.waitForTimeout(100);
           assert.ok(commands.some(([name])=>name==='resign_game'));
         }
@@ -800,6 +853,8 @@ async function verifyClockAndReplay(browser,base,timeoutMatrix,clockV2,captureDi
       if(width<768) await assertResultAboveDock(page);
       await assertResultGeometry(page,before,[width,height]);
       if (width>=768) await page.locator('[data-engine-slot]').first().waitFor();
+      if (width>=768) assert.ok((await page.locator('[data-live-game-layout] .analysis-engine-moves').first()
+        .evaluate(el => getComputedStyle(el).scrollbarColor)).startsWith('rgb(75, 84, 75)'), 'Scrollbars are dark before Analysis is opened');
       // Opening Analysis scrolls the route. Compare positions in layout coordinates.
       const relativeGeometry = () => page.evaluate(selectors => {
         const origin = document.querySelector('[data-live-game-layout]').getBoundingClientRect();
@@ -890,9 +945,11 @@ async function verifyClockAndReplay(browser,base,timeoutMatrix,clockV2,captureDi
 
       if (width>=1024) {
         const panel = await page.locator('[data-postgame-mobile-analysis]').boundingBox();
-        assert.ok(Math.abs(panel.x-after.blocks[2].right-16)<1,'Analysis column adjoins the board');
-        const available = await page.locator('[data-live-game-layout]').evaluate(el=>el.clientWidth-32);
-        assert.ok(Math.abs(after.blocks[2].width-Math.min(height-40,available-316))<2,'Desktop board fills its column');
+        // The place itself is compared with the Analysis page in gamePageOneWindow.test.mjs.
+        const gap = panel.x-after.blocks[2].right;
+        assert.ok(gap>=16 && gap<=36.5,`Analysis column adjoins the board ${gap}`);
+        assert.ok(panel.width>=334.5 && panel.x+panel.width<=width,`The whole panel is in the window ${panel.x} ${panel.width}`);
+        assert.ok(after.blocks[2].width>=Math.min(588,height-132,width*.4),`The board keeps the size of the Analysis board ${after.blocks[2].width}`);
       }
       const sentBefore = commands.filter(([name]) => name === 'make_move').length;
       const play = async (from, to) => {
