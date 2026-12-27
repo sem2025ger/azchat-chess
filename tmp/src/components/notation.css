@@ -3,38 +3,52 @@
 .san-piece[data-side] {
   display: inline-block;
   box-sizing: border-box;
-  width: var(--san-size, 21px);
-  height: var(--san-size, 21px);
+  width: var(--san-size, 23px);
+  height: var(--san-size, 23px);
   margin-block: -5px;
   overflow: hidden;
   font-size: 0 !important;
   line-height: 0;
   /* The bottom margin counts as the baseline: the piece stands a fifth of its size below it. */
-  vertical-align: calc(5px - var(--san-size, 21px) * .2);
+  vertical-align: calc(5px - var(--san-size, 23px) * .2);
   margin-inline-end: 1px;
   background: var(--san-piece) center / contain no-repeat;
 }
 /* The engine lines set their size on every span; the wrapper takes the size of its move. */
 .analysis-engine-line .analysis-engine-moves .san-line { font: inherit !important; color: inherit !important; }
-/* White: a light silhouette with a quiet metal shine. Black: the dark drawing in a soft light glow. */
-.san-piece[data-side="w"] {
-  background: var(--san-metal);
-  -webkit-mask: var(--san-piece) center / contain no-repeat;
-  mask: var(--san-piece) center / contain no-repeat;
-}
+/* The pieces of the board, prepared for small sizes by /pieces/notation: White has a quiet metal shine and a thin
+   light edge around its outline, Black stands in a soft light glow. */
 .san-piece[data-side="b"] { filter: drop-shadow(0 0 1px #d3ddcc) drop-shadow(0 0 1px #d3ddcc); }
-span.computer-v2-light-figurine { background-image: var(--san-metal); }
-:root { --san-metal: linear-gradient(135deg, #fff 12%, #e9edf0 34%, #a9b4bd 50%, #f8fafb 62%, #ccd4da 88%); }
-.san-piece[data-piece="K"] { --san-piece: url(/pieces/classic/bK.svg); }
-.san-piece[data-piece="Q"] { --san-piece: url(/pieces/classic/bQ.svg); }
-.san-piece[data-piece="R"] { --san-piece: url(/pieces/classic/bR.svg); }
-.san-piece[data-piece="B"] { --san-piece: url(/pieces/classic/bB.svg); }
-.san-piece[data-piece="N"] { --san-piece: url(/pieces/classic/bN.svg); }
+span.computer-v2-light-figurine { background: center / contain no-repeat transparent !important; background-image: var(--san-white) !important; -webkit-mask: none !important; mask: none !important; }
+.san-piece[data-side="w"][data-piece="K"] { --san-piece: url(/pieces/notation/wK.svg); }
+.san-piece[data-side="w"][data-piece="Q"] { --san-piece: url(/pieces/notation/wQ.svg); }
+.san-piece[data-side="w"][data-piece="R"] { --san-piece: url(/pieces/notation/wR.svg); }
+.san-piece[data-side="w"][data-piece="B"] { --san-piece: url(/pieces/notation/wB.svg); }
+.san-piece[data-side="w"][data-piece="N"] { --san-piece: url(/pieces/notation/wN.svg); }
+.san-piece[data-side="b"][data-piece="K"] { --san-piece: url(/pieces/notation/bK.svg); }
+.san-piece[data-side="b"][data-piece="Q"] { --san-piece: url(/pieces/notation/bQ.svg); }
+.san-piece[data-side="b"][data-piece="R"] { --san-piece: url(/pieces/notation/bR.svg); }
+.san-piece[data-side="b"][data-piece="B"] { --san-piece: url(/pieces/notation/bB.svg); }
+.san-piece[data-side="b"][data-piece="N"] { --san-piece: url(/pieces/notation/bN.svg); }
 
+/* The sentence "continue after 7…Be7" over the computer game that follows a game, on phones and tablets. */
+@media (width < 1024px) {
+  .live-postgame-practice :is(.computer-v2-san, .computer-v2-preview-san) :is(img, .computer-v2-light-figurine) { display: inline-block; width: 21px; height: 21px; vertical-align: -4px; }
+  .live-postgame-practice :is(.computer-v2-san, .computer-v2-preview-san) img[data-san-piece="w"] { display: none; }
+  .live-postgame-practice :is(.computer-v2-san, .computer-v2-preview-san) img[data-san-piece="b"] { filter: drop-shadow(0 0 1px #d3ddcc) drop-shadow(0 0 1px #d3ddcc); }
+}
 /* Computer: the same solid letters next to the pieces as on the phone; colours stay as they are. */
 @media (width >= 1024px) {
   :is(.desktop-analysis-screen, .live-page) .analysis-engine-line .analysis-engine-moves { column-gap: 5px !important; }
   :is(.desktop-analysis-screen, .live-page) .analysis-engine-content .analysis-engine-line .analysis-engine-moves > :is(.text-white, .text-neutral-400) { font-size: 15px; font-weight: 600 !important; }
   .desktop-analysis-screen .desktop-analysis-move-table tbody td .san-line { font-size: 15px; font-weight: 600 !important; }
   .live-page :is(.live-move-strip, .live-postgame-moves) .san-line { font-size: 14px; font-weight: 600; }
+}
+
+/* A long line of the Analysis page fades out at the edge instead of cutting a piece in half. */
+@media (width >= 1024px) {
+  .desktop-analysis-screen .analysis-engine-line .analysis-engine-moves {
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent) !important;
+    mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent) !important;
+  }
 }

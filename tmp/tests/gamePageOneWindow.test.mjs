@@ -119,7 +119,7 @@ async function openGame({ width, height, color = 'w', sans = ['e4', 'c5', 'Nf3',
         buttons: [...document.querySelectorAll('[data-testid=multiverse-play] button')].map(button => ({ name: button.getAttribute('aria-label') || button.textContent, ...rect(button) })).filter(box => box.width),
         opponent: rect(document.querySelector('[data-live-game-player=opponent]')),
         self: rect(document.querySelector('[data-live-game-player=self]')),
-        moves: rect(document.querySelector('[data-live-moves]')),
+        moves: rect(document.querySelector('[data-live-moves]')) ?? rect(document.querySelector('[data-live-score-sheet]')),
         settings: rect(document.querySelector('aside a[href="/settings"]')),
         languages: rect(document.querySelector('aside [role=group]')),
         menu: [...document.querySelectorAll('aside nav a')].map(rect),
@@ -341,11 +341,11 @@ test('desktop: the score sheet fills the panel during the game, follows the last
       const seen = () => f.page.evaluate(() => {
         const box = selector => document.querySelector(selector).getBoundingClientRect();
         const list = box('[data-live-score-sheet] ol'), move = box('[data-live-score-sheet] [aria-current]');
-        return { above: box('[data-live-score-sheet]').top - box('[data-live-moves]').bottom, below: box('.live-action-bar').top - box('[data-live-score-sheet]').bottom,
+        return { above: box('[data-live-score-sheet]').top - box('[data-live-game-player=opponent]').bottom, below: box('.live-action-bar').top - box('[data-live-score-sheet]').bottom,
           whole: move.top >= list.top - 1 && move.bottom <= list.bottom + 1, scroll: document.querySelector('[data-route-scroll]').scrollHeight - innerHeight };
       });
       let now = await seen();
-      assert.ok(now.above >= 4 && now.above <= 14 && now.below >= 4 && now.below <= 14 && now.whole && now.scroll <= 0, JSON.stringify(now));
+      assert.ok(now.above >= 8 && now.above <= 16 && now.below >= 4 && now.below <= 14 && now.whole && now.scroll <= 0, JSON.stringify(now));
       const before = await f.measure();
       await f.page.locator('[data-live-game-navigation] button').first().click();
       await f.page.locator('[data-live-game-navigation] button').nth(2).click();

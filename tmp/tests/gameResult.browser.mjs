@@ -402,7 +402,8 @@ async function activeGeometry(page, color, size, lang, state) {
   const geometry=await page.evaluate(selectors=>{
     const box=s=>{const el=document.querySelector(s), r=el?.getBoundingClientRect();return r&&{x:r.x,y:r.y,right:r.right,bottom:r.bottom,width:r.width,height:r.height};};
     const board=box('.live-game-chessboard > .aspect-square');
-    const children=selectors.map(box);
+    // The computer shows the score sheet in place of the line of moves.
+    const children=selectors.map(selector=>{const found=box(selector);return selector==='[data-live-moves]'&&!found?.width?box('[data-live-score-sheet]'):found;});
     const viewport=box('[data-route-scroll]');
     const coordinates=[...document.querySelectorAll('[data-live-coordinate]')].map(e=>{
       const a=e.getBoundingClientRect(), b=e.closest('[data-square]').getBoundingClientRect();
@@ -521,7 +522,7 @@ export async function verifyGameResult(browser,base,{captureDir=process.env.LIVE
           f.game.undo();
         }
         f.play();
-        await page.locator('[data-live-moves]').getByText('Be7',{exact:false}).waitFor();
+        await page.locator(size[0]<1024?'[data-live-moves]':'[data-live-score-sheet]').getByText('Be7',{exact:false}).waitFor();
         const active=await activeGeometry(page,color,size,lang,'active');
         if (lang==='ru' && size[0]<768) {
           console.info('live-layout-metrics',JSON.stringify({viewport:size.join('x'),side:color,board:active.board.width,

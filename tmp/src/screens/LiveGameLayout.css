@@ -68,17 +68,18 @@
   font-feature-settings: "tnum";
 }
 .live-player-clock[data-clock-active="true"] { color: #f3f1eb; border-color: #6b89a0; background: #202e40; box-shadow: 0 0 0 1px rgb(107 137 160 / 45%); }
-/* Whose move it is: a matte steel ring around the card and the clock, as on the chosen button in Analysis; the frame of the side stays. */
+/* Whose move it is: the same matte steel ring for both sides, as on the chosen button in Analysis.
+   On the light card a thin dark gap sets the ring off, otherwise it would melt into the card. */
 .live-player, .live-player-clock { transition: border-color 140ms ease-out, box-shadow 140ms ease-out; }
 .live-page[data-live-active] .live-player:has(> [data-clock-active="true"]) { box-shadow: 0 0 0 2px #6b89a0; }
-/* On the light card the steel ring is lost: White gets a polished silver ring behind a dark gap, with a quiet glow. */
-.live-page[data-live-active] .live-player[data-side="w"]:has(> [data-clock-active="true"]) {
-  border-color: #f4f6f8;
-  box-shadow: 0 0 0 1.5px #1c1d19, 0 0 0 3px #fbfcfd, 0 0 0 4.5px #a3afb9, 0 0 14px 4px rgb(226 234 241 / 38%);
-}
+.live-page[data-live-active] .live-player[data-side="w"]:has(> [data-clock-active="true"]) { box-shadow: 0 0 0 2px #161713, 0 0 0 4.5px #6b89a0, 0 0 12px 4px rgb(107 137 160 / 38%); }
 @media (prefers-reduced-motion: reduce) { .live-player, .live-player-clock { transition: none; } }
 .live-move-strip { min-width: 0; height: 32px; display: flex; align-items: center; gap: 8px; overflow-x: auto; overflow-y:hidden; white-space: nowrap; scrollbar-width: none; padding-inline: 8px; border-radius: 8px; background: #111310; font-size: 13px; }
 .live-move-strip::-webkit-scrollbar { display:none; }
+.live-move-strip[data-more]::before {
+  content: ""; position: sticky; left: -10px; z-index: 1; flex: none; align-self: stretch; width: 60px; margin-right: -68px;
+  background: linear-gradient(to right, #111310 30%, transparent); pointer-events: none;
+}
 .live-move { flex: none; display:flex; gap: 4px; align-items:center; padding: 2px 4px; border-radius: 4px; }
 .live-move[data-current] { background: #202e40; color: #fff; }
 .live-move-number { color: #b6b9b0; }
@@ -709,4 +710,21 @@
   .live-score-sheet button { min-height: 30px; padding: 0 8px; border-radius: 7px; border: 1px solid transparent; text-align: left; font-size: 15px; font-weight: 600; color: #dce2e1; }
   .live-score-sheet button:hover { background: rgb(255 255 255 / 6%); }
   .live-score-sheet button[aria-current] { border-color: #6b89a0; background: #202e40; color: #fff; }
+}
+
+/* The score sheet already shows every move during the game, so the computer needs no second line of them. */
+@media (width >= 1024px) {
+  .live-page[data-live-active] > [data-live-moves] { display: none; }
+  .live-page[data-live-active] > .live-score-sheet { margin-top: 4px; }
+}
+/* A long engine line fades out at the edge instead of cutting a piece in half; its end can be reached in full. */
+.live-page .analysis-engine-content .analysis-engine-moves {
+  padding-inline-end: 28px;
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+}
+/* Phone: the lines scroll by finger; a bar right under the letters looked like an underline. */
+@media (width < 768px) {
+  .live-page .analysis-engine-content .analysis-engine-moves { scrollbar-width: none; }
+  .live-page .analysis-engine-content .analysis-engine-moves::-webkit-scrollbar { display: none; }
 }

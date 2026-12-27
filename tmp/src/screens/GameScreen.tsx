@@ -1367,7 +1367,7 @@ export default function GameScreen({ mode }: GameScreenProps) {
   const practicePly = viewMoveIndex === -1 ? moveHistory.length : viewMoveIndex;
   const practiceLastMove = moveHistory[practicePly - 1];
   const [, practiceMoveSide, , , , practiceMoveNumber] = positionHistory[practicePly - 1]?.split(' ') ?? [];
-  const practicePositionLabel = compactPractice && practiceLastMove && practiceMoveNumber
+  const practicePositionLabel = practiceLastMove && practiceMoveNumber
     ? `${practiceMoveNumber}${practiceMoveSide === 'b' ? '…' : '. '}${practiceLastMove}`
     : practiceLastMove;
   const changePracticeSide = (side: 'w' | 'b') => {

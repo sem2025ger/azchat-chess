@@ -189,8 +189,7 @@ test('desktop Analysis Training reuses the full mobile practice card and real St
         assert.equal(await turn.locator('.computer-v2-san').first().getAttribute('aria-label'),'1. Nf3');
         const white = turn.locator('.computer-v2-light-figurine');
         assert.equal(await white.evaluate(el => el.getBoundingClientRect().width),23);
-        assert.match(await white.evaluate(el => getComputedStyle(el).maskImage),/pieces\/classic\/bN\.svg/);
-        assert.equal(await white.evaluate(el => getComputedStyle(el).backgroundColor),'rgb(242, 243, 237)');
+        assert.match(await white.evaluate(el => getComputedStyle(el).backgroundImage),/pieces\/notation\/wN\.svg/);
         assert.equal(await turn.locator('.computer-v2-san').evaluateAll(nodes =>
           nodes[0].getBoundingClientRect().top === nodes[1].getBoundingClientRect().top),true,
         'white and black parts of a numbered turn never wrap apart');

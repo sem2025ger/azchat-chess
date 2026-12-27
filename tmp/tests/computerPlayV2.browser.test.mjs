@@ -169,7 +169,7 @@ async function checkFigurinePair(white, black, { size, baseline, filter, piece, 
     const {width,height} = element.getBoundingClientRect();
     const style = getComputedStyle(element);
     return {
-      width, height, align: style.verticalAlign, mask: style.maskImage, filter: style.filter,
+      width, height, align: style.verticalAlign, mask: style.maskImage, image: style.backgroundImage, filter: style.filter,
       color: style.backgroundColor, src: element.getAttribute('src'),
       ariaHidden: element.getAttribute('aria-hidden'), htmlTag: element.tagName,
     };
@@ -194,8 +194,9 @@ async function checkFigurinePair(white, black, { size, baseline, filter, piece, 
   assert.equal(b.htmlTag, 'IMG');
   assert.equal(w.htmlTag, 'SPAN');
   assert.equal(w.filter, 'none');
-  assert.equal(w.color, 'rgb(242, 243, 237)');
-  assert.ok(w.mask.includes(`/pieces/classic/b${piece}.svg`), JSON.stringify(w));
+  // Owner, 27.12.2026: the white figurine has the form of the board piece, with its inner lines.
+  assert.equal(w.mask, 'none');
+  assert.ok(w.image.includes(`/pieces/notation/w${piece}.svg`), JSON.stringify(w));
   assert.equal(w.ariaHidden, 'true');
   assert.equal(b.ariaHidden, 'true');
 }

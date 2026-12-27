@@ -187,7 +187,17 @@ export default function LiveGameView({board, opponent, self, active, ready, hist
     });
   };
   useLayoutEffect(() => {
-    if (moves.current) moves.current.scrollLeft = moves.current.scrollWidth;
+    const strip = moves.current;
+    if (!strip) return;
+    // A move cut at the left edge fades out: half of "Nxd4" would read as the pawn move "d4".
+    const mark = () => strip.toggleAttribute('data-more', strip.scrollLeft > 2);
+    const toLast = () => { strip.scrollLeft = strip.scrollWidth; mark(); };
+    toLast();
+    strip.addEventListener('scroll', mark, { passive: true });
+    // The page scrollbar after the game narrows the strip; the last move stays whole.
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(toLast);
+    observer?.observe(strip);
+    return () => { observer?.disconnect(); strip.removeEventListener('scroll', mark); };
   }, [history.length]);
 
   const last = history.length;

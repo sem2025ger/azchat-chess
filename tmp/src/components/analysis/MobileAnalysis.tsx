@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState, type ReactNode, type CSSProperties } from 'react';
 import { ClipboardCopy, Check } from 'lucide-react';
 import { colorizeAnalysisMoves, formatPlayedMoves, type AnalysisSide } from '../../utils/mobileAnalysisNotation';
 import { useLanguage } from '../../context/LanguageContext';
@@ -45,7 +45,7 @@ function FigurineMove({ move, side }: { move: string; side: AnalysisSide }) {
       className="mobile-analysis-figurine" src={`/pieces/classic/${side}${piece}.svg`}
       width={33} height={33} alt="" aria-hidden="true" draggable={false} />
       {side === 'w' && <span className="computer-v2-light-figurine"
-        style={{ maskImage: `url(/pieces/classic/b${piece}.svg)`, WebkitMaskImage: `url(/pieces/classic/b${piece}.svg)` }}
+        style={{ '--san-white': `url(/pieces/notation/w${piece}.svg)` } as CSSProperties}
         aria-hidden="true" />}</span> : part;
   })}</span>;
 }

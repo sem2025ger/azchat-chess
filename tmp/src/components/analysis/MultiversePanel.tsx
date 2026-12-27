@@ -1,6 +1,6 @@
 import Notation from '../Notation';
 import type { PracticeMistake } from '../../utils/practiceMistakes';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { ArrowLeft, ArrowRight, Cpu, Trash2 } from 'lucide-react';
 import type { Chess } from 'chess.js';
 import { computerPlayCopy, samePositionVariationCount, type multiverseCopy } from '../../utils/multiverseCopy';
@@ -232,7 +232,7 @@ function FigurineSan({ san, side, prefix, preview = false }: { san: string; side
       return piece ? <span key={index}>{piece[1]}<img src={`/pieces/classic/${side}${piece[2]}.svg`}
         data-san-piece={side} alt="" aria-hidden="true" draggable={false} />
         {side === 'w' && <span className="computer-v2-light-figurine"
-          style={{ maskImage: `url(/pieces/classic/b${piece[2]}.svg)`, WebkitMaskImage: `url(/pieces/classic/b${piece[2]}.svg)` }}
+          style={{ '--san-white': `url(/pieces/notation/w${piece[2]}.svg)` } as CSSProperties}
           aria-hidden="true" />}</span> : token;
     })}
   </span>;
