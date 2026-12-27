@@ -34,7 +34,7 @@ before(async () => {
   server = await preview({ root, build: { outDir }, preview: { host: '127.0.0.1', port: 0 } });
   base = server.resolvedUrls.local[0];
   const executablePath = process.env.CHROME_BIN || ['/usr/bin/google-chrome', '/usr/bin/chromium'].find(existsSync);
-  browser = await chromium.launch({ executablePath, args: ['--no-sandbox', '--disable-gpu'], timeout: 12_000 });
+  browser = await chromium.launch({ ignoreDefaultArgs: ['--hide-scrollbars'], /* real scrollbars, as on a computer */ executablePath, args: ['--no-sandbox', '--disable-gpu'], timeout: 12_000 });
 }, { timeout: 180_000 });
 after(async () => {
   await browser?.close();
@@ -215,6 +215,69 @@ test('the move list of the finished game ends where the computer game starts', {
     await f.page.waitForFunction(() => document.querySelectorAll('[data-live-moves] .live-move').length === 3);
     assert.equal(await strip.locator('[data-current]').innerText(), 'Nc6', 'The selected move is restored');
   } finally { await f.page.context().close(); }
+});
+
+test('the line of moves answers the wheel, a drag and a click, and follows the arrows', { timeout: 90_000 }, async () => {
+  const shuffle = ['Nf3', 'Nf6', 'Ng1', 'Ng8'];
+  const f = await openGame({ width: 1536, height: 742, sans: Array.from({ length: 41 }, (_, i) => shuffle[i % 4]) });
+  try {
+    await f.finish();
+    const strip = f.page.locator('[data-live-moves]'), left = () => strip.evaluate(el => el.scrollLeft);
+    const end = await left(); assert.ok(end > 500, `The strip starts at the last move ${end}`);
+    const box = await strip.boundingBox(), x = box.x + box.width / 2, y = box.y + box.height / 2;
+    await f.page.mouse.move(x, y); await f.page.mouse.wheel(0, -300);
+    await f.page.waitForFunction(from => document.querySelector('[data-live-moves]').scrollLeft < from - 200, end);
+    assert.ok(await strip.evaluate(el => el.offsetHeight - el.clientHeight) >= 6, 'The slider is visible');
+    const wheeled = await left(), shown = await strip.locator('[data-current]').innerText();
+    await f.page.mouse.down(); await f.page.mouse.move(x + 150, y, { steps: 5 }); await f.page.mouse.up();
+    assert.ok(Math.abs(await left() - (wheeled - 150)) <= 2, 'The strip follows the drag');
+    assert.equal(await strip.locator('[data-current]').innerText(), shown, 'A drag chooses no move');
+    const target = await strip.evaluate(el => { const box = el.getBoundingClientRect(); return [...el.querySelectorAll('.live-move')].findIndex(move => move.getBoundingClientRect().left > box.left + 100); });
+    await strip.locator('.live-move').nth(target).click();
+    assert.equal(await strip.locator('.live-move').nth(target).getAttribute('data-current'), '');
+    const whole = () => strip.evaluate(el => { const box = el.getBoundingClientRect(), move = el.querySelector('[data-current]').getBoundingClientRect(); return move.left >= box.left - 1 && move.right <= box.right + 1; });
+    for (let i = 0; i < target; i += 1) await f.page.locator('[data-live-game-navigation] button').nth(1).click();
+    assert.equal((await strip.locator('[data-current]').innerText()).replace(/\s+/g, ' '), '1. Nf3');
+    assert.ok(await whole(), 'The arrows keep the shown move in view');
+    await f.page.locator('[data-live-game-navigation] button').nth(3).click();
+    assert.ok(await whole());
+    assert.deepEqual(f.errors, []);
+  } finally { await f.page.context().close(); }
+});
+
+test('no piece in an engine line is cut at the top or bottom, after a game and in Analysis', { timeout: 120_000 }, async () => {
+  const cut = page => page.evaluate(() => [...document.querySelectorAll('.analysis-engine-moves')].flatMap(row => {
+    const box = row.getBoundingClientRect(), bottom = box.top + row.clientTop + row.clientHeight;
+    return [...row.querySelectorAll('.san-piece')].map(piece => piece.getBoundingClientRect()).filter(piece => piece.top < box.top - .5 || piece.bottom > bottom + .5).map(piece => [piece.top - box.top, piece.bottom - bottom]);
+  }));
+  for (const [width, height] of [[1536, 742], [1366, 641], [820, 1180], [390, 718]]) {
+    const f = await openGame({ width, height, sans: ['e4', 'e6', 'd4', 'd5', 'e5', 'c5', 'f4', 'Nc6', 'Nf3'] });
+    try {
+      await f.finish();
+      const ready = () => f.page.waitForFunction(() => document.querySelectorAll('.analysis-engine-moves .san-piece').length > 3);
+      await ready();
+      assert.deepEqual(await cut(f.page), [], `${width}x${height} after the game`);
+      if (width < 1024) continue;
+      await f.page.goto(`${base}game`, { waitUntil: 'domcontentloaded' });
+      await ready();
+      assert.deepEqual(await cut(f.page), [], `${width}x${height} Analysis`);
+    } finally { await f.page.context().close(); }
+  }
+});
+
+test('phone: the finished game shows both players, the board, the whole result and its buttons above the menu', { timeout: 90_000 }, async () => {
+  for (const [width, height] of [[390, 718], [360, 640], [390, 664], [412, 750], [430, 932]]) for (const color of ['w', 'b']) {
+    const f = await openGame({ width, height, color });
+    try {
+      await f.finish(); await f.page.waitForTimeout(200);
+      const seen = await f.page.evaluate(() => {
+        const box = selector => document.querySelector(selector).getBoundingClientRect();
+        return { top: box('[data-live-game-player=opponent]').top, text: box('.live-result-text').bottom, buttons: box('.live-result-actions').bottom, dock: innerHeight - 72, board: box('.live-game-chessboard > .aspect-square').width };
+      });
+      assert.ok(seen.top >= 0 && seen.text <= seen.dock && seen.buttons <= seen.dock, `${width}x${height}: ${JSON.stringify(seen)}`);
+      if (color === 'b') await f.shot('finished');
+    } finally { await f.page.context().close(); }
+  }
 });
 
 const desktops = [[1280, 720], [1366, 641], [1536, 742], [1920, 1080], ...(all ? [[1366, 768], [1440, 900], [1536, 864], [2560, 1440]] : [])];

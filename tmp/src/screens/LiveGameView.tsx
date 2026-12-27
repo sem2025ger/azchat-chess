@@ -117,6 +117,8 @@ function ScoreSheet({history, position, onPosition}: {history: string[]; positio
 
 export default function LiveGameView({board, opponent, self, active, ready, history, viewed, onPosition, canAct, drawPending, onDraw, onResign, notice, analysis, practice, practiceStage = 'closed', onPractice, analysisMode, result}: Props) {
   const { t } = useLanguage();
+  const last = history.length;
+  const position = viewed === -1 ? last : viewed;
   const moves = useRef<HTMLDivElement>(null);
   const analysisArea = useRef<HTMLDivElement>(null);
   const resultSection = useRef<HTMLElement>(null);
@@ -191,17 +193,62 @@ export default function LiveGameView({board, opponent, self, active, ready, hist
     if (!strip) return;
     // A move cut at the left edge fades out: half of "Nxd4" would read as the pawn move "d4".
     const mark = () => strip.toggleAttribute('data-more', strip.scrollLeft > 2);
-    const toLast = () => { strip.scrollLeft = strip.scrollWidth; mark(); };
-    toLast();
+    // The shown move stays whole in the row, also when the arrows walk through the game.
+    const follow = () => {
+      const move = strip.querySelector<HTMLElement>('[data-current]');
+      if (!move || position === history.length) strip.scrollLeft = position === 0 ? 0 : strip.scrollWidth;
+      else {
+        const box = strip.getBoundingClientRect(), row = move.getBoundingClientRect();
+        if (row.left < box.left + 60) strip.scrollLeft -= box.left + 60 - row.left;
+        else if (row.right > box.right - 10) strip.scrollLeft += row.right - box.right + 10;
+      }
+      mark();
+    };
+    follow();
     strip.addEventListener('scroll', mark, { passive: true });
-    // The page scrollbar after the game narrows the strip; the last move stays whole.
-    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(toLast);
+    // The page scrollbar after the game narrows the strip; the shown move stays whole.
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(follow);
     observer?.observe(strip);
     return () => { observer?.disconnect(); strip.removeEventListener('scroll', mark); };
-  }, [history.length]);
+  }, [history.length, position]);
+  // A mouse has no finger to swipe with: the wheel moves the rows of moves, and the strip can also be dragged.
+  useEffect(() => {
+    const page = pageSection.current;
+    if (!page) return;
+    const wheel = (event: WheelEvent) => {
+      const row = (event.target as Element).closest<HTMLElement>('.live-move-strip, .live-page .analysis-engine-moves');
+      if (!row || event.ctrlKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
+      const before = row.scrollLeft;
+      row.scrollLeft += event.deltaY * (event.deltaMode === 1 ? 24 : 1);
+      if (row.scrollLeft !== before) event.preventDefault();
+    };
+    const drag = (event: PointerEvent) => {
+      const row = (event.target as Element).closest<HTMLElement>('.live-move-strip');
+      if (!row || event.pointerType !== 'mouse' || event.button !== 0) return;
+      const from = event.clientX, start = row.scrollLeft;
+      let moved = false;
+      const move = (next: PointerEvent) => {
+        if (Math.abs(next.clientX - from) > 4) moved = true;
+        if (moved) row.scrollLeft = start - (next.clientX - from);
+      };
+      // Letting go after a drag is not a click on the move under the pointer.
+      const click = (next: MouseEvent) => { if (moved) { next.preventDefault(); next.stopPropagation(); } };
+      const stop = () => {
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', stop);
+        window.removeEventListener('pointercancel', stop);
+        setTimeout(() => window.removeEventListener('click', click, true));
+      };
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', stop);
+      window.addEventListener('pointercancel', stop);
+      window.addEventListener('click', click, true);
+    };
+    page.addEventListener('wheel', wheel, { passive: false });
+    page.addEventListener('pointerdown', drag);
+    return () => { page.removeEventListener('wheel', wheel); page.removeEventListener('pointerdown', drag); };
+  }, []);
 
-  const last = history.length;
-  const position = viewed === -1 ? last : viewed;
   const controls = [
     {key:'first', icon: Rewind, value:0, disabled:position===0},
     {key:'previous', icon: ChevronLeft, value:position-1, disabled:position===0},
@@ -211,9 +258,10 @@ export default function LiveGameView({board, opponent, self, active, ready, hist
   return <section ref={pageSection} data-practice-open={practiceStage === 'closed' ? undefined : practiceStage} data-live-game-layout data-postgame-analysis={analysisMode || showResult ? '' : undefined} data-live-active={active ? '' : undefined} data-panel-modes={canPractice ? 'computer' : showResult ? 'analysis' : undefined} className="live-page">
     <LivePlayer player={opponent} side="opponent" />
     <div className="live-move-strip" data-live-moves ref={moves} tabIndex={0} role="region" aria-label={t('game.tabs.moves')}>
-      {history.length ? history.map((san, i) => <span className="live-move" key={i} data-current={position===i+1 ? '' : undefined}>
+      {history.length ? history.map((san, i) => <button type="button" className="live-move" key={i} data-current={position===i+1 ? '' : undefined} aria-current={position===i+1 ? 'step' : undefined}
+        disabled={practiceStage === 'playing'} onClick={() => onPosition(i+1 === history.length ? -1 : i+1)}>
         {i%2===0 && <span className="live-move-number">{Math.floor(i/2)+1}.</span>}<span><Notation text={san} side={i%2 ? 'b' : 'w'} /></span>
-      </span>) : <span className="live-move-number">{t(ready ? 'game.live.noMoves' : 'game.live.waiting')}</span>}
+      </button>) : <span className="live-move-number">{t(ready ? 'game.live.noMoves' : 'game.live.waiting')}</span>}
     </div>
     {active && <ScoreSheet history={history} position={position} onPosition={onPosition} />}
     <div className="live-game-board-row">{board}</div>

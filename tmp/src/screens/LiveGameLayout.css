@@ -45,7 +45,7 @@
 }
 .live-player-king > span {
   display: block; width: 100%; height: 100%;
-  background: linear-gradient(100deg, #ddc389 14%, #fffaf0 32%, #fff 52%, #fbf3df 68%, #d2b577 90%);
+  background: linear-gradient(100deg, #d6b56e 12%, #fdf1d6 32%, #fffdf6 50%, #f7e8c4 68%, #c9a45c 92%);
   -webkit-mask: url('/brand/sidebar-king.svg') center / 100% 100% no-repeat;
   mask: url('/brand/sidebar-king.svg') center / 100% 100% no-repeat;
 }
@@ -81,6 +81,9 @@
   background: linear-gradient(to right, #111310 30%, transparent); pointer-events: none;
 }
 .live-move { flex: none; display:flex; gap: 4px; align-items:center; padding: 2px 4px; border-radius: 4px; }
+.live-move-strip { user-select: none; }
+.live-move:enabled { cursor: pointer; }
+.live-move:enabled:hover:not([data-current]) { background: rgb(255 255 255 / 7%); }
 .live-move[data-current] { background: #202e40; color: #fff; }
 .live-move-number { color: #b6b9b0; }
 .live-page .live-game-board-row { width: 100%; }
@@ -727,4 +730,37 @@
 @media (width < 768px) {
   .live-page .analysis-engine-content .analysis-engine-moves { scrollbar-width: none; }
   .live-page .analysis-engine-content .analysis-engine-moves::-webkit-scrollbar { display: none; }
+}
+
+/* The pieces in the engine lines are taller than the letters: the line gives them their full height and the row
+   around it stays as it was. */
+.live-page .analysis-engine-content .analysis-engine-moves { height: 30px; margin-block: -2px; }
+@media (width >= 768px) {
+  .live-page .analysis-engine-content .analysis-engine-moves { height: 38px; margin-block: -6px; }
+}
+
+/* Phone, the game is over: both players, the board, the result and its buttons are seen together above the menu.
+   4.5rem menu + 4px top + 2 x 64px players + 32px moves + 5 gaps of 5px + 114px result. */
+@media (width < 768px) {
+  .live-page:has(> .live-result):not([data-practice-open]) {
+    --live-gap: 5px;
+    --live-reserved: calc(4.5rem + 303px);
+    padding-top: calc(4px + env(safe-area-inset-top, 0px));
+  }
+  .live-page:has(> .live-result):not([data-practice-open]) .live-game-board-frame {
+    width: min(100%, max(280px, calc(100dvh - var(--live-reserved) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))));
+  }
+  .live-page > .live-result { padding: 8px 10px; scroll-margin-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px) + 4px); }
+  .live-page > .live-result h2 { font-size: 16px; line-height: 18px; }
+  .live-page > .live-result .live-result-text p { margin-top: 0; font-size: 13px; line-height: 16px; }
+  .live-page > .live-result .live-result-actions { margin-top: 6px; }
+}
+
+/* Computer: the line of moves has a slider of its own, like the engine lines. It appears when the moves do not fit. */
+@media (width >= 1024px) {
+  .live-page > [data-live-moves] { height: 46px; scrollbar-width: thin; scrollbar-color: #5b6a74 #15181a; }
+  @media (width < 1360px) or (height < 725px) { .live-page > [data-live-moves] { height: 38px; } }
+  /* A low window needs every pixel for the choice of the computer game. */
+  @media (height < 725px) { .live-page[data-practice-open] > [data-live-moves] { height: 32px; scrollbar-width: none; } }
+  .live-page:not([data-practice-open]) > [data-live-moves]::-webkit-scrollbar { display: block; height: 8px; }
 }

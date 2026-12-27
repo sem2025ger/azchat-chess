@@ -48,6 +48,8 @@ span.computer-v2-light-figurine { background: center / contain no-repeat transpa
 /* A long line of the Analysis page fades out at the edge instead of cutting a piece in half. */
 @media (width >= 1024px) {
   .desktop-analysis-screen .analysis-engine-line .analysis-engine-moves {
+    /* Room for the whole piece above and below the letters; the row keeps its height. */
+    padding-block: 6px; margin-block: -6px;
     -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent) !important;
     mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent) !important;
   }

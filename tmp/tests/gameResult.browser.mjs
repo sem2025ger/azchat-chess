@@ -107,7 +107,14 @@ async function assertResultGeometry(page, before, [width,height]) {
   // Centering intentionally ends on game_over; in the stacked layout only the
   // vertical position may change. The desktop geometry must stay unchanged.
   const dimensions = width < 1024 ? ['x','width','height'] : ['x','y','width','height'];
-  for (const index of [0,2,3]) {
+  // Owner, 27.12.2026: on a phone both players and the whole result are seen together after the game,
+  // so there the board may give up a little of its size; it stays centred and never falls under 280px.
+  if (width<768) {
+    const [was,now]=[before.blocks[2],after.blocks[2]];
+    assert.ok(now.width<=was.width+1&&now.width>=Math.min(was.width-1,280),`${width}x${height}: board ${was.width} -> ${now.width}`);
+    assert.ok(Math.abs(now.x+now.width/2-was.x-was.width/2)<=1,`${width}x${height}: the board stays centred`);
+  }
+  for (const index of width<768?[0,3]:[0,2,3]) {
     assert.ok(before.blocks[index] && after.blocks[index], `Missing game block ${index}`);
     for (const dimension of dimensions) {
       const delta = Math.abs(before.blocks[index][dimension] - after.blocks[index][dimension]);
