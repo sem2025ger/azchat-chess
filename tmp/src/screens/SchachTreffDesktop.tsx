@@ -235,6 +235,7 @@ function SchachTreffRoom({ hideRooms = false, worldChat = false, desktop, snapsh
     };
   }, [clubId, member, user?.id, v2Enabled]);
   const mobileV2 = v2Enabled && !desktop && hideRooms;
+  const mobileAbout = mobileV2 && panel === 'about' && !player;
   const direct = useDirectChats(v2Enabled ? user?.id : undefined, mobileV2 && !worldChat);
   const dmChat = v2Enabled ? direct.chats.find(chat => chat.clubId === clubId) : undefined;
   const block = useBlock(dmChat?.partnerId);
@@ -907,7 +908,7 @@ function SchachTreffRoom({ hideRooms = false, worldChat = false, desktop, snapsh
         </aside>
       </MobileSheet>}
       {mobileSheet === 'menu' && <MobileSheet title={roomName} closeLabel={t.close} onClose={() => setMobileSheet(null)}>
-        <p className="st-mobile-sheet-meta">{copy1.memberCount(members.length)} · {mobileOnline.length} {onlineIds === null ? copy1.activeNow : copy1.onlineNow}</p>
+        <p className="st-mobile-sheet-meta"><span>{copy1.memberCount(members.length)}</span>{' · '}<span>{mobileOnline.length > 0 && <span className="st2-online-dot" aria-hidden="true" />}{mobileOnline.length} {onlineIds === null ? copy1.activeNow : copy1.onlineNow}</span></p>
         <div className="st-mobile-sheet-rows">{(['members', 'ranking', 'tournaments', 'about'] as const).map(key => key === 'tournaments' && import.meta.env.VITE_SPIELTAG_ENABLED === 'true' ? <Link key={key} to="/spieltag">{t[key]}</Link> : <button type="button" key={key} onClick={() => { setMobileSheet(null); setPanel(key); }}>{t[key]}</button>)}<FeedbackButton /></div>
       </MobileSheet>}
     </div> : <header><h1>{title}</h1>{!worldChat && import.meta.env.VITE_CLUBS_NRW_ENABLED === 'true' && <Link className="st-region-entry" to="/region/nrw" aria-label={regional('NRW-Regionalübersicht öffnen')}>NRW ↗</Link>}<div className="st-menu"><button aria-label={t.more} aria-expanded={menu} onClick={() => setMenu(!menu)}>⋯</button>
@@ -1048,13 +1049,21 @@ function SchachTreffRoom({ hideRooms = false, worldChat = false, desktop, snapsh
         initialFlipped={mobileV2 ? composer.flipped : undefined} reply={Boolean(composer.root)} onSend={sendPosition} onClose={() => setComposer(null)} />}
       {v2Enabled && viewing && <GameViewer game={viewing} onClose={() => setViewing(null)} />}
     </div>}
-    <dialog ref={dialog} className={v2Enabled && player ? 'st2-player-dialog' : mobileV2 ? 'st-mobile-sheet' : undefined} aria-labelledby={player ? 'st-player-name' : undefined} onCancel={() => { setPanel(null); setPlayer(null); }} onClose={event => { if (!event.currentTarget.open) { setPanel(null); setPlayer(null); } }}>
-      <button className="st-close" onClick={() => { setPanel(null); setPlayer(null); }}>{t.close}</button>
+    <dialog ref={dialog} className={v2Enabled && player ? 'st2-player-dialog' : mobileV2 ? 'st-mobile-sheet' : undefined} aria-labelledby={player ? 'st-player-name' : mobileAbout ? 'st-about-title' : undefined} onCancel={() => { setPanel(null); setPlayer(null); }} onClose={event => { if (!event.currentTarget.open) { setPanel(null); setPlayer(null); } }}>
+      {mobileAbout ? <div className="st-mobile-sheet-head"><h2 id="st-about-title">{t.about}</h2><button type="button" aria-label={t.close} onClick={() => setPanel(null)}><X size={20} aria-hidden="true" /></button></div>
+        : <button className="st-close" onClick={() => { setPanel(null); setPlayer(null); }}>{t.close}</button>}
       {/* Genuine ratings will be introduced by the future Glicko-2 task; do not display stored placeholder values here. */}
-      {player ? <><PlayerSummary userId={player.id}><header className="st-player-header"><h2 id="st-player-name">{player.username}</h2><p>{t.noLocation}</p></header><dl className="st-player-ratings"><div><dt>{t.blitz}</dt><dd>—</dd></div><div><dt>{t.rapid}</dt><dd>—</dd></div></dl></PlayerSummary><div className="st-player-actions"><ChallengeButton targetUserId={player.id} beforeOpen={() => setPlayer(null)} />{v2Enabled && direct.available && player.id !== user?.id && <button type="button" onClick={() => { const id = player.id; setPlayer(null); void dmOpen.open(id); }}>{copy2.writePrivately}</button>}{worldChat && <VorbereitungLink onClick={()=>{setPlayer(null);setPanel(null);}}/>}</div></> : panel === 'tournaments' ? <><h2 className="st-display">{t.tournamentTitle}</h2><p>{worldChat ? world('tournamentText') : t.tournamentText}</p><button aria-pressed={notify} onClick={() => setNotify(!notify)}>{notify ? t.notified : t.notify}</button></> : panel === 'about' ? <><h2>{t.about}</h2><p>{worldChat ? world('aboutText') : t.aboutText}</p>{worldChat && <WorldChatShare label={world('share')} copied={world('linkCopied')} />}</> : panel === 'ranking' ? <><h2>{t.ranking}</h2><p>{t.rankingSoon}</p></> : panel && <><h2>{t[panel]}</h2>{mobileV2 && panel === 'members' ? <MembersPanel members={members} messages={messages} me={user?.id} onlineIds={onlineIds} onPlayer={setPlayer} onMessage={direct.available ? person => void dmOpen.open(person.id) : undefined} /> : <>{!members.length && !error && <p>{t.noMembers}</p>}{members.map(p => <div className="st-member" key={p.id}><button className="st-name" onClick={() => setPlayer(p)}>{p.username}</button></div>)}</>}</>}
+      {player ? <><PlayerSummary userId={player.id}><header className="st-player-header"><h2 id="st-player-name">{player.username}</h2><p>{t.noLocation}</p></header><dl className="st-player-ratings"><div><dt>{t.blitz}</dt><dd>—</dd></div><div><dt>{t.rapid}</dt><dd>—</dd></div></dl></PlayerSummary><div className="st-player-actions"><ChallengeButton targetUserId={player.id} beforeOpen={() => setPlayer(null)} />{v2Enabled && direct.available && player.id !== user?.id && <button type="button" onClick={() => { const id = player.id; setPlayer(null); void dmOpen.open(id); }}>{copy2.writePrivately}</button>}{worldChat && <VorbereitungLink onClick={()=>{setPlayer(null);setPanel(null);}}/>}</div></> : panel === 'tournaments' ? <><h2 className="st-display">{t.tournamentTitle}</h2><p>{worldChat ? world('tournamentText') : t.tournamentText}</p><button aria-pressed={notify} onClick={() => setNotify(!notify)}>{notify ? t.notified : t.notify}</button></> : panel === 'about' ? <>{!mobileAbout && <h2>{t.about}</h2>}<p className={mobileAbout ? 'st-mobile-about-text' : undefined}>{worldChat ? world('aboutText') : <BrandText text={t.aboutText} />}</p>{worldChat && <WorldChatShare label={world('share')} copied={world('linkCopied')} />}</> : panel === 'ranking' ? <><h2>{t.ranking}</h2><p>{t.rankingSoon}</p></> : panel && <><h2>{t[panel]}</h2>{mobileV2 && panel === 'members' ? <MembersPanel members={members} messages={messages} me={user?.id} onlineIds={onlineIds} onPlayer={setPlayer} onMessage={direct.available ? person => void dmOpen.open(person.id) : undefined} /> : <>{!members.length && !error && <p>{t.noMembers}</p>}{members.map(p => <div className="st-member" key={p.id}><button className="st-name" onClick={() => setPlayer(p)}>{p.username}</button></div>)}</>}</>}
     </dialog>
     </ChallengeProvider>
   </section>;
+}
+
+/** Sets the site name in body copy in the same type and colours as the Home wordmark. */
+function BrandText({ text }: { text: string }) {
+  const [before, after] = text.split('Chessaz.de');
+  if (after === undefined) return <>{text}</>;
+  return <>{before}<span className="st-brand-wordmark">Chessaz<span>.de</span></span>{after}</>;
 }
 
 function WorldChatShare({ label, copied }: { label: string; copied: string }) {
