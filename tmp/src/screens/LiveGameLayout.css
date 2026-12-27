@@ -384,7 +384,7 @@
     grid-template-columns: var(--live-board, min(100dvh - 142px, 100% - 351px)) var(--live-panel, 335px);
     justify-content: start;
     /* Names stand where their pieces stand: the opponent at the top edge of the board, the player at the bottom edge. */
-    grid-template-areas: "board opponent" "board moves" "board ." "board notice" "board actions" "board self";
+    grid-template-areas: "board opponent" "board moves" "board sheet" "board notice" "board actions" "board self";
     grid-template-rows: repeat(2, min-content) minmax(0, 1fr) repeat(3, min-content);
     column-gap: var(--live-gap-x, 16px);
     align-items: stretch;
@@ -688,4 +688,25 @@
     .live-page[data-live-active] > .live-action-bar { margin-bottom: 8px; }
     .live-page .live-action-bar button svg { width: 27px; height: 27px; }
   }
+}
+
+/* The score sheet between the moves and the buttons, on the computer and only while the game runs. */
+.live-score-sheet { display: none; }
+@media (width >= 1024px) {
+  .live-page > .live-score-sheet {
+    grid-area: sheet; display: flex; flex-direction: column; min-height: 0; overflow: hidden;
+    border: 1px solid rgb(214 222 231 / 12%); border-radius: 12px; background: #111310;
+  }
+  .live-score-sheet-head, .live-score-sheet li { display: grid; grid-template-columns: 44px repeat(2, minmax(0, 1fr)); align-items: center; column-gap: 6px; padding-inline: 8px; }
+  .live-score-sheet-head { flex: none; min-height: 36px; border-bottom: 1px solid rgb(214 222 231 / 10%); background: linear-gradient(#1d2022, #15181a); font-size: 13px; font-weight: 600; color: #b6bdc2; }
+  .live-score-sheet-head > span { display: flex; align-items: center; gap: 7px; padding-inline: 8px; }
+  .live-score-sheet-head > span:first-child { grid-column: 2; }
+  .live-score-sheet-head .live-player-king { width: 11px; }
+  .live-score-sheet ol { flex: 1 1 0; min-height: 0; overflow-y: auto; padding-block: 4px; scrollbar-width: thin; scrollbar-color: #4b544b #111611; }
+  .live-score-sheet li { min-height: 34px; }
+  .live-score-sheet li:nth-child(even) { background: rgb(255 255 255 / 2.5%); }
+  .live-score-sheet li > span { color: #9aa19c; font-size: 14px; text-align: right; padding-right: 6px; font-variant-numeric: tabular-nums; }
+  .live-score-sheet button { min-height: 30px; padding: 0 8px; border-radius: 7px; border: 1px solid transparent; text-align: left; font-size: 15px; font-weight: 600; color: #dce2e1; }
+  .live-score-sheet button:hover { background: rgb(255 255 255 / 6%); }
+  .live-score-sheet button[aria-current] { border-color: #6b89a0; background: #202e40; color: #fff; }
 }

@@ -330,6 +330,42 @@ test('desktop: a long game and many saved variations scroll only inside their ow
   } finally { await f.page.context().close(); }
 });
 
+test('desktop: the score sheet fills the panel during the game, follows the last move and is gone afterwards', { timeout: 90_000 }, async () => {
+  const shuffle = ['Nf3', 'Nf6', 'Ng1', 'Ng8'];
+  for (const [width, height] of [[1536, 742], [1366, 641]]) {
+    const f = await openGame({ width, height, sans: Array.from({ length: 81 }, (_, i) => shuffle[i % 4]) });
+    try {
+      const sheet = f.page.locator('[data-live-score-sheet]'), list = sheet.locator('ol');
+      assert.equal(await list.locator('li').count(), 41);
+      assert.equal((await list.locator('li').nth(1).innerText()).replace(/\s+/g, ' '), '2. Ng1 Ng8');
+      const seen = () => f.page.evaluate(() => {
+        const box = selector => document.querySelector(selector).getBoundingClientRect();
+        const list = box('[data-live-score-sheet] ol'), move = box('[data-live-score-sheet] [aria-current]');
+        return { above: box('[data-live-score-sheet]').top - box('[data-live-moves]').bottom, below: box('.live-action-bar').top - box('[data-live-score-sheet]').bottom,
+          whole: move.top >= list.top - 1 && move.bottom <= list.bottom + 1, scroll: document.querySelector('[data-route-scroll]').scrollHeight - innerHeight };
+      });
+      let now = await seen();
+      assert.ok(now.above >= 4 && now.above <= 14 && now.below >= 4 && now.below <= 14 && now.whole && now.scroll <= 0, JSON.stringify(now));
+      const before = await f.measure();
+      await f.page.locator('[data-live-game-navigation] button').first().click();
+      await f.page.locator('[data-live-game-navigation] button').nth(2).click();
+      assert.equal(await sheet.locator('[aria-current]').innerText(), 'Nf3');
+      now = await seen(); assert.ok(now.whole, 'The shown move is in view');
+      await f.shot('sheet');
+      await list.evaluate(el => { el.scrollTop = el.scrollHeight; });
+      await list.getByRole('button').last().click();
+      assert.equal(await sheet.locator('[aria-current]').count(), 1);
+      sameBox(before.board, (await f.measure()).board, 'board');
+      assert.equal(f.commands.filter(([name]) => name === 'make_move').length, 0);
+      await f.finish();
+      assert.equal(await sheet.count(), 0);
+      assert.deepEqual(f.errors, []);
+    } finally { await f.page.context().close(); }
+  }
+  const phone = await openGame({ width: 390, height: 711 });
+  try { assert.equal(await phone.page.locator('[data-live-score-sheet]').isVisible(), false); } finally { await phone.page.context().close(); }
+});
+
 test('desktop: switching modes again and again repeats no finished search', { timeout: 120_000 }, async () => {
   const f = await openGame({ width: 1440, height: 900, outcome: { reason: 'timeout', endedBy: 'w' } });
   try {

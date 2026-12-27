@@ -462,7 +462,7 @@ async function activeGeometry(page, color, size, lang, state) {
     assert.doesNotMatch(style.fontFamily,/mono/i);
   }
   await playerRowGeometry(page);
-  assert.deepEqual(await page.locator('.live-player-king').evaluateAll(kings=>kings.map(king=>king.dataset.king)),color==='w'?['b','w']:['w','b'],'Each name shows the king of its side');
+  assert.deepEqual(await page.locator('.live-player > .live-player-king').evaluateAll(kings=>kings.map(king=>king.dataset.king)),color==='w'?['b','w']:['w','b'],'Each name shows the king of its side');
   await assertLocale(page,lang);
   return geometry;
 }
