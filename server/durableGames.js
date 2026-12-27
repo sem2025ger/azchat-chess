@@ -43,7 +43,10 @@ function clockMilliseconds(room, now = Date.now()) {
     if (room.game.turn() === 'w') whiteTimeMs -= elapsed;
     else blackTimeMs -= elapsed;
   }
-  return { whiteTimeMs: Math.max(0, whiteTimeMs), blackTimeMs: Math.max(0, blackTimeMs) };
+  // Before the first move the clock may be set to start later; clients then hold the display until it does.
+  const clockDelayMs = room.status === 'active' ? Math.max(0, (room.lastMoveTimestamp ?? 0) - now) : 0;
+  return { whiteTimeMs: Math.max(0, whiteTimeMs), blackTimeMs: Math.max(0, blackTimeMs),
+    ...(clockDelayMs > 0 ? { clockDelayMs } : {}) };
 }
 
 function clocks(room, now = Date.now()) {

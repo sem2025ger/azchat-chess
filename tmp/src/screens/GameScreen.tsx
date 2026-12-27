@@ -109,6 +109,8 @@ type ClockTimes = Record<ClockSide, number>;
 type LiveClockPayload = {
   whiteTime?: number; blackTime?: number;
   whiteTimeMs?: number; blackTimeMs?: number;
+  /** Before the first move: how long the clock still stands. */
+  clockDelayMs?: number;
   status?: string; reason?: string; result?: string; endedBy?: string | null; winnerColor?: string | null;
 };
 type LiveClockAnchor = {
@@ -140,7 +142,7 @@ function clockMillis(ms?: number, seconds?: number) {
 
 function remainingLiveClock(anchor: LiveClockAnchor, now: number): ClockTimes {
   return anchor.active
-    ? { ...anchor.times, [anchor.active]: Math.max(0, anchor.deadline - now) }
+    ? { ...anchor.times, [anchor.active]: Math.min(anchor.times[anchor.active], Math.max(0, anchor.deadline - now)) }
     : anchor.times;
 }
 
@@ -193,7 +195,7 @@ function useLiveClock(enabled: boolean, running: boolean, roomId: string | null)
       if (loser === 'w') times.white = 0;
       if (loser === 'b') times.black = 0;
     }
-    anchor.current = { roomId, times, active, deadline: now + (active ? times[active] : 0) };
+    anchor.current = { roomId, times, active, deadline: now + (active ? times[active] + (clockMillis(data?.clockDelayMs) ?? 0) : 0) };
     refresh();
   }, [enabled, roomId, refresh]);
 

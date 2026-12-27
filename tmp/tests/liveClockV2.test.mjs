@@ -261,3 +261,19 @@ test('flag ON: active LiveGameView renders server milliseconds for both player c
     });
   } finally { await browser.close(); }
 });
+
+test('flag ON: before the first move the clock stands for the time the server gives, then runs', () => {
+  const f = clockFixture(true), chess = new Chess();
+  f.call('onStart', { whiteTime: 60, blackTime: 60, whiteTimeMs: 60_000, blackTimeMs: 60_000, clockDelayMs: 30_000 });
+  assert.equal(f.frame(29_900).white, '1:00');
+  // No first move: White's own time runs, so the opponent does not wait forever.
+  assert.equal(f.frame(35_100).white, '0:54');
+  const quick = clockFixture(true);
+  quick.call('onStart', { whiteTimeMs: 60_000, blackTimeMs: 60_000, clockDelayMs: 30_000 });
+  quick.advanceWithoutPaint(10_000);
+  chess.move('e4');
+  quick.call('onUpdate', snapshot(chess, { whiteTimeMs: 60_000, blackTimeMs: 60_000 }));
+  const after = quick.frame(12_100);
+  assert.equal(after.white, '1:00', 'The first move costs no time');
+  assert.equal(after.black, '0:57', 'Black runs from the first move');
+});
