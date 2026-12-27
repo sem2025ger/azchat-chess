@@ -734,6 +734,13 @@ export async function checkRoomLayout(moderation = false, polish = false, worldF
          await settle();
          assert.equal(await evaluate("document.querySelector('.st-mobile-sheet[open] h2')?.textContent"),rankingTitle,'stale close event cannot dismiss the reopened ranking dialog');
          await fitsSheet(width,height);if(take)await capture('ranking');await closeSheet();
+         await click('.st-mobile-v2-more');await wait("document.querySelector('dialog.st-mobile-sheet[open] .st-mobile-sheet-rows>button:nth-of-type(3),dialog.st-mobile-sheet[open] .st-mobile-sheet-rows>button:nth-of-type(4)')");
+         await evaluate("[...document.querySelectorAll('dialog.st-mobile-sheet[open] .st-mobile-sheet-rows>button')].filter(b=>!b.querySelector('svg')).at(-1).click()");
+         await wait("document.querySelector('dialog.st-mobile-sheet[open] .st-mobile-about-text')");
+         const about=await evaluate(`(()=>{const d=document.querySelector('dialog.st-mobile-sheet[open]'),h=d.querySelector('.st-mobile-sheet-head h2'),x=d.querySelector('.st-mobile-sheet-head>button'),b=d.querySelector('.st-brand-wordmark'),r=x.getBoundingClientRect();return {titles:d.querySelectorAll('h2').length,labelled:d.getAttribute('aria-labelledby')===h.id,close:x.getAttribute('aria-label'),closeSize:Math.min(r.width,r.height),textClose:!!d.querySelector('.st-close'),brand:b?.textContent,brandFont:b&&getComputedStyle(b).fontFamily,text:d.querySelector('.st-mobile-about-text').textContent}})()`);
+         assert.ok(about.titles===1&&about.labelled&&about.close&&about.closeSize>=44&&!about.textClose&&about.brand==='Chessaz.de'&&about.brandFont.includes('Bodoni Moda')&&!about.text.includes('ChessAZ'),lang+' '+JSON.stringify(about));
+         await fitsSheet(width,height);if(take)await capture('about');if(zoom===100&&width===390)await capture('about-'+lang);
+         await click('dialog.st-mobile-sheet[open] .st-mobile-sheet-head>button');await wait("!document.querySelector('dialog[open]')");
          assert.equal(await evaluate("[...document.querySelectorAll('.st-challenge-card')].filter(e=>!e.querySelector('.st-challenge-status')&&!e.querySelector('button')).length"),3,'expired, cancelled and accepted statuses are not duplicated');
        }
      }

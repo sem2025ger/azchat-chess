@@ -54,7 +54,7 @@ export const copy = {
   rankingSoon: 'Rangliste folgt mit der Elo-Wertung',
   tournamentTitle: 'Turniere starten bald', tournamentText: 'Schweizer System und Arena direkt im Schach-Treff. Wir sagen dir Bescheid, sobald das erste Turnier offen ist.',
   notify: 'Benachrichtigen', notified: 'Wir melden uns',
-  aboutText: 'Der Schach-Treff ist der Raum auf ChessAZ für alle, die Schach auf Deutsch spielen und besprechen: Vereinsspieler, Turnierspieler und Hobbyspieler. Höflich, sachlich, ohne Werbung.',
+  aboutText: 'Der Schach-Treff auf Chessaz.de ist der Treffpunkt für deutschsprachige Schachspieler: im Verein, im Turnier und in der Freizeit. Hier besprecht ihr Partien, teilt Stellungen und findet Spielpartner. Respektvoll, sachlich und ohne Werbung.',
   close: 'Schließen', loading: 'Wird geladen …', error: 'Die Daten konnten nicht geladen oder gespeichert werden. Bitte versuche es erneut.',
   empty: 'Noch keine Nachrichten. Teile den Einladungslink mit deinem Verein.', placeholder: 'Nachricht schreiben …', send: 'Senden',
   join: 'Community beitreten', login: 'Anmelden', joinHint: 'Tritt dem Club bei, um die Nachrichten zu sehen.',
