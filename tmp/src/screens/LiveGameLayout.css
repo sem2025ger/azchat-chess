@@ -413,7 +413,7 @@
   .live-page[data-panel-modes]:not([data-practice-open]) > .live-postgame-analysis {
     container: live-analysis / size;
     display: flex; flex-direction: column;
-    min-height: 190px;
+    min-height: 150px;
     overflow: hidden;
   }
   .live-page[data-panel-modes] .live-analysis-tabs { flex: none; }

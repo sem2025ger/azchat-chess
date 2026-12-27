@@ -937,9 +937,11 @@ async function verifyClockAndReplay(browser,base,timeoutMatrix,clockV2,captureDi
 
       if (width>=1024) {
         const panel = await page.locator('[data-postgame-mobile-analysis]').boundingBox();
-        assert.ok(Math.abs(panel.x-after.blocks[2].right-16)<1,'Analysis column adjoins the board');
-        const available = await page.locator('[data-live-game-layout]').evaluate(el=>el.clientWidth-32);
-        assert.ok(Math.abs(after.blocks[2].width-Math.min(height-40,available-316))<2,'Desktop board fills its column');
+        // The place itself is compared with the Analysis page in gamePageOneWindow.test.mjs.
+        const gap = panel.x-after.blocks[2].right;
+        assert.ok(gap>=16 && gap<=36.5,`Analysis column adjoins the board ${gap}`);
+        assert.ok(panel.width>=334.5 && panel.x+panel.width<=width,`The whole panel is in the window ${panel.x} ${panel.width}`);
+        assert.ok(after.blocks[2].width>=Math.min(588,height-132,width*.4),`The board keeps the size of the Analysis board ${after.blocks[2].width}`);
       }
       const sentBefore = commands.filter(([name]) => name === 'make_move').length;
       const play = async (from, to) => {
