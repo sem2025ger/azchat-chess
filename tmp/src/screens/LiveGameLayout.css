@@ -348,6 +348,11 @@
 .live-page .analysis-engine-content .analysis-engine-decoration span,
 .live-page .analysis-engine-content .analysis-engine-status span,
 .live-page .analysis-engine-content .analysis-engine-moves span { font-size: max(13px, .75rem); }
+/* Phone: the lines after a game read like the lines of the main phone analysis. */
+@media (width < 768px) {
+  .live-page .analysis-engine-content .analysis-engine-moves > :is(.text-white, .text-neutral-400) { color: #dce2e1; font: 600 17px/22px system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .live-page .live-postgame-moves button { font-size: 16px; font-weight: 600; color: #dce2e1; }
+}
 
 /* The title over the engine lines uses the calm silver-gilt title of the Analysis page. */
 .live-page .analysis-engine-decoration { border-color: rgb(192 162 109 / 22%); background: transparent; box-shadow: none; }

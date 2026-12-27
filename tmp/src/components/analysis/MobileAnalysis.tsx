@@ -3,6 +3,7 @@ import { ClipboardCopy, Check } from 'lucide-react';
 import { colorizeAnalysisMoves, formatPlayedMoves, type AnalysisSide } from '../../utils/mobileAnalysisNotation';
 import { useLanguage } from '../../context/LanguageContext';
 import type { EngineResult } from '../../utils/StockfishEngine';
+import Notation from '../Notation';
 import { analysisCopy } from './copy';
 import { mobileAnalysisCopy } from './mobileAnalysisCopy';
 import './mobileAnalysis.css';
@@ -101,9 +102,9 @@ export function MobileAnalysisDetails({ activeTab, result, lines, loading, faile
       {moves.length ? <table><tbody>{moves.map(move => <tr key={move.n}>
         <th scope="row">{move.n}.</th>
         <td>{move.w && <button type="button" aria-current={currentIndex === move.wIndex ? 'step' : undefined}
-          onClick={() => onMove(move.wIndex)}>{move.w}</button>}</td>
+          onClick={() => onMove(move.wIndex)}><Notation text={move.w} /></button>}</td>
         <td>{move.b && <button type="button" aria-current={currentIndex === move.bIndex ? 'step' : undefined}
-          onClick={() => onMove(move.bIndex)}>{move.b}</button>}</td>
+          onClick={() => onMove(move.bIndex)}><Notation text={move.b} side="b" /></button>}</td>
       </tr>)}</tbody></table> : <p className="mobile-analysis-notice">{t('game.analysis.nomoves')}</p>}
       </div>
     </div>}

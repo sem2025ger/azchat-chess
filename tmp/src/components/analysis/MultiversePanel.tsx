@@ -1,3 +1,4 @@
+import Notation from '../Notation';
 import type { PracticeMistake } from '../../utils/practiceMistakes';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Cpu, Trash2 } from 'lucide-react';
@@ -204,7 +205,7 @@ export default function MultiversePanel(props: MultiversePanelProps) {
                 <td className="pr-2">{variationLabel(row.id, row.label)}</td>
                 <td className="pr-2 font-mono">{formatMultiverseScore(row.score)}</td>
                 <td className="pr-2 font-mono">{row.deltaFromRoot === undefined ? '…' : formatMultiverseDelta(row.deltaFromRoot)}</td>
-                <td>{row.pendingPositions > 0 ? '…' : row.critical ? `${row.critical.moveNumber}${row.critical.mover === 'w' ? '.' : '…'} ${row.critical.san} (−${row.critical.loss.toFixed(2)})` : mw.noMistake}</td>
+                <td>{row.pendingPositions > 0 ? '…' : row.critical ? <Notation text={`${row.critical.moveNumber}${row.critical.mover === 'w' ? '.' : '…'} ${row.critical.san} (−${row.critical.loss.toFixed(2)})`} /> : mw.noMistake}</td>
               </tr>)}</tbody></table>}
           </div>;
         })}

@@ -1,3 +1,4 @@
+import Notation from '../components/Notation';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Check, ChevronLeft, ChevronRight, Copy, FastForward, Flag, Handshake, Rewind } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
@@ -175,7 +176,7 @@ export default function LiveGameView({board, opponent, self, active, ready, hist
     <LivePlayer player={opponent} side="opponent" />
     <div className="live-move-strip" data-live-moves ref={moves} tabIndex={0} role="region" aria-label={t('game.tabs.moves')}>
       {history.length ? history.map((san, i) => <span className="live-move" key={i} data-current={position===i+1 ? '' : undefined}>
-        {i%2===0 && <span className="live-move-number">{Math.floor(i/2)+1}.</span>}{san}
+        {i%2===0 && <span className="live-move-number">{Math.floor(i/2)+1}.</span>}<span><Notation text={san} side={i%2 ? 'b' : 'w'} /></span>
       </span>) : <span className="live-move-number">{t(ready ? 'game.live.noMoves' : 'game.live.waiting')}</span>}
     </div>
     <div className="live-game-board-row">{board}</div>

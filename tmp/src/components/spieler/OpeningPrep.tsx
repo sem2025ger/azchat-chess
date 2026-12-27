@@ -1,3 +1,4 @@
+import Notation from '../Notation';
 import {useEffect,useId,useRef,useState} from 'react';
 import {useNavigate} from 'react-router-dom';
 import {Chess} from 'chess.js';
@@ -70,15 +71,15 @@ export default function OpeningPrep({token,accountId='guest',showAuthNotice=true
   <button type="button" disabled={!token||busy||!moves.trim()} onClick={()=>void prepare()}>{busy?t.busy:t.start}</button>
   {!token&&showAuthNotice&&<p role="status">{t.auth}</p>}{error&&<p role="alert">{error}</p>}
   {lesson&&<details className="chessaz-ai-coach-results-panel" open={resultsOpen} onToggle={e=>setResultsOpen(e.currentTarget.open)}><summary>{t.foundGames} · {lesson.matched}</summary><div className="chessaz-ai-coach-results" aria-live="polite">
-   <p className="chessaz-ai-coach-search-line"><strong>{formatNumberedMoves(lesson.moves)}</strong></p>
+   <p className="chessaz-ai-coach-search-line"><strong><Notation text={formatNumberedMoves(lesson.moves)}/></strong></p>
    {!lesson.groups.length&&<p>{t.empty}</p>}
    {lesson.groups.map(group=><details key={group.move} className="chessaz-ai-coach-group" open={expanded.includes(group.move)} onToggle={e=>{const isOpen=e.currentTarget.open;setExpanded(previous=>previous.includes(group.move)===isOpen?previous:isOpen?[...previous,group.move]:previous.filter(move=>move!==group.move));}}>
-    <summary><strong>{formatNumberedMove(group.move,lesson.ply)}</strong> <span>{t.samples}: {group.games.length}</span></summary>
+    <summary><strong><Notation text={formatNumberedMove(group.move,lesson.ply)}/></strong> <span>{t.samples}: {group.games.length}</span></summary>
     <div className="chessaz-ai-coach-group-body">
      <ol>{group.games.map(game=><li key={game.id}>
       <strong>{game.white} – {game.black}</strong>
       {(game.date||game.event)&&<p>{[game.date,game.event].filter(Boolean).join(' · ')}</p>}
-      <p className="chessaz-ai-coach-game-moves">{firstFifteen(game)}</p>
+      <p className="chessaz-ai-coach-game-moves"><Notation text={firstFifteen(game)}/></p>
       <button type="button" onClick={()=>view(game)}>{t.open}</button>
      </li>)}</ol>
     </div>

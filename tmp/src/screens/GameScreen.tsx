@@ -1,3 +1,4 @@
+import Notation from '../components/Notation';
 import { lazy, startTransition, Suspense, useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback, type CSSProperties } from 'react';
 import { useSearchParams, useNavigate, useOutletContext } from 'react-router-dom';
 import { useSocket } from '../context/SocketContext';
@@ -1686,8 +1687,8 @@ export default function GameScreen({ mode }: GameScreenProps) {
           </div>
         : <ol className="live-postgame-moves" aria-label={t('game.tabs.moves')}>{movePairs.map(move =>
           <li key={move.n}><span>{move.n}.</span>
-            {move.w && <button type="button" onClick={() => setViewMoveIndex(move.wIndex)}>{move.w}</button>}
-            {move.b && <button type="button" onClick={() => setViewMoveIndex(move.bIndex)}>{move.b}</button>}
+            {move.w && <button type="button" onClick={() => setViewMoveIndex(move.wIndex)}><Notation text={move.w} /></button>}
+            {move.b && <button type="button" onClick={() => setViewMoveIndex(move.bIndex)}><Notation text={move.b} side="b" /></button>}
           </li>)}</ol>}
     </>;
     return <LiveGameView board={board} active={isLiveMultiplayer} ready={syncedRoom === roomId}
@@ -1811,7 +1812,7 @@ export default function GameScreen({ mode }: GameScreenProps) {
                       {score}
                     </div>
                     <div tabIndex={0} aria-label={t('game.analysis.engineLineMoves').replace('{line}', String(index + 1))} className="postgame-engine-moves min-w-0 whitespace-nowrap overflow-x-auto overscroll-x-contain touch-pan-x py-2 text-[0.8125rem] leading-5 font-semibold text-neutral-100 tracking-tight">
-                      {moves}
+                      <Notation text={moves} />
                     </div>
                   </div>
                 );
@@ -1843,7 +1844,7 @@ export default function GameScreen({ mode }: GameScreenProps) {
                               if (move.w && whitePositionIndex < positionHistory.length) setViewMoveIndex(whitePositionIndex);
                             }}
                           >
-                            {move.w || '…'}
+                            <Notation text={move.w || '…'} />
                           </td>
                           <td
                             className="px-2 py-1.5"
@@ -1851,7 +1852,7 @@ export default function GameScreen({ mode }: GameScreenProps) {
                               if (move.b && blackPositionIndex < positionHistory.length) setViewMoveIndex(blackPositionIndex);
                             }}
                           >
-                            {move.b}
+                            {move.b && <Notation text={move.b} side="b" />}
                           </td>
                         </tr>
                       );
@@ -2295,7 +2296,7 @@ export default function GameScreen({ mode }: GameScreenProps) {
                             }}
                           >
                             <div className="flex justify-between items-center group-hover/row:text-chess-gold transition-colors">
-                              <span className="text-neutral-300 group-hover/row:scale-105 transition-transform origin-left">{move.w}</span>
+                              <span className="text-neutral-300 group-hover/row:scale-105 transition-transform origin-left"><Notation text={move.w} /></span>
                               
                             </div>
                           </td>
@@ -2308,7 +2309,7 @@ export default function GameScreen({ mode }: GameScreenProps) {
                             }}
                           >
                             <div className="flex justify-between items-center group-hover/row:text-chess-active transition-colors">
-                              <span className="text-neutral-300 group-hover/row:scale-105 transition-transform origin-left">{move.b}</span>
+                              <span className="text-neutral-300 group-hover/row:scale-105 transition-transform origin-left">{move.b && <Notation text={move.b} side="b" />}</span>
                               
                             </div>
                           </td>
