@@ -71,6 +71,11 @@
 /* Whose move it is: a matte steel ring around the card and the clock, as on the chosen button in Analysis; the frame of the side stays. */
 .live-player, .live-player-clock { transition: border-color 140ms ease-out, box-shadow 140ms ease-out; }
 .live-page[data-live-active] .live-player:has(> [data-clock-active="true"]) { box-shadow: 0 0 0 2px #6b89a0; }
+/* On the light card the steel ring is lost: White gets a polished silver ring behind a dark gap, with a quiet glow. */
+.live-page[data-live-active] .live-player[data-side="w"]:has(> [data-clock-active="true"]) {
+  border-color: #f4f6f8;
+  box-shadow: 0 0 0 1.5px #1c1d19, 0 0 0 3px #fbfcfd, 0 0 0 4.5px #a3afb9, 0 0 14px 4px rgb(226 234 241 / 38%);
+}
 @media (prefers-reduced-motion: reduce) { .live-player, .live-player-clock { transition: none; } }
 .live-move-strip { min-width: 0; height: 32px; display: flex; align-items: center; gap: 8px; overflow-x: auto; overflow-y:hidden; white-space: nowrap; scrollbar-width: none; padding-inline: 8px; border-radius: 8px; background: #111310; font-size: 13px; }
 .live-move-strip::-webkit-scrollbar { display:none; }
@@ -680,7 +685,7 @@
     .live-page > [data-live-moves] .san-line { font-size: 16px; }
     .live-page > [data-live-moves] .live-move { padding: 5px 6px; border-radius: 6px; }
     .live-page .live-action-bar button { min-height: 48px; }
-    .live-page[data-live-active] > .live-action-bar { margin-bottom: 4px; }
+    .live-page[data-live-active] > .live-action-bar { margin-bottom: 8px; }
     .live-page .live-action-bar button svg { width: 27px; height: 27px; }
   }
 }
