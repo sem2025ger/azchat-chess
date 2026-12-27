@@ -338,6 +338,18 @@ export async function checkRoomLayout(moderation = false, polish = false, worldF
      assert.equal(await evaluate("Boolean(document.querySelector('[data-world-chat]'))"),false);
      return;
    }
+   // About on desktop: title and silver Close on one row, whole text, nothing sticks out.
+   const checkAbout=async room=>{
+     await evaluate("document.querySelector('.st-menu>button').click()");await wait("document.querySelector('.st-menu nav')");
+     await evaluate("[...document.querySelectorAll('.st-menu nav>button:not(.st2-feedback)')].at(-1).click()");
+     await wait("document.querySelector('dialog[open] .st2-about')");
+     const about=await evaluate(`(()=>{const d=document.querySelector('dialog[open]'),h=d.querySelector('h2'),x=d.querySelector('.st-close'),a=h.getBoundingClientRect(),b=x.getBoundingClientRect(),box=d.getBoundingClientRect();return {
+       labelled:d.getAttribute('aria-labelledby')===h.id,font:getComputedStyle(h).fontFamily,brand:d.querySelector('.st-brand-wordmark').textContent,items:d.querySelectorAll('.st2-about li svg').length,
+       row:Math.abs((a.top+a.bottom)/2-(b.top+b.bottom)/2),apart:b.left-a.left,close:getComputedStyle(x).color,wide:d.scrollWidth-d.clientWidth,tall:d.scrollHeight-d.clientHeight,share:!!d.querySelector('.st2-about-share button'),inside:box.top>=0&&box.bottom<=innerHeight}})()`);
+     assert.ok(about.labelled&&about.font.includes('Bodoni Moda')&&about.brand==='Chessaz.de'&&about.items===5&&about.row<=8&&about.apart>100&&about.close==='rgb(221, 226, 230)'&&about.wide<=0&&about.tall<=0&&about.inside&&about.share===(room==='world'),room+' '+JSON.stringify(about));
+     if(process.env.SECTIONS_CAPTURE){const shot=await cdp('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});await writeFile(join(process.env.SECTIONS_CAPTURE,'About-desktop-'+room+'.png'),Buffer.from(shot.data,'base64'));}
+     await evaluate("document.querySelector('dialog[open] .st-close').click()");await wait("!document.querySelector('dialog[open]')");
+   };
    const click=selector=>evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);
    assert.equal(await evaluate("document.querySelector('aside a[href=\"/profile\"]').nextElementSibling.getAttribute('href')"),'/world-chat');
    await wait("document.querySelector('.st2-general-motto')?.textContent.includes('Шахматы объединяют мир') && document.querySelector('.st-messages')?.textContent.includes('Привет из World Chat')");
@@ -348,7 +360,18 @@ export async function checkRoomLayout(moderation = false, polish = false, worldF
      const shot=await cdp('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});
      await writeFile(join(process.env.SECTIONS_CAPTURE,'World-Chat-and-desktop-navigation-1366x900.png'),Buffer.from(shot.data,'base64'));
    }
+   await checkAbout('world');
+   await evaluate("[...document.querySelectorAll('.st2-settings-link')].at(-1).click()");await wait("document.querySelector('dialog[open] .st2-settings-form .st2-primary:not(:disabled)')");
+   assert.equal(await evaluate("getComputedStyle(document.querySelector('dialog[open] .st2-settings-form .st2-primary')).color"),'rgb(221, 226, 230)','Save is silver graphite');
+   const settings=await evaluate("(()=>{const d=document.querySelector('dialog[open]');return {wide:d.scrollWidth-d.clientWidth,close:d.querySelector('.st2-modal-head button').getBoundingClientRect().width}})()");
+   assert.ok(settings.wide<=0&&settings.close===44,JSON.stringify(settings));
+   if(process.env.SECTIONS_CAPTURE){const shot=await cdp('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});await writeFile(join(process.env.SECTIONS_CAPTURE,'Settings-desktop.png'),Buffer.from(shot.data,'base64'));}
+   await evaluate("document.querySelector('dialog[open] .st2-modal-head button').click()");await wait("!document.querySelector('dialog[open]')");
    await evaluate("document.querySelector('[data-world-chat] .st-composer input').focus()");
+   // The frame of the message field is silver steel with champagne, not gold, and the field keeps its size.
+   const field=await evaluate(`(()=>{const e=document.activeElement,s=getComputedStyle(e),outline=s.outlineColor,on=e.getBoundingClientRect();e.blur();const off=e.getBoundingClientRect();e.focus();return {outline,same:Math.abs(on.width-off.width)<.1&&Math.abs(on.height-off.height)<.1}})()`);
+   assert.ok(field.same&&!field.outline.includes('217, 174, 91'),JSON.stringify(field));
+   if(process.env.SECTIONS_CAPTURE){const shot=await cdp('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});await writeFile(join(process.env.SECTIONS_CAPTURE,'Composer-desktop-world.png'),Buffer.from(shot.data,'base64'));}
    await cdp('Input.insertText',{text:'World fixture post'});
    await wait("!document.querySelector('[data-world-chat] .st-send').disabled");
    assert.equal(await evaluate("[...document.querySelectorAll('[data-world-chat] .st-composer input')].at(0).value"),'World fixture post');
@@ -736,9 +759,9 @@ export async function checkRoomLayout(moderation = false, polish = false, worldF
          await fitsSheet(width,height);if(take)await capture('ranking');await closeSheet();
          await click('.st-mobile-v2-more');await wait("document.querySelector('dialog.st-mobile-sheet[open] .st-mobile-sheet-rows>button:nth-of-type(3),dialog.st-mobile-sheet[open] .st-mobile-sheet-rows>button:nth-of-type(4)')");
          await evaluate("[...document.querySelectorAll('dialog.st-mobile-sheet[open] .st-mobile-sheet-rows>button')].filter(b=>!b.querySelector('svg')).at(-1).click()");
-         await wait("document.querySelector('dialog.st-mobile-sheet[open] .st-mobile-about-text')");
-         const about=await evaluate(`(()=>{const d=document.querySelector('dialog.st-mobile-sheet[open]'),h=d.querySelector('.st-mobile-sheet-head h2'),x=d.querySelector('.st-mobile-sheet-head>button'),b=d.querySelector('.st-brand-wordmark'),r=x.getBoundingClientRect();return {titles:d.querySelectorAll('h2').length,labelled:d.getAttribute('aria-labelledby')===h.id,close:x.getAttribute('aria-label'),closeSize:Math.min(r.width,r.height),textClose:!!d.querySelector('.st-close'),brand:b?.textContent,brandFont:b&&getComputedStyle(b).fontFamily,text:d.querySelector('.st-mobile-about-text').textContent}})()`);
-         assert.ok(about.titles===1&&about.labelled&&about.close&&about.closeSize>=44&&!about.textClose&&about.brand==='Chessaz.de'&&about.brandFont.includes('Bodoni Moda')&&!about.text.includes('ChessAZ'),lang+' '+JSON.stringify(about));
+         await wait("document.querySelector('dialog.st-mobile-sheet[open] .st2-about')");
+         const about=await evaluate(`(()=>{const d=document.querySelector('dialog.st-mobile-sheet[open]'),h=d.querySelector('.st-mobile-sheet-head h2'),x=d.querySelector('.st-mobile-sheet-head>button'),b=d.querySelector('.st-brand-wordmark'),r=x.getBoundingClientRect();return {items:d.querySelectorAll('.st2-about li svg').length,titles:d.querySelectorAll('h2').length,labelled:d.getAttribute('aria-labelledby')===h.id,close:x.getAttribute('aria-label'),closeSize:Math.min(r.width,r.height),textClose:!!d.querySelector('.st-close'),brand:b?.textContent,brandFont:b&&getComputedStyle(b).fontFamily,text:d.querySelector('.st2-about').textContent}})()`);
+         assert.ok(about.titles===1&&about.labelled&&about.close&&about.closeSize>=44&&about.items===5&&!about.textClose&&about.brand==='Chessaz.de'&&about.brandFont.includes('Bodoni Moda')&&!about.text.includes('ChessAZ'),lang+' '+JSON.stringify(about));
          await fitsSheet(width,height);if(take)await capture('about');if(zoom===100&&width===390)await capture('about-'+lang);
          await click('dialog.st-mobile-sheet[open] .st-mobile-sheet-head>button');await wait("!document.querySelector('dialog[open]')");
          assert.equal(await evaluate("[...document.querySelectorAll('.st-challenge-card')].filter(e=>!e.querySelector('.st-challenge-status')&&!e.querySelector('button')).length"),3,'expired, cancelled and accepted statuses are not duplicated');

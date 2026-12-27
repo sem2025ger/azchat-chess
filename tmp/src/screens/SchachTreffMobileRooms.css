@@ -104,7 +104,6 @@
   .st-mobile-v2 .st-mobile-sheet .st-mobile-sheet-meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:0 0 14px;color:#D9D3C7;font-size:14px;font-weight:500;line-height:1.4;font-variant-numeric:tabular-nums}
   .st-mobile-v2 .st-mobile-sheet-meta>span{display:inline-flex;align-items:center;gap:8px}
   .st-mobile-v2 .schach-treff.st-v2 .st-mobile-sheet-meta .st2-online-dot{margin-inline-start:4px}
-  .st-mobile-v2 .st-mobile-sheet .st-mobile-about-text{margin:0 0 6px;color:#D9D3C7;font-size:15px;line-height:1.6;text-wrap:pretty;overflow-wrap:anywhere}
   .st-mobile-room-trigger svg{flex:none;color:#B8916A}
   .st-mobile-v2 .st-mobile-play{flex:none;display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:8px 12px;border-radius:14px;font-weight:700}
   .st-mobile-v2 .st-mobile-play:disabled{opacity:.55}

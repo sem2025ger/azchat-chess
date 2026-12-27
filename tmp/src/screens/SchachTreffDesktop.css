@@ -191,3 +191,39 @@
   .st-brand-wordmark>span{background-image:linear-gradient(110deg,#F6E2CF,#E2BFA0 45%,#B98C6C);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
 }
 @media (forced-colors:active){.st-brand-wordmark>span{background:none;-webkit-text-fill-color:currentColor}}
+
+/* About (owner, 28.12.2026): a gilt title over a thin silver line, a larger first sentence, what people do here with
+   small icons, the house rule quietly at the end. */
+#root .schach-treff .st2-about-title{font-family:'Bodoni Moda',Georgia,serif!important}
+.schach-treff .st2-about-title{margin:0;font-size:27px;font-weight:600;line-height:1.2;letter-spacing:.01em;color:#EDD3AC}
+.schach-treff .st2-about{padding-top:20px;color:#D9D3C7}
+.schach-treff .st2-about::before{content:'';display:block;height:1px;margin-bottom:20px;background:linear-gradient(90deg,#aab2ba,rgba(170,178,186,.45) 45%,rgba(170,178,186,0))}
+.schach-treff .st2-about p{margin:0;text-wrap:pretty}
+.schach-treff .st2-about .st2-about-lead{font-size:17px;line-height:1.6;color:#EFEBE1}
+.schach-treff .st2-about ul{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;list-style:none;margin:20px 0;padding:0}
+.schach-treff .st2-about li{display:flex;align-items:center;gap:11px;min-width:0;min-height:44px;padding:8px 13px;border:1px solid rgba(190,198,206,.16);border-radius:11px;background:rgba(190,198,206,.04);color:#DCE2EA;font-size:14px;font-weight:500;line-height:1.35;overflow-wrap:break-word}
+.schach-treff .st2-about li:first-child{grid-column:1/-1}
+.schach-treff .st2-about li span{min-width:0}
+.schach-treff .st2-about svg{flex:none;color:#C6CDD4}
+.schach-treff .st2-about .st2-about-rules{font-size:13px;line-height:1.5;color:#A3A7AB}
+.schach-treff .st2-about-share{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:18px;padding-top:16px;border-top:1px solid rgba(190,198,206,.14)}
+.schach-treff .st2-about-share input{flex:1 1 180px;width:auto;min-width:0;min-height:44px;font-size:13px;color:#B9BEC3;text-overflow:ellipsis}
+.schach-treff .st2-about-share>span{flex-basis:100%;font-size:13px;color:#A3A7AB}
+/* Close, Share and Save (chat settings): brushed silver on graphite, as the rest of the chat. The player card keeps its own. */
+.schach-treff :is(dialog:not(.st2-player-dialog,.st-mobile-sheet)>.st-close,dialog .st2-about-share button,dialog .st2-settings-form .st2-primary){min-height:44px;padding:8px 18px;border:1px solid transparent;border-radius:11px;background:linear-gradient(180deg,#2b3035,#1c2024) padding-box,linear-gradient(110deg,#d5dbe0,#8b949c 45%,#c3cad0) border-box;box-shadow:inset 0 1px 0 rgba(255,255,255,.09);color:#DDE2E6;font-size:14px;font-weight:600}
+.schach-treff :is(dialog:not(.st2-player-dialog,.st-mobile-sheet)>.st-close,dialog .st2-about-share button,dialog .st2-settings-form .st2-primary):focus-visible{outline:2px solid #aeb8c0;outline-offset:3px}
+.schach-treff :is(dialog:not(.st2-player-dialog,.st-mobile-sheet)>.st-close,dialog .st2-about-share button,dialog .st2-settings-form .st2-primary):hover:not(:disabled){border-color:transparent;background:linear-gradient(180deg,#363c42,#24292d) padding-box,linear-gradient(110deg,#f0f3f5,#a6afb6 45%,#dde2e6) border-box;color:#fff}
+@media(min-width:1024px){
+  /* Title and Close share one row. */
+  .schach-treff dialog:has(>.st2-about-title)>.st-close{float:right;margin:-5px 0 0 16px}
+  .schach-treff dialog>.st2-about-title{min-height:34px}
+  /* The message field while writing: a thin frame of silver steel with a champagne sheen. Same size, no jump. */
+  .schach-treff .st-chat .st-composer input:focus-visible{border:2px solid transparent;padding:9px 11px;background:linear-gradient(#0E100F,#0E100F) padding-box,linear-gradient(105deg,#8196a6,#c9d1d6 26%,#dcc99f 52%,#b9c3ca 76%,#7d909f) border-box;outline:2px solid transparent;outline-offset:2px}
+}
+@media(min-width:1024px){
+  /* The settings window lives inside the rooms column, whose buttons are full-width rows: its close icon is not one. */
+  .schach-treff .st-rooms dialog .st2-modal-head .st2-icon-button{flex:none;width:44px;margin:0;text-align:center}
+  .schach-treff .st-rooms dialog .st2-modal-head .st2-icon-button:focus-visible{outline:2px solid #aeb8c0;outline-offset:-2px}
+  .schach-treff .st-rooms dialog .st2-settings-form .st2-primary{margin:0;text-align:center}
+}
+@media(max-width:1023px){.schach-treff .st2-about{padding-top:2px}.schach-treff .st2-about::before{margin-bottom:16px}}
