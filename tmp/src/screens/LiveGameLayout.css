@@ -657,3 +657,30 @@
   .live-page .analysis-engine-decoration { border-color: rgb(192 162 109 / 26%); }
   .live-page .analysis-engine-status { border-color: rgb(255 255 255 / 6%); }
 }
+
+/* Owner, 27.12.2026, computer: the buttons under the moves have the form of the Analysis buttons. */
+@media (width >= 1024px) {
+  .live-page .live-action-bar button {
+    min-height: 44px; border: 1px solid rgb(214 222 231 / 22%); border-radius: 12px;
+    background: linear-gradient(#32353a 0%, #232528 46%, #191b1d 54%, #27292d 100%) padding-box;
+    box-shadow: inset 0 1px 0 rgb(248 225 177 / 16%), 0 3px 9px rgb(0 0 0 / 28%);
+    color: #dbd9d2;
+  }
+  .live-page .live-action-bar button svg { width: 25px; height: 25px; }
+  .live-page .live-action-bar button:enabled:hover { border-color: rgb(214 222 231 / 50%); color: #f3ead7; }
+  .live-page .live-action-bar button:enabled:active { background: #202e40; }
+  /* The players, the clocks and the moves are a little larger wherever the window has the room. */
+  @media (width >= 1360px) and (height >= 725px) {
+    .live-page .live-player { min-height: 56px; grid-template-columns: 40px 23px minmax(0, 1fr) auto; gap: 10px; padding-inline: 9px; }
+    .live-page .live-player-avatar { width: 40px; height: 40px; font-size: 18px; }
+    .live-page .live-player-name { font-size: 18px; line-height: 22px; }
+    .live-page .live-player-rating { font-size: 14px; line-height: 17px; }
+    .live-page .live-player-clock { min-width: 112px; min-height: 40px; font-size: 26px; }
+    .live-page > [data-live-moves] { height: 40px; margin-top: 8px; padding-inline: 10px; border-radius: 10px; font-size: 15px; --san-size: 23px; }
+    .live-page > [data-live-moves] .san-line { font-size: 16px; }
+    .live-page > [data-live-moves] .live-move { padding: 5px 6px; border-radius: 6px; }
+    .live-page .live-action-bar button { min-height: 48px; }
+    .live-page[data-live-active] > .live-action-bar { margin-bottom: 4px; }
+    .live-page .live-action-bar button svg { width: 27px; height: 27px; }
+  }
+}

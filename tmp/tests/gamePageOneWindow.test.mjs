@@ -258,7 +258,7 @@ test('desktop: menu, board and panel fit one window in every mode', { timeout: 4
         const titles = await f.page.evaluate(() => [...document.querySelectorAll('.live-page .computer-v2-title, .live-page .live-player-name')].filter(el => el.clientWidth && el.scrollWidth > el.clientWidth).map(el => el.textContent));
         assert.deepEqual(titles, [], `${label}: titles are not cut`);
         const gap = seen.moves.y - seen.opponent.bottom;
-        assert.ok(gap >= 8 && gap <= 12, `${label}: gap above the moves ${gap}`);
+        assert.ok(gap >= 8 && gap <= 16, `${label}: gap above the moves ${gap}`);
         const cut = await f.page.evaluate(() => [...document.querySelectorAll('.live-page > *')].filter(el => el.getClientRects().length && !el.matches('dialog,.live-game-board-row,[data-live-moves]') && (el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1)).map(el => `${el.className} ${el.scrollWidth}x${el.scrollHeight} in ${el.clientWidth}x${el.clientHeight}`));
         assert.deepEqual(cut, [], `${label}: nothing needs scrolling`);
         if (first) for (const key of ['board', 'opponent', 'self']) sameBox(first[key], seen[key], `${label} ${key}`); else first = seen;
@@ -424,7 +424,7 @@ test('player panels: the side keeps its colour in both orientations, the light o
         background: getComputedStyle(el).backgroundColor, texts: [...el.querySelectorAll('.live-player-name,.live-player-rating')].map(text => getComputedStyle(text).color) })));
       assert.deepEqual(rows.map(row => row.side), color === 'w' ? ['b', 'w'] : ['w', 'b']);
       assert.ok(rows[0].height === rows[1].height && rows[0].width === rows[1].width, 'Equal panels');
-      if (width >= 1024) assert.ok(rows[0].height < 52, 'Lower than before on desktop');
+      if (width >= 1024) assert.ok(rows[0].height >= 54 && rows[0].height <= 60, 'A little larger again on desktop (27.12.2026)');
       for (const row of rows) {
         const back = luminance(row.background);
         assert.ok(row.side === 'w' ? back > .2 && back < limit : back < .02, `${row.side}: ${back}`);
