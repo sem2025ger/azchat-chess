@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Check, ChevronLeft, ChevronRight, Copy, FastForward, Flag, Handshake, Rewind } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
+import { REVIEW_BOARD_GUTTER, measureReviewLayout } from '../utils/reviewLayout';
 import { mobileAnalysisCopy } from '../components/analysis/mobileAnalysisCopy';
 
 export type GameScore = '1-0' | '0-1' | '1/2-1/2';
@@ -110,6 +111,26 @@ export default function LiveGameView({board, opponent, self, active, ready, hist
   const askingToResign = resigning && active && canAct;
   const canPractice = showResult && !!result?.practiceLabel;
   const pageSection = useRef<HTMLElement>(null);
+  // Desktop: the board and the panel stand exactly where Analysis has them, so the board does not move between the pages.
+  useLayoutEffect(() => {
+    const page = pageSection.current;
+    const route = page?.closest<HTMLElement>('[data-route-scroll]');
+    if (!page || !route || typeof ResizeObserver === 'undefined') return;
+    const place = () => {
+      if (!window.matchMedia('(min-width: 1024px)').matches) return;
+      const { boardSize, boardColumn, panelWidth, columnGap, topInset, leftInset } = measureReviewLayout(page, route.clientHeight);
+      const edge = REVIEW_BOARD_GUTTER + 1;
+      if (!(boardSize > 2 * edge)) return;
+      for (const [name, value] of Object.entries({
+        board: boardSize - 2 * edge, top: topInset + edge, left: leftInset + boardColumn - boardSize + edge, 'gap-x': columnGap + edge, panel: panelWidth,
+      })) page.style.setProperty(`--live-${name}`, `${value}px`);
+    };
+    const observer = new ResizeObserver(place);
+    observer.observe(route);
+    window.addEventListener('resize', place);
+    place();
+    return () => { observer.disconnect(); window.removeEventListener('resize', place); };
+  }, []);
   const lastStage = useRef(practiceStage);
   useLayoutEffect(() => {
     const previous = lastStage.current;

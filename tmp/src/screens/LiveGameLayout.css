@@ -365,18 +365,20 @@
 /* Tablets keep the stacked layout; desktop gets a height-sized board and a separate control column. */
 .live-page .live-analysis-display .live-game-evaluation { display: none; }
 @media (min-width: 1024px) {
-  /* One window: the board takes the free height or width, and the panel has exactly the height of the board.
+  /* One window: the board and the panel stand where Analysis has them (LiveGameView measures the place),
+     and the panel has exactly the height of the board.
      Only the middle of the panel changes with the mode, so the board and both names never move. */
   .live-page {
+    position: relative;
     max-width: none;
-    grid-template-columns: min(100dvh - 40px, 100% - 316px) minmax(300px, 460px);
-    justify-content: center;
+    grid-template-columns: var(--live-board, min(100dvh - 142px, 100% - 351px)) var(--live-panel, 335px);
+    justify-content: start;
     /* Names stand where their pieces stand: the opponent at the top edge of the board, the player at the bottom edge. */
     grid-template-areas: "board opponent" "board moves" "board ." "board notice" "board actions" "board self";
     grid-template-rows: repeat(2, min-content) minmax(0, 1fr) repeat(3, min-content);
-    column-gap: 16px;
+    column-gap: var(--live-gap-x, 16px);
     align-items: stretch;
-    padding: 20px 16px;
+    padding: var(--live-top, 20px) 0 16px var(--live-left, 16px);
   }
   .live-page[data-panel-modes] {
     grid-template-areas: "board opponent" "board moves" "board result" "board actions" "board analysis" "board self";
@@ -443,6 +445,11 @@
   @container live-practice (height < 470px) {
     .live-page[data-practice-open] .computer-v2[data-computer-v2] { gap: 6px; padding: 8px 12px; }
     .live-page[data-practice-open] .computer-v2-variations { padding-block: 8px; }
+  }
+  /* The lowest windows leave out the line that repeats the number on the chosen strength. */
+  @container live-practice (height < 400px) {
+    .live-page[data-practice-open] .computer-v2[data-computer-v2="before"] .computer-v2-caption { display: none; }
+    .live-page[data-practice-open] .computer-v2-variations { min-height: 64px; }
   }
 }
 

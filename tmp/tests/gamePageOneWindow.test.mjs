@@ -217,7 +217,25 @@ test('the move list of the finished game ends where the computer game starts', {
   } finally { await f.page.context().close(); }
 });
 
-const desktops = [[1280, 720], [1366, 641], [1920, 1080], ...(all ? [[1366, 768], [1440, 900], [1536, 864], [2560, 1440]] : [])];
+const desktops = [[1280, 720], [1366, 641], [1536, 742], [1920, 1080], ...(all ? [[1366, 768], [1440, 900], [1536, 864], [2560, 1440]] : [])];
+const places = new Map();
+async function analysisPlace(width, height) {
+  const key = `${width}x${height}`;
+  if (!places.has(key)) {
+    const f = await openGame({ width, height });
+    try {
+      await f.page.goto(`${base}game`, { waitUntil: 'domcontentloaded' });
+      await f.page.locator('.desktop-analysis-panel').waitFor();
+      await f.page.locator('[data-square="h1"]').first().waitFor();
+      places.set(key, await f.page.evaluate(() => {
+        const a8 = document.querySelector('[data-square="a8"]').getBoundingClientRect(), h1 = document.querySelector('[data-square="h1"]').getBoundingClientRect();
+        const panel = document.querySelector('.desktop-analysis-panel').getBoundingClientRect();
+        return { board: { x: a8.x, y: a8.y, right: h1.right, bottom: h1.bottom }, panel: { x: panel.x, right: panel.right } };
+      }));
+    } finally { await f.page.context().close(); }
+  }
+  return places.get(key);
+}
 test('desktop: menu, board and panel fit one window in every mode', { timeout: 400_000 }, async t => {
   for (const [width, height] of desktops) for (const color of all || height === 641 ? ['w', 'b'] : ['w']) await t.test(`${width}x${height} ${color}`, async () => {
     const f = await openGame({ width, height, color });
@@ -229,8 +247,10 @@ test('desktop: menu, board and panel fit one window in every mode', { timeout: 4
         if (color === 'w') await f.shot(label);
         assert.ok(seen.overflow.document <= 0 && seen.overflow.route <= 0, `${label}: no page scroll ${JSON.stringify(seen.overflow)}`);
         assert.ok(Math.abs(seen.board.width - seen.board.height) <= 1, 'square board');
-        const room = await f.page.evaluate(() => document.querySelector('.live-page').clientWidth);
-        assert.ok(seen.board.width >= Math.min(height - 40, room - 32 - 316) - 1, `${label}: the board uses the window ${seen.board.width} of ${room}`);
+        // Owner, 27.12.2026: the board and the panel stand exactly where the Analysis page has them.
+        const place = await analysisPlace(width, height);
+        for (const key of ['x', 'y', 'right', 'bottom']) assert.ok(Math.abs(seen.board[key] - place.board[key]) <= 1, `${label}: board ${key} ${seen.board[key]} / ${place.board[key]}`);
+        for (const key of ['x', 'right']) assert.ok(Math.abs(seen.self[key] - place.panel[key]) <= 1, `${label}: panel ${key} ${seen.self[key]} / ${place.panel[key]}`);
         assert.ok(seen.settings && seen.settings.bottom <= height, `${label}: settings in the menu ${JSON.stringify(seen.settings)}`);
         for (const [i, item] of seen.menu.entries()) assert.ok(item.y >= 0 && item.bottom <= seen.languages.y && (!i || item.y >= seen.menu[i - 1].bottom), `${label}: menu item ${i}`);
         assert.ok(seen.board.y >= 0 && seen.board.bottom <= height && seen.self.bottom <= height, `${label}: board and own panel`);

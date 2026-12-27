@@ -33,7 +33,7 @@ import MultiversePanel from '../components/analysis/MultiversePanel';
 
 import { createPositionMapSnapshot, selectPositionMapVariation, type PositionMapSnapshot } from '../utils/positionMapNavigation';
 import { positionMapLabel } from '../components/analysis/positionMapLabels';
-import { REVIEW_BOARD_GUTTER, reviewLayout } from '../utils/reviewLayout';
+import { REVIEW_BOARD_GUTTER, measureReviewLayout, type reviewLayout } from '../utils/reviewLayout';
 import { annotatedPgn, type PositionEvaluation } from '../utils/positionMap';
 import { playChessSound, preloadChessSounds, setChessSoundMuted, type ChessSoundType } from '../utils/chessSounds';
 import { useThemeContext } from '../context/ThemeContext';
@@ -466,26 +466,7 @@ export default function GameScreen({ mode }: GameScreenProps) {
     if (!workspace) return;
     const measure = () => {
       if (!window.matchMedia('(min-width: 1024px)').matches) return;
-      const reference = getComputedStyle(workspace, '::before');
-      const homeFrame = parseFloat(reference.width);
-      const homeInset = parseFloat(reference.paddingLeft);
-      const height = workspace.clientHeight;
-      const wide = window.matchMedia('(min-width: 1280px)').matches;
-      // Home centers the frame together with its 51px controls and 12px gap, above 6px of bottom padding.
-      const homeTop = homeInset + (wide
-        ? (height - 6 - homeFrame - 63) / 2
-        : parseFloat(getComputedStyle(document.documentElement).fontSize) / 2);
-      const compact = window.matchMedia('(max-width: 1279px)').matches;
-      // Reproduce Home's centered desktop grid position, not only its board width.
-      const gridWidth = Math.min(workspace.clientWidth, 85 * parseFloat(getComputedStyle(document.documentElement).fontSize));
-      const gridGap = Math.min(32, Math.max(24, window.innerWidth * .022));
-      const firstTrack = .6 * (gridWidth - 56 - gridGap);
-      const homeColumn = Math.min(646, window.innerHeight - 92, firstTrack - 12);
-      const homeShift = Math.min(18, Math.max(0, (firstTrack - Math.min(646, window.innerHeight - 92)) / 2));
-      const homeFieldLeft = wide
-        ? (workspace.clientWidth - gridWidth) / 2 + 28 + (firstTrack - homeColumn) / 2 + 12 + homeShift
-        : undefined;
-      const next = reviewLayout(workspace.clientWidth, height, homeFrame - 2 * homeInset, homeTop, compact, hasReviewPlayers, homeFieldLeft);
+      const next = measureReviewLayout(workspace, workspace.clientHeight, hasReviewPlayers);
       if (next.boardSize > 0) setReviewGeometry(previous =>
         previous?.scale === next.scale && previous.boardSize === next.boardSize &&
           previous.panelWidth === next.panelWidth && previous.topInset === next.topInset ? previous : next
