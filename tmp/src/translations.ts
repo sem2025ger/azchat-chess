@@ -109,6 +109,10 @@ export const translations: TranslationDictionary = {
   'play.tournaments': { en: 'Join Tournament', de: 'Turnier beitreten', ua: 'Приєднатися до турніру', ru: 'Присоединиться к турниру', az: 'Turnirə Qoşul', tr: 'Turnuvaya Katıl' },
 
   // Game Screen
+  'game.result.aborted': { en: 'Game cancelled', de: 'Partie abgebrochen', ru: 'Партия отменена', az: 'Partiya ləğv edildi', tr: 'Oyun iptal edildi', ua: 'Партію скасовано' },
+  'game.result.aborted.note': { en: 'No first move was made. The game does not count.', de: 'Kein erster Zug. Die Partie wird nicht gewertet.', ru: 'Первый ход не сделан. Партия не засчитана.', az: 'İlk gediş edilmədi. Partiya sayılmır.', tr: 'İlk hamle yapılmadı. Oyun sayılmaz.', ua: 'Перший хід не зроблено. Партію не зараховано.' },
+  'game.live.firstMove.self': { en: 'Make your first move: {seconds} s', de: 'Mach deinen ersten Zug: {seconds} s', ru: 'Сделайте первый ход: {seconds} с', az: 'İlk gedişinizi edin: {seconds} san', tr: 'İlk hamlenizi yapın: {seconds} sn', ua: 'Зробіть перший хід: {seconds} с' },
+  'game.live.firstMove.opponent': { en: 'Waiting for the first move: {seconds} s', de: 'Warten auf den ersten Zug: {seconds} s', ru: 'Ждём первый ход: {seconds} с', az: 'İlk gediş gözlənilir: {seconds} san', tr: 'İlk hamle bekleniyor: {seconds} sn', ua: 'Чекаємо на перший хід: {seconds} с' },
   'game.result.disconnected.self': {"en": "You disconnected. Game over.", "de": "Du hast die Verbindung verloren. Die Partie ist beendet.", "ru": "Вы отключились. Партия окончена.", "az": "Bağlantınız kəsildi. Partiya bitdi.", "tr": "Bağlantınız kesildi. Oyun sona erdi.", "ua": "Ви від’єдналися. Партію завершено."},
   'game.result.checkmate.win': {"en": "You won by checkmate.", "de": "Du hast durch Schachmatt gewonnen.", "ru": "Вы победили матом.", "az": "Matla qalib gəldiniz.", "tr": "Mat ederek kazandınız.", "ua": "Ви перемогли матом."},
   'game.result.checkmate.loss': {"en": "You lost by checkmate.", "de": "Du hast durch Schachmatt verloren.", "ru": "Вам поставили мат.", "az": "Matla məğlub oldunuz.", "tr": "Mat olarak kaybettiniz.", "ua": "Вам поставили мат."},

@@ -68,6 +68,23 @@ function createDurableStore(client, ownerId = randomUUID()) {
         throw error;
       }
     },
+    // A game cancelled before the first move has no result row, so the RPC's 'complete' does not apply. Same guards as
+    // there: owner, fence and revision, and only a game that has already ended.
+    async discard(row) {
+      let response;
+      try {
+        response = await client.from('durable_games')
+          .update({ state: { userIds: row.state.userIds, status: 'ended', outcome: row.state.outcome },
+            result_saved: true, revision: Number(row.revision) + 1, updated_at: new Date().toISOString() })
+          .eq('room_id', row.room_id).eq('owner_id', ownerId).eq('fence', row.fence).eq('revision', row.revision)
+          .eq('result_saved', false).select().maybeSingle().abortSignal(AbortSignal.timeout(8000));
+      } catch { throw new DurableError(); }
+      if (response.error) throw new DurableError(response.error.code, response.status);
+      if (response.data) return response.data;
+      const saved = (await call('read', row)).row; // the first answer may have been lost
+      if (saved.result_saved) return saved;
+      throw new DurableError('ownership_lost');
+    },
     async completedMatch(matchId) {
       let response;
       try {

@@ -1,7 +1,7 @@
 'use strict';
 
 const { randomUUID } = require('node:crypto');
-const { Chess } = require('chess.js');
+const { Chess, DEFAULT_POSITION } = require('chess.js');
 const { persistRoomCompletedMatch } = require('./matchPersistence');
 const { DurableError } = require('./durableStore');
 
@@ -34,6 +34,14 @@ function restore(row, previous = {}) {
     }])),
   });
 }
+
+// Owner, 27.12.2026, as on Chess.com and Lichess: a game without a single move has no winner and is not stored as a
+// result. It ends when the time for the first move is over. A tournament board always needs a result.
+function cancelledWithoutMoves(room) {
+  return process.env.CLOCK_AFTER_FIRST_MOVE_ENABLED === 'true' && room.isPrivate !== 'tournament'
+    && room.game.history().length === 0;
+}
+const CANCELLED = { reason: 'aborted', result: null, winnerColor: null, endedBy: null };
 
 function clockMilliseconds(room, now = Date.now()) {
   let whiteTimeMs = room.whiteTimeMs;
@@ -137,9 +145,17 @@ function createDurableGames({ store, enabled = false, rooms, socketToRoom, io,
       createdAt: room.startedAt, completedAt: room.completedAt };
   }
 
+  async function closeCancelled(room) {
+    room.resultFlight = true;
+    try { room.durableRow = await serial(room.roomId, () => store.discard(room.durableRow)); }
+    catch (error) { room.resultRetryAfter = now() + 30000; diagnostic(error); }
+    finally { room.resultFlight = false; }
+  }
+
   async function finishResult(room) {
     if (room.resultFlight || room.durableRow.result_saved || room.blocked
       || (room.resultRetryAfter ?? 0) > now()) return;
+    if (room.outcome.reason === 'aborted') return closeCancelled(room);
     room.resultFlight = true;
     try {
       // Reuse Milestone A's bounded retry/classification/confirmation contract.
@@ -176,6 +192,9 @@ function createDurableGames({ store, enabled = false, rooms, socketToRoom, io,
 
   function expiry(room) {
     if (room.status !== 'active') return null;
+    if (cancelledWithoutMoves(room)) {
+      return room.lastMoveTimestamp <= now() ? { ...CANCELLED, effectiveAt: room.lastMoveTimestamp } : null;
+    }
     const color = room.game.turn();
     const clockDeadline = room.lastMoveTimestamp + room[color === 'w' ? 'whiteTimeMs' : 'blackTimeMs'];
     const disconnected = ['w', 'b'].filter(c => room.disconnects[c].deadline !== null
@@ -404,6 +423,11 @@ function createDurableGames({ store, enabled = false, rooms, socketToRoom, io,
           const color = ['w', 'b'].find(c => row.state.userIds[c] === socket.data.userId);
           if (!color) { socket.emit('reconnect_failed', { roomId, reason: 'not_a_player' }); return; }
           knownDurable = true;
+          if (row.result_saved && row.state.outcome.reason === 'aborted') {
+            socket.emit('reconnect_success', { roomId, color, playerIds: { ...row.state.userIds }, fen: DEFAULT_POSITION, history: [],
+              initialFen: DEFAULT_POSITION, status: 'ended', outcome: row.state.outcome, whiteTime: 0, blackTime: 0 });
+            notifySocketEnded(socket, roomId, row.state.outcome); return;
+          }
           if (row.result_saved) {
             const match = await store.completedMatch(row.match_id);
             if (match.source_room_id !== roomId || match.white_id !== row.state.userIds.w
@@ -469,4 +493,4 @@ function createDurableGames({ store, enabled = false, rooms, socketToRoom, io,
     }) };
 }
 
-module.exports = { createDurableGames, snapshot, restore, clocks, clockMilliseconds };
+module.exports = { CANCELLED, cancelledWithoutMoves, createDurableGames, snapshot, restore, clocks, clockMilliseconds };

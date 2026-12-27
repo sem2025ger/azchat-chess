@@ -17,12 +17,14 @@ type Props = {
   viewed: number;
   onPosition: (position: number) => void;
   canAct: boolean;
+  /** Seconds left for the first move; without it the game is cancelled. */
+  firstMove?: number | null;
   drawPending: boolean;
   onDraw: () => void;
   onResign: () => void;
   notice?: ReactNode;
   analysis?: ReactNode;
-  result?: {message: string; score?: GameScore | null; onNewGame: () => void; onAnalysis: () => void; practiceLabel?: string};
+  result?: {message: string; score?: GameScore | null; note?: string; onNewGame: () => void; onAnalysis: () => void; practiceLabel?: string};
   practice?: ReactNode;
   /** The game against the computer after this one: not open, settings, or running. */
   practiceStage?: 'closed' | 'chosen' | 'playing';
@@ -90,7 +92,7 @@ function ResignDialog({open, onCancel, onConfirm}: {open: boolean; onCancel: () 
 }
 
 /* Desktop, during the game: the whole score sheet, White on the left and Black on the right. */
-function ScoreSheet({history, position, onPosition}: {history: string[]; position: number; onPosition: (position: number) => void}) {
+function ScoreSheet({history, position, onPosition, empty}: {history: string[]; position: number; onPosition: (position: number) => void; empty?: string}) {
   const { t } = useLanguage();
   const list = useRef<HTMLOListElement>(null);
   // The shown move stays in view; only this list scrolls.
@@ -109,15 +111,17 @@ function ScoreSheet({history, position, onPosition}: {history: string[]; positio
     <div className="live-score-sheet-head" aria-hidden="true">
       {(['w', 'b'] as const).map(side => <span key={side}><span className="live-player-king" data-king={side}><span /></span>{t(side === 'w' ? 'game.white' : 'game.black')}</span>)}
     </div>
+    {empty && <p className="live-score-sheet-empty">{empty}</p>}
     <ol ref={list} tabIndex={0} aria-label={t('game.tabs.moves')}>
       {Array.from({length: Math.ceil(history.length / 2)}, (_, row) => <li key={row}><span>{row + 1}.</span>{move(row * 2 + 1)}{move(row * 2 + 2)}</li>)}
     </ol>
   </div>;
 }
 
-export default function LiveGameView({board, opponent, self, active, ready, history, viewed, onPosition, canAct, drawPending, onDraw, onResign, notice, analysis, practice, practiceStage = 'closed', onPractice, analysisMode, result}: Props) {
+export default function LiveGameView({board, opponent, self, active, ready, history, viewed, onPosition, canAct, firstMove, drawPending, onDraw, onResign, notice, analysis, practice, practiceStage = 'closed', onPractice, analysisMode, result}: Props) {
   const { t } = useLanguage();
   const last = history.length;
+  const noMoves = firstMove ? t(self.color === 'w' ? 'game.live.firstMove.self' : 'game.live.firstMove.opponent').replace('{seconds}', String(firstMove)) : t('game.live.noMoves');
   const position = viewed === -1 ? last : viewed;
   const moves = useRef<HTMLDivElement>(null);
   const analysisArea = useRef<HTMLDivElement>(null);
@@ -261,9 +265,9 @@ export default function LiveGameView({board, opponent, self, active, ready, hist
       {history.length ? history.map((san, i) => <button type="button" className="live-move" key={i} data-current={position===i+1 ? '' : undefined} aria-current={position===i+1 ? 'step' : undefined}
         disabled={practiceStage === 'playing'} onClick={() => onPosition(i+1 === history.length ? -1 : i+1)}>
         {i%2===0 && <span className="live-move-number">{Math.floor(i/2)+1}.</span>}<span><Notation text={san} side={i%2 ? 'b' : 'w'} /></span>
-      </button>) : <span className="live-move-number">{t(ready ? 'game.live.noMoves' : 'game.live.waiting')}</span>}
+      </button>) : <span className="live-move-number">{ready ? noMoves : t('game.live.waiting')}</span>}
     </div>
-    {active && <ScoreSheet history={history} position={position} onPosition={onPosition} />}
+    {active && <ScoreSheet history={history} position={position} onPosition={onPosition} empty={firstMove ? noMoves : undefined} />}
     <div className="live-game-board-row">{board}</div>
     <LivePlayer player={self} side="self" />
     {!active && result && <section ref={resultSection} data-live-result className="live-result" aria-labelledby="live-result-title">
@@ -272,6 +276,7 @@ export default function LiveGameView({board, opponent, self, active, ready, hist
         <div className="live-result-text">
           <h2 id="live-result-title" aria-live="polite">{result.message}</h2>
           {result.score && result.score !== '1/2-1/2' && <p>{t(result.score === '1-0' ? 'game.result.whiteWins' : 'game.result.blackWins')}</p>}
+          {result.note && <p>{result.note}</p>}
         </div>
       </div>
       <div className="live-result-actions">

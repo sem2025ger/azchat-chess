@@ -223,6 +223,24 @@ test('isolated PostgreSQL and fresh-process crash recovery', { skip: !process.en
       assert.equal((await db.pool.query('SELECT count(*)::int AS n FROM public.matches WHERE id=$1',[current.match_id])).rows[0].n,1);
       await kill(fresh);
     });
+    await t.test('a game cancelled before the first move is closed without a result row', async () => {
+      const store=createDurableStore(createClient(db.url,'local-test-service-key'));
+      const at=Date.now(),users=(await row(game.roomId)).state.userIds,none={disconnectedAt:null,deadline:null};
+      const state={userIds:users,initialFen:new Chess().fen(),moves:[],timeControl:'3+0',initialTime:180,increment:0,whiteTimeMs:180000,
+        blackTimeMs:180000,lastMoveTimestamp:at,startedAt:new Date(at).toISOString(),status:'active',drawOfferBy:null,disconnects:{w:none,b:none}};
+      const started=await store.write('start',{room_id:randomUUID(),match_id:randomUUID(),revision:0,fence:1},state);
+      await assert.rejects(store.discard(started)); // an active game cannot be closed
+      assert.equal((await row(started.room_id)).result_saved,false);
+      const outcome={reason:'aborted',result:null,winnerColor:null,endedBy:null};
+      const ended=await store.write('commit',started,{...state,status:'ended',outcome,completedAt:new Date().toISOString()});
+      const other=createDurableStore(createClient(db.url,'local-test-service-key'));
+      await assert.rejects(other.discard(ended),e=>e.code==='ownership_lost');
+      const closed=await store.discard(ended);
+      assert.equal(closed.result_saved,true); assert.deepEqual(closed.state,{userIds:users,status:'ended',outcome});
+      assert.equal((await store.discard(ended)).result_saved,true,'A repeated request after a lost answer');
+      assert.ok(!(await store.scan()).some(item=>item.room_id===started.room_id));
+      assert.equal((await db.pool.query('SELECT count(*)::int AS n FROM public.matches WHERE id=$1',[started.match_id])).rows[0].n,0);
+    });
     await t.test('flag off preserves volatile starts while existing durable games continue recovering', async () => {
       const volatile=await start(proc);
       assert.equal(await row(volatile.roomId),undefined);

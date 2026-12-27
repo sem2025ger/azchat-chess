@@ -711,6 +711,7 @@
   .live-score-sheet-head .live-player-king { width: 11px; }
   .live-score-sheet ol { flex: 1 1 0; min-height: 0; overflow-y: auto; padding-block: 4px; scrollbar-width: thin; scrollbar-color: #4b544b #111611; }
   .live-score-sheet li { min-height: 34px; }
+  .live-score-sheet-empty { flex: none; margin: 0; padding: 12px 16px; color: #b6bdc2; font-size: 15px; font-variant-numeric: tabular-nums; }
   .live-score-sheet li:nth-child(even) { background: rgb(255 255 255 / 2.5%); }
   .live-score-sheet li > span { color: #9aa19c; font-size: 14px; text-align: right; padding-right: 6px; font-variant-numeric: tabular-nums; }
   .live-score-sheet button { min-height: 30px; padding: 0 8px; border-radius: 7px; border: 1px solid transparent; text-align: left; font-size: 15px; font-weight: 600; color: #dce2e1; }

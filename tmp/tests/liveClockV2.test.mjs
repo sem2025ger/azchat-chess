@@ -76,7 +76,7 @@ function clockFixture(flag) {
   });
   const legacyTimer = source.text.match(/\/\/ Authoritative server clock countdown\s*(useEffect\([\s\S]*?\}, \[isLiveMultiplayer, liveClockV2, game, roomId\]\);)/)?.[1];
   assert.ok(legacyTimer);
-  const functions = ['finalLiveClocks', 'clockMillis', 'flaggedSide', 'remainingLiveClock', 'formatLiveClock', 'useLiveClock', 'onStart', 'onUpdate', 'applyFinalClocks', 'onGameOver', 'onReconnectSuccess'];
+  const functions = ['finalLiveClocks', 'clockMillis', 'flaggedSide', 'remainingLiveClock', 'formatLiveClock', 'firstMoveSeconds', 'useLiveClock', 'onStart', 'onUpdate', 'applyFinalClocks', 'onGameOver', 'onReconnectSuccess'];
   const js = ts.transpileModule(functions.map(extract).join('\n') + '\n' +
     'const render = (game, isLiveMultiplayer) => {const result = useLiveClock(liveClockV2, isLiveMultiplayer, roomId); ' +
     'receiveClock = result.receive; ' + legacyTimer + 'return result.display;};', {
@@ -265,9 +265,12 @@ test('flag ON: active LiveGameView renders server milliseconds for both player c
 test('flag ON: before the first move the clock stands for the time the server gives, then runs', () => {
   const f = clockFixture(true), chess = new Chess();
   f.call('onStart', { whiteTime: 60, blackTime: 60, whiteTimeMs: 60_000, blackTimeMs: 60_000, clockDelayMs: 30_000 });
+  assert.equal(f.frame(100).firstMove, 30);
   assert.equal(f.frame(29_900).white, '1:00');
-  // No first move: White's own time runs, so the opponent does not wait forever.
+  assert.equal(f.frame(29_900).firstMove, 1);
+  // On a tournament board White's own time runs then.
   assert.equal(f.frame(35_100).white, '0:54');
+  assert.equal(f.frame(35_100).firstMove, null);
   const quick = clockFixture(true);
   quick.call('onStart', { whiteTimeMs: 60_000, blackTimeMs: 60_000, clockDelayMs: 30_000 });
   quick.advanceWithoutPaint(10_000);
@@ -276,4 +279,5 @@ test('flag ON: before the first move the clock stands for the time the server gi
   const after = quick.frame(12_100);
   assert.equal(after.white, '1:00', 'The first move costs no time');
   assert.equal(after.black, '0:57', 'Black runs from the first move');
+  assert.equal(after.firstMove, null);
 });

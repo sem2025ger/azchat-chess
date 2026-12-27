@@ -28,7 +28,7 @@ test('the live result mapper localizes both sides and all terminal reasons', () 
     ['checkmate','w','checkmate.win','checkmate.loss'], ['resignation','b','resignation.opponent','resignation.self'],
     ['timeout','b','timeout.opponent','timeout.self'], ['opponent_disconnected','b','opponentDisconnected','disconnected.self'],
     ['draw',null,'draw','draw'], ['stalemate',null,'stalemate','stalemate'], ['draw_agreement',null,'drawAgreement','drawAgreement'],
-    ['game_over',null,'finished','finished'],
+    ['game_over',null,'finished','finished'], ['aborted',null,'aborted','aborted'],
   ];
   for (const loc of ['en','ru','az','de','tr','ua']) {
     const ctx = { map: null, playerColor: 'w', useCallback: f=>f, t:k=>translations[k][loc] };
