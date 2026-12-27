@@ -552,3 +552,28 @@ test('desktop frames stand out about a tenth more, phone frames stay as they wer
     } finally { await f.page.context().close(); }
   }
 });
+
+test('phone: the start button of the computer game is whole in every language, and so is the result', { timeout: 180_000 }, async () => {
+  const sans = ['e4', 'c5', 'Nf3', 'd6', 'Nc3', 'e6', 'd4', 'cxd4', 'Nxd4'];
+  for (const [width, height, language] of [[393, 717, 'az'], [390, 711, 'az'], [393, 725, 'az'], [368, 676, 'ru'], [393, 717, 'de']]) {
+    const f = await openGame({ width, height, language, sans, outcome: { reason: 'timeout', endedBy: 'b' } });
+    try {
+      const label = `${width}x${height} ${language}`;
+      await f.finish();
+      const ended = await f.measure(), result = await f.result.boundingBox();
+      assert.ok(ended.opponent.y >= 0 && result.y + result.height <= ended.dock.y, `${label}: result`);
+      await f.act(f.result.getByRole('button').last());
+      await f.panel.waitFor();
+      const seen = await f.page.evaluate(() => {
+        const block = document.querySelector('.live-postgame-practice');
+        return { hidden: block.scrollHeight - block.clientHeight, end: block.getBoundingClientRect().bottom,
+          button: document.querySelector('.live-postgame-practice .computer-v2-primary').getBoundingClientRect().bottom,
+          legends: [...block.querySelectorAll('legend')].map(el => el.getClientRects().length), names: [...block.querySelectorAll('fieldset')].map(el => el.getAttribute('aria-label')) };
+      });
+      assert.ok(seen.hidden <= 0 && seen.button <= seen.end, `${label}: ${JSON.stringify(seen)}`);
+      assert.ok(seen.legends.every(n => n === 0) && seen.names.every(Boolean), `${label}: ${JSON.stringify(seen)}`);
+      await f.shot(`computer-${language}`);
+      assert.deepEqual(f.errors, []);
+    } finally { await f.page.context().close(); }
+  }
+});

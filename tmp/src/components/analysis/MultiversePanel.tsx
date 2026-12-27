@@ -387,7 +387,7 @@ function ComputerPlayCard({ panel, v2, thinking }: { panel: MultiversePanelProps
       </button>}
     </> : <>
       <p className="computer-v2-note">{v2.lastMove ? <PositionAfter template={words.fromPosition} move={v2.lastMove} /> : words.fromStart}</p>
-      <fieldset>
+      <fieldset aria-label={mw.side}>
         <legend>{mw.side}</legend>
         <div className="computer-v2-split">
           {(['w', 'b'] as const).map(side => <button key={side} type="button" aria-pressed={side === computerSide} onClick={() => panel.onSideChange(side)}>
@@ -396,7 +396,7 @@ function ComputerPlayCard({ panel, v2, thinking }: { panel: MultiversePanelProps
           </button>)}
         </div>
       </fieldset>
-      <fieldset>
+      <fieldset aria-label={words.strength}>
         <legend>{words.strength}</legend>
         <div className="computer-v2-strength">
           {PRACTICE_LEVELS.map(([value, name]) =>

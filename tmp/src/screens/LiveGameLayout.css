@@ -608,7 +608,9 @@
     }
     @container live-practice (height < 345px) {
       .live-page[data-practice-open] .computer-v2[data-computer-v2] { gap: 4px; padding: 6px 8px; }
-      .live-page[data-practice-open] .computer-v2[data-computer-v2="before"] :is(legend, .computer-v2-caption) {
+      /* Safari keeps the height of a legend that is only positioned away; the fieldset carries the same name for screen readers. */
+      .live-page[data-practice-open] .computer-v2[data-computer-v2="before"] legend { display: none; }
+      .live-page[data-practice-open] .computer-v2[data-computer-v2="before"] .computer-v2-caption {
         position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
       }
       .live-page[data-practice-open] .computer-v2[data-computer-v2="during"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -618,7 +620,8 @@
       .live-page[data-practice-open] .computer-v2[data-computer-v2="during"] > .computer-v2-finish { grid-column: 2; grid-row: 2; justify-self: stretch; padding-inline: 4px; }
       .live-page[data-practice-open] .computer-v2-status-text { line-height: 1.1; }
     }
-    @container live-practice (height < 232px) {
+    /* Below 250px a two-line sentence would push the start button out of the block. */
+    @container live-practice (height < 250px) {
       .live-page[data-practice-open] .computer-v2[data-computer-v2="before"] > .computer-v2-note:not([role]) { display: none; }
     }
   }
