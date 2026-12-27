@@ -1,3 +1,4 @@
+import Notation from '../components/Notation';
 import {lazy,Suspense} from 'react';
 import {line as boardLine} from '../components/schachTreff/v2/clubBoard/copy';
 const boardEnabled=import.meta.env.VITE_SCHACH_TREFF_CLUB_BOARD==='true';
@@ -1158,7 +1159,7 @@ function MessageItems({ messages, profiles, me, onPlayer, stamp, moderator, open
                   onKeyDown={event => { if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); openActions(message); } }}><ChallengeMessage messageId={message.id} body={shownBody ?? ''} /></div>
                 : <p className="st-mobile-reaction-trigger" role="button" tabIndex={0} aria-haspopup="dialog" aria-expanded={activeTools === message.id}
                   aria-label={shownBody || t.messageActions} onClick={() => openActions(message)}
-                  onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openActions(message); } }}>{shownBody || (v2?.fens.has(message.id) ? t.messageActions : '')}</p>}
+                  onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openActions(message); } }}><Notation text={shownBody || (v2?.fens.has(message.id) ? t.messageActions : '')} /></p>}
               {!first && <time className="st-mobile-grouped-time" dateTime={message.created_at}>{stamp(message.created_at)}</time>}
             </div> : moderationEnabled && message.deleted_at ? <p className="st-moderation-status">{t.deleted}</p> : <ChallengeMessage messageId={message.id} body={shownBody ?? ''} />}
             {review && !message.deleted_at && <Player review={review}/>}

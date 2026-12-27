@@ -32,12 +32,12 @@ test('every Schach-Treff place that shows a position message body uses the reade
   const desktop = read('../src/screens/SchachTreffDesktop.tsx');
   assert.match(desktop, /const shownBody = positionBody\(message\.body, Boolean\(v2\?\.fens\.has\(message\.id\)\), copy2\);/);
   assert.match(desktop, /aria-label=\{shownBody \|\| t\.messageActions\}/);
-  assert.match(desktop, /\}>\{shownBody \|\| \(v2\?\.fens\.has\(message\.id\) \? t\.messageActions : ''\)\}<\/p>/);
+  assert.match(desktop, /\}><Notation text=\{shownBody \|\| \(v2\?\.fens\.has\(message\.id\) \? t\.messageActions : ''\)\} \/><\/p>/);
   assert.match(desktop, /<ChallengeMessage messageId=\{message\.id\} body=\{shownBody \?\? ''\} \/>/);
   assert.doesNotMatch(desktop, /body=\{message\.body \?\? ''\}/);
   const thread = read('../src/components/schachTreff/v2/Parts.tsx');
-  assert.match(thread, /<p>\{positionBody\(root\.body, Boolean\(rootFen\), copy2\) \?\? t\.deleted\}<\/p>/);
-  assert.match(thread, /<p>\{reply\.deleted_at \? t\.deleted : positionBody\(reply\.body, Boolean\(reply\.fen\), copy2\)\}<\/p>/);
+  assert.match(thread, /<p><Notation text=\{positionBody\(root\.body, Boolean\(rootFen\), copy2\) \?\? t\.deleted\} \/><\/p>/);
+  assert.match(thread, /<p><Notation text=\{\(reply\.deleted_at \? t\.deleted : positionBody\(reply\.body, Boolean\(reply\.fen\), copy2\)\) \?\? ''\} \/><\/p>/);
 });
 
 test('mobile challenge card: Accept / Cancel are real 44px buttons, not plain text', () => {
