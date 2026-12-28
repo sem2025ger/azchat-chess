@@ -5,6 +5,7 @@ import React, { createContext, useContext, useEffect, useState } from 'react';
 import { supabase, type UserProfile } from '../services/supabase';
 import { type Session, type User } from '@supabase/supabase-js';
 import { mapProfileRow } from '../utils/profileContract';
+import { enterAsGuest, guestEntryOpen } from '../utils/guestEntry';
 
 interface AuthContextType {
   session: Session | null;
@@ -31,12 +32,19 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
+    let guestPending = guestEntryOpen(import.meta.env.VITE_GUEST_ENTRY_UNTIL, import.meta.env.VITE_SUPABASE_URL);
     // 1. Get initial session
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session);
       setUser(session?.user ?? null);
       if (session?.user) {
         fetchProfile(session.user.id);
+      } else if (guestPending) {
+        // On success the auth listener below receives the guest session.
+        void enterAsGuest(supabase).then(entered => {
+          guestPending = false;
+          if (!entered) setIsLoading(false);
+        });
       } else {
         setIsLoading(false);
       }
@@ -53,7 +61,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         } else {
           if (_event === 'SIGNED_OUT') clearPositionSearchState();
           setProfile(null);
-          setIsLoading(false);
+          if (!guestPending) setIsLoading(false);
         }
       }
     );
