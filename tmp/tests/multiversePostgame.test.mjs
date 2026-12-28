@@ -301,8 +301,11 @@ test('current practice block: visible right after the game, reached from the res
         for (const square of ['f3', 'd6']) await page.locator(`[data-piece-square="${square}"]`).first().waitFor();
         const session = await page.evaluate(() => JSON.parse(localStorage.getItem('chess_analysis_session_v1')));
         assert.deepEqual(session.moves, ['e4', 'c5', 'Nf3', 'd6']);
-        const [a1, a8] = await Promise.all(['a1', 'a8'].map(square => page.locator(`[data-square="${square}"]`).first().boundingBox()));
-        assert.equal(a1.y > a8.y, color === 'w', `${width}: the board keeps the side of the player`);
+        // The page may still replace the board while it opens, so both squares are read in one step.
+        await page.waitForFunction(white => {
+          const [a1, a8] = ['a1', 'a8'].map(square => document.querySelector(`[data-square="${square}"]`)?.getBoundingClientRect());
+          return a1?.height && a8?.height && (a1.y > a8.y) === white;
+        }, color === 'w');
         if (process.env.MULTIVERSE_QA_SCREENSHOT_DIR) await page.screenshot({ path: join(process.env.MULTIVERSE_QA_SCREENSHOT_DIR, `opened-${color}-${width}.png`) });
       }
       assert.equal(commands.filter(([name]) => name === 'make_move').length, 0, 'Nothing is sent to the finished game');

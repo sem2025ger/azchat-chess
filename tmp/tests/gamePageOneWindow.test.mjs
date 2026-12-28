@@ -265,8 +265,8 @@ test('no piece in an engine line is cut at the top or bottom, after a game and i
   }
 });
 
-test('phone: the finished game shows both players, the board, the whole result and its buttons above the menu', { timeout: 90_000 }, async () => {
-  for (const [width, height] of [[390, 718], [360, 640], [390, 664], [412, 750], [430, 932]]) for (const color of ['w', 'b']) {
+test('phone: the finished game shows both players, the board, the whole result and its buttons above the menu; so does the computer row in Analysis', { timeout: 150_000 }, async () => {
+  for (const [width, height] of [[378, 695], [390, 718], [360, 640], [390, 664], [412, 750], [430, 932]]) for (const color of ['w', 'b']) {
     const f = await openGame({ width, height, color });
     try {
       await f.finish(); await f.page.waitForTimeout(200);
@@ -274,8 +274,13 @@ test('phone: the finished game shows both players, the board, the whole result a
         const box = selector => document.querySelector(selector).getBoundingClientRect();
         return { top: box('[data-live-game-player=opponent]').top, text: box('.live-result-text').bottom, buttons: box('.live-result-actions').bottom, dock: innerHeight - 72, board: box('.live-game-chessboard > .aspect-square').width };
       });
-      assert.ok(seen.top >= 0 && seen.text <= seen.dock && seen.buttons <= seen.dock, `${width}x${height}: ${JSON.stringify(seen)}`);
+      assert.ok(seen.top >= 8 && seen.text <= seen.dock && seen.buttons <= seen.dock, `${width}x${height}: ${JSON.stringify(seen)}`);
       if (color === 'b') await f.shot('finished');
+      await f.act(f.page.locator('.live-result-open-analysis'));
+      const launcher = f.page.locator('.computer-v2-launcher'); await launcher.waitFor();
+      const row = await launcher.boundingBox(), dock = await f.page.locator('[data-mobile-app-nav]').boundingBox();
+      assert.ok(row.y + row.height <= dock.y - 7, `${width}x${height} Analysis: the computer row ${row.y + row.height} is clear of the menu ${dock.y}`);
+      if (color === 'b') await f.shot('analysis');
     } finally { await f.page.context().close(); }
   }
 });

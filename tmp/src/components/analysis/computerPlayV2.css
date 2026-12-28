@@ -679,6 +679,17 @@ span.computer-v2-light-figurine { display: none; }
   [data-computer-analysis-three] > .mobile-analysis-details:has(#mobile-engine-lines) { --practice-pv-height: 40px; }
 }
 
+/* The whole "Play the computer" row stands 8px above the dock: the board gives up the few pixels it needs.
+   The reserve is everything but the board and the dock: header, engine lines, navigation and the row. */
+@media (max-width: 767px) {
+  [data-computer-analysis-three].desktop-analysis-screen { --analysis-reserved: 281px; }
+  @media (max-height: 740px) { [data-computer-analysis-three].desktop-analysis-screen { --analysis-reserved: 259px; } }
+  @media (max-height: 679.98px) { [data-computer-analysis-three].desktop-analysis-screen { --analysis-reserved: 253px; } }
+  [data-computer-analysis-three].desktop-analysis-screen .desktop-analysis-board-frame {
+    width: min(100%, max(208px, calc(100dvh - var(--analysis-reserved) - var(--mobile-app-nav-height)))) !important;
+  }
+}
+
 /* Finished practice game: the moves and the two next steps. The card uses its own grid gap, the moves
    take only the rows they need (at most two, then scroll), so the buttons stay above the dock. */
 .computer-v2[data-computer-v2="result"] .computer-v2-result-moves {
