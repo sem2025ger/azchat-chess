@@ -122,6 +122,12 @@ test('Mobile Player Passport v2: unit contracts, mobile layout and exact legacy 
   try {
     execFileSync('bash', ['-o', 'pipefail', '-c', 'git archive "$1" tmp | tar -xf - -C "$2"', 'archive', baseline, work], { cwd: resolve('..'), timeout: 40000 });
     const oldRoot = join(work, 'tmp');
+    // Owner 28.12.2026: the closing motto line is gone from the profile; every other pixel and node must still match.
+    const oldPassport = join(oldRoot, 'src/components/profile/MobilePlayerPassport.tsx');
+    const oldSource = await readFile(oldPassport, 'utf8');
+    const withoutMotto = oldSource.replace(/\n *<footer [^\n]*tagline[^\n]*<\/footer>/, '');
+    assert.notEqual(withoutMotto, oldSource);
+    await writeFile(oldPassport, withoutMotto);
     await symlink(resolve('node_modules'), join(oldRoot, 'node_modules'), 'dir');
     const resizeBaseline = join(work, 'before-tile-resize');
     await mkdir(resizeBaseline);
@@ -277,17 +283,16 @@ test('Mobile Player Passport v2: unit contracts, mobile layout and exact legacy 
         if (current === 1 && width < 768) assert.deepEqual(await evaluate(`(() => {
           const passport = document.querySelector('.passport-identity').parentElement;
           const tile = passport.querySelector('header svg.lucide-crown').parentElement;
-          const footer = passport.querySelector('footer');
           const identity = passport.querySelector('.passport-identity');
           return [tile.classList.contains('passport-crown-tile'), getComputedStyle(tile).color,
             getComputedStyle(tile).backgroundColor, passport.querySelectorAll('.passport-side-pawn').length,
-            footer.children.length, getComputedStyle(footer).color, footer.textContent.endsWith(' · CHESSAZ.DE'),
+            !!passport.querySelector('footer'),
             getComputedStyle(identity.querySelector('.uppercase')).color,
             getComputedStyle(identity.querySelector('.lucide-calendar')).color === ${JSON.stringify(legacyAmber)},
             getComputedStyle(identity.lastElementChild).backgroundImage.includes('rgb(212, 181, 108)'),
             tile.getBoundingClientRect().width === parseFloat(getComputedStyle(document.documentElement).fontSize) * 2.5,
             tile.getBoundingClientRect().width === tile.getBoundingClientRect().height];
-        })()`), [false, 'rgb(136, 220, 197)', 'rgb(22, 53, 47)', 0, 0, 'rgb(112, 134, 121)', true,
+        })()`), [false, 'rgb(136, 220, 197)', 'rgb(22, 53, 47)', 0, false,
           'rgb(228, 199, 138)', true, true, true, true]);
       });
     }
@@ -347,8 +352,6 @@ test('Mobile Player Passport v2: unit contracts, mobile layout and exact legacy 
                 .map(key => [element.tagName, key, css[key]]);
             });
             const nextCrown = passport.querySelector('.passport-next h2 svg');
-            const footer = passport.querySelector('footer');
-            const brand = footer.querySelector('.passport-footer-brand');
             return {
               spacing: [spacing.marginTop, spacing.marginBottom],
               king: [image.offsetWidth, image.offsetHeight, image.getAttribute('src'), imageStyle.objectFit, imageStyle.filter,
@@ -368,9 +371,7 @@ test('Mobile Player Passport v2: unit contracts, mobile layout and exact legacy 
               legacyGolds,
               achievements: !!passport.querySelector('.passport-achievements'),
               nextCrown: [getComputedStyle(nextCrown).color, getComputedStyle(nextCrown).filter, nextCrown.getAttribute('width')],
-              footer: [brand.textContent, getComputedStyle(brand).color, getComputedStyle(footer).color,
-                footer.firstChild.textContent.trimEnd().endsWith('·') || brand.previousSibling.textContent === ' · ',
-                footer.scrollWidth - footer.clientWidth],
+              footer: !!passport.querySelector('footer'),
               title: heading.textContent, h1: passport.querySelectorAll('h1').length,
               headerText: passport.querySelector('.passport-language-control > span').textContent,
               headerParagraphs: passport.querySelectorAll('header p').length,
@@ -408,7 +409,7 @@ test('Mobile Player Passport v2: unit contracts, mobile layout and exact legacy 
           assert.deepEqual(metrics.legacyGolds, []);
           assert.equal(metrics.achievements, false);
           assert.deepEqual(metrics.nextCrown, ['rgb(193, 242, 219)', 'none', '15']);
-          assert.deepEqual(metrics.footer, ['CHESSAZ.DE', 'rgb(217, 211, 199)', 'rgb(112, 134, 121)', true, 0]);
+          assert.equal(metrics.footer, false);
           const { root } = await cdp('DOM.getDocument');
           const { nodeId } = await cdp('DOM.querySelector', { nodeId: root.nodeId, selector: '[data-profile-v2] h1' });
           const { fonts } = await cdp('CSS.getPlatformFontsForNode', { nodeId });
@@ -423,7 +424,7 @@ test('Mobile Player Passport v2: unit contracts, mobile layout and exact legacy 
             })()`);
             const zoom = (await cdp('Page.captureScreenshot', { format:'png', fromSurface:true, clip })).data;
             await writeFile(join(capture, 'passport-king-tile-3x-390-ru.png'), Buffer.from(zoom, 'base64'));
-            await evaluate("document.querySelector('footer').scrollIntoView({ block: 'end' })");
+            await evaluate("document.querySelector('.passport-recent').scrollIntoView({ block: 'end' })");
             await pause(120);
             await save('recent-footer-390x844-ru');
           }

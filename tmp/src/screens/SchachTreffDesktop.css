@@ -219,6 +219,12 @@
 .schach-treff .st2-steel-title+.st2-about{color:#D3D8DC}
 .schach-treff .st2-about .st-member .st-name{color:#D3D8DC}
 @media(min-width:1024px){
+  /* The members window repeats the members column: count, dots, challenge and private message. */
+  .schach-treff.st-v2 dialog .st2-side:not(.st2-thread){height:auto;max-height:none;min-height:0;margin-top:18px;padding:0;border:0;background:transparent;overflow:visible}
+  .schach-treff.st-v2 dialog .st2-side:not(.st2-thread)>.st2-side-title{display:none}
+  .schach-treff.st-v2 dialog .st2-members{overflow:visible}
+}
+@media(min-width:1024px){
   /* Title and Close share one row. */
   .schach-treff dialog:has(>.st2-about-title)>.st-close{float:right;margin:-5px 0 0 16px}
   .schach-treff dialog>.st2-about-title{min-height:34px}

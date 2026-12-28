@@ -54,6 +54,10 @@ test('Settings/Profile browser geometry and strict mobile Profile and Settings s
   assert.ok(existsSync(resolve('node_modules')),'npm ci required');
   oldDir=await mkdtemp(join(tmpdir(),'chessaz-polish-before-'));
   execFileSync('bash',['-c','git archive '+snapshot+' tmp | tar -xf - -C '+JSON.stringify(oldDir)],{cwd:resolve('..'),timeout:40000});
+  // Owner 28.12.2026: the closing motto line is gone from the profile; the rest of the snapshot stays the reference.
+  const oldPassport=join(oldDir,'tmp/src/components/profile/MobilePlayerPassport.tsx'),oldSource=await readFile(oldPassport,'utf8');
+  const withoutMotto=oldSource.replace(/\n *<footer [^\n]*tagline[^\n]*<\/footer>/,'');
+  assert.notEqual(withoutMotto,oldSource);await writeFile(oldPassport,withoutMotto);
   const oldRoot=join(oldDir,'tmp');
   await symlink(resolve('node_modules'),join(oldRoot,'node_modules'),'dir');
   const binary=process.env.CHROME_BIN||['/usr/bin/google-chrome','/usr/bin/chromium','/usr/bin/chromium-browser'].find(existsSync);
@@ -294,7 +298,7 @@ test('Settings/Profile browser geometry and strict mobile Profile and Settings s
       const box=el=>el.getBoundingClientRect();
       const r=box(card), p=box(scroll), l=box(left), rr=box(right);
       const header=card.querySelector('header'), title=header.querySelector('.passport-heading h1');
-      const menu=header.querySelector('button[aria-haspopup=menu]'), footer=card.querySelector('footer');
+      const menu=header.querySelector('button[aria-haspopup=menu]');
       const sidebar=document.querySelector('aside a[href="/profile"]');
       const cards=el=>[...el.querySelectorAll(':scope > section')]
         .map(s=>s.className.match(/passport-[a-z]+/)[0]);
@@ -305,8 +309,8 @@ test('Settings/Profile browser geometry and strict mobile Profile and Settings s
         left:cards(left),right:cards(right),sameRow:Math.abs(l.top-rr.top)<1,
         leftWidth:l.width,stacked:rr.top>=l.bottom && Math.abs(l.left-rr.left)<1,
         sticky:getComputedStyle(left).position,top:getComputedStyle(left).top,
-        plot:box(card.querySelector('.passport-next button')).width,footerWidth:box(footer).width,
-        footerText:footer.textContent};
+        plot:box(card.querySelector('.passport-next button')).width,
+        footer:!!card.querySelector('footer')};
      })()`);
      assert.ok(profile.center<=6 && profile.overflow<=0,JSON.stringify(profile));
      assert.deepEqual([profile.sidebar,profile.language,profile.title,profile.menuOnRight],[true,false,'Паспорт игрока',true]);
@@ -322,8 +326,7 @@ test('Settings/Profile browser geometry and strict mobile Profile and Settings s
       assert.equal(profile.sticky,'static');
      }
      assert.ok(profile.plot<=320);
-     assert.equal(profile.footerWidth,profile.width);
-     assert.equal(profile.footerText,'ВСЁ НАЧИНАЕТСЯ С ХОДА · CHESSAZ.DE');
+     assert.equal(profile.footer,false);
     }
    });
    await server.close();server=null;

@@ -368,6 +368,7 @@ export async function checkRoomLayout(moderation = false, polish = false, worldF
      await wait("document.querySelector('dialog[open]>.st2-about-title')");
      const seen=await evaluate(`(()=>{const d=document.querySelector('dialog[open]'),h=d.querySelector('h2');return {labelled:d.getAttribute('aria-labelledby')===h.id,size:getComputedStyle(h).fontSize,gold:[...d.querySelectorAll('*')].filter(e=>getComputedStyle(e).color==='rgb(217, 174, 91)').length,wide:d.scrollWidth-d.clientWidth}})()`);
      assert.ok(seen.labelled&&seen.size==='27px'&&!seen.gold&&seen.wide<=0,name+' '+JSON.stringify(seen));
+     if(name==='members')assert.equal(await evaluate("(()=>{const text=e=>[e.querySelector('.st2-members-label').textContent,[...e.querySelectorAll('.st2-members li')].map(li=>[li.textContent,!!li.querySelector('.st2-dot'),[...li.querySelectorAll('.st2-icon-small')].map(b=>b.title)])];return JSON.stringify(text(document.querySelector('dialog[open] .st2-side')))===JSON.stringify(text(document.querySelector('.st-columns>.st2-side')))})()"),true,'the members window repeats the members column');
      if(process.env.SECTIONS_CAPTURE){const shot=await cdp('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});await writeFile(join(process.env.SECTIONS_CAPTURE,'Panel-'+name+'.png'),Buffer.from(shot.data,'base64'));}
      await evaluate("document.querySelector('dialog[open] .st-close').click()");await wait("!document.querySelector('dialog[open]')");
    }

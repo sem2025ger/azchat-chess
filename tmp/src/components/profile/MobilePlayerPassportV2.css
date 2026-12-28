@@ -50,10 +50,6 @@
     stroke: rgba(242, 238, 227, .70);
   }
 
-  [data-profile-v2] .passport-footer-brand {
-    color: #D9D3C7;
-    text-shadow: 0 1px 0 rgba(0, 0, 0, .45);
-  }
 
   [data-profile-v2] .passport-heading {
     margin-top: 12px;
