@@ -114,6 +114,12 @@ type LiveClockPayload = {
   clockDelayMs?: number;
   status?: string; reason?: string; result?: string; endedBy?: string | null; winnerColor?: string | null;
 };
+/** Whole seconds left for the first move, or null once the clock runs. */
+function firstMoveSeconds(anchor: LiveClockAnchor, now: number) {
+  const left = anchor.active ? anchor.deadline - now - anchor.times[anchor.active] : 0;
+  return left > 0 ? Math.ceil(left / 1000) : null;
+}
+
 type LiveClockAnchor = {
   roomId: string;
   times: ClockTimes;
@@ -123,6 +129,7 @@ type LiveClockAnchor = {
 
 // The final score in chess notation; null when the server did not say who won.
 function finalScore(data: LiveClockPayload): GameScore | null {
+  if (data.reason === 'aborted') return null;
   if (data.result === '1-0' || data.result === '0-1') return data.result;
   if (data.result === '1/2-1/2' || ['draw', 'stalemate', 'draw_agreement'].includes(data.reason ?? '')) return '1/2-1/2';
   if (data.winnerColor === 'w' || data.winnerColor === 'b') return data.winnerColor === 'w' ? '1-0' : '0-1';
@@ -155,15 +162,17 @@ function formatLiveClock(ms: number) {
 
 function useLiveClock(enabled: boolean, running: boolean, roomId: string | null) {
   const anchor = useRef<LiveClockAnchor | null>(null);
-  const [display, setDisplay] = useState<{ roomId: string; white: string; black: string } | null>(null);
+  const [display, setDisplay] = useState<{ roomId: string; white: string; black: string; firstMove: number | null } | null>(null);
   const refresh = useCallback(() => {
     const clock = anchor.current;
     if (!roomId || clock?.roomId !== roomId) return;
-    const time = remainingLiveClock(clock, performance.now());
+    const now = performance.now();
+    const time = remainingLiveClock(clock, now);
+    const firstMove = firstMoveSeconds(clock, now);
     const white = formatLiveClock(time.white);
     const black = formatLiveClock(time.black);
     setDisplay(previous => previous?.roomId === roomId && previous.white === white && previous.black === black
-      ? previous : { roomId, white, black });
+      && previous.firstMove === firstMove ? previous : { roomId, white, black, firstMove });
   }, [roomId]);
 
   useEffect(() => {
@@ -579,6 +588,7 @@ export default function GameScreen({ mode }: GameScreenProps) {
     const winner = data?.winnerColor ?? (data?.result === '1-0' ? 'w' : data?.result === '0-1' ? 'b' : null);
     const lost = data?.endedBy ? data.endedBy === color : winner !== null && winner !== color;
     switch (data?.reason) {
+      case 'aborted': return t('game.result.aborted');
       case 'opponent_disconnected': return t(lost ? 'game.result.disconnected.self' : 'game.result.opponentDisconnected');
       case 'checkmate': return t(winner ? winner === color ? 'game.result.checkmate.win' : 'game.result.checkmate.loss' : 'game.result.checkmate');
       case 'draw': return t('game.result.draw');
@@ -1694,9 +1704,9 @@ export default function GameScreen({ mode }: GameScreenProps) {
     return <LiveGameView board={board} active={isLiveMultiplayer} ready={syncedRoom === roomId}
       opponent={practicePlayers ? {color: computerSide === 'w' ? 'b' : 'w', name: computerPlayCopy[language].computer} : {color: playerColor === 'w' ? 'b' : 'w', name: opponentName, flag: countryCodeToFlag(opponentCard?.countryCode || ''), clock: displayClock(playerColor === 'w' ? 'black' : 'white'), active: currentTurn === opponentColor}}
       self={practicePlayers ? {color: computerSide, name: t('game.practice.you')} : {color: playerColor === 'b' ? 'b' : 'w', name: selfName, flag: playerFlag, clock: displayClock(playerColor === 'w' ? 'white' : 'black'), active: currentTurn === playerColor}}
-      history={computerBranch ? moveHistory.slice(0, practicePly) : moveHistory} viewed={computerBranch ? -1 : viewMoveIndex} onPosition={setViewMoveIndex} canAct={canSendGameAction}
+      history={computerBranch ? moveHistory.slice(0, practicePly) : moveHistory} viewed={computerBranch ? -1 : viewMoveIndex} onPosition={setViewMoveIndex} canAct={canSendGameAction} firstMove={isLiveMultiplayer && !moveHistory.length ? clockDisplay?.firstMove : null}
       drawPending={drawOfferBy !== null} onDraw={handleOfferDraw} onResign={handleResign} notice={notice}
-      analysis={analysis} result={gameOverMessage ? {message: confirmedResult ? mapGameOverReason(confirmedResult) : gameOverMessage, score: confirmedResult && finalScore(confirmedResult), onNewGame:() => navigate('/play'), onAnalysis:dismissResult,
+      analysis={analysis} result={gameOverMessage ? {message: confirmedResult ? mapGameOverReason(confirmedResult) : gameOverMessage, score: confirmedResult && finalScore(confirmedResult), note: confirmedResult?.reason === 'aborted' ? t('game.result.aborted.note') : undefined, onNewGame:() => navigate('/play'), onAnalysis:dismissResult,
         practiceLabel: multiverseFlag && finishedPractice ? computerPlayCopy[language].launcher : undefined} : undefined} practice={multiversePanel} practiceStage={!finishedPractice ? 'closed' : computerBranch ? 'playing' : practiceChosen ? 'chosen' : 'closed'}
       onPractice={() => setPracticeChosenRoom(practiceChosen ? null : roomId)} analysisMode={isPostGameAnalysis} />;
   }

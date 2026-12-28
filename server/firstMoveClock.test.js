@@ -18,11 +18,12 @@ const once = (socket, name) => new Promise((resolve, reject) => {
   socket.once(name, data => { clearTimeout(timer); resolve(data); });
 });
 
-test('live game: the first move is free, an idle White runs after 30 seconds, off keeps the old start', async t => {
+test('live game: the first move is free, without one in 30 seconds the game is cancelled, off keeps the old start', async t => {
   t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
   t.after(() => { delete process.env.CLOCK_AFTER_FIRST_MOVE_ENABLED; io.close(); server.close(); });
   setTokenVerifier(async token => ({ id: token, email: `${token}@test.local` }));
-  setMatchPersistenceAdapter({ async persistCompletedMatch(record) { return { id: record.id }; } });
+  setMatchPersistenceAdapter({ async persistCompletedMatch(record) { saved.push(record); return { id: record.id }; } });
+  const saved = [];
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const start = async () => {
     const pair = [];
@@ -52,14 +53,19 @@ test('live game: the first move is free, an idle White runs after 30 seconds, of
   assert.equal((await update).blackTimeMs, 55000);
   quick.close();
 
+  // Nobody moved: as on Chess.com and Lichess the game is cancelled, nobody loses and nothing is stored.
+  const stored = saved.length;
   const idle = await start();
-  t.mock.timers.setTime(Date.now() + 89000);
+  t.mock.timers.setTime(Date.now() + 29000);
   checkRoomTimeouts();
   assert.equal(activeRooms.get(idle.roomId).status, 'active');
   t.mock.timers.setTime(Date.now() + 1500);
-  const over = once(idle.white, 'game_over');
+  const over = idle.pair.map(socket => once(socket, 'game_over'));
   checkRoomTimeouts();
-  assert.deepEqual((({ reason, result }) => ({ reason, result }))(await over), { reason: 'timeout', result: '0-1' });
+  for (const { reason, result, winnerColor, endedBy, whiteTimeMs } of await Promise.all(over)) {
+    assert.deepEqual({ reason, result, winnerColor, endedBy, whiteTimeMs }, { reason: 'aborted', result: null, winnerColor: null, endedBy: null, whiteTimeMs: 60000 });
+  }
+  assert.equal(saved.length, stored);
   idle.close();
 
   delete process.env.CLOCK_AFTER_FIRST_MOVE_ENABLED;
@@ -72,7 +78,7 @@ test('live game: the first move is free, an idle White runs after 30 seconds, of
   old.close();
 });
 
-test('stored game: the same rule survives a reconnect and the timeout check', async () => {
+function storedGame(isPrivate) {
   let at = Date.now();
   const roomId = randomUUID(), ownerId = randomUUID(), users = { w: randomUUID(), b: randomUUID() };
   const socket = { id: 'white', events: [], data: { userId: users.w, limiter: { allow: () => true } }, connected: true,
@@ -80,19 +86,62 @@ test('stored game: the same rule survives a reconnect and the timeout check', as
   const empty = () => ({ disconnectedAt: null, deadline: null });
   const room = { roomId, game: new Chess(), durable: true, status: 'active', userIds: users, players: { w: 'white', b: 'black' },
     socketIds: new Set(['white']), initialFen: new Chess().fen(), startedAt: new Date(at).toISOString(), timeControl: '1+0',
-    initialTime: 60, increment: 0, whiteTimeMs: 60000, blackTimeMs: 60000, lastMoveTimestamp: at + 30000, drawOfferBy: null,
+    initialTime: 60, increment: 0, whiteTimeMs: 60000, blackTimeMs: 60000, lastMoveTimestamp: at + 30000, drawOfferBy: null, isPrivate,
     disconnects: { w: empty(), b: empty() } };
   room.durableRow = { room_id: roomId, match_id: randomUUID(), owner_id: ownerId, revision: 0, fence: 1,
     lease_until: new Date(at + 1e6).toISOString(), state: snapshot(room), result_saved: false };
-  const manager = createDurableGames({ enabled: true, rooms: new Map([[roomId, room]]), socketToRoom: new Map([['white', roomId]]), now: () => at, log() {},
-    store: { ownerId, scan: async () => [], read: async () => room.durableRow, write: async (_, row, state) => ({ ...row, state: state.status ? state : row.state, revision: row.revision + 1 }) },
+  const writes = [], results = [];
+  const store = { ownerId, scan: async () => [], read: async () => room.durableRow, renew: async row => row,
+    write: async (operation, row, state) => { writes.push(operation); if (operation === 'complete') results.push(state);
+      return { ...row, state: state.status ? state : row.state, revision: row.revision + 1, result_saved: operation === 'complete' }; },
+    discard: async row => { writes.push('discard'); return { ...row, result_saved: true, state: { userIds: row.state.userIds, status: 'ended', outcome: row.state.outcome } }; } };
+  const rooms = new Map([[roomId, room]]);
+  const manager = createDurableGames({ enabled: true, rooms, socketToRoom: new Map([['white', roomId]]), now: () => at, log() {}, store,
     io: { sockets: { sockets: new Map([['white', socket]]) }, to: () => ({ emit: (name, data) => socket.emit(name, data) }) },
     getMatchPersistence: () => ({}), naturalGameOver: () => null });
-  at += 10000;
-  await manager.reconnect(socket, roomId);
-  const seen = socket.events.find(event => event.name === 'reconnect_success').data;
+  return { room, rooms, roomId, socket, manager, writes, wait(ms) { at += ms; }, now: () => at,
+    last: name => socket.events.findLast(event => event.name === name)?.data };
+}
+const settle = () => new Promise(resolve => setTimeout(resolve, 20));
+
+test('stored game: the same rule survives a reconnect, a missing first move and a restart', async t => {
+  process.env.CLOCK_AFTER_FIRST_MOVE_ENABLED = 'true';
+  t.after(() => { delete process.env.CLOCK_AFTER_FIRST_MOVE_ENABLED; });
+  const played = storedGame();
+  played.wait(10000);
+  await played.manager.reconnect(played.socket, played.roomId);
+  const seen = played.last('reconnect_success');
   assert.deepEqual([seen.whiteTimeMs, seen.whiteTime, seen.clockDelayMs], [60000, 60, 20000]);
-  await manager.action(socket, 'make_move', { roomId, move: 'e4' });
-  assert.equal(room.whiteTimeMs, 60000);
-  assert.equal(room.lastMoveTimestamp, at, 'Black runs from the first move');
+  await played.manager.action(played.socket, 'make_move', { roomId: played.roomId, move: 'e4' });
+  assert.equal(played.room.whiteTimeMs, 60000);
+  assert.equal(played.room.lastMoveTimestamp, played.now(), 'Black runs from the first move');
+  played.wait(61000); await played.manager.tick(); await settle();
+  assert.deepEqual(played.room.outcome, { reason: 'timeout', result: '1-0', winnerColor: 'w', endedBy: 'b' }, 'After a move the usual rules apply');
+
+  const idle = storedGame();
+  await idle.manager.disconnect(idle.roomId, 'w', 'white'); // White left before moving
+  idle.wait(29000); await idle.manager.tick();
+  assert.equal(idle.room.status, 'active');
+  idle.wait(1000); await idle.manager.tick(); await settle();
+  const cancelled = { reason: 'aborted', result: null, winnerColor: null, endedBy: null };
+  assert.deepEqual(idle.room.outcome, cancelled);
+  assert.equal(idle.last('game_over').result, null);
+  assert.deepEqual(idle.writes, ['commit', 'commit', 'discard'], 'No result is stored');
+  assert.equal(idle.manager.ready(), true);
+  // A later visit reads the closed row: the start position and the same answer.
+  idle.rooms.clear(); idle.socket.events.length = 0; idle.socket.data.limiter = { allow: () => true };
+  await idle.manager.reconnect({ ...idle.socket, id: 'again' }, idle.roomId);
+  const back = idle.last('reconnect_success');
+  assert.deepEqual([back.status, back.fen, back.history, back.outcome], ['ended', new Chess().fen(), [], cancelled]);
+});
+
+test('a tournament board without moves still gets a result', async t => {
+  process.env.CLOCK_AFTER_FIRST_MOVE_ENABLED = 'true';
+  t.after(() => { delete process.env.CLOCK_AFTER_FIRST_MOVE_ENABLED; });
+  const board = storedGame('tournament');
+  board.wait(31000); await board.manager.tick();
+  assert.equal(board.room.status, 'active');
+  board.wait(60000); await board.manager.tick(); await settle();
+  assert.deepEqual(board.room.outcome, { reason: 'timeout', result: '0-1', winnerColor: 'b', endedBy: 'w' });
+  assert.ok(!board.writes.includes('discard'));
 });

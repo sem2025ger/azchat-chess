@@ -12,7 +12,7 @@ const { createSocketAuthMiddleware } = require('./socketAuth');
 const { createMatchPersistenceFromEnv, persistRoomCompletedMatch } = require('./matchPersistence');
 const { createSocketRateLimiter } = require('./rateLimiter');
 const { createDurableStoreFromEnv } = require('./durableStore');
-const { createDurableGames, clockMilliseconds } = require('./durableGames');
+const { CANCELLED, cancelledWithoutMoves, createDurableGames, clockMilliseconds } = require('./durableGames');
 const { registerClubChallenges } = require('./clubChallenges');
 
 const SUPABASE_URL = process.env.SUPABASE_URL;
@@ -287,6 +287,8 @@ function finalizeGame(roomId, payload) {
     return false;
   }
 
+  if (['timeout', 'opponent_disconnected'].includes(payload.reason) && cancelledWithoutMoves(room)) payload = CANCELLED;
+  if (payload === CANCELLED) room.status = 'ended'; // before the clocks are read: nobody has used any time
   const finalClock = clockMilliseconds(room);
   room.status = 'ended';
 
@@ -313,7 +315,7 @@ function finalizeGame(roomId, payload) {
   io.to(roomId).emit('game_over', gameOverPayload);
 
   // Authoritative match persistence (idempotent, safe)
-  if (matchPersistence && !room.persisted) {
+  if (matchPersistence && !room.persisted && payload !== CANCELLED) {
     const whiteId = room.userIds?.w;
     const blackId = room.userIds?.b;
 
@@ -489,6 +491,10 @@ function checkRoomTimeouts() {
       continue;
     }
     if (room.status !== 'active' || !room.lastMoveTimestamp) continue;
+    if (cancelledWithoutMoves(room)) {
+      if (now >= room.lastMoveTimestamp) finalizeGame(roomId, CANCELLED);
+      continue;
+    }
 
     const currentTurn = room.game.turn();
     const elapsedMs = Math.max(0, now - room.lastMoveTimestamp);
@@ -660,8 +666,8 @@ function createPrivateRoom(socket, payload) {
     socket.emit('private_room_created', { roomId, timeControl: selectedTime });
   }
 
-// Owner, 27.12.2026: the clocks start with the first move. White has this long for it;
-// after that White's own time runs, so nobody waits forever for a player who never moves.
+// Owner, 27.12.2026: the clocks start with the first move. White has this long for it; after that the game is
+// cancelled without a result. On a tournament board White's own time runs instead.
 const FIRST_MOVE_GRACE_MS = 30000;
 function firstClockStart() {
   return Date.now() + (process.env.CLOCK_AFTER_FIRST_MOVE_ENABLED === 'true' ? FIRST_MOVE_GRACE_MS : 0);
@@ -810,6 +816,7 @@ async function startTournamentRoom(board, { white, black }) {
   if (!white.connected || !black.connected || !durableEnabled || !durableGames.ready()) throw new Error('player_unavailable');
   const room = makePrivateRoom(white, board.time_control, roomId, 'w');
   seatPrivateOpponent(room, black, 'b');
+  room.isPrivate = 'tournament'; // Kept in the stored state: this board needs a result even without moves.
   await durableGames.start(room);
   if (!room.durable) throw new Error('storage_unavailable');
   for (const player of [white, black]) {

@@ -67,6 +67,13 @@ async function isolatedPostgres(connectionString) {
         const id = path.searchParams.get('id')?.replace(/^eq\./, '');
         const result = await client.query('SELECT * FROM public.matches WHERE id=$1', [id]);
         data = req.headers.accept?.includes('vnd.pgrst.object') ? result.rows[0] : result.rows;
+      } else if (path.pathname === '/rest/v1/durable_games' && req.method === 'PATCH') {
+        const where = [...path.searchParams].filter(([, value]) => value.startsWith('eq.'));
+        const set = Object.keys(body);
+        const result = await client.query(`UPDATE public.durable_games SET ${set.map((key, i) => `${key}=$${i + 1}`).join(',')}
+          WHERE ${where.map(([key], i) => `${key}=$${set.length + i + 1}`).join(' AND ')} RETURNING *`,
+        [...set.map(key => body[key]), ...where.map(([, value]) => value.slice(3))]);
+        data = result.rows;
       } else throw new Error('Unexpected local test request');
       await client.query('COMMIT');
       if ((operation === 'complete' || (path.pathname === '/rest/v1/matches' && req.method === 'POST')) && controls.holdMatchResponse) {

@@ -42,7 +42,7 @@ after(async () => {
   if (outDir) await rm(outDir, { recursive: true, force: true });
 });
 
-async function openGame({ width, height, color = 'w', sans = ['e4', 'c5', 'Nf3', 'd6'], language = 'ru', branches = [], outcome }) {
+async function openGame({ width, height, color = 'w', sans = ['e4', 'c5', 'Nf3', 'd6'], language = 'ru', branches = [], outcome, clock = {} }) {
   const phone = width < 768;
   const context = await browser.newContext({ viewport: { width, height }, reducedMotion: 'reduce', ...(phone ? { isMobile: true, hasTouch: true } : {}) });
   const page = await context.newPage();
@@ -54,7 +54,7 @@ async function openGame({ width, height, color = 'w', sans = ['e4', 'c5', 'Nf3',
   for (const san of sans) game.move(san);
   const me = color === 'w' ? 0 : 1;
   const snapshot = { roomId: 'one-window', color, fen: game.fen(), history: game.history(), initialFen: new Chess().fen(),
-    playerIds: { w: profiles[0].id, b: profiles[1].id }, whiteTime: 178, blackTime: 177, status: 'active' };
+    playerIds: { w: profiles[0].id, b: profiles[1].id }, whiteTime: 178, blackTime: 177, status: 'active', ...clock };
   let send;
   await page.addInitScript(({ user, language, branches }) => {
     localStorage.setItem('app-language', language);
@@ -573,6 +573,27 @@ test('phone: the start button of the computer game is whole in every language, a
       assert.ok(seen.hidden <= 0 && seen.button <= seen.end, `${label}: ${JSON.stringify(seen)}`);
       assert.ok(seen.legends.every(n => n === 0) && seen.names.every(Boolean), `${label}: ${JSON.stringify(seen)}`);
       await f.shot(`computer-${language}`);
+      assert.deepEqual(f.errors, []);
+    } finally { await f.page.context().close(); }
+  }
+});
+
+test('a game without a first move: the time left for it, then cancelled without a score', { timeout: 90_000 }, async () => {
+  for (const [width, height, color, language, waiting, title] of [[1366, 641, 'w', 'ru', /^Сделайте первый ход: \d+ с$/, 'Партия отменена'], [368, 676, 'b', 'ru', /^Ждём первый ход: \d+ с$/, 'Партия отменена'], [393, 717, 'w', 'az', /^İlk gedişinizi edin: \d+ san$/, 'Partiya ləğv edildi']]) {
+    const f = await openGame({ width, height, color, language, sans: [], clock: { whiteTimeMs: 180_000, blackTimeMs: 180_000, clockDelayMs: 30_000 } });
+    try {
+      const place = f.phone ? f.page.locator('[data-live-moves]') : f.page.locator('.live-score-sheet-empty');
+      await place.waitFor();
+      assert.match((await place.innerText()).trim(), waiting);
+      assert.ok(await place.evaluate(el => el.scrollWidth <= el.clientWidth + 1), `${language}: the text is whole`);
+      assert.deepEqual(await f.page.locator('.live-player-clock').allInnerTexts(), ['3:00', '3:00']);
+      await f.shot('first-move');
+      await f.finish({ reason: 'aborted', result: null, winnerColor: null, endedBy: null });
+      assert.equal(await f.result.locator('h2').innerText(), title);
+      assert.equal(await f.result.locator('.live-result-score').count(), 0);
+      assert.equal(await f.result.locator('.live-result-text p').count(), 1);
+      if (f.phone) { const box = await f.result.boundingBox(); assert.ok(box.y + box.height <= (await f.measure()).dock.y); }
+      await f.shot('cancelled');
       assert.deepEqual(f.errors, []);
     } finally { await f.page.context().close(); }
   }
