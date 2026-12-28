@@ -632,3 +632,24 @@ test('a game without a first move: the time left for it, then cancelled without 
     } finally { await f.page.context().close(); }
   }
 });
+
+test('desktop Analysis: every tab name and the score stay inside their frames in six languages', { timeout: 150_000 }, async () => {
+  for (const language of ['de', 'en', 'az', 'tr', 'ua', 'ru']) {
+    const f = await openGame({ width: 1440, height: 800, language });
+    try {
+      await f.page.goto(`${base}game`, { waitUntil: 'domcontentloaded' });
+      await f.page.locator('.desktop-analysis-workspace-tabs button').first().waitFor();
+      await f.page.evaluate(() => document.fonts.ready);
+      for (const width of [1024, 1280, 1366, 1440, 1920]) {
+        await f.page.setViewportSize({ width, height: 800 });
+        await f.page.waitForTimeout(150);
+        const outside = await f.page.evaluate(() => [...document.querySelectorAll('.desktop-analysis-workspace-tabs button, [data-evaluation-score]')].filter(el => el.getClientRects().length).flatMap(el => {
+          const range = document.createRange(); range.selectNodeContents(el);
+          const text = range.getBoundingClientRect(), frame = (el.matches('button') ? el : el.parentElement).getBoundingClientRect();
+          return text.left < frame.left + .5 || text.right > frame.right - .5 ? [`${el.textContent} ${text.width.toFixed(1)} in ${frame.width.toFixed(1)}`] : [];
+        }));
+        assert.deepEqual(outside, [], `${language} ${width}px`);
+      }
+    } finally { await f.page.context().close(); }
+  }
+});
