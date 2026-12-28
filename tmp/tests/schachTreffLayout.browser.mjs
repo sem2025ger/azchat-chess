@@ -361,6 +361,17 @@ export async function checkRoomLayout(moderation = false, polish = false, worldF
      await writeFile(join(process.env.SECTIONS_CAPTURE,'World-Chat-and-desktop-navigation-1366x900.png'),Buffer.from(shot.data,'base64'));
    }
    await checkAbout('world');
+   // Tournaments, members and ranking share the About look: no gold in any of the menu windows.
+   for(const [i,name] of ['tournaments','members','ranking'].entries()){
+     await evaluate("document.querySelector('.st-menu>button').click()");await wait("document.querySelector('.st-menu nav')");
+     await evaluate(`[...document.querySelectorAll('.st-menu nav>button:not(.st2-feedback)')][${i}].click()`);
+     await wait("document.querySelector('dialog[open]>.st2-about-title')");
+     const seen=await evaluate(`(()=>{const d=document.querySelector('dialog[open]'),h=d.querySelector('h2');return {labelled:d.getAttribute('aria-labelledby')===h.id,size:getComputedStyle(h).fontSize,gold:[...d.querySelectorAll('*')].filter(e=>getComputedStyle(e).color==='rgb(217, 174, 91)').length,wide:d.scrollWidth-d.clientWidth}})()`);
+     assert.ok(seen.labelled&&seen.size==='27px'&&!seen.gold&&seen.wide<=0,name+' '+JSON.stringify(seen));
+     if(name==='members')assert.equal(await evaluate("(()=>{const text=e=>[e.querySelector('.st2-members-label').textContent,[...e.querySelectorAll('.st2-members li')].map(li=>[li.textContent,!!li.querySelector('.st2-dot'),[...li.querySelectorAll('.st2-icon-small')].map(b=>b.title)])];return JSON.stringify(text(document.querySelector('dialog[open] .st2-side')))===JSON.stringify(text(document.querySelector('.st-columns>.st2-side')))})()"),true,'the members window repeats the members column');
+     if(process.env.SECTIONS_CAPTURE){const shot=await cdp('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});await writeFile(join(process.env.SECTIONS_CAPTURE,'Panel-'+name+'.png'),Buffer.from(shot.data,'base64'));}
+     await evaluate("document.querySelector('dialog[open] .st-close').click()");await wait("!document.querySelector('dialog[open]')");
+   }
    await evaluate("[...document.querySelectorAll('.st2-settings-link')].at(-1).click()");await wait("document.querySelector('dialog[open] .st2-settings-form .st2-primary:not(:disabled)')");
    assert.equal(await evaluate("getComputedStyle(document.querySelector('dialog[open] .st2-settings-form .st2-primary')).color"),'rgb(221, 226, 230)','Save is silver graphite');
    const settings=await evaluate("(()=>{const d=document.querySelector('dialog[open]');return {wide:d.scrollWidth-d.clientWidth,close:d.querySelector('.st2-modal-head button').getBoundingClientRect().width}})()");
@@ -1536,7 +1547,7 @@ export async function checkRoomLayout(moderation = false, polish = false, worldF
      await evaluate("document.querySelector('.st-menu>button').click()");
      }
      if (width>=1024) {
-       assert.equal(await evaluate("getComputedStyle(document.querySelector('.st2-side:not(.st2-thread)>.st2-side-title')).color"),'rgb(217, 196, 155)');
+       assert.equal(await evaluate("getComputedStyle(document.querySelector('.st2-side:not(.st2-thread)>.st2-side-title')).color"),'rgb(195, 203, 210)');
        const compact=await evaluate(`(()=>{
          const header=document.querySelector('.schach-treff>header'),title=header.querySelector('h1'),nrw=header.querySelector('.st-region-entry'),menu=header.querySelector('.st-menu>button'),chat=document.querySelector('.st-chat'),style=getComputedStyle(header),r=title.getBoundingClientRect();
          return {titleWidth:r.width,titleHeight:r.height,titleText:title.textContent,nrwHidden:!!nrw&&getComputedStyle(nrw).display==='none',menuHeight:menu.getBoundingClientRect().height,headerHeight:header.getBoundingClientRect().height,margin:style.marginBottom,chatHeight:chat.getBoundingClientRect().height,chatTop:chat.getBoundingClientRect().top,chatBottom:chat.getBoundingClientRect().bottom,menuInSide:(()=>{const m=menu.getBoundingClientRect(),side=document.querySelector('.st2-side').getBoundingClientRect(),range=document.createRange();range.selectNodeContents(document.querySelector('.st2-side>.st2-side-title'));const t=range.getBoundingClientRect();return m.left>=side.left&&m.right<=side.right&&m.top>=side.top&&m.bottom<=side.bottom&&m.left>=t.right+8&&Math.abs((m.top+m.bottom)/2-(t.top+t.bottom)/2)<=6})()};

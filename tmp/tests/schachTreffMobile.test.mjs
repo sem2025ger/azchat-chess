@@ -54,7 +54,7 @@ test('desktop ranking shows the upcoming-rating note without rating data or memb
   const current = read('../src/screens/SchachTreffDesktop.tsx');
   assert.doesNotMatch(current, /rating_blitz|rating_rapid/);
   const rankingBranch = current.split("panel === 'ranking' ? ")[1]?.split(' : panel && ')[0] ?? '';
-  assert.equal(rankingBranch, '<><h2>{t.ranking}</h2><p>{t.rankingSoon}</p></>');
+  assert.equal(rankingBranch, '<><h2 id="st-panel-title" className="st2-about-title st2-steel-title">{t.ranking}</h2><div className="st2-about"><p className="st2-about-lead">{t.rankingSoon}</p></div></>');
   assert.match(read('../src/components/schachTreff/copy.ts'), /rankingSoon: 'Rangliste folgt mit der Elo-Wertung'/);
 });
 
