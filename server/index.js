@@ -280,6 +280,17 @@ function cleanupRoom(roomId, room) {
   broadcastLobbyPresence();
 }
 
+// A finished room is kept for 30 seconds so its players can look at the result.
+// It must not hold a player who already asks for the next game.
+function releaseFinishedRoom(socket) {
+  const roomId = socketToRoom.get(socket.id);
+  const room = activeRooms.get(roomId);
+  if (!roomId || (room && room.status !== 'ended')) return;
+  socketToRoom.delete(socket.id);
+  room?.socketIds?.delete(socket.id); // the later cleanup must not touch this player's next game
+  socket.leave(roomId);
+}
+
 function finalizeGame(roomId, payload) {
   const room = activeRooms.get(roomId);
   if (room?.durable) return durableGames.finalize(roomId, payload);
@@ -960,6 +971,7 @@ io.on('connection', (socket) => {
     if (waitingQueue.some(s => s.id === socket.id || (userId && s.data?.userId === userId))) {
       return;
     }
+    releaseFinishedRoom(socket);
     if (socketToRoom.has(socket.id)) return;
 
     socket.data.searchId = searchId;
