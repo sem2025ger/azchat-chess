@@ -2655,6 +2655,15 @@ aside .site-nav-link--schach-treff .schach-treff-chat-dot {display:none}
   box-shadow: none !important;
 }
 
+/* Analysis on the computer: a long tab name ("Stellungskarte") takes its room from the short ones,
+   and the score fits the evaluation bar also where the bar is scaled down. */
+@media (min-width: 1024px) {
+  .desktop-analysis-screen .desktop-analysis-workspace-tabs > button { flex: 1 1 auto; min-width: 0; padding-inline: 5px; white-space: nowrap; }
+}
+@media (min-width: 768px) {
+  .desktop-analysis-screen .desktop-analysis-evaluation [data-evaluation-score] { font-size: 9px; letter-spacing: -.03em; }
+}
+
 /* Keep the long Schach-Treff club-action label readable inside its panel on desktop. */
 @media (min-width: 1024px) {
   #root .schach-treff .st-room-list .st-create-room {
