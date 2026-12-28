@@ -54,13 +54,16 @@ test('a long wait suggests a different clock without leaving the queue on phone 
         await page.clock.runFor(18000);
         assert.equal(await clock.textContent(), '0:30');
         assert.match(await status.textContent(), /другой контроль времени/);
-        assert.deepEqual(await page.evaluate(() => window.matchmakingEmits), ['join_queue']);
+        // The request is repeated every 5 seconds: the server may have dropped the first one without an answer.
+        const asked = await page.evaluate(() => window.matchmakingEmits);
+        assert.ok(asked.length >= 5 && asked.length <= 7 && asked.every(name => name === 'join_queue'), JSON.stringify(asked));
         const panel = search.locator('.chessaz-search-mobile__panel');
         const dimensions = await panel.evaluate(el => [el.scrollWidth, el.clientWidth, el.scrollHeight, el.clientHeight]);
         assert.ok(dimensions[0] <= dimensions[1] + 1 && dimensions[2] <= dimensions[3] + 1, JSON.stringify({ width, height, dimensions }));
         await cancel.click();
         await search.waitFor({ state: 'detached' });
-        assert.deepEqual(await page.evaluate(() => window.matchmakingEmits), ['join_queue', 'cancel_matchmaking']);
+        await page.clock.runFor(12000);
+        assert.deepEqual(await page.evaluate(() => window.matchmakingEmits), [...asked, 'cancel_matchmaking'], 'Nothing is asked after Cancel');
         await start.click();
         assert.equal(await clock.textContent(), '0:00');
         assert.equal(await status.textContent(), '');
