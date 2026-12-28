@@ -17,15 +17,37 @@ function currentRecoveryCopy() {
   return recoveryCopy.az;
 }
 
-export default class AppRecoveryBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
-  state = { failed: false };
+// A tab that was open during a release asks for files of the previous version, which are gone (each browser words it differently).
+const MISSING_FILE = /dynamically imported module|importing a module script failed|unable to preload css/i;
+const RELOADED_AT = 'chessaz.reloaded-for-new-version';
 
-  static getDerivedStateFromError() {
-    return { failed: true };
+/** True once a minute at most, so a file that stays missing ends in the message and never in a reload loop. */
+function mayReload(error: unknown) {
+  if (!MISSING_FILE.test(error instanceof Error ? error.message : '')) return false;
+  try {
+    return Date.now() - Number(sessionStorage.getItem(RELOADED_AT) ?? 0) > 60_000;
+  } catch { return false; }
+}
+
+type RecoveryState = { failed: boolean; reloading: boolean };
+
+export default class AppRecoveryBoundary extends Component<{ children: ReactNode }, RecoveryState> {
+  state: RecoveryState = { failed: false, reloading: false };
+
+  static getDerivedStateFromError(error: unknown): RecoveryState {
+    return { failed: true, reloading: mayReload(error) };
+  }
+
+  componentDidCatch() {
+    if (!this.state.reloading) return;
+    try { sessionStorage.setItem(RELOADED_AT, String(Date.now())); }
+    catch { this.setState({ reloading: false }); return; }
+    window.location.reload();
   }
 
   render() {
     if (!this.state.failed) return this.props.children;
+    if (this.state.reloading) return null;
     const [message, reload] = currentRecoveryCopy();
     return (
       <main className="app-boot-state" data-app-recovery>
