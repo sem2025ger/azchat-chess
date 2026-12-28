@@ -26,6 +26,8 @@ function resultFor(side: 'white' | 'black', choice: 'win' | 'draw' | 'loss'): Bo
 
 export default function MyTournamentCard() {
   const { session } = useAuth();
+  // The server refuses tournament requests from guests, so they have no board to show.
+  if (session?.user.is_anonymous) return null;
   // Do not reuse one player's board when the signed-in account changes.
   const reported = session?.access_token
     ? <PlayerTournamentCard key={session.user.id} token={session.access_token} />
