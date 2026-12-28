@@ -309,7 +309,12 @@
 }
 .live-result-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 8px; }
 .live-result-actions button { min-width: 40px; min-height: 40px; padding: 4px 6px; border-radius: 8px; border: 1px solid rgb(255 255 255 / 10%); background: #1a1a1a; font-size: 13px; overflow-wrap: anywhere; }
-@media (width < 768px) { .live-result-actions { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); } }
+@media (width < 768px) {
+  .live-result-actions { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+  .live-result-actions:has(> .live-result-open-analysis) { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr) minmax(0, 5fr); }
+  .live-result-actions:has(> .live-result-open-analysis) button { line-height: 1.15; }
+}
+@media (width >= 768px) { .live-result-actions > .live-result-open-analysis { display: none; } }
 .live-result-actions button:first-child { background: #202e40; }
 .live-postgame-practice { scroll-margin-bottom: 16px; }
 .live-page > .live-game-board-row { scroll-margin-top: 8px; }
