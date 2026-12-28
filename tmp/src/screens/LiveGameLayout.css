@@ -749,16 +749,19 @@
 }
 
 /* Phone, the game is over: both players, the board, the result and its buttons are seen together above the menu.
-   4.5rem menu + 4px top + 2 x 64px players + 32px moves + 5 gaps of 5px + 114px result. */
+   4.5rem menu + 12px top + 2 x 64px players + 32px moves + 5 gaps of 5px + 106px result.
+   The top gap keeps the first player's panel clear of the browser bar. */
 @media (width < 768px) {
   .live-page:has(> .live-result):not([data-practice-open]) {
     --live-gap: 5px;
     --live-reserved: calc(4.5rem + 303px);
-    padding-top: calc(4px + env(safe-area-inset-top, 0px));
+    padding-top: calc(12px + env(safe-area-inset-top, 0px));
   }
   .live-page:has(> .live-result):not([data-practice-open]) .live-game-board-frame {
     width: min(100%, max(280px, calc(100dvh - var(--live-reserved) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))));
   }
+  /* On a low screen the board stays at its smallest size, so the rows move closer to keep the top gap. */
+  @media (max-height: 660px) { .live-page:has(> .live-result):not([data-practice-open]) { --live-gap: 3px; } }
   .live-page > .live-result { padding: 8px 10px; scroll-margin-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px) + 4px); }
   .live-page > .live-result h2 { font-size: 16px; line-height: 18px; }
   .live-page > .live-result .live-result-text p { margin-top: 0; font-size: 13px; line-height: 16px; }
