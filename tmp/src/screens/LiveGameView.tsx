@@ -24,7 +24,9 @@ type Props = {
   onResign: () => void;
   notice?: ReactNode;
   analysis?: ReactNode;
-  result?: {message: string; score?: GameScore | null; note?: string; onNewGame: () => void; onAnalysis: () => void; practiceLabel?: string};
+  result?: {message: string; score?: GameScore | null; note?: string; onNewGame: () => void; onAnalysis: () => void;
+    /** Opens the finished game on the Analysis page; only a phone shows this button. */
+    onOpenAnalysis?: () => void; practiceLabel?: string};
   practice?: ReactNode;
   /** The game against the computer after this one: not open, settings, or running. */
   practiceStage?: 'closed' | 'chosen' | 'playing';
@@ -285,6 +287,9 @@ export default function LiveGameView({board, opponent, self, active, ready, hist
         {result.practiceLabel
           ? <button type="button" aria-pressed={practiceStage !== 'closed'} disabled={practiceStage === 'playing'} onClick={onPractice}>{result.practiceLabel}</button>
           : <button type="button" onClick={openAnalysis}>{t('game.tabs.analysis')}</button>}
+        {/* On a phone the analysis below is hidden behind the menu, so a button leads to the Analysis page. */}
+        {result.practiceLabel && result.onOpenAnalysis && <button type="button" className="live-result-open-analysis"
+          disabled={practiceStage === 'playing'} onClick={result.onOpenAnalysis}>{t('game.tabs.analysis')}</button>}
       </div>
     </section>}
     <div className="live-action-bar" data-live-game-navigation role="group" aria-label={t('game.live.actions')}>

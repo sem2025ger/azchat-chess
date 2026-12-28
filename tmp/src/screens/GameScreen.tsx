@@ -1,6 +1,6 @@
 import Notation from '../components/Notation';
 import { lazy, startTransition, Suspense, useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback, type CSSProperties } from 'react';
-import { useSearchParams, useNavigate, useOutletContext } from 'react-router-dom';
+import { useSearchParams, useNavigate, useLocation, useOutletContext } from 'react-router-dom';
 import { useSocket } from '../context/SocketContext';
 import ChessBoard, { type ChessBoardMoveRefusal } from '../components/ChessBoard';
 import GameResultDialog from '../components/GameResultDialog';
@@ -214,6 +214,7 @@ function useLiveClock(enabled: boolean, running: boolean, roomId: string | null)
 
 export default function GameScreen({ mode }: GameScreenProps) {
   const navigate = useNavigate();
+  const location = useLocation();
   const { t, language } = useLanguage();
   const words = analysisCopy[language];
   const mw = multiverseCopy[language];
@@ -305,7 +306,7 @@ export default function GameScreen({ mode }: GameScreenProps) {
     document.body.style.overflow = 'hidden';
     return () => { document.body.style.overflow = previousOverflow; };
   }, [mobileTool]);
-  const [mobileOrientation, setMobileOrientation] = useState<'w' | 'b'>('w');
+  const [mobileOrientation, setMobileOrientation] = useState<'w' | 'b'>(() => location.state?.analysisSide === 'b' ? 'b' : 'w');
   const [desktopOrientation, setDesktopOrientation] = useState<'w' | 'b'>('w');
   const desktopReviewOrientation = computerBranch ? computerSide : desktopOrientation;
   const [planHighlight, setPlanHighlight] = useState<{ fen: string; squares: Square[] } | null>(null);
@@ -1340,6 +1341,12 @@ export default function GameScreen({ mode }: GameScreenProps) {
   };
 
 
+  // The whole finished game opens on the Analysis page, at its last position and from the player's side.
+  const openFinishedGame = () => {
+    saveAnalysisSession(moveHistory, -1, undefined, positionHistory[0]);
+    navigate('/game', { state: { analysisSide: playerColor } });
+  };
+
   const openSavedBranch = (branch: MultiverseBranch) => {
     endComputer();
     if (mode !== 'review') {
@@ -1707,6 +1714,7 @@ export default function GameScreen({ mode }: GameScreenProps) {
       history={computerBranch ? moveHistory.slice(0, practicePly) : moveHistory} viewed={computerBranch ? -1 : viewMoveIndex} onPosition={setViewMoveIndex} canAct={canSendGameAction} firstMove={isLiveMultiplayer && !moveHistory.length ? clockDisplay?.firstMove : null}
       drawPending={drawOfferBy !== null} onDraw={handleOfferDraw} onResign={handleResign} notice={notice}
       analysis={analysis} result={gameOverMessage ? {message: confirmedResult ? mapGameOverReason(confirmedResult) : gameOverMessage, score: confirmedResult && finalScore(confirmedResult), note: confirmedResult?.reason === 'aborted' ? t('game.result.aborted.note') : undefined, onNewGame:() => navigate('/play'), onAnalysis:dismissResult,
+        onOpenAnalysis: moveHistory.length ? openFinishedGame : undefined,
         practiceLabel: multiverseFlag && finishedPractice ? computerPlayCopy[language].launcher : undefined} : undefined} practice={multiversePanel} practiceStage={!finishedPractice ? 'closed' : computerBranch ? 'playing' : practiceChosen ? 'chosen' : 'closed'}
       onPractice={() => setPracticeChosenRoom(practiceChosen ? null : roomId)} analysisMode={isPostGameAnalysis} />;
   }

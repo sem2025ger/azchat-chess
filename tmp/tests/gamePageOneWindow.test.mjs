@@ -265,8 +265,8 @@ test('no piece in an engine line is cut at the top or bottom, after a game and i
   }
 });
 
-test('phone: the finished game shows both players, the board, the whole result and its buttons above the menu', { timeout: 90_000 }, async () => {
-  for (const [width, height] of [[390, 718], [360, 640], [390, 664], [412, 750], [430, 932]]) for (const color of ['w', 'b']) {
+test('phone: the finished game shows both players, the board, the whole result and its buttons above the menu; so does the computer row in Analysis', { timeout: 150_000 }, async () => {
+  for (const [width, height] of [[378, 695], [390, 718], [360, 640], [390, 664], [412, 750], [430, 932]]) for (const color of ['w', 'b']) {
     const f = await openGame({ width, height, color });
     try {
       await f.finish(); await f.page.waitForTimeout(200);
@@ -274,8 +274,40 @@ test('phone: the finished game shows both players, the board, the whole result a
         const box = selector => document.querySelector(selector).getBoundingClientRect();
         return { top: box('[data-live-game-player=opponent]').top, text: box('.live-result-text').bottom, buttons: box('.live-result-actions').bottom, dock: innerHeight - 72, board: box('.live-game-chessboard > .aspect-square').width };
       });
-      assert.ok(seen.top >= 0 && seen.text <= seen.dock && seen.buttons <= seen.dock, `${width}x${height}: ${JSON.stringify(seen)}`);
+      assert.ok(seen.top >= 8 && seen.text <= seen.dock && seen.buttons <= seen.dock, `${width}x${height}: ${JSON.stringify(seen)}`);
       if (color === 'b') await f.shot('finished');
+      await f.act(f.page.locator('.live-result-open-analysis'));
+      const launcher = f.page.locator('.computer-v2-launcher'); await launcher.waitFor();
+      const row = await launcher.boundingBox(), dock = await f.page.locator('[data-mobile-app-nav]').boundingBox();
+      assert.ok(row.y + row.height <= dock.y - 7, `${width}x${height} Analysis: the computer row ${row.y + row.height} is clear of the menu ${dock.y}`);
+      if (color === 'b') await f.shot('analysis');
+    } finally { await f.page.context().close(); }
+  }
+});
+
+test('phone: the game buttons look like the ones on the Analysis page and leave the board its size', { timeout: 90_000 }, async () => {
+  const look = selector => page => page.locator(selector).evaluate(tray => {
+    const pick = (element, names) => Object.fromEntries(names.map(name => [name, getComputedStyle(element)[name]]));
+    const button = state => pick(tray.querySelector(`button:${state}`), ['backgroundImage', 'backgroundColor', 'borderTopColor', 'borderTopLeftRadius', 'color', 'opacity']);
+    return { tray: pick(tray, ['backgroundColor', 'borderTopColor', 'borderTopLeftRadius']), enabled: button('enabled'), disabled: button('disabled') };
+  });
+  for (const [width, height, button] of [[378, 695, 52], [390, 664, 48], [360, 640, 44], [320, 568, 44]]) {
+    const f = await openGame({ width, height });
+    try {
+      const seen = await f.page.evaluate(() => {
+        const box = selector => document.querySelector(selector).getBoundingClientRect();
+        return { board: box('.live-game-chessboard > .aspect-square').width, top: box('[data-live-game-player=opponent]').top, tray: box('.live-action-bar').bottom,
+          buttons: [...document.querySelectorAll('.live-action-bar button')].map(el => [el.offsetWidth, el.offsetHeight]) };
+      });
+      assert.equal(seen.buttons.length, 6);
+      assert.ok(seen.buttons.every(([w, h]) => w >= 44 && h === button), `${width}x${height}: ${JSON.stringify(seen)}`);
+      assert.ok(seen.top >= 0 && seen.tray <= height && seen.board >= width - 20, `${width}x${height}: ${JSON.stringify(seen)}`);
+      if (width !== 378) continue;
+      const game = await look('.live-action-bar')(f.page);
+      await f.finish();
+      await f.act(f.page.locator('.live-result-open-analysis'));
+      await f.page.locator('[data-mobile-move-navigation] button:enabled').first().waitFor();
+      assert.deepEqual(game, await look('[data-mobile-move-navigation]')(f.page));
     } finally { await f.page.context().close(); }
   }
 });
@@ -562,7 +594,9 @@ test('phone: the start button of the computer game is whole in every language, a
       await f.finish();
       const ended = await f.measure(), result = await f.result.boundingBox();
       assert.ok(ended.opponent.y >= 0 && result.y + result.height <= ended.dock.y, `${label}: result`);
-      await f.act(f.result.getByRole('button').last());
+      const buttons = await f.result.getByRole('button').evaluateAll(all => all.map(el => ({ text: el.textContent, whole: el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight })));
+      assert.ok(buttons.length === 3 && buttons.every(button => button.whole), `${label}: ${JSON.stringify(buttons)}`);
+      await f.act(f.result.getByRole('button').nth(1));
       await f.panel.waitFor();
       const seen = await f.page.evaluate(() => {
         const block = document.querySelector('.live-postgame-practice');
@@ -595,6 +629,27 @@ test('a game without a first move: the time left for it, then cancelled without 
       if (f.phone) { const box = await f.result.boundingBox(); assert.ok(box.y + box.height <= (await f.measure()).dock.y); }
       await f.shot('cancelled');
       assert.deepEqual(f.errors, []);
+    } finally { await f.page.context().close(); }
+  }
+});
+
+test('desktop Analysis: every tab name and the score stay inside their frames in six languages', { timeout: 200_000 }, async () => {
+  for (const language of ['de', 'en', 'az', 'tr', 'ua', 'ru']) {
+    const f = await openGame({ width: 1440, height: 800, language });
+    try {
+      await f.page.goto(`${base}game`, { waitUntil: 'domcontentloaded' });
+      await f.page.locator('.desktop-analysis-workspace-tabs button').first().waitFor();
+      await f.page.evaluate(() => document.fonts.ready);
+      for (const width of [1024, 1280, 1366, 1440, 1920]) {
+        await f.page.setViewportSize({ width, height: 800 });
+        await f.page.waitForTimeout(1200); // the score keeps its one-second transition
+        const outside = await f.page.evaluate(() => [...document.querySelectorAll('.desktop-analysis-workspace-tabs button, [data-evaluation-score]')].filter(el => el.getClientRects().length).flatMap(el => {
+          const range = document.createRange(); range.selectNodeContents(el);
+          const text = range.getBoundingClientRect(), frame = (el.matches('button') ? el : el.closest('.desktop-analysis-evaluation')).getBoundingClientRect();
+          return text.left < frame.left || text.right > frame.right ? [`${el.textContent} ${text.width.toFixed(1)} in ${frame.width.toFixed(1)}`] : [];
+        }));
+        assert.deepEqual(outside, [], `${language} ${width}px`);
+      }
     } finally { await f.page.context().close(); }
   }
 });

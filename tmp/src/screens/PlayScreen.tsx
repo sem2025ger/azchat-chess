@@ -259,6 +259,19 @@ export default function PlayScreen() {
     socket.emit('join_queue', { timeControl: toServerTimeControl(timeControl) });
   }, [waitingForSocket, isConnected, socket, timeControl]);
 
+  // The server drops a request without an answer while the last game is being closed, and forgets it when the
+  // connection breaks. Asking again is safe: a player who already waits keeps the place in the queue.
+  useEffect(() => {
+    if (!isSearching || waitingForSocket || !isConnected || !socket) return;
+    const timer = setInterval(() => {
+      const id = searchId.current;
+      if (!id || socket.connected === false) return;
+      const control = toServerTimeControl(timeControl);
+      socket.emit('join_queue', control === '1+0' ? { timeControl: control, searchId: id } : { timeControl: control });
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [isSearching, waitingForSocket, isConnected, socket, timeControl]);
+
   useEffect(() => {
     if (!waitingForSocket) return;
     const timer = setTimeout(() => {

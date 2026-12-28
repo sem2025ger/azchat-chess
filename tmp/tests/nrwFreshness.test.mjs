@@ -156,3 +156,28 @@ test('desktop opens cached public NRW headlines immediately; background response
   } finally { await page.evaluate(()=>window.fixtureReleaseNews()); }
  } finally { await context.close();await browser.close();await server.close(); }
 });
+
+test('phone: a news page left open is fresh again when the reader comes back the next day', {timeout:60000}, async()=>{
+ const executablePath=process.env.CHROME_BIN||['/usr/bin/google-chrome','/usr/bin/chromium','/usr/bin/chromium-browser'].find(existsSync);
+ const browser=await chromium.launch({executablePath,args:['--no-sandbox','--disable-dev-shm-usage']});
+ const server=await fixture();
+ const context=await browser.newContext({viewport:{width:390,height:718},isMobile:true,hasTouch:true});
+ try {
+  await server.listen();
+  const base=server.resolvedUrls.local[0];
+  await context.route('**/*',route=>route.request().url().startsWith(base)?route.continue():route.abort());
+  const page=await context.newPage();
+  await page.clock.install({time:new Date(initial)});
+  await page.goto(base+'sections-fixture');
+  await page.locator(headline,{hasText:'Old fixture'}).waitFor();
+  const back=()=>page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+  await back();
+  assert.equal(await page.evaluate(()=>window.fixtureRequests.length),1,'no second request within 15 minutes');
+  await page.evaluate(()=>{window.fixtureMode='Next day fixture';});
+  await page.clock.fastForward(24*60*60_000);
+  assert.equal(await page.evaluate(()=>window.fixtureRequests.length),1,'no polling on a phone');
+  await back();
+  await page.locator(headline,{hasText:'Next day fixture'}).waitFor();
+  assert.equal(await page.evaluate(()=>window.fixtureRequests.length),2);
+ } finally { await context.close();await browser.close();await server.close(); }
+});

@@ -60,7 +60,7 @@ export default function EvaluationBar({ score, isMate, mateIn, className, flippe
       {/* Black Advantage Area (Implicitly everything else) */}
       
       {/* Score Label (Middle) */}
-      <div ref={label} className={cx(
+      <div ref={label} data-evaluation-score className={cx(
         "absolute w-full text-center text-[0.5rem] md:text-[0.65rem] font-black z-10 select-none pointer-events-none drop-shadow-md transition-all duration-1000",
         whiteBarHeight > 50 ? (flipped ? "top-2 text-black/60" : "bottom-2 text-black/60") : (flipped ? "bottom-2 text-white/60" : "top-2 text-white/60")
       )}>

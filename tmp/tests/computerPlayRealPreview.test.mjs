@@ -21,12 +21,12 @@ async function hardwareIndependentCapture(page, panel, size, phase) {
 
 // Frame widths recorded against baseline commit 59ab939 in Chromium.
 const analysisViewports = [
-  { width: 360, height: 640, boardWidth: 334 },
+  { width: 360, height: 640, boardWidth: 313, practiceWidth: 334 },
   { width: 390, height: 844, boardWidth: 390 },
-  { width: 393, height: 700, boardWidth: 393 },
-  { width: 393, height: 720, boardWidth: 393 },
+  { width: 393, height: 700, boardWidth: 367, practiceWidth: 393 },
+  { width: 393, height: 720, boardWidth: 387, practiceWidth: 393 },
   { width: 393, height: 740, boardWidth: 393 },
-  { width: 412, height: 730, boardWidth: 412 },
+  { width: 412, height: 730, boardWidth: 397, practiceWidth: 412 },
   { width: 412, height: 780, boardWidth: 412 },
   { width: 412, height: 915, boardWidth: 412 },
 ];
@@ -86,7 +86,7 @@ async function checkLauncherLabels(chrome, base) {
 }
 
 async function checkAnalysisLayout(chrome, base) {
-  for (const { width, height, boardWidth } of analysisViewports) {
+  for (const { width, height, boardWidth, practiceWidth = boardWidth } of analysisViewports) {
     for (const language of ['ru', 'de']) {
       const viewport = { width, height };
       const context = await chrome.newContext({viewport, isMobile:true, hasTouch:true, deviceScaleFactor:1, serviceWorkers:'block', reducedMotion:'reduce'});
@@ -200,13 +200,11 @@ async function checkAnalysisLayout(chrome, base) {
         assert.equal(metrics.titleFont, '16px');
         assert.ok(metrics.titleWeight >= 700);
         assert.deepEqual([metrics.tileWidth, metrics.tileHeight, metrics.tileIconWidth], [30, 30, 17]);
-        const scrollAllowed = width === 360 || (width === 393 && height === 700) || (width === 412 && height === 730);
-        if (!scrollAllowed) assert.ok(metrics.rowBottom <= metrics.dock, JSON.stringify(metrics));
+        // Owner, 28.12.2026: the whole row is above the menu on every phone, with room for a finger.
+        assert.ok(metrics.rowBottom <= metrics.dock - 7, JSON.stringify(metrics));
         // Owner QA 13.12: when everything fits, the page must not have a few pixels of scroll that feel stuck.
-        if (!scrollAllowed) assert.equal(metrics.routeOverflow, 0, JSON.stringify({ width, height, routeOverflow: metrics.routeOverflow }));
-        const shortfall = Math.max(0, metrics.rowBottom - metrics.dock);
-        if (scrollAllowed) assert.ok(shortfall <= 16, JSON.stringify({ width, height, shortfall }));
-        console.log(`Practice launcher geometry ${language} ${width}×${height}: board ${metrics.width}px; launcher ${metrics.rowBottom}px; dock ${metrics.dock}px; shortfall ${shortfall}px`);
+        assert.equal(metrics.routeOverflow, 0, JSON.stringify({ width, height, routeOverflow: metrics.routeOverflow }));
+        console.log(`Practice launcher geometry ${language} ${width}×${height}: board ${metrics.width}px; launcher ${metrics.rowBottom}px; dock ${metrics.dock}px`);
         console.log(`Practice entry ${language} ${width}×${height}: ${JSON.stringify(metrics)}`);
         if (captures) {
           await mkdir(captures,{recursive:true});
@@ -233,7 +231,6 @@ async function checkAnalysisLayout(chrome, base) {
             receivesTap:button.contains(document.elementFromPoint(rect.left+rect.width/2,rect.bottom-2))};
         });
         assert.ok(touch.fullyVisible && touch.receivesTap,JSON.stringify(touch));
-        if (shortfall > 0) assert.ok(touch.scroll >= shortfall && touch.scroll < 65,JSON.stringify(touch));
         console.log(`Practice entry scroll ${language} ${width}×${height}: ${touch.scroll}px`);
         if (captures) await launcher.screenshot({path:join(captures,`practice-row-${language}-${width}x${height}.png`),animations:'disabled'});
         // At the intermediate fixture position all five controls must receive a tap.
@@ -290,7 +287,8 @@ async function checkAnalysisLayout(chrome, base) {
             })),
           };
         });
-        assert.equal(practice.width, boardWidth);
+        // While playing, the engine lines are gone and the board has its full size.
+        assert.equal(practice.width, practiceWidth);
         assert.equal(practice.scroll, 0);
         assert.ok(practice.topGap >= 8 && practice.cardGap >= 8 && practice.boardBottom <= practice.dockTop, JSON.stringify(practice));
         assert.equal(practice.heading, computerPlayCopy[language].title);

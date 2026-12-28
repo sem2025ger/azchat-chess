@@ -694,8 +694,9 @@ export const supabase={from(table){window.nrwDbReads=(window.nrwDbReads||0)+1;le
      await evaluate("window.nrwClock+=61_000;window.nrwNewsFailure=false;window.dispatchEvent(new Event('focus'))");
      await wait("document.querySelector('.nrw-news-today')?.innerText.startsWith('Heute keine neuen Meldungen · ')");
     }else{
-     assert.equal(await evaluate('window.nrwNewsRequests'),beforeRefresh);
-     assert.equal(await evaluate("document.querySelector('.nrw-news-featured strong').textContent"),'NRW-Pokal');
+     // Owner, 28.12.2026: a phone page left open shows the new headline when the reader comes back.
+     await wait("document.querySelector('.nrw-news-featured strong')?.textContent==='QA neue Schlagzeile'");
+     assert.equal(await evaluate('window.nrwNewsRequests'),beforeRefresh+1);
     }
     await evaluate("Date.now=window.nrwRealNow;window.nrwNewTitle=null;window.nrwFreshDates=null");
    }
