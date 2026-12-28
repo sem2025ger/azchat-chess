@@ -67,6 +67,8 @@ export function scheduleNavigationPreload(currentPath: string) {
   const queue = ['/game', '/play', '/profile', '/settings', '/chat', '/spieltag', '/region/nrw']
     .filter(path => path !== currentPath);
   prioritizeTabs(queue, currentPath);
+  // World Chat is in the menu on the computer only.
+  if (destinations['/world-chat'] && currentPath !== '/world-chat' && window.matchMedia('(min-width: 1024px)').matches) queue.push('/world-chat');
   let cancelled = false;
   let idleHandle: number | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;

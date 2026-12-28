@@ -49,6 +49,7 @@ test('all NRW flags off preserves the main routing and navigation entry points',
   }
   if(path==='src/routeLoaders.ts'){
    restore("  const queue = ['/game', '/play', '/profile', '/settings', '/chat', '/spieltag', '/region/nrw']\n","  const queue = ['/game', '/play', '/profile', '/settings', '/chat', '/spieler', '/spieltag', '/region/nrw']\n");
+   restore("  // World Chat is in the menu on the computer only.\n  if (destinations['/world-chat'] && currentPath !== '/world-chat' && window.matchMedia('(min-width: 1024px)').matches) queue.push('/world-chat');\n");
    restore("  worldChat: cacheImport(() => import('./screens/WorldChatScreen')),\n");
    restore("  ...(import.meta.env.VITE_WORLD_CHAT_ENABLED === 'true' ? { '/world-chat': routeLoaders.worldChat } : {}),\n");
   }

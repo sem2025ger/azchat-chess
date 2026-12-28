@@ -476,7 +476,8 @@ function useClubNews(enabled: boolean, legacyName: string, germany = false): New
    });
   };
   const refresh = () => {
-   if (desktop.matches && document.visibilityState === 'visible' && !pending && Date.now() >= nextCheck) load();
+   // A phone has no timer: it checks when the reader comes back to a page that was left open.
+   if (document.visibilityState === 'visible' && !pending && Date.now() >= nextCheck) load();
   };
   load();
   document.addEventListener('visibilitychange', refresh);
