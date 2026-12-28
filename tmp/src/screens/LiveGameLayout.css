@@ -776,3 +776,39 @@
   @media (height < 725px) { .live-page[data-practice-open] > [data-live-moves] { height: 32px; scrollbar-width: none; } }
   .live-page:not([data-practice-open]) > [data-live-moves]::-webkit-scrollbar { display: block; height: 8px; }
 }
+
+/* Phone: the buttons under the player look like the ones under the board on the Analysis page:
+   one dark tray, steel-graphite buttons with a clear frame, larger icons. */
+@media (width < 768px) {
+  /* The tray adds 8px (2 x 3px padding + 2 x 1px frame) to the row of buttons. */
+  .live-page { --live-button: 48px; --live-reserved: calc(222px + var(--live-button)); }
+  .live-page:has(.live-notice) { --live-reserved: calc(268px + var(--live-button)); }
+  .live-page:has(.live-notice):not(:has(.live-draw-response)) { --live-reserved: calc(260px + var(--live-button)); }
+  .live-page .live-action-bar {
+    padding: 3px; gap: 5px; border: 1px solid rgb(0 206 209 / 20%); border-radius: 14px;
+    background: #0e1312; box-shadow: inset 0 1px 0 rgb(255 255 255 / 4%);
+  }
+  .live-page .live-action-bar button {
+    min-height: var(--live-button); padding: 0; border-color: rgb(190 198 208 / 40%); border-radius: 10px;
+    background: linear-gradient(#2b2d31, #1e2023); color: #e2e6ea;
+  }
+  .live-page .live-action-bar button svg { width: 26px; height: 26px; }
+  .live-page .live-action-bar button:disabled { opacity: 1; border-color: rgb(255 255 255 / 7%); background: #1b1c1e; color: #80868d; }
+  .live-page .live-action-bar button:enabled:active { background: #202e40; }
+  @media (min-height: 680px) { .live-page { --live-button: 52px; } }
+  /* A low screen needs the height for the board. */
+  @media (max-height: 640px) { .live-page { --live-button: 44px; } }
+}
+
+/* Phone, during the game: the players, the board and the buttons stand together 8px above the middle, so the
+   eye rests on the board. The place is counted without a notice: a notice fills the space under the buttons,
+   and the rows give way only as far as it needs. */
+@media (width < 768px) {
+  .live-page[data-live-active] {
+    --live-room: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    --live-free: max(0px, calc(var(--live-room) - var(--live-reserved) - min(100vw - 16px, 604px)));
+    --live-above: max(0px, calc((var(--live-room) - 222px - var(--live-button) - min(100vw - 16px, 604px)) / 2 - 8px));
+    align-content: start;
+  }
+  .live-page[data-live-active] > [data-live-game-player="opponent"] { margin-top: min(var(--live-above), var(--live-free)); }
+}
