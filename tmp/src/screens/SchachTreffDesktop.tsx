@@ -1,4 +1,5 @@
 import Notation from '../components/Notation';
+import { visibleSince } from '../utils/guestEntry';
 import {lazy,Suspense} from 'react';
 import {line as boardLine} from '../components/schachTreff/v2/clubBoard/copy';
 const boardEnabled=import.meta.env.VITE_SCHACH_TREFF_CLUB_BOARD==='true';
@@ -106,6 +107,9 @@ export default function SchachTreffDesktop(props: ScreenProps = {}) {
   return <SchachTreffRoom key={mobileKey ?? (mobile ? 'guest' : desktopKey)}
     {...props} desktop={desktop} snapshotKey={isLoading ? null : mobileKey} />;
 }
+
+// The guest copy starts with empty chats: messages older than this moment are not loaded.
+const chatVisibleSince = visibleSince(import.meta.env.VITE_CHAT_VISIBLE_SINCE, import.meta.env.VITE_SUPABASE_URL);
 
 function SchachTreffRoom({ hideRooms = false, worldChat = false, desktop, snapshotKey }: ScreenProps & {
   desktop: boolean; snapshotKey: string | null;
@@ -487,7 +491,8 @@ function SchachTreffRoom({ hideRooms = false, worldChat = false, desktop, snapsh
         : (boardEnabled || v2Enabled) && !worldChat ? supabase.from('chess_club_messages').select('id,author_id,body,created_at,kind')
         : supabase.from('chess_club_messages').select('id,author_id,body,created_at')).eq('club_id', id);
       // v2: thread replies are shown in the thread panel, not in the main feed.
-      return (threaded ? query.is('parent_id', null) : query).order('created_at', { ascending: false }).limit(50);
+      const recent = chatVisibleSince ? query.gte('created_at', chatVisibleSince) : query;
+      return (threaded ? recent.is('parent_id', null) : recent).order('created_at', { ascending: false }).limit(50);
     };
     const rosterQuery = (id: string) => supabase.from('chess_club_members').select('user_id').eq('club_id', id).order('joined_at').limit(200);
     // Start the one fresh membership query as soon as we know which cached room to verify.
@@ -659,7 +664,7 @@ function SchachTreffRoom({ hideRooms = false, worldChat = false, desktop, snapsh
       return people.data;
     };
     const readExtras = () => threaded
-      ? loadV2Extras(clubData.id, feed.data.map(m => m.id), feed.data.length >= 50 ? feed.data.at(-1)?.created_at : undefined)
+      ? loadV2Extras(clubData.id, feed.data.map(m => m.id), feed.data.length >= 50 ? feed.data.at(-1)?.created_at : chatVisibleSince ?? undefined)
       : null;
     // Both consume the authorized fresh feed, not one another. Keep the
     // approved mobile World Chat path; desktop need not wait for profiles first.

@@ -10,6 +10,13 @@ export function guestEntryOpen(until: string | undefined, supabaseUrl: string | 
   return Number.isFinite(end) && now < end;
 }
 
+/** Start of the visible chat history on the QA guest copy; null keeps the whole history. */
+export function visibleSince(since: string | undefined, supabaseUrl: string | undefined): string | null {
+  if (!since || supabaseUrl !== QA_SUPABASE_URL) return null;
+  const start = Date.parse(since);
+  return Number.isFinite(start) ? new Date(start).toISOString() : null;
+}
+
 let pending: Promise<boolean> | null = null;
 
 /** Signs the visitor in without email or password. Resolves false when that is not possible. */
