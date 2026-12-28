@@ -223,7 +223,7 @@ test('current practice block: visible right after the game, reached from the res
       // Owner, 26.12.2026 (one window): the desktop panel shows one mode at a time, so the block opens from the result.
       if (phone) await panel.waitFor();
       else assert.equal(await panel.isVisible(), false, `${width}: the analysis has the panel until the computer game is chosen`);
-      assert.deepEqual(await result.getByRole('button').allInnerTexts(), ['Новая партия', 'Играть с компьютером'], `${width}: result buttons`);
+      assert.deepEqual(await result.getByRole('button').allInnerTexts(), phone ? ['Новая партия', 'Играть с компьютером', 'Анализ'] : ['Новая партия', 'Играть с компьютером'], `${width}: result buttons`);
       if (process.env.MULTIVERSE_QA_SCREENSHOT_DIR) await page.screenshot({ path: join(process.env.MULTIVERSE_QA_SCREENSHOT_DIR, `finished-${width}.png`) });
       if (process.env.MULTIVERSE_QA_SCREENSHOT_DIR) for (const side of ['opponent', 'self']) await page.locator(`[data-live-game-player=${side}]`).screenshot({ path: join(process.env.MULTIVERSE_QA_SCREENSHOT_DIR, `card-${side}-${width}.png`) });
 
@@ -284,6 +284,27 @@ test('current practice block: visible right after the game, reached from the res
       if (process.env.MULTIVERSE_QA_SCREENSHOT_DIR) await page.screenshot({ path: join(process.env.MULTIVERSE_QA_SCREENSHOT_DIR, `playing-${width}.png`) });
       assert.ok(seen.board.top >= 0 && seen.board.bottom <= seen.end, `${width}: whole board after the start ${JSON.stringify(seen)}`);
       assert.ok(seen.status.top >= 0 && seen.status.bottom <= seen.end || width < 390, `${width}: whose move it is stays in view ${JSON.stringify(seen)}`);
+      // Owner, 28.12.2026: on a phone "Analysis" opens this game on the Analysis page, at its last position.
+      if (phone) for (const color of ['w', 'b']) {
+        Object.assign(snapshot, { color, playerIds: color === 'w' ? { w: profiles[0].id, b: profiles[1].id } : { w: profiles[1].id, b: profiles[0].id } });
+        await page.goto(base + `play?roomId=mv-postgame&color=${color}`, { waitUntil: 'domcontentloaded' });
+        const open = result.getByRole('button', { name: 'Анализ', exact: true });
+        await open.waitFor();
+        const fits = await result.locator('.live-result-actions button').evaluateAll(buttons => buttons.every(button => {
+          const box = button.getBoundingClientRect(), dock = document.querySelector('[data-mobile-app-nav]').getBoundingClientRect();
+          return button.scrollWidth <= button.clientWidth && box.height <= 48 && box.bottom <= dock.top;
+        }));
+        assert.ok(fits, `${width}: all three buttons are whole and above the menu`);
+        if (process.env.MULTIVERSE_QA_SCREENSHOT_DIR) await page.screenshot({ path: join(process.env.MULTIVERSE_QA_SCREENSHOT_DIR, `result-${color}-${width}.png`) });
+        await open.tap();
+        await page.waitForURL(url => new URL(url).pathname === '/game');
+        for (const square of ['f3', 'd6']) await page.locator(`[data-piece-square="${square}"]`).first().waitFor();
+        const session = await page.evaluate(() => JSON.parse(localStorage.getItem('chess_analysis_session_v1')));
+        assert.deepEqual(session.moves, ['e4', 'c5', 'Nf3', 'd6']);
+        const [a1, a8] = await Promise.all(['a1', 'a8'].map(square => page.locator(`[data-square="${square}"]`).first().boundingBox()));
+        assert.equal(a1.y > a8.y, color === 'w', `${width}: the board keeps the side of the player`);
+        if (process.env.MULTIVERSE_QA_SCREENSHOT_DIR) await page.screenshot({ path: join(process.env.MULTIVERSE_QA_SCREENSHOT_DIR, `opened-${color}-${width}.png`) });
+      }
       assert.equal(commands.filter(([name]) => name === 'make_move').length, 0, 'Nothing is sent to the finished game');
       assert.deepEqual(errors, []);
       await page.close();

@@ -562,7 +562,9 @@ test('phone: the start button of the computer game is whole in every language, a
       await f.finish();
       const ended = await f.measure(), result = await f.result.boundingBox();
       assert.ok(ended.opponent.y >= 0 && result.y + result.height <= ended.dock.y, `${label}: result`);
-      await f.act(f.result.getByRole('button').last());
+      const buttons = await f.result.getByRole('button').evaluateAll(all => all.map(el => ({ text: el.textContent, whole: el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight })));
+      assert.ok(buttons.length === 3 && buttons.every(button => button.whole), `${label}: ${JSON.stringify(buttons)}`);
+      await f.act(f.result.getByRole('button').nth(1));
       await f.panel.waitFor();
       const seen = await f.page.evaluate(() => {
         const block = document.querySelector('.live-postgame-practice');
