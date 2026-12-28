@@ -285,6 +285,33 @@ test('phone: the finished game shows both players, the board, the whole result a
   }
 });
 
+test('phone: the game buttons look like the ones on the Analysis page and leave the board its size', { timeout: 90_000 }, async () => {
+  const look = selector => page => page.locator(selector).evaluate(tray => {
+    const pick = (element, names) => Object.fromEntries(names.map(name => [name, getComputedStyle(element)[name]]));
+    const button = state => pick(tray.querySelector(`button:${state}`), ['backgroundImage', 'backgroundColor', 'borderTopColor', 'borderTopLeftRadius', 'color', 'opacity']);
+    return { tray: pick(tray, ['backgroundColor', 'borderTopColor', 'borderTopLeftRadius']), enabled: button('enabled'), disabled: button('disabled') };
+  });
+  for (const [width, height, button] of [[378, 695, 52], [390, 664, 48], [360, 640, 44], [320, 568, 44]]) {
+    const f = await openGame({ width, height });
+    try {
+      const seen = await f.page.evaluate(() => {
+        const box = selector => document.querySelector(selector).getBoundingClientRect();
+        return { board: box('.live-game-chessboard > .aspect-square').width, top: box('[data-live-game-player=opponent]').top, tray: box('.live-action-bar').bottom,
+          buttons: [...document.querySelectorAll('.live-action-bar button')].map(el => [el.offsetWidth, el.offsetHeight]) };
+      });
+      assert.equal(seen.buttons.length, 6);
+      assert.ok(seen.buttons.every(([w, h]) => w >= 44 && h === button), `${width}x${height}: ${JSON.stringify(seen)}`);
+      assert.ok(seen.top >= 0 && seen.tray <= height && seen.board >= width - 20, `${width}x${height}: ${JSON.stringify(seen)}`);
+      if (width !== 378) continue;
+      const game = await look('.live-action-bar')(f.page);
+      await f.finish();
+      await f.act(f.page.locator('.live-result-open-analysis'));
+      await f.page.locator('[data-mobile-move-navigation] button:enabled').first().waitFor();
+      assert.deepEqual(game, await look('[data-mobile-move-navigation]')(f.page));
+    } finally { await f.page.context().close(); }
+  }
+});
+
 const desktops = [[1280, 720], [1366, 641], [1536, 742], [1920, 1080], ...(all ? [[1366, 768], [1440, 900], [1536, 864], [2560, 1440]] : [])];
 const places = new Map();
 async function analysisPlace(width, height) {

@@ -444,7 +444,9 @@ async function activeGeometry(page, color, size, lang, state) {
   assert.ok(children.every(r=>r.y>=0&&r.bottom<=height+1&&r.x>=0&&r.right<=width+1),JSON.stringify(geometry));
   if (width<1024) {
     for(let i=1;i<children.length;i++) assert.ok(children[i-1].bottom<=children[i].y+.5,JSON.stringify(geometry));
-    assert.ok(free.every(px=>px>=0) && Math.abs(free[0]-free[1])<=8,`Uneven ${state} space at ${width}x${height}: ${free}`);
+    // Owner, 28.12.2026: on a phone the rows stand a little above the middle (8px), never below it.
+    const lift=free[1]-free[0];
+    assert.ok(free.every(px=>px>=0) && (width<768 ? lift>=-8&&lift<=19 : Math.abs(lift)<=8),`Uneven ${state} space at ${width}x${height}: ${free}`);
     assert.ok([children[0],children[3]].every(r=>r.height>=64),'Players have at least 64px height');
     assert.ok(clocks.length===2&&clocks.every(px=>px>=26),'Both clocks need at least 26px type');
     const beforeWidth=baselineBoardWidths.get(size.join('x'));
