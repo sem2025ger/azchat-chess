@@ -514,14 +514,6 @@ const fixedCopy: Record<string, Record<Language,string>> = {
     "ua": "Швейцарська система й Арена у Schach-Treff. Повідомимо про перший турнір.",
     "ru": "Швейцарская система и Арена в Schach-Treff. Сообщим об открытии первого турнира."
   },
-  "Der Schach-Treff auf Chessaz.de ist der Treffpunkt für deutschsprachige Schachspieler: im Verein, im Turnier und in der Freizeit. Hier besprecht ihr Partien, teilt Stellungen und findet Spielpartner. Respektvoll, sachlich und ohne Werbung.": {
-    "de": "Der Schach-Treff auf Chessaz.de ist der Treffpunkt für deutschsprachige Schachspieler: im Verein, im Turnier und in der Freizeit. Hier besprecht ihr Partien, teilt Stellungen und findet Spielpartner. Respektvoll, sachlich und ohne Werbung.",
-    "en": "Schach-Treff on Chessaz.de is the meeting place for German-speaking chess players: club members, tournament players and enthusiasts. Discuss games, share positions and find opponents. Please keep it respectful, on topic and free of advertising.",
-    "az": "Chessaz.de saytında Schach-Treff almandilli şahmatçıların görüş yeridir: klub üzvləri, turnir iştirakçıları və həvəskarlar üçün. Burada partiyaları müzakirə edir, mövqeləri paylaşır və rəqib tapırsınız. Hörmətlə, mövzu üzrə və reklamsız yazın.",
-    "tr": "Chessaz.de üzerindeki Schach-Treff, Almanca konuşan satranççıların buluşma yeridir: kulüp oyuncuları, turnuva oyuncuları ve satranç severler için. Burada partileri tartışır, konumları paylaşır ve rakip bulursunuz. Lütfen saygılı, konuya uygun ve reklamsız yazın.",
-    "ua": "Schach-Treff на Chessaz.de — місце зустрічі німецькомовних шахістів: клубних гравців, учасників турнірів і любителів. Тут обговорюють партії, діляться позиціями та знаходять суперників. Спілкуйтеся з повагою, по суті й без реклами.",
-    "ru": "Schach-Treff на Chessaz.de — место встречи немецкоязычных шахматистов: клубных игроков, участников турниров и любителей. Здесь обсуждают партии, делятся позициями и находят соперников. Общайтесь уважительно, по делу и без рекламы."
-  },
   "Die Daten konnten nicht geladen oder gespeichert werden. Bitte versuche es erneut.": {
     "de": "Die Daten konnten nicht geladen oder gespeichert werden. Bitte versuche es erneut.",
     "en": "Could not load or save data. Please try again.",
