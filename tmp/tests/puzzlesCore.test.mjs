@@ -95,6 +95,107 @@ test('any alternate legal mate-in-one wins, but other moves never do',()=>{
   assert.ok(gameAt(p,s.attempt.played).isCheckmate());assert.equal(s.attempt.played[0],alternate.lan);
 });
 
+// Drive the actual state machine to the requested solver turn, not a mocked board.
+function atSolverTurn(puzzle, index) {
+  let state=newAttempt(puzzle);
+  for(let i=1;i<index;i+=2){
+    const uci=puzzle.line[i];
+    const result=attemptMove(state,uci.slice(0,2),uci.slice(2,4),uci[4]);
+    assert.ok(result.accepted,puzzle.id+' canonical move '+uci);
+    assert.equal(result.attempt.phase,'reply');
+    state=opponentReply(result.attempt);
+  }
+  assert.equal(state.phase,'active');
+  return state;
+}
+function assertMate(state, uci) {
+  const {puzzle,played}=state;
+  const before=gameAt(puzzle,played);
+  const expected=applyUci(before,uci);
+  assert.match(expected.san,/#$/);
+  const result=attemptMove(state,uci.slice(0,2),uci.slice(2,4),uci[4]);
+  assert.ok(result.accepted,puzzle.id+' must accept '+uci+' at ply '+(played.length+1));
+  assert.equal(result.attempt.phase,'solved');
+  assert.equal(result.attempt.feedback,'correct');
+  assert.deepEqual(result.attempt.played,[...played,uci]);
+  assert.equal(result.attempt.review,played.length+1);
+  assert.equal(opponentReply(result.attempt),result.attempt,'no opponent reply after mate');
+  assert.equal(gameAt(puzzle,result.attempt.played).fen(),before.fen());
+  assert.ok(gameAt(puzzle,result.attempt.played).isCheckmate());
+  assert.equal(reviewAt(result.attempt,0).review,0);
+  assert.equal(reviewAt(result.attempt,999).review,played.length+1);
+  assert.equal(attemptMove(result.attempt,uci.slice(0,2),uci.slice(2,4),uci[4]).accepted,false);
+}
+test('83oXW: Rf8# and the canonical Qf6# both solve the same mate-in-two',()=>{
+  const puzzle=decodePuzzle('83oXW',pools.beginner.rows['83oXW']);
+  const state=atSolverTurn(puzzle,3);
+  assert.deepEqual(state.played,['c1c8','g8f7']);
+  for(const [uci,san] of [['c8f8','Rf8#'],['g5f6','Qf6#']]){
+    assert.equal(applyUci(gameAt(puzzle,state.played),uci).san,san);
+    assertMate(state,uci);
+  }
+});
+test('OOaP9: alternative final mate in a real mate-in-three',()=>{
+  const puzzle=decodePuzzle('OOaP9',pools.beginner.rows['OOaP9']);
+  assert.ok(puzzle.themes.includes('mateIn3'));
+  assert.notEqual(puzzle.line[5],'h6g7');
+  assertMate(atSolverTurn(puzzle,5),'h6g7');
+});
+test('mate acceptance is independent of mateIn tags; a legal non-mating alternative remains wrong',()=>{
+  // Synthetic legal continuation derived from a verified position: no catalog
+  // edits. Deliberately omit mateIn tags and extend the line with Rd8 b6 Rf8#,
+  // so an immediate Rf8# also proves an early mate suppresses a pending reply.
+  const source=decodePuzzle('83oXW',pools.beginner.rows['83oXW']);
+  const puzzle={...source,id:'untagged-fixture',themes:['endgame','short'],line:[...source.line.slice(0,3),'c8d8','b7b6','d8f8']};
+  assert.ok(!puzzle.themes.some(tag=>tag.startsWith('mateIn')));
+  assert.ok(gameAt(puzzle,puzzle.line.slice(1)).isCheckmate());
+  const state=atSolverTurn(puzzle,3);
+  assert.ok(state.played.length+1<puzzle.line.length-1);
+  assertMate(state,'c8f8');
+  const board=gameAt(puzzle,state.played);
+  const wrong=board.moves({verbose:true}).find(m=>m.lan!==puzzle.line[3]&&!m.san.endsWith('#'));
+  assert.ok(wrong);
+  const missed=attemptMove(state,wrong.from,wrong.to,wrong.promotion);
+  assert.equal(missed.accepted,false);
+  assert.equal(missed.attempt.phase,'active');
+  assert.equal(missed.attempt.feedback,'wrong');
+  assert.deepEqual(missed.attempt.played,state.played);
+});
+test('whole catalog: every legal checkmate at every stored solver turn solves immediately',t=>{
+  let turns=0,mates=0,alternates=0;
+  const oldDefect={beginner:0,medium:0,professional:0};
+  for(const level of LEVELS)for(const [id,row] of Object.entries(pools[level].rows)){
+    const puzzle=decodePuzzle(id,row);
+    let state=newAttempt(puzzle),affected=false;
+    for(let i=1;i<puzzle.line.length;i+=2){
+      ++turns;
+      assert.equal(state.phase,'active');
+      const board=gameAt(puzzle,state.played);
+      const legalMates=board.moves({verbose:true}).filter(m=>m.san.endsWith('#'));
+      for(const move of legalMates){
+        ++mates;
+        if(move.lan!==puzzle.line[i]){
+          ++alternates;
+          if(i!==1||!puzzle.themes.includes('mateIn1'))affected=true;
+        }
+        assertMate(state,move.lan);
+      }
+      const uci=puzzle.line[i];
+      const result=attemptMove(state,uci.slice(0,2),uci.slice(2,4),uci[4]);
+      assert.ok(result.accepted,id+' canonical '+uci);
+      state=result.attempt;
+      if(i<puzzle.line.length-1)state=opponentReply(state);
+    }
+    assert.equal(state.phase,'solved');
+    if(affected)oldDefect[level]++;
+  }
+  assert.equal(turns,12954);
+  assert.equal(mates,2446);
+  assert.equal(alternates,176);
+  assert.deepEqual(oldDefect,{beginner:49,medium:52,professional:19});
+  t.diagnostic(`5400 puzzles; ${turns} solver turns; ${mates} legal mates; ${alternates} noncanonical mating moves; 120 previously affected puzzles`);
+});
+
 test('white and black, underpromotion and castling are validated using the existing chess library',()=>{
   const found={w:false,b:false,promotion:false,castle:false};
   for(const p of all){

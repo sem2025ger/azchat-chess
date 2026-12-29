@@ -43,12 +43,12 @@ export function attemptMove(attempt: Attempt, from: string, to: string, promotio
   catch { return { attempt: { ...attempt, feedback: 'wrong', hint: false }, accepted: false }; }
   const uci = move.from + move.to + (move.promotion ?? '');
   const expected = attempt.puzzle.line[attempt.played.length + 1];
-  // The official Lichess contract allows every legal mating move in mate-in-one.
-  // Never guess or accept a non-mating alternate in any other theme.
-  const alternateMate = attempt.played.length === 0 && attempt.puzzle.themes.includes('mateIn1') && board.isCheckmate();
-  if (uci !== expected && !alternateMate) return { attempt: { ...attempt, feedback: 'wrong', hint: false }, accepted: false };
+  // Any legal checkmate solves immediately, on any solver turn and in any theme.
+  // A non-mating alternative must still match the stored solution line.
+  const checkmate = board.isCheckmate();
+  if (uci !== expected && !checkmate) return { attempt: { ...attempt, feedback: 'wrong', hint: false }, accepted: false };
   const played = [...attempt.played, uci];
-  const solved = alternateMate || played.length === attempt.puzzle.line.length - 1;
+  const solved = checkmate || played.length === attempt.puzzle.line.length - 1;
   return { accepted: true, attempt: { ...attempt, played, phase: solved ? 'solved' : 'reply', feedback: 'correct', hint: false, review: played.length } };
 }
 

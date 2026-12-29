@@ -37,8 +37,9 @@ The select script uses Python standard library and local zstd CLI (no added
 runtime dependencies), stable independent hash sampling per topic/level. The
 build script validates **every retained UCI move**, including the initial
 opponent ply and all alternating solution plies, and validates mate lengths
-and checkmate. A mate-in-one accepts any legal mating move. Other puzzles
-follow the official Lichess only-move line; no engine or AI is called.
+and checkmate. Any legal mating move solves immediately on any solver turn
+and in any theme, including alternatives to the stored line. Non-mating
+moves must follow the stored solution; no engine or AI is called.
 The frontend uses same-origin static JSON, only for the chosen level after
 Start. Failed catalog fetches can be retried. No account data, external puzzle
 requests, database migrations, or paid API are necessary. Last series and

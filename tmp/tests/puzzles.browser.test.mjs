@@ -157,6 +157,59 @@ test('actual App route: desktop puzzles, fit, clicks, review and disabled/mobile
     await fit();await page.locator('[data-puzzle-repeat]').waitFor();await page.locator('[data-puzzle-repeat]').click();
     await page.locator('[data-puzzle-id]').waitFor();await fit();await capture('1366x650-active-ru');
   });
+  await t.test('83oXW alternative Rf8 mate solves, counts once and reviews the actual moves',async()=>{
+    await open(on,'puzzles','ru',1440,900);await screen().waitFor();
+    const pool=loadPool('beginner'),id='83oXW';
+    assert.ok(pool.byTheme.mixed.includes(id));
+    const series={level:'beginner',theme:'mixed',ids:[id,...pool.byTheme.mixed.filter(x=>x!==id).slice(0,19)]};
+    await page.evaluate(series=>{
+      localStorage.setItem('chessaz.puzzles.v1.lastSeries',JSON.stringify(series));
+      localStorage.removeItem('chessaz.puzzles.v1.solvedToday');
+    },series);
+    await page.reload();await screen().waitFor();
+    await page.locator('[data-puzzle-repeat]').click();
+    await page.locator('[data-puzzle-id="83oXW"]').waitFor();
+    const [fen,line]=pool.rows[id],moves=line.split(' '),game=new Chess(fen);
+    uci(game,moves[0]);
+    const positions=[getPosition(game)];
+    for(const move of ['c1c8','g8f7','c8f8']){uci(game,move);positions.push(getPosition(game));}
+    assert.ok(game.isCheckmate());
+    const assertPosition=async index=>{
+      await page.waitForFunction(expected=>{
+        const entries=[...document.querySelectorAll('[data-puzzle-board] [data-piece-square]')].map(e=>[e.dataset.pieceSquare,e.querySelector('img')?.alt]).sort(([a],[b])=>a.localeCompare(b));
+        return JSON.stringify(Object.fromEntries(entries))===expected;
+      },JSON.stringify(positions[index]));
+    };
+    const clickSquare=async sq=>{
+      const r=await page.locator('[data-play-grid] > div[data-square="'+sq+'"]').boundingBox();
+      await page.mouse.click(r.x+r.width/2,r.y+r.height/2);
+    };
+    const nav=page.locator('[data-puzzle-moves] button');
+    await assertPosition(0);
+    await clickSquare('c1');await clickSquare('c8');await assertPosition(2);
+    assert.equal(await page.locator('[data-puzzle-today]').textContent(),'0');
+    await clickSquare('c8');await clickSquare('f8');
+    await assertPosition(3);
+    await page.locator('[data-puzzle-next]:enabled').waitFor();
+    await page.getByText('Задача решена!',{exact:true}).waitFor();
+    assert.equal(await page.locator('[data-puzzle-today]').textContent(),'1');
+    assert.equal(await page.locator('[data-puzzle-progress]').textContent(),'1 / 20');
+    assert.equal(await page.locator('[data-puzzle-reveal]').isDisabled(),true);
+    // Wait beyond the 220ms opponent-reply delay, then verify the board still
+    // displays the mate. Review must follow the actual rook move.
+    await page.waitForTimeout(300);
+    await assertPosition(3);
+    await nav.nth(1).click();await assertPosition(2);
+    await nav.nth(1).click();await assertPosition(1);
+    await nav.nth(0).click();await assertPosition(0);
+    await nav.nth(2).click();await assertPosition(1);
+    await nav.nth(3).click();await assertPosition(3);
+    assert.equal(await page.locator('[data-puzzle-today]').textContent(),'1');
+    assert.equal(await page.locator('[data-puzzle-progress]').textContent(),'1 / 20');
+    await page.locator('[data-puzzle-next]').click();
+    await page.locator('[data-puzzle-id="'+series.ids[1]+'"]').waitFor();
+    assert.equal(await page.locator('[data-puzzle-today]').textContent(),'1');
+  });
   await t.test('switch level and theme, failed local catalog retry; active board and panel fit 1024×600',async()=>{
     await open(on,'puzzles','ru',1024,600);await screen().waitFor();
     await page.locator('[data-level="professional"]').click();await page.locator('[data-theme="mate1"]').click();
