@@ -797,6 +797,7 @@ async function startClubChallengeGame(creator, opponent, timeControl) {
       createPrivateRoom(creator,{timeControl});
       const roomId = socketToRoom.get(creator.id);
       if (!roomId || activeRooms.get(roomId)?.status !== 'pending') throw Object.assign(new Error('storage_unavailable'),{reason:'storage_unavailable'});
+      activeRooms.get(roomId).isPrivate = 'challenge';
       inviteTargets.set(roomId,opponent.data.userId);
       await joinPrivateRoom(opponent,{roomId},true);
       if (activeRooms.get(roomId)?.status !== 'active') {

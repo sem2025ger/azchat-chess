@@ -21,6 +21,7 @@ type Props = {
   username: string; role?: string; countryCode?: string; joinedAt?: string;
   ratings: PassportRatings; ratingsVerified?: boolean; performance: MatchStats; recentGames: RecentGame[];
   onPlay: () => void; onSettings: () => void; onSignOut: () => void | Promise<void>;
+  myGamesAction?: React.ReactNode;
 };
 
 const i18n = {
@@ -104,7 +105,7 @@ function PassportColumn({ desktop, className, children }: { desktop: boolean; cl
   return desktop ? <div className={className}>{children}</div> : children;
 }
 
-export default function MobilePlayerPassport({ desktop = false, desktopColumn = false, surfaceD = false, mobileV2 = false, username, role, countryCode, joinedAt, ratings, ratingsVerified = true, performance, recentGames, onPlay, onSettings, onSignOut }: Props) {
+export default function MobilePlayerPassport({ desktop = false, desktopColumn = false, surfaceD = false, mobileV2 = false, username, role, countryCode, joinedAt, ratings, ratingsVerified = true, performance, recentGames, onPlay, onSettings, onSignOut, myGamesAction }: Props) {
   const { language, setLanguage, t } = useLanguage();
   const words = i18n[language] || i18n.en;
   const v2 = mobileV2 && !desktop;
@@ -253,6 +254,7 @@ export default function MobilePlayerPassport({ desktop = false, desktopColumn = 
       <section className="passport-recent mb-3">
         <div className="flex items-center justify-between px-1 mb-2">
           <h2 className="flex items-center gap-2 text-[12px] tracking-[0.10em] font-extrabold"><Swords size={16} className="text-[#c8d9ce]"/>{words.recent}</h2>
+          {myGamesAction}
           {recentGames.length>3 && <button type="button" aria-expanded={expanded} onClick={() => setExpanded(value=>!value)} className="min-h-11 flex items-center gap-1 text-[12px] font-bold text-[#84dbbc]">{expanded?words.less:words.all}<ChevronDown size={15} className={expanded?'rotate-180':''}/></button>}
         </div>
         {recentGames.length===0 ? (
