@@ -129,7 +129,7 @@ test('NRW v3 is opt-in and its responsive directory, news groups and palette are
      await shot('sources-collapsed');
      // Nobody should take the page for the site of a federation.
      const note=root.locator('.nrw-news-disclosure');
-     assert.match(await note.innerText(),locale==='de'?/unabhängiges Projekt und keine offizielle Website der Schachverbände/:/независимый проект, а не официальный сайт шахматных союзов/);
+     assert.match(await note.innerText(),locale==='de'?/chessaz\.de ist ein unabhängiges Projekt und keine offizielle Website der Schachverbände/:/chessaz\.de — независимый проект, а не официальный сайт шахматных союзов/);
      assert.equal(await note.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
      await shot('disclosure',note);
      await toggle.click();
