@@ -71,6 +71,8 @@ test('all NRW flags off preserves the main routing and navigation entry points',
   // Impressum and Datenschutz exist only with operator data; tested in legalPages.browser.test.mjs.
   if(path==='src/App.tsx'){
    restore("import { legalOperator } from './legal/operator';\nconst LegalScreen = lazy(() => import('./screens/LegalScreen'));\n");
+   restore("import { lazy, Suspense } from 'react';","import { lazy } from 'react';");
+   restore("    // Only the operator's legal pages stay reachable; they need no sign-in and no server.\n    if (!legalOperator || !/^\\/(impressum|datenschutz)\\/?$/.test(window.location.pathname)) return <MaintenancePage />;\n    return <LanguageProvider><BrowserRouter><Suspense fallback={null}><Routes>\n      <Route path=\"/impressum\" element={<LegalScreen page=\"impressum\" />} />\n      <Route path=\"/datenschutz\" element={<LegalScreen page=\"datenschutz\" />} />\n    </Routes></Suspense></BrowserRouter></LanguageProvider>;\n","    return <MaintenancePage />;\n");
    for(const page of ['impressum','datenschutz'])restore(`                    {legalOperator && <Route path="${page}" element={<LegalScreen page="${page}" />} />}\n`);
   }
   if(path===layoutPath){

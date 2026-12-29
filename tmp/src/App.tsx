@@ -1,5 +1,5 @@
 import { mobileTab } from './mobileTab';
-import { lazy } from 'react';
+import { lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { ThemeProvider } from './context/ThemeContext';
 import { LanguageProvider } from './context/LanguageContext';
@@ -39,7 +39,12 @@ function App() {
   // A full production hold: no application route (including password recovery)
   // renders while maintenance mode is enabled on either desktop or mobile.
   if (import.meta.env.VITE_MAINTENANCE_MODE === 'true') {
-    return <MaintenancePage />;
+    // Only the operator's legal pages stay reachable; they need no sign-in and no server.
+    if (!legalOperator || !/^\/(impressum|datenschutz)\/?$/.test(window.location.pathname)) return <MaintenancePage />;
+    return <LanguageProvider><BrowserRouter><Suspense fallback={null}><Routes>
+      <Route path="/impressum" element={<LegalScreen page="impressum" />} />
+      <Route path="/datenschutz" element={<LegalScreen page="datenschutz" />} />
+    </Routes></Suspense></BrowserRouter></LanguageProvider>;
   }
 
   return (

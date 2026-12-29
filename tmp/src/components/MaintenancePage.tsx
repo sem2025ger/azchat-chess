@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { legalOperator } from '../legal/operator';
 
 export default function MaintenancePage() {
   useEffect(() => {
@@ -23,6 +24,10 @@ export default function MaintenancePage() {
           <br />
           The platform will be available soon.
         </p>
+        {legalOperator && <p data-legal-links className="mt-8 flex justify-center gap-6 text-sm text-neutral-400">
+          <a className="underline underline-offset-4 hover:text-white" href="/impressum">Impressum</a>
+          <a className="underline underline-offset-4 hover:text-white" href="/datenschutz">Datenschutz</a>
+        </p>}
       </div>
     </div>
   );
