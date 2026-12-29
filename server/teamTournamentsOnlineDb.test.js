@@ -522,6 +522,8 @@ test('M3 online foundation on isolated PostgreSQL', {
   });
 
   await t.test('real clients ready up, busy player waits, stale claim recovers, durable resignation reaches the table in one tick', async test => {
+    const {prepareSchachspur,migrateSchachspur}=require('./test-support/schachspurMigrations.cjs');
+    await prepareSchachspur(pool); await migrateSchachspur(pool);
     const { once } = require('node:events');
     const { io: connect } = require('socket.io-client');
     const { tournamentOnlineRest } = require('./test-support/tournamentOnlineRest.cjs');
@@ -606,6 +608,7 @@ test('M3 online foundation on isolated PostgreSQL', {
     black.emit('resign_game',{ roomId });
     assert.equal((await ended).result,'1-0');
     await until(async () => (await pool.query("SELECT id FROM public.matches WHERE source_room_id=$1 AND status='completed'",[roomId])).rowCount);
+    assert.equal((await pool.query('SELECT game_kind FROM public.matches WHERE source_room_id=$1',[roomId])).rows[0].game_kind,'tournament');
     elapsed += 5001;
     runtime.checkRoomTimeouts();
     await until(async () => (await readBoard(board.board_no)).status === 'finished');

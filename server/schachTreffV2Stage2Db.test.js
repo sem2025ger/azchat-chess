@@ -51,6 +51,7 @@ test('Schach-Treff v2 stage 2: direct messages, blocking, positions, seek contro
     '20261105154705_schach_treff_moderation.sql',
     '20261112050000_schach_treff_v2_reactions_threads_feedback.sql',
     '20261112070000_schach_treff_v2_stage2_dm_positions_results.sql',
+    '20261229010000_schachspur_stage1.sql',
   ]) await db.pool.query(readFileSync(join(__dirname, '../supabase/migrations', file), 'utf8'));
 
   const [{ id: general }] = (await db.pool.query("SELECT id FROM public.chess_clubs WHERE slug='chessaz-deutsch'")).rows;
@@ -130,8 +131,16 @@ test('Schach-Treff v2 stage 2: direct messages, blocking, positions, seek contro
     await as('service_role', null, "SELECT public.club_challenge_action('accept',$1,NULL,$2)", [bob, challenge]);
     const roomId = randomUUID();
     await db.pool.query('UPDATE public.chess_club_challenges SET room_id=$1 WHERE id=$2', [roomId, challenge]);
-    await db.pool.query(`INSERT INTO public.matches(source_room_id,white_id,black_id,winner_id,winner_color,status,result,termination_reason,time_control,initial_time,increment,pgn,completed_at)
-      VALUES($1,$2,$3,$2,'w','completed','1-0','checkmate','3+2',180,2,'1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6 4. Qxf7# 1-0',now())`, [roomId, alice, bob]);
+    const matchId = randomUUID();
+    await db.pool.query(`INSERT INTO public.durable_games(room_id,match_id,owner_id,lease_until,last_request,state)
+      VALUES($1,$2,$3,now()+interval '1 minute',$4,$5)`, [roomId,matchId,randomUUID(),randomUUID(),{
+        userIds:{w:alice,b:bob}, status:'active', isPrivate:'challenge', moves:[],
+        initialFen:'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+        whiteTimeMs:180000,blackTimeMs:180000,lastMoveTimestamp:Date.now(),startedAt:new Date().toISOString(),
+        timeControl:'3+2',initialTime:180,increment:2,disconnects:{w:{},b:{}}
+      }]);
+    await db.pool.query(`INSERT INTO public.matches(id,source_room_id,white_id,black_id,winner_id,winner_color,status,result,termination_reason,time_control,initial_time,increment,pgn,completed_at)
+      VALUES($4,$1,$2,$3,$2,'w','completed','1-0','checkmate','3+2',180,2,'1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6 4. Qxf7# 1-0',now())`, [roomId, alice, bob, matchId]);
     const rows = await rpc(carol, 'club_chat_game_results', [general, null]);
     assert.equal(rows.length, 1);
     assert.deepEqual({ ...rows[0], completed_at: undefined, match_id: undefined }, {

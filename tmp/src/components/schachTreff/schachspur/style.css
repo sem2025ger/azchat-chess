@@ -1,0 +1,41 @@
+dialog.schachspur-dialog,.schach-treff dialog.schachspur-dialog{width:min(800px,calc(100vw - 64px));max-width:none;max-height:calc(100dvh - 64px);padding:24px;border:1px solid #38383c;border-radius:16px;background:#1c1c1e;color:#e4e2dd;overflow:auto}
+.schachspur-dialog::backdrop{background:#080809b8}
+.schachspur-dialog .schachspur-close{float:right}
+.schachspur-history{min-width:0;display:grid;gap:14px;font:inherit;color:#e4e2dd}
+.schachspur-header{display:flex;align-items:center;gap:13px;min-width:0}
+.schachspur-header h2{margin:0;overflow-wrap:anywhere;font-size:23px}
+.schachspur-header p{margin:0;color:#a6a6aa;font-size:13px}
+.schachspur-avatar{display:grid;place-items:center;flex:none;width:48px;height:48px;border-radius:12px;background:#29292c;color:var(--st-name,#e4e2dd);font-size:23px;font-weight:600}
+.schachspur-today{background:#232325;border:1px solid #303033;border-radius:10px;padding:12px}
+.schachspur-today ul{display:flex;flex-wrap:wrap;gap:8px 16px;list-style:none;padding:0;margin:8px 0 0;color:#b8b8ba;font-size:13px;max-height:110px;overflow:auto}
+.schachspur-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:0}
+.schachspur-stats>div{border:1px solid #303033;border-radius:10px;padding:10px;background:#232325;min-width:0}
+.schachspur-stats dt{color:#aaaab0;font-size:12px;overflow-wrap:anywhere}
+.schachspur-stats dd{margin:3px 0 0;font-size:23px;font-variant-numeric:tabular-nums}
+.schachspur-table-scroll{max-height:min(42vh,410px);overflow:auto;border:1px solid #303033;border-radius:10px}
+.schachspur-table{width:100%;border-collapse:collapse;font-size:13px}
+.schachspur-table th{position:sticky;top:0;background:#29292c;color:#b9b9bd;font-weight:600;text-align:left;z-index:1}
+.schachspur-table th,.schachspur-table td{padding:10px 12px;border-bottom:1px solid #303033;overflow-wrap:anywhere}
+.schachspur-table tr:last-child td{border-bottom:0}
+.schachspur-table tr:hover td{background:#27272a}
+.schachspur-row-button{color:#e4e2dd;background:none;border:0;text-align:left;text-decoration:underline;text-underline-offset:3px;font:inherit;cursor:pointer}
+.schachspur-row-button:focus-visible,.schachspur-pages button:focus-visible{outline:2px solid #b9cfbf;outline-offset:3px}
+.schachspur-pages{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.schachspur-pages button{display:inline-flex;align-items:center;gap:5px}
+.schachspur-pages button:disabled{opacity:.4}
+.schachspur-state{padding:18px;border:1px solid #303033;border-radius:10px;color:#bdbdc0}
+.schachspur-state button{display:block;margin-top:12px}
+dialog.schachspur-game-full{width:calc(100vw - 24px);max-width:none;height:calc(100dvh - 24px);max-height:none}
+dialog.schachspur-game-full .st2-viewer-body{justify-content:center;align-items:start}
+dialog.schachspur-game-full .st2-board{width:min(65vh,52vw)!important;height:min(65vh,52vw)!important}
+dialog.schachspur-game-full .st2-viewer-moves{max-height:55vh}
+.schachspur-game-actions{display:flex;align-items:center;gap:8px;flex-shrink:0}
+.schach-treff dialog.schachspur-game-full{width:calc(100vw - 24px);max-width:none;height:calc(100dvh - 24px);max-height:none}
+.schachspur-table tbody tr{cursor:pointer}
+
+.schach-treff dialog.schachspur-dialog>.st-close,dialog.schachspur-dialog>.schachspur-close{position:absolute;top:20px;right:20px;margin:0;float:none}
+.schachspur-dialog .schachspur-header{padding-right:110px}
+dialog.schachspur-game,.schach-treff dialog.schachspur-game{width:min(900px,calc(100vw - 48px))}
+dialog.schachspur-game-full,.schach-treff dialog.schachspur-game-full{width:calc(100vw - 24px)}
+.schachspur-game-actions{margin-left:auto}
+dialog.schachspur-game-full .st2-viewer-body{max-width:1120px;margin:20px auto}

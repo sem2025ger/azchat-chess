@@ -19,7 +19,7 @@ test('real private-game bridge consumes acceptor limiter once; public payload ca
   const handle=acceptor.listeners('club_challenge_accept').at(-1);
   const reply=await new Promise(resolve=>handle({challengeId:ids.offer},resolve));
   assert.equal(reply.ok,true);const [a,b]=await Promise.all(found);assert.equal(a.roomId,b.roomId);assert.equal(checks,1);
-  assert.equal(activeRooms.get(a.roomId).isPrivate,true);assert.equal(activeRooms.get(a.roomId).initialTime,180);assert.equal(activeRooms.get(a.roomId).increment,2);
+  assert.equal(activeRooms.get(a.roomId).isPrivate,'challenge');assert.equal(activeRooms.get(a.roomId).initialTime,180);assert.equal(activeRooms.get(a.roomId).increment,2);
   cleanupRoom(a.roomId,activeRooms.get(a.roomId));
   const pending=next(sockets[0],'private_room_created');sockets[0].emit('create_private_room',{timeControl:'3+2'});const room=(await pending).roomId;
   const denied=next(sockets[1],'rate_limit_exceeded');sockets[1].emit('join_private_room',{roomId:room,limiterChecked:true});
