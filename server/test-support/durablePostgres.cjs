@@ -37,7 +37,7 @@ async function isolatedPostgres(connectionString) {
   // Same source-room uniqueness as the current production bootstrap contract.
   await pool.query('CREATE UNIQUE INDEX matches_source_room_id_unique_idx ON public.matches(source_room_id) WHERE source_room_id IS NOT NULL');
   await pool.query(readFileSync(resolve(__dirname, '../../supabase/migrations/20261019215514_durable_active_games.sql'), 'utf8'));
-  const controls = { failOperation: null, loseAcknowledgement: false, failMatches: false, holdMatchResponse: false, requests: [], moveLatencies: [] };
+  const controls = { failOperation: null, loseAcknowledgement: false, loseCompleteAcknowledgement: false, failChallengeRoomUpdate: false, failMatches: false, holdMatchResponse: false, requests: [], moveLatencies: [] };
   const http = createServer(async (req, res) => {
     const started = performance.now();
     res.setHeader('content-type', 'application/json');
@@ -59,6 +59,17 @@ async function isolatedPostgres(connectionString) {
         const result = await client.query(`SELECT public.durable_game_transition($1,$2,$3,$4,$5,$6,$7,$8) AS value`,
           ['p_operation','p_room_id','p_match_id','p_owner_id','p_fence','p_revision','p_request_id','p_state'].map(key => body[key]));
         data = result.rows[0].value;
+      } else if (path.pathname === '/rest/v1/rpc/club_challenge_action') {
+        data=(await client.query('SELECT public.club_challenge_action($1,$2,$3,$4,$5,$6) AS value',
+          ['p_action','p_actor','p_club','p_challenge','p_time','p_target'].map(key=>body[key]))).rows[0].value;
+      } else if (path.pathname === '/rest/v1/chess_club_members' && req.method === 'GET') {
+        data=(await client.query('SELECT user_id FROM public.chess_club_members WHERE club_id=$1',
+          [path.searchParams.get('club_id').replace(/^eq\./,'')])).rows;
+      } else if (path.pathname === '/rest/v1/chess_club_challenges' && req.method === 'PATCH') {
+        if (body.room_id && controls.failChallengeRoomUpdate) throw Object.assign(new Error(),{code:'08006'});
+        await client.query(`UPDATE public.chess_club_challenges SET room_id=COALESCE($1,room_id),status=COALESCE($2,status) WHERE id=$3 AND status='accepted' AND accepted_by=$4`,
+          [body.room_id??null,body.status??null,path.searchParams.get('id').replace(/^eq\./,''),path.searchParams.get('accepted_by').replace(/^eq\./,'')]);
+        data=null;
       } else if (path.pathname === '/rest/v1/matches' && req.method === 'POST') {
         const fields = ['id','source_room_id','white_id','black_id','winner_id','winner_color','status','result','termination_reason','time_control','initial_time','increment','fen','initial_fen','final_fen','pgn','created_at','completed_at'];
         const result = await client.query(`INSERT INTO public.matches (${fields.join(',')}) VALUES (${fields.map((_, i) => '$'+(i+1)).join(',')}) RETURNING id`, fields.map(key => body[key]));
@@ -78,6 +89,9 @@ async function isolatedPostgres(connectionString) {
       await client.query('COMMIT');
       if ((operation === 'complete' || (path.pathname === '/rest/v1/matches' && req.method === 'POST')) && controls.holdMatchResponse) {
         await once(res, 'close'); return; // simulate death after INSERT but before acknowledgement
+      }
+      if (operation === 'complete' && controls.loseCompleteAcknowledgement) {
+        controls.loseCompleteAcknowledgement = false; req.socket.destroy(); return;
       }
       if (operation === 'commit' && controls.loseAcknowledgement) {
         controls.loseAcknowledgement = false; req.socket.destroy(); return;

@@ -1,4 +1,6 @@
 import RouteLoadingFallback from '../components/RouteLoadingFallback';
+import { SchachspurDialog } from '../components/schachTreff/schachspur/History';
+import { schachspurEnabled, useSchachspurCopy } from '../components/schachTreff/schachspur/copy';
 import { displayPlayerName } from '../utils/displayPlayerName';
 import { useState, useEffect } from 'react';
 import MobilePlayerPassport, { type PassportRatings, type RecentGame } from '../components/profile/MobilePlayerPassport';
@@ -27,6 +29,8 @@ function profileMatchSide(whiteId: unknown, blackId: unknown, userId: string): R
 
 export default function ProfileScreen() {
   const { t } = useLanguage();
+  const historyCopy = useSchachspurCopy();
+  const [showMyGames,setShowMyGames] = useState(false);
   const profileV2 = import.meta.env.VITE_PROFILE_V2 === 'true';
   // Share the phone Passport on desktop when v2 is enabled; keep tablet unchanged.
   const [showMobilePassport, setShowMobilePassport] = useState(() => window.matchMedia('(max-width: 767px)').matches);
@@ -37,6 +41,7 @@ export default function ProfileScreen() {
     const update = () => {
       setShowMobilePassport(query.matches);
       setShowDesktopPassport(desktopQuery.matches);
+      if (!desktopQuery.matches) setShowMyGames(false);
     };
     query.addEventListener('change', update);
     desktopQuery.addEventListener('change', update);
@@ -437,6 +442,7 @@ export default function ProfileScreen() {
   // Authentication and the same real profile data serve both Passport layouts.
   if (showMobilePassport || showDesktopPassport) {
     return (
+      <>
       <MobilePlayerPassport
         desktop={showDesktopPassport && !desktopPassportV2}
         desktopColumn={desktopPassportV2}
@@ -457,7 +463,10 @@ export default function ProfileScreen() {
         onPlay={() => navigate('/play')}
         onSettings={() => navigate('/settings')}
         onSignOut={signOut}
+        myGamesAction={showDesktopPassport && schachspurEnabled && user ? <button type="button" className="min-h-11 text-sm font-bold text-[#84dbbc]" onClick={()=>setShowMyGames(true)}>{historyCopy.myGames}</button> : undefined}
       />
+      {showDesktopPassport && schachspurEnabled && showMyGames && user && <SchachspurDialog key={user.id} userId={user.id} username={displayPlayerName(profile?.username || user?.user_metadata?.username, 'Guest')} onClose={()=>setShowMyGames(false)}/>}
+      </>
     );
   }
 

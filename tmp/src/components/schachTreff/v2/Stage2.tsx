@@ -2,7 +2,7 @@ import Notation from '../../Notation';
 import { VoiceButton } from './voice/VoiceButton';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowUpDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Crown, RotateCcw, Settings2, Undo2, X } from 'lucide-react';
+import { ArrowUpDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Crown, Maximize2, Minimize2, RotateCcw, Settings2, Undo2, X } from 'lucide-react';
 import { DEFAULT_POSITION } from 'chess.js';
 import { supabase } from '../../../services/supabase';
 import { useAuth } from '../../../context/AuthContext';
@@ -14,6 +14,8 @@ import { useSchachTreffCopy } from '../copy';
 import { canPickUp, countFullMoves, fenShapeOk, moveLine, playMove, positionReplyUnchanged, squareName, type ChatGameResult } from './core';
 import { useV2Copy2 } from './copy2';
 import { nameStyle } from './Parts';
+import { schachspurEnabled, useSchachspurCopy } from '../schachspur/copy';
+import { useDesktop } from '../useDesktop';
 
 const PIECE: Record<string, string> = { k: 'K', q: 'Q', r: 'R', b: 'B', n: 'N', p: 'P' };
 
@@ -208,7 +210,9 @@ export function GameResultCard({ game, kind, onWatch }: { game: ChatGameResult; 
   </article>;
 }
 
-export function GameViewer({ game, onClose }: { game: ChatGameResult; onClose: () => void }) {
+export function GameViewer({ game, onClose, archive = false }: { game: ChatGameResult; onClose: () => void; archive?: boolean }) {
+  const historyCopy = useSchachspurCopy();
+  const [full,setFull] = useState(false);
   const copy = useV2Copy2();
   const t = useSchachTreffCopy();
   const open = useOpenAnalysis();
@@ -238,17 +242,18 @@ export function GameViewer({ game, onClose }: { game: ChatGameResult; onClose: (
       if (offset % 2 === 0) row.white = { san, ply: index + 1 }; else row.black = { san, ply: index + 1 };
     });
   }
-  return <dialog ref={dialog} className="st2-modal st2-viewer" aria-labelledby="st2-viewer-title" onClose={onClose} onCancel={onClose} onKeyDown={keys}>
+  return <dialog ref={dialog} className={archive ? "st2-modal st2-viewer schachspur-game"+(full?" schachspur-game-full":"") : "st2-modal st2-viewer"} aria-labelledby="st2-viewer-title" onClose={event=>{if(archive)event.stopPropagation();onClose();}} onCancel={event=>{if(archive)event.stopPropagation();onClose();}} onKeyDown={keys}>
     <div className="st2-modal-head">
       <h2 id="st2-viewer-title">
         <span style={nameStyle(game.white_id ?? 'w')}>{game.white_name ?? '?'}</span> — <span style={nameStyle(game.black_id ?? 'b')}>{game.black_name ?? '?'}</span>
         <small> · {game.time_control} · {displayResult(game.result)}</small>
       </h2>
+      {archive && <div className="schachspur-game-actions"><button type="button" className="st2-secondary" onClick={onClose}>{historyCopy.back}</button><button type="button" className="st2-icon-button" aria-label={full?historyCopy.restore:historyCopy.expand} aria-pressed={full} onClick={()=>setFull(value=>!value)}>{full?<Minimize2 size={18}/>:<Maximize2 size={18}/>}</button></div>}
       <button type="button" className="st2-icon-button" aria-label={t.close} onClick={onClose}><X size={18} aria-hidden="true" /></button>
     </div>
-    {!parsed?.moveHistory.length ? <p>{copy.noMoves}</p> : <div className="st2-viewer-body">
+    {!parsed?.moveHistory.length && !archive ? <p>{copy.noMoves}</p> : <div className="st2-viewer-body">
       <div className="st2-viewer-board">
-        <MiniBoard fen={fen} label={`${copy.viewer}: ${ply}/${last}`} size={320} />
+        <MiniBoard fen={archive && !parsed ? (game.initial_fen && fenShapeOk(game.initial_fen) ? game.initial_fen : DEFAULT_POSITION) : fen} label={`${copy.viewer}: ${ply}/${last}`} size={archive?420:320} coordinates={archive} />
         <div className="st2-viewer-nav" role="group" aria-label={copy.viewer}>
           <button type="button" aria-label={copy.first} onClick={() => go(0)} disabled={ply === 0}><ChevronsLeft size={18} aria-hidden="true" /></button>
           <button type="button" aria-label={copy.previous} onClick={() => go(ply - 1)} disabled={ply === 0}><ChevronLeft size={18} aria-hidden="true" /></button>
@@ -263,7 +268,8 @@ export function GameViewer({ game, onClose }: { game: ChatGameResult; onClose: (
           {pair.black && <button type="button" aria-current={ply === pair.black.ply || undefined} onClick={() => go(pair.black!.ply)}><Notation text={pair.black.san} side="b" /></button>}
         </li>)}</ol>
         <p className="st2-viewer-result"><Crown size={15} aria-hidden="true" /> {resultLabel(game.result, copy)}</p>
-        <button type="button" className="st2-bronze-outline" onClick={() => open({ pgn: game.pgn!, initialFen: game.initial_fen, ply })}>{copy.openInAnalysis}</button>
+        {archive && !parsed?.moveHistory.length && <p>{copy.noMoves}</p>}
+        <button type="button" className="st2-bronze-outline" disabled={archive && !parsed?.moveHistory.length} onClick={() => open({ pgn: game.pgn!, initialFen: game.initial_fen, ply })}>{copy.openInAnalysis}</button>
       </div>
     </div>}
   </dialog>;
@@ -371,6 +377,8 @@ export function DirectList({ currentClubId, prepared, showFailure = Boolean(prep
 }
 
 export function ChatSettingsDialog({ onClose }: { onClose: () => void }) {
+  const historyCopy = useSchachspurCopy();
+  const desktop = useDesktop();
   const copy = useV2Copy2();
   const t = useSchachTreffCopy();
   const { user } = useAuth();
@@ -410,7 +418,7 @@ export function ChatSettingsDialog({ onClose }: { onClose: () => void }) {
         {([['all', copy.policyAll], ['clubs', copy.policyClubs], ['none', copy.policyNone]] as const).map(([value, label]) =>
           <label key={value}><input type="radio" name="st2-dm-policy" checked={policy === value} onChange={() => { setPolicy(value); setState('idle'); }} />{label}</label>)}
       </fieldset>
-      <label className="st2-check"><input type="checkbox" checked={hideGames} disabled={state === 'loading'} onChange={event => { setHideGames(event.target.checked); setState('idle'); }} />{copy.hideGames}</label>
+      <label className="st2-check"><input type="checkbox" checked={hideGames} disabled={state === 'loading'} onChange={event => { setHideGames(event.target.checked); setState('idle'); }} />{schachspurEnabled && desktop ? historyCopy.hideGames : copy.hideGames}</label>
       {error && <p role="alert">{error}</p>}
       {state === 'saved' && <p role="status" className="st2-note">{copy.saved}</p>}
       <button className="st-send st2-primary" disabled={state === 'loading' || state === 'busy'}>{copy.save}</button>
