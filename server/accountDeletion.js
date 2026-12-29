@@ -19,7 +19,7 @@ function passwordAge(token, now) {
  * the player is in a game and blocks new ones, close() ends all connections for good.
  */
 function installAccountDeletion(app, { client, verifyToken, gate, cleanVoice = async () => {}, logError = () => {}, now = Date.now }) {
-  const attempts = new Map(), running = new Set();
+  const attempts = new Map(), running = new Set(), unclear = new Set();
   function allow(key, max) {
     const minute = Math.floor(Date.now() / 60000);
     if (attempts.size >= 5000) for (const [k, v] of attempts) if (v.minute !== minute) attempts.delete(k);
@@ -48,23 +48,52 @@ function installAccountDeletion(app, { client, verifyToken, gate, cleanVoice = a
     return false;
   }
   async function unfinished() {
-    const { data, error } = await client.rpc('unfinished_account_deletions');
-    if (error) throw new Error('unfinished_account_deletions');
-    return data ?? [];
+    const open = [];
+    for (let after = null; ;) {
+      const { data, error } = await client.rpc('unfinished_account_deletions', { p_after: after });
+      if (error || !Array.isArray(data)) throw new Error('unfinished_account_deletions');
+      if (!data.length) return open;
+      open.push(...data);
+      after = data.at(-1).user_id;
+    }
   }
+  /** True also when the database gives no answer: an unknown account is treated as closed. */
+  async function isClosed(id) {
+    try {
+      const { data, error } = await client.rpc('account_is_closed', { p_user: id });
+      return error ? true : data !== false;
+    } catch { return true; }
+  }
+  let loaded = false, resuming = null;
   /** Before the server accepts players: accounts with an open deletion stay closed. */
   async function restore() {
-    try { for (const { user_id: id } of await unfinished()) gate.close(id); } catch { logError('restore_failed'); }
-  }
-  async function resume() {
     try {
       const open = await unfinished();
       for (const { user_id: id } of open) gate.close(id);
-      for (const { user_id: id, auth_deleted: authDeleted } of open) if (!running.has(id)) {
-        running.add(id);
-        try { await finish(id, authDeleted); } catch { logError('resume_failed'); } finally { running.delete(id); }
-      }
-    } catch { logError('resume_failed'); }
+      loaded = true;
+      return open;
+    } catch { logError('restore_failed'); return null; }
+  }
+  async function run() {
+    const open = await restore();
+    if (!open) return;
+    // The answer of erase_account was lost: closed until the database says otherwise.
+    for (const id of [...unclear]) {
+      if (running.has(id)) continue;
+      if (open.some(row => row.user_id === id)) { unclear.delete(id); continue; }
+      const { data, error } = await client.rpc('account_is_closed', { p_user: id });
+      if (error) { logError('unclear_result'); continue; }
+      unclear.delete(id);
+      if (data === false) gate.release(id);
+    }
+    for (const { user_id: id, auth_deleted: authDeleted } of open) if (!running.has(id)) {
+      running.add(id);
+      try { await finish(id, authDeleted); } catch { logError('resume_failed'); } finally { running.delete(id); }
+    }
+  }
+  function resume() {
+    resuming ??= run().catch(() => { logError('resume_failed'); }).finally(() => { resuming = null; });
+    return resuming;
   }
   app.post('/api/account/delete', express.json({ limit: '1kb' }), async (req, res) => {
     res.set('Cache-Control', 'no-store');
@@ -81,33 +110,40 @@ function installAccountDeletion(app, { client, verifyToken, gate, cleanVoice = a
     if (typeof confirm !== 'string' || !confirm || confirm.length > 200) return res.status(400).json({ code: 'confirmation_mismatch' });
     if (running.has(user.id)) return res.status(503).json({ code: 'retry' });
     running.add(user.id);
-    let erased = false;
+    let state = 'untouched';
     try {
       if (!gate.hold(user.id)) return res.status(409).json({ code: 'active_game' });
+      state = 'unclear';
       const result = await client.rpc('erase_account', { p_user: user.id, p_confirm: confirm });
-      if (result.error) {
+      if (!result.error) state = 'closed';
+      else {
         const code = refusals.has(result.error.message) ? result.error.message : null;
-        if (!code) logError('erase_failed');
-        return res.status(code ? 409 : 503).json({ code: code ?? 'unavailable' });
+        if (code) { state = 'open'; return res.status(409).json({ code }); }
+        logError('erase_failed');
+        // The answer can be lost after the database has already closed the account.
+        const { data, error } = await client.rpc('account_is_closed', { p_user: user.id });
+        if (!error && data === false) { state = 'open'; return res.status(503).json({ code: 'unavailable' }); }
+        if (error || data !== true) return res.status(503).json({ code: 'unavailable' });
+        state = 'closed';
       }
-      erased = true;
       // From here on the account is anonymous and closed. What is left is recorded in the
       // database, and resume() goes on with it, also after a restart.
       return await finish(user.id) ? res.json({ deleted: true }) : res.status(202).json({ deleted: true, pending: true });
     } catch {
       logError('unavailable');
-      if (erased) return res.status(202).json({ deleted: true, pending: true });
+      if (state === 'closed') return res.status(202).json({ deleted: true, pending: true });
       return res.status(503).json({ code: 'unavailable' });
     } finally {
       running.delete(user.id);
-      if (!erased) gate.release(user.id);
+      if (state === 'open') gate.release(user.id);
+      else if (state === 'unclear') unclear.add(user.id);
     }
   });
   app.use('/api/account', (error, _req, res, next) => {
     if (res.headersSent) return next(error);
     res.status(error.type === 'entity.too.large' ? 413 : 400).json({ code: 'invalid_input' });
   });
-  return { restore, resume };
+  return { restore, resume, isClosed, restored: () => loaded, pendingCheck: () => !loaded || unclear.size > 0 };
 }
 
 module.exports = { installAccountDeletion };

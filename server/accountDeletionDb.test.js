@@ -128,8 +128,9 @@ test('erase_account on the complete schema', { skip: !url, timeout: 60000 }, asy
     const { rows } = await db.query("SELECT table_schema s,table_name t,column_name c FROM information_schema.columns JOIN information_schema.tables USING(table_schema,table_name) WHERE table_type='BASE TABLE' AND table_schema IN('public','private','spieler_admin') AND data_type IN('text','jsonb','character varying')");
     for (const { s, t: table, c } of rows) assert.equal(await count(`"${s}"."${table}" WHERE "${c}"::text ~* 'AnnaMuster|anna@|in Bochum|von Anna|Analyse von|Anna: Hallo'`), 0, table + '.' + c);
 
-    // Written by a request that was already running: the server's second call clears it.
-    await join_(club, anna); await message(club, anna, 'zu spaet'); await db.query("INSERT INTO public.chessaz_feedback(user_id,body) VALUES($1,'zu spaet')", [anna]);
+    // Written by a request that was authorised before: the database refuses it.
+    for (const late of [() => join_(club, anna), () => message(club, anna, 'zu spaet'), () => db.query("INSERT INTO public.chessaz_feedback(user_id,body) VALUES($1,'zu spaet')", [anna]),
+      () => db.query('INSERT INTO public.chess_chat_settings(user_id,dm_policy,hide_games) VALUES($1,$2,false) ON CONFLICT (user_id) DO UPDATE SET hide_games=false', [anna, 'all'])]) await assert.rejects(late(), { code: 'ACDEL' });
     const complete = async () => (await one('SELECT public.complete_account_deletion($1) ok', [anna])).ok;
     assert.equal(await complete(), false, 'sign-in data and files are still there');
     await db.query('UPDATE auth.users SET deleted_at=now() WHERE id=$1', [anna]); assert.equal(await complete(), false, 'files are still there');
@@ -161,6 +162,9 @@ test('erase_account on the complete schema', { skip: !url, timeout: 60000 }, asy
     await as(gus, 'SELECT public.refuse_deleted_account()'); await as('', 'SELECT public.refuse_deleted_account()');
     await assert.rejects(as(gus, 'SELECT public.unfinished_account_deletions()'), { code: '42501' });
     const open = async () => (await db.query('SELECT * FROM public.unfinished_account_deletions()')).rows.find(row => row.user_id === fay);
+    const closed = async id => (await one('SELECT public.account_is_closed($1) c', [id])).c;
+    assert.deepEqual([await closed(fay), await closed(gus), await closed(randomUUID())], [true, false, false]);
+    assert.equal((await db.query('SELECT * FROM public.unfinished_account_deletions($1)', [fay])).rows.some(row => row.user_id <= fay), false, 'next page');
     assert.deepEqual(await open(), { user_id: fay, auth_deleted: false });
     // The failed last step of the audit: the sign-in data is gone, the rest is not. It must stay on the list.
     await db.query('UPDATE auth.users SET deleted_at=now() WHERE id=$1', [fay]); assert.deepEqual(await open(), { user_id: fay, auth_deleted: true });
@@ -180,7 +184,19 @@ test('erase_account on the complete schema', { skip: !url, timeout: 60000 }, asy
       await assert.rejects(late, /active_game/);
       // The deletion is first: the game waits and is refused.
       await other.query('BEGIN'); await other.query('SELECT public.erase_account($1,$2)', [joe, 'JoeJoeJoe']); const game_ = start(db, joe, ina); game_.catch(() => {}); await waits(game_); await other.query('COMMIT');
-      await assert.rejects(game_, /account_deleted/);
+      await assert.rejects(game_, { code: 'ACDEL' });
+      // A tournament registration that was authorised before the deletion and waited for the event.
+      const [kim, leo] = [await player('KimKimKim'), await player('LeoLeoLeo')], event = randomUUID();
+      await db.query("INSERT INTO public.individual_tournament_drafts(id,organizer_id,name,starts_at,max_players) VALUES($1,$2,'Rapid',now()+interval '1 day',8)", [event, leo]);
+      await db.query("INSERT INTO public.individual_tournament_events(id,status,round_no) VALUES($1,'registration',0)", [event]);
+      const register = client => client.query("INSERT INTO public.individual_tournament_players(event_id,player_no,user_id,name) VALUES($1,1,$2,'KimKimKim')", [event, kim]);
+      await other.query('BEGIN'); await other.query('SELECT public.erase_account($1,$2)', [kim, 'KimKimKim']); const entry = register(db); entry.catch(() => {}); await waits(entry); await other.query('COMMIT');
+      await assert.rejects(entry, { code: 'ACDEL' }); assert.equal(await count("public.individual_tournament_players WHERE name='KimKimKim'"), 0);
+      // Two admins of the community leave at the same moment: one of them has to stay.
+      const [mia, noa] = [await player('MiaMiaMia'), await player('NoaNoaNoa')];
+      await db.query("UPDATE public.chess_club_members SET role='member' WHERE club_id=$1", [club]); await join_(club, mia, 'admin'); await join_(club, noa, 'admin');
+      await other.query('BEGIN'); await other.query('SELECT public.erase_account($1,$2)', [mia, 'MiaMiaMia']); const second = erase(noa, 'NoaNoaNoa'); second.catch(() => {}); await waits(second); await other.query('COMMIT');
+      await assert.rejects(second, /manual_review/); assert.equal(await count("public.chess_club_members WHERE club_id=$1 AND role='admin'", [club]), 1);
     } finally { await other.end(); }
   });
 
@@ -192,4 +208,9 @@ test('erase_account on the complete schema', { skip: !url, timeout: 60000 }, asy
     }
     await db.query('BEGIN'); await db.query('SET LOCAL ROLE service_role'); await erase(eve, 'EveEveEve'); await db.query('SELECT public.complete_account_deletion($1)', [eve]); await db.query('SELECT * FROM public.unfinished_account_deletions()'); await db.query('COMMIT');
   });
+});
+
+test('every column that erase_account clears is also guarded against late writes', () => {
+  const sql = readFileSync(join(dir, '20261229120000_account_deletion.sql'), 'utf8');
+  for (const ref of cleared.filter(name => name !== 'username_backfill_log.user_id')) assert.ok(sql.includes(`.${ref}'`), ref);
 });

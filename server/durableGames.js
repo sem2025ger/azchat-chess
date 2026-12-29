@@ -332,7 +332,11 @@ function createDurableGames({ store, enabled = false, rooms, socketToRoom, io,
     if (!store || !ready() || !getMatchPersistence()) throw new DurableError();
     const row = { room_id: room.roomId, match_id: randomUUID(), revision: 0, fence: 1 };
     try { restore(await store.write('start', row, snapshot(room)), room); }
-    catch (error) { storageHealthy = false; throw error; }
+    catch (error) {
+      // The storage works; it refuses the game of a deleted account (see the migration).
+      if (error.code !== 'ACDEL') storageHealthy = false;
+      throw error;
+    }
   }
 
   async function action(socket, name, payload) {

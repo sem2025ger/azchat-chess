@@ -57,3 +57,14 @@ test('no server request is accepted for a closed account', async () => {
   assert.equal((await verifyTokenProxy(b)).id, b); accountGate.close(b);
   assert.equal(await verifyTokenProxy(b), null); accountGate.release(b); assert.equal((await verifyTokenProxy(b)).id, b);
 });
+
+test('a refused game of a deleted account does not stop the games of everyone else', async () => {
+  const { createDurableGames } = require('./durableGames'), { DurableError } = require('./durableStore');
+  let code = 'ACDEL';
+  const games = createDurableGames({ enabled: true, rooms: new Map(), socketToRoom: new Map(), io: {}, getMatchPersistence: () => ({}), naturalGameOver: () => null, log: () => {},
+    store: { ownerId: 'x', scan: async () => [], write: async () => { throw new DurableError(code); } } });
+  await games.recover(); assert.equal(games.ready(), true);
+  const { Chess } = require('chess.js'), room = () => ({ roomId: 'r', game: new Chess(), userIds: { w: a, b }, status: 'active', timeControl: '3+2', disconnects: { w: {}, b: {} } });
+  await assert.rejects(games.start(room()), { code: 'ACDEL' }); assert.equal(games.ready(), true, 'others can start');
+  code = '08006'; await assert.rejects(games.start(room()), { code: '08006' }); assert.equal(games.ready(), false, 'a real failure still counts');
+});

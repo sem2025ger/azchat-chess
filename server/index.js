@@ -76,7 +76,11 @@ function setTokenVerifier(verifier) {
 
 async function verifyTokenProxy(token) {
   const user = await tokenVerifier(token);
-  return user?.id && closedAccounts.has(user.id) ? null : user;
+  if (!user?.id) return user;
+  if (closedAccounts.has(user.id)) return null;
+  // Until the list of open deletions is loaded, the database answers for each account.
+  if (accountDeletion && !accountDeletion.restored() && await accountDeletion.isClosed(user.id)) return null;
+  return user;
 }
 
 const app = express();
@@ -791,10 +795,11 @@ async function joinPrivateRoom(socket, payload, limiterChecked = false) {
         const startedRoom = { ...roomData, status: 'active' };
         await durableGames.start(startedRoom);
         Object.assign(roomData, startedRoom);
-      } catch {
+      } catch (error) {
+        const reason = error?.code === 'ACDEL' ? 'player_unavailable' : 'storage_unavailable';
         cleanupRoom(roomId, roomData);
-        io.to(creatorSocketId).emit('join_failed', { reason: 'storage_unavailable' });
-        socket.emit('join_failed', { reason: 'storage_unavailable' }); return;
+        io.to(creatorSocketId).emit('join_failed', { reason });
+        socket.emit('join_failed', { reason }); return;
       } finally { socket.data.startingGame = false; }
       roomData.status = 'active';
 
@@ -1117,10 +1122,11 @@ io.on('connection', (socket) => {
 
         try {
           await durableGames.start(roomData);
-        } catch {
+        } catch (error) {
+          const reason = error?.code === 'ACDEL' ? 'player_unavailable' : 'storage_unavailable';
           player1.leave(roomId); player2.leave(roomId);
-          player1.emit('join_failed', { reason: 'storage_unavailable' });
-          player2.emit('join_failed', { reason: 'storage_unavailable' });
+          player1.emit('join_failed', { reason });
+          player2.emit('join_failed', { reason });
           return;
         } finally {
           finishPairing();
@@ -1463,7 +1469,7 @@ io.on('connection', (socket) => {
 app.use(monitoring.expressErrorHandler);
 
 if (require.main === module) {
-  // A slow database must not hold up the start; resume() closes the accounts then.
+  // A slow database must not hold up the start; until then verifyTokenProxy asks it per account.
   const deletionsRestored = accountDeletion
     ? Promise.race([accountDeletion.restore(), new Promise(resolve => { setTimeout(resolve, 5000).unref(); })]) : null;
   Promise.all([recoveryReady, deletionsRestored]).then(() => server.listen(PORT, () => {
@@ -1477,8 +1483,8 @@ if (require.main === module) {
     if (accountDeletion) {
       void accountDeletion.resume();
       const timer = setInterval(accountDeletion.resume, 10 * 60 * 1000);
-      timer.unref();
-      server.once('close', () => clearInterval(timer));
+      const retry = setInterval(() => { if (accountDeletion.pendingCheck()) void accountDeletion.resume(); }, 15000);
+      for (const each of [timer, retry]) { each.unref(); server.once('close', () => clearInterval(each)); }
     }
   }));
 }

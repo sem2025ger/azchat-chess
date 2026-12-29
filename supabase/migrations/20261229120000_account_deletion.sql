@@ -25,8 +25,10 @@ DECLARE
 BEGIN
   SELECT * INTO who FROM public.profiles WHERE id = p_user FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'account_not_found' USING ERRCODE = '22023'; END IF;
-  -- The server repeats the call after the auth step. It then clears whatever a
-  -- request that was already running has written meanwhile, without new questions.
+  -- Two admins of the same community who leave at once wait for each other here.
+  PERFORM 1 FROM public.chess_clubs c WHERE c.id IN (SELECT m.club_id FROM public.chess_club_members m
+    WHERE m.user_id = p_user AND m.role = 'admin') ORDER BY c.id FOR NO KEY UPDATE;
+  -- A repeated call asks no new questions and only clears what is left.
   IF who.role IS DISTINCT FROM 'deleted' THEN
   IF p_confirm IS DISTINCT FROM who.username THEN RAISE EXCEPTION 'confirmation_mismatch' USING ERRCODE = '22023'; END IF;
 
@@ -124,8 +126,10 @@ BEGIN
     AND NOT EXISTS (SELECT 1 FROM public.individual_tournament_events e WHERE e.id = d.id);
 
   -- No direct messages to the placeholder and no public list of its games.
+  IF who.role IS DISTINCT FROM 'deleted' THEN
   INSERT INTO public.chess_chat_settings(user_id, dm_policy, hide_games) VALUES (p_user, 'none', true)
     ON CONFLICT (user_id) DO UPDATE SET dm_policy = 'none', hide_games = true, updated_at = now();
+  END IF;
 
   IF who.role IS NOT DISTINCT FROM 'deleted' THEN RETURN; END IF;
   LOOP
@@ -141,12 +145,22 @@ REVOKE ALL ON FUNCTION public.erase_account(uuid, text) FROM PUBLIC, anon, authe
 GRANT EXECUTE ON FUNCTION public.erase_account(uuid, text) TO service_role;
 
 -- Deletions that are not finished yet; the server goes on with them after every start.
-CREATE FUNCTION public.unfinished_account_deletions() RETURNS TABLE (user_id uuid, auth_deleted boolean)
+CREATE FUNCTION public.unfinished_account_deletions(p_after uuid DEFAULT NULL) RETURNS TABLE (user_id uuid, auth_deleted boolean)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $fn$
 BEGIN
   RETURN QUERY SELECT a.user_id, u.id IS NULL OR u.deleted_at IS NOT NULL
     FROM private.account_deletions a LEFT JOIN auth.users u ON u.id = a.user_id
-    WHERE a.finished_at IS NULL ORDER BY a.started_at LIMIT 50;
+    WHERE a.finished_at IS NULL AND (p_after IS NULL OR a.user_id > p_after) ORDER BY a.user_id LIMIT 200;
+END
+$fn$;
+
+-- For the server when it does not know: the answer of erase_account was lost, or its own list
+-- is not loaded yet. Waits for a deletion that is still running.
+CREATE FUNCTION public.account_is_closed(p_user uuid) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $fn$
+BEGIN
+  PERFORM 1 FROM public.profiles p WHERE p.id = p_user FOR KEY SHARE;
+  RETURN EXISTS (SELECT 1 FROM private.account_deletions a WHERE a.user_id = p_user);
 END
 $fn$;
 
@@ -165,8 +179,8 @@ BEGIN
   RETURN true;
 END
 $fn$;
-REVOKE ALL ON FUNCTION public.unfinished_account_deletions(), public.complete_account_deletion(uuid) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.unfinished_account_deletions(), public.complete_account_deletion(uuid) TO service_role;
+REVOKE ALL ON FUNCTION public.unfinished_account_deletions(uuid), public.account_is_closed(uuid), public.complete_account_deletion(uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.unfinished_account_deletions(uuid), public.account_is_closed(uuid), public.complete_account_deletion(uuid) TO service_role;
 
 -- A game and a deletion of the same account wait for each other: erase_account locks the
 -- profile first and then looks for a running game, a new game needs the same row.
@@ -176,7 +190,7 @@ DECLARE player record;
 BEGIN
   FOR player IN SELECT p.role FROM public.profiles p
     WHERE p.id IN ((NEW.state->'userIds'->>'w')::uuid, (NEW.state->'userIds'->>'b')::uuid) ORDER BY p.id FOR KEY SHARE LOOP
-    IF player.role = 'deleted' THEN RAISE EXCEPTION 'account_deleted' USING ERRCODE = '42501'; END IF;
+    IF player.role = 'deleted' THEN RAISE EXCEPTION 'account_deleted' USING ERRCODE = 'ACDEL'; END IF;
   END LOOP;
   RETURN NEW;
 END
@@ -184,6 +198,39 @@ $fn$;
 REVOKE ALL ON FUNCTION private.refuse_game_of_deleted_account() FROM PUBLIC, anon, authenticated;
 CREATE TRIGGER durable_games_account_guard BEFORE INSERT ON public.durable_games
   FOR EACH ROW EXECUTE FUNCTION private.refuse_game_of_deleted_account();
+
+-- A request that was authorised before the deletion may write afterwards. The profile row
+-- settles the order: either it writes first and erase_account clears it, or it is refused.
+CREATE FUNCTION private.refuse_row_of_deleted_account() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $fn$
+DECLARE account uuid := (to_jsonb(NEW)->>TG_ARGV[0])::uuid; account_role text;
+BEGIN
+  IF account IS NULL THEN RETURN NEW; END IF;
+  SELECT p.role INTO account_role FROM public.profiles p WHERE p.id = account FOR KEY SHARE;
+  IF account_role = 'deleted' THEN RAISE EXCEPTION 'account_deleted' USING ERRCODE = 'ACDEL'; END IF;
+  RETURN NEW;
+END
+$fn$;
+REVOKE ALL ON FUNCTION private.refuse_row_of_deleted_account() FROM PUBLIC, anon, authenticated;
+DO $guards$
+DECLARE ref text; tab text; col text;
+BEGIN
+  FOREACH ref IN ARRAY ARRAY[
+    'public.chat_messages.player_id', 'public.chess_chat_settings.user_id', 'public.chess_club_challenges.created_by',
+    'public.chess_club_event_participants.user_id', 'public.chess_club_events.created_by', 'public.chess_club_invites.created_by',
+    'public.chess_club_members.user_id', 'public.chess_club_message_reactions.user_id', 'public.chess_club_message_reports.reporter_id',
+    'public.chess_club_messages.author_id', 'public.chess_club_read_state.user_id', 'public.chess_club_tournament_entries.user_id',
+    'public.chess_clubs.created_by', 'public.chess_clubs.pinned_by', 'public.chess_user_blocks.blocked_id', 'public.chess_user_blocks.blocker_id',
+    'public.chessaz_feedback.user_id', 'public.clubs_nrw_members.user_id', 'public.clubs_nrw_roles.user_id',
+    'public.individual_tournament_drafts.organizer_id', 'public.individual_tournament_players.user_id', 'public.kb_players.actor',
+    'public.kb_solves.actor', 'public.matchmaking_queue.player_id', 'public.spieler_claims.user_id', 'public.spieler_opt_out.user_id',
+    'public.spieltag_team_members.user_id', 'public.team_tournament_organizers.user_id', 'public.team_tournament_roles.user_id',
+    'spieler_admin.review_events.user_id'] LOOP
+    tab := split_part(ref, '.', 1) || '.' || split_part(ref, '.', 2); col := split_part(ref, '.', 3);
+    EXECUTE format('CREATE TRIGGER %I BEFORE INSERT OR UPDATE OF %I ON %s FOR EACH ROW EXECUTE FUNCTION private.refuse_row_of_deleted_account(%L)',
+      'deleted_account_guard_' || col, col, tab, col);
+  END LOOP;
+END $guards$;
 
 -- An access token that was issued before the deletion stays valid until it expires.
 -- PostgREST runs this check before every request once the next migration switches it on.
