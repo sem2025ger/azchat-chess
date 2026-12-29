@@ -242,16 +242,7 @@ export function GameViewer({ game, onClose, archive = false }: { game: ChatGameR
       if (offset % 2 === 0) row.white = { san, ply: index + 1 }; else row.black = { san, ply: index + 1 };
     });
   }
-  return <dialog ref={dialog} className={archive ? "st2-modal st2-viewer schachspur-game"+(full?" schachspur-game-full":"") : "st2-modal st2-viewer"} aria-labelledby="st2-viewer-title" onClose={event=>{if(archive)event.stopPropagation();onClose();}} onCancel={event=>{if(archive)event.stopPropagation();onClose();}} onKeyDown={keys}>
-    <div className="st2-modal-head">
-      <h2 id="st2-viewer-title">
-        <span style={nameStyle(game.white_id ?? 'w')}>{game.white_name ?? '?'}</span> — <span style={nameStyle(game.black_id ?? 'b')}>{game.black_name ?? '?'}</span>
-        <small> · {game.time_control} · {displayResult(game.result)}</small>
-      </h2>
-      {archive && <div className="schachspur-game-actions"><button type="button" className="st2-secondary" onClick={onClose}>{historyCopy.back}</button><button type="button" className="st2-icon-button" aria-label={full?historyCopy.restore:historyCopy.expand} aria-pressed={full} onClick={()=>setFull(value=>!value)}>{full?<Minimize2 size={18}/>:<Maximize2 size={18}/>}</button></div>}
-      <button type="button" className="st2-icon-button" aria-label={t.close} onClick={onClose}><X size={18} aria-hidden="true" /></button>
-    </div>
-    {!parsed?.moveHistory.length && !archive ? <p>{copy.noMoves}</p> : <div className="st2-viewer-body">
+  const replayBody = <div className="st2-viewer-body">
       <div className="st2-viewer-board">
         <MiniBoard fen={archive && !parsed ? (game.initial_fen && fenShapeOk(game.initial_fen) ? game.initial_fen : DEFAULT_POSITION) : fen} label={`${copy.viewer}: ${ply}/${last}`} size={archive?420:320} coordinates={archive} />
         <div className="st2-viewer-nav" role="group" aria-label={copy.viewer}>
@@ -271,7 +262,17 @@ export function GameViewer({ game, onClose, archive = false }: { game: ChatGameR
         {archive && !parsed?.moveHistory.length && <p>{copy.noMoves}</p>}
         <button type="button" className="st2-bronze-outline" disabled={archive && !parsed?.moveHistory.length} onClick={() => open({ pgn: game.pgn!, initialFen: game.initial_fen, ply })}>{copy.openInAnalysis}</button>
       </div>
-    </div>}
+    </div>;
+  return <dialog ref={dialog} className={archive ? "st2-modal st2-viewer schachspur-game"+(full?" schachspur-game-full":"") : "st2-modal st2-viewer"} aria-labelledby="st2-viewer-title" onClose={event=>{if(archive)event.stopPropagation();onClose();}} onCancel={event=>{if(archive)event.stopPropagation();onClose();}} onKeyDown={keys}>
+    <div className="st2-modal-head">
+      <h2 id="st2-viewer-title">
+        <span style={nameStyle(game.white_id ?? 'w')}>{game.white_name ?? '?'}</span> — <span style={nameStyle(game.black_id ?? 'b')}>{game.black_name ?? '?'}</span>
+        <small> · {game.time_control} · {displayResult(game.result)}</small>
+      </h2>
+      {archive && <div className="schachspur-game-actions"><button type="button" className="st2-secondary" onClick={onClose}>{historyCopy.back}</button><button type="button" className="st2-icon-button" aria-label={full?historyCopy.restore:historyCopy.expand} aria-pressed={full} onClick={()=>setFull(value=>!value)}>{full?<Minimize2 size={18}/>:<Maximize2 size={18}/>}</button></div>}
+      <button type="button" className="st2-icon-button" aria-label={t.close} onClick={onClose}><X size={18} aria-hidden="true" /></button>
+    </div>
+    {archive ? replayBody : <>{!parsed?.moveHistory.length ? <p>{copy.noMoves}</p> : replayBody}</>}
   </dialog>;
 }
 

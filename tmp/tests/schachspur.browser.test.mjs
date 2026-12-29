@@ -32,7 +32,7 @@ const mock=`
       let data;
       if(name==='schachspur_summary')data={state,name:payload.p_user===uid?'Sofia':'Maksim',visible_only:payload.p_user!==uid,total:28,wins:14,draws:14,losses:0,today:3,opponents:[{id:guest,name:'Maksim',games:3}]};
       if(name==='schachspur_list')data={state,rows:scenario==='empty'?[]:rows,has_more:!payload.p_before};
-      if(name==='schachspur_game')data={match_id:payload.p_match,white_id:uid,black_id:guest,white_name:'Sofia',black_name:'Maksim',result:'1-0',time_control:'3+2',pgn:'1. e4 e5 2. Nf3 Nc6',initial_fen:'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'};
+      if(name==='schachspur_game')data={match_id:payload.p_match,white_id:uid,black_id:guest,white_name:'Sofia',black_name:'Maksim',result:'1-0',time_control:'3+2',pgn:scenario==='nomoves'?null:'1. e4 e5 2. Nf3 Nc6',initial_fen:'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'};
       const error=scenario==='error'&&!window.archiveRetried?{message:'Fixture error'}:null;
       return {abortSignal(){return Promise.resolve({data,error})}};
     }
@@ -119,6 +119,11 @@ test('Schachspur desktop entry, same history, replay, focus and flag isolation',
         await history().getByRole('button',{name:'Retry'}).click();await history().locator('tbody tr').first().waitFor();
       }else await history().getByText('No games yet',{exact:true}).waitFor();
     }
+    await open(on,'chat','en',1440,'nomoves');await member().click();await history().locator('[data-match="match-0"]').click();
+    const emptyViewer=page.locator('dialog.st2-viewer[open]');await emptyViewer.locator('.st2-board').waitFor();
+    assert.equal(await emptyViewer.locator('.st2-board>span').count(),64);
+    assert.ok(await emptyViewer.locator('.st2-viewer-nav button').last().isDisabled());
+    await emptyViewer.getByRole('button',{name:'Back to list'}).click();
     await open(on,'chat','en',1440);await member().click();await history().locator('[data-match="match-0"]').click();
     const viewer=page.locator('dialog.st2-viewer[open]');await viewer.locator('.st2-viewer-nav button').first().click();await viewer.locator('.st2-viewer-nav button').nth(2).click();
     await viewer.getByRole('button',{name:'Open in Analysis'}).click();
