@@ -127,6 +127,11 @@ test('NRW v3 is opt-in and its responsive directory, news groups and palette are
      assert.ok(geom.minHeight>=44&&geom.links&&!geom.overlap&&!geom.overflows,JSON.stringify(geom));
      const shot=async(name,el=sourceSection)=>{if(capture)await el.screenshot({path:join(capture,tag+'-'+name+'.png'),animations:'disabled'});};
      await shot('sources-collapsed');
+     // Nobody should take the page for the site of a federation.
+     const note=root.locator('.nrw-news-disclosure');
+     assert.match(await note.innerText(),locale==='de'?/unabhängiges Projekt und keine offizielle Website der Schachverbände/:/независимый проект, а не официальный сайт шахматных союзов/);
+     assert.equal(await note.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
+     await shot('disclosure',note);
      await toggle.click();
      assert.equal(await chips.count(),21);
      await shot('sources-expanded');
