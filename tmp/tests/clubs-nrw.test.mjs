@@ -32,6 +32,7 @@ test('all NRW flags off preserves the main routing and navigation entry points',
   if(path===layoutPath){
    restore('MapPin, CalendarDays, Puzzle','MapPin, CalendarDays');
    restore("  const isDesktopPuzzlesRoute = desktop && import.meta.env.VITE_PUZZLES === 'true' && location.pathname === '/puzzles';\n");
+   restore(" data-eight-items={desktop && import.meta.env.VITE_PUZZLES === 'true' || undefined}");
    restore('(isDesktopAnalysisRoute || isLiveGameRoute || isDesktopPuzzlesRoute)', '(isDesktopAnalysisRoute || isLiveGameRoute)');
    restore('            {desktop && import.meta.env.VITE_PUZZLES === \'true\' && <NavItem to="/puzzles" icon={<Puzzle size={20} />} label={t(\'nav.puzzles\')} title={t(\'nav.puzzles\')} themeColor="theme-gold" />}\n');
    restore('(isDesktopAnalysisRoute || isDesktopPuzzlesRoute) && "lg:min-h-0"', 'isDesktopAnalysisRoute && "lg:min-h-0"');

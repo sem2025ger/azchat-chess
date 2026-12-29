@@ -232,7 +232,6 @@ export default function PuzzlesScreen() {
           )}
           <div className="puzzles-footer">
             <span>{copy.scoreToday}: <strong data-puzzle-today="">{daily.ids.length}</strong></span>
-            <a className="puzzles-source" href="https://database.lichess.org/#puzzles" target="_blank" rel="noreferrer">{copy.source}</a>
           </div>
         </div>
       </div>

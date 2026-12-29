@@ -243,6 +243,14 @@ test('actual App route: desktop puzzles, fit, clicks, review and disabled/mobile
       assert.ok(m.gap>=8&&m.right>=16&&Math.abs(m.shift)<=1,lang+' '+JSON.stringify(m));
     }
   });
+  await t.test('left menu: every entry is visible without scrolling and Settings stays off the window edge',async()=>{
+    for(const [width,height] of [[1280,650],[1366,768],[1440,900],[1536,737]])for(const lang of ['de','ru']){
+      await open(on,'puzzles',lang,width,height);await screen().waitFor();
+      const m=await page.evaluate(()=>{const a=document.querySelector('aside'),nav=a.querySelector('nav'),box=nav.parentElement,links=[...nav.querySelectorAll('a')].map(e=>e.getBoundingClientRect());return {count:links.length,last:links.at(-1).bottom,end:box.getBoundingClientRect().bottom,scroll:box.scrollHeight-box.clientHeight,smallest:Math.min(...links.map(l=>l.height)),settings:innerHeight-a.querySelector('a[href="/settings"]').getBoundingClientRect().bottom,overflow:getComputedStyle(box).overflowY};});
+      assert.ok(m.last<=m.end&&m.scroll<=1&&m.smallest>=40&&m.settings>=24&&m.overflow==='auto',width+'x'+height+lang+JSON.stringify(m));
+    }
+    assert.equal(await page.locator('[data-puzzle-panel] a').count(),0,'no source line in the panel');
+  });
   await t.test('the lamp follows the side to move and goes out when the puzzle is solved',async()=>{
     await open(on,'puzzles','ru',1440,900);await screen().waitFor();
     const pool=loadPool('beginner'),id='83oXW';
