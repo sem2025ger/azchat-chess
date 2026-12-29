@@ -20,6 +20,27 @@ test('all NRW flags off preserves the main routing and navigation entry points',
    assert.equal(current.split(fragment).length,2,path+' World Chat integration changed');
    current=current.replace(fragment,original);
   };
+  // The desktop puzzle trainer is separately approved and default-off.
+  // Normalize ONLY its exact additions; any other routing/layout changes still fail
+  // the byte-for-byte historical comparison. The actual flag-off and mobile DOM,
+  // navigation order and lazy catalog are covered by puzzles.browser.test.mjs.
+  if(path==='src/App.tsx'){
+   restore("import { useDesktop } from './components/schachTreff/useDesktop';\n");
+   restore("const PuzzlesScreen = import.meta.env.VITE_PUZZLES === 'true'\n  ? lazy(() => import('./screens/PuzzlesScreen')) : null;\nfunction DesktopPuzzles() {\n  return useDesktop() && PuzzlesScreen ? <PuzzlesScreen /> : <Navigate to=\"/home\" replace />;\n}\n");
+   restore("                    {import.meta.env.VITE_PUZZLES === 'true' && <Route path=\"puzzles\" element={<DesktopPuzzles />} />}\n");
+  }
+  if(path===layoutPath){
+   restore('MapPin, CalendarDays, Puzzle','MapPin, CalendarDays');
+   restore("  const isDesktopPuzzlesRoute = desktop && import.meta.env.VITE_PUZZLES === 'true' && location.pathname === '/puzzles';\n");
+   restore(" data-eight-items={desktop && import.meta.env.VITE_PUZZLES === 'true' || undefined}");
+   restore('(isDesktopAnalysisRoute || isLiveGameRoute || isDesktopPuzzlesRoute)', '(isDesktopAnalysisRoute || isLiveGameRoute)');
+   restore('            {desktop && import.meta.env.VITE_PUZZLES === \'true\' && <NavItem to="/puzzles" icon={<Puzzle size={20} />} label={t(\'nav.puzzles\')} title={t(\'nav.puzzles\')} themeColor="theme-gold" />}\n');
+   restore('(isDesktopAnalysisRoute || isDesktopPuzzlesRoute) && "lg:min-h-0"', 'isDesktopAnalysisRoute && "lg:min-h-0"');
+   restore('(isDesktopAnalysisRoute || isDesktopPuzzlesRoute) && "lg:overflow-hidden lg:min-h-0"', 'isDesktopAnalysisRoute && "lg:overflow-hidden lg:min-h-0"');
+   restore('bronzeLabel = false, title }:','bronzeLabel = false }:');
+   restore('bronzeLabel?: boolean, title?: string })','bronzeLabel?: boolean })');
+   restore('      title={title}\n');
+  }
   // Normalize only the mobile tab loader changes for the historical routing comparison.
   if(path==='src/App.tsx'){
    restore("import { mobileTab } from './mobileTab';\n");
