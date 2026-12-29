@@ -12,3 +12,9 @@
 .legal-page .legal-objection{padding:14px 16px;border:1px solid #6b89a0;border-radius:10px}
 .legal-page .legal-objection h2{margin-top:0}
 @media(max-width:767px){.legal-page{padding:20px 16px 40px;font-size:15px}.legal-page h1{font-size:24px}}
+.legal-page form{display:flex;flex-direction:column;align-items:flex-start;gap:12px;margin:24px 0 16px}
+.legal-page input{width:100%;max-width:360px;min-height:46px;padding:8px 14px;border:1px solid rgba(214,222,231,.3);border-radius:10px;background:#111;color:#f2eee3;font:inherit;font-size:16px}
+.legal-page input:focus-visible,.legal-page button:focus-visible{outline:2px solid #9fb4c5;outline-offset:2px}
+.legal-page button{min-height:46px;padding:8px 20px;border:1px solid #a25a52;border-radius:10px;background:#5a2723;color:#fff;font:inherit;font-weight:600;cursor:pointer}
+.legal-page button:disabled{opacity:.5;cursor:not-allowed}
+.legal-page [role=alert]{color:#f0a79f}

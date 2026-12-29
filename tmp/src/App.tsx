@@ -12,6 +12,7 @@ const ClubInviteScreen = lazy(() => import('./screens/ClubInviteScreen'));
 import { routeLoaders } from './routeLoaders';
 import { legalOperator } from './legal/operator';
 const LegalScreen = lazy(() => import('./screens/LegalScreen'));
+const DeleteAccountScreen = lazy(() => import('./screens/DeleteAccountScreen'));
 
 // Lazy-loaded Screens for code-splitting and fast initial load
 const HomeScreen = mobileTab(routeLoaders.home, true);
@@ -54,6 +55,7 @@ function App() {
                     <Route path="schach-treff/einladung/:token" element={<ClubInviteScreen />} />
                     <Route path="profile" element={<ProfileScreen />} />
                     <Route path="settings" element={<SettingsScreen />} />
+                    {import.meta.env.VITE_ACCOUNT_DELETION_ENABLED === 'true' && <Route path="konto-loeschen" element={<DeleteAccountScreen />} />}
                     {legalOperator && <Route path="impressum" element={<LegalScreen page="impressum" />} />}
                     {legalOperator && <Route path="datenschutz" element={<LegalScreen page="datenschutz" />} />}
                     {import.meta.env.VITE_SPIELER_V1_ENABLED === 'true' && <Route path="spieler" element={<SpielerScreen />} />}

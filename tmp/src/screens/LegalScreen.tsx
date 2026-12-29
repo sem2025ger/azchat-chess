@@ -20,6 +20,7 @@ const feature = {
   worldChat: on(import.meta.env.VITE_WORLD_CHAT_ENABLED),
   archive: on(import.meta.env.VITE_SCHACHSPUR),
   tournaments: on(import.meta.env.VITE_TEAM_TOURNAMENTS_ENABLED) || on(import.meta.env.VITE_INDIVIDUAL_TOURNAMENTS_LIVE_ENABLED) || on(import.meta.env.VITE_SPIELTAG_ENABLED),
+  accountDeletion: on(import.meta.env.VITE_ACCOUNT_DELETION_ENABLED),
   monitoring: Boolean(import.meta.env.VITE_SENTRY_DSN?.trim()),
 };
 
@@ -102,7 +103,7 @@ function Datenschutz({ operator }: { operator: LegalOperator }) {
     <p>Wir verkaufen keine Daten. Links zu anderen Websites, etwa zu Vereinen und Verbänden, übermitteln erst Daten, wenn du sie anklickst.</p>
 
     <h2>{feature.tournaments ? 9 : 8}. Speicherdauer und Löschung</h2>
-    <p>Kontodaten speichern wir, solange dein Konto besteht. Nachrichten bleiben gespeichert, bis du sie löschst oder dein Konto gelöscht wird. Möchtest du dein Konto löschen, schreib uns von deiner Konto-E-Mail an <Mail operator={operator} />. Wir löschen dann deine Daten. Beendete Partien betreffen auch deine Gegner; sie können ohne Bezug zu dir erhalten bleiben. Gesetzliche Aufbewahrungspflichten bleiben unberührt. In Sicherungskopien verschwinden gelöschte Daten, sobald die jeweilige Kopie überschrieben wird.</p>
+    <p>Kontodaten speichern wir, solange dein Konto besteht. Nachrichten bleiben gespeichert, bis du sie löschst oder dein Konto gelöscht wird. {feature.accountDeletion && <>Dein Konto kannst du auf der Seite <Link to="/konto-loeschen">Konto löschen</Link> selbst löschen. </>}{feature.accountDeletion ? 'Oder schreib' : 'Möchtest du dein Konto löschen, schreib'} uns von deiner Konto-E-Mail an <Mail operator={operator} />. Wir löschen dann deine Daten. Beendete Partien betreffen auch deine Gegner; sie können ohne Bezug zu dir erhalten bleiben. Gesetzliche Aufbewahrungspflichten bleiben unberührt. In Sicherungskopien verschwinden gelöschte Daten, sobald die jeweilige Kopie überschrieben wird.</p>
 
     <h2>{feature.tournaments ? 10 : 9}. Kinder und Jugendliche</h2>
     <p>Wenn du unter 16 Jahre alt bist, registriere dich bitte nur mit Zustimmung deiner Eltern.</p>

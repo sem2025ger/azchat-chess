@@ -137,6 +137,10 @@ const advanceIndividualTournaments = process.env.INDIVIDUAL_TOURNAMENTS_LIVE_ENA
     client: clubClient, verifyToken: verifyTokenProxy,
     logError: code => console.warn('[individual-tournaments]', code),
   }) : null;
+if (process.env.ACCOUNT_DELETION_ENABLED === 'true' && clubClient) {
+  require('./accountDeletion').installAccountDeletion(app, { client: clubClient, verifyToken: verifyTokenProxy,
+    logError: code => console.warn('[account-deletion]', code) });
+}
 require('./vorbereitung').installVorbereitungFromEnv(app,verifyTokenProxy);
 const coachIndex=require('./positions').installPositionsFromEnv(app,verifyTokenProxy);
 require('./aiCoach').installAiCoachFromEnv(app,verifyTokenProxy,coachIndex);

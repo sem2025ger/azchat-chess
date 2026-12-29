@@ -49,7 +49,7 @@ export default function Layout() {
     window.scrollTo(0, 0);
   }, [location.pathname]);
   const isDesktopAnalysisRoute = location.pathname === '/game';
-  const isReadingRoute = ['/spieler', '/spieltag', '/vorbereitung', '/impressum', '/datenschutz'].includes(location.pathname) || location.pathname.startsWith('/region/');
+  const isReadingRoute = ['/spieler', '/spieltag', '/vorbereitung', '/impressum', '/datenschutz', '/konto-loeschen'].includes(location.pathname) || location.pathname.startsWith('/region/');
   const isHomeRoute = location.pathname === '/' || location.pathname === '/home';
   const needsConstrainedScroll =
     location.pathname.startsWith('/profile') ||
