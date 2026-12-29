@@ -71,17 +71,18 @@ function Datenschutz({ operator }: { operator: LegalOperator }) {
     <h2>3. Benutzerkonto</h2>
     <p>Für Online-Partien und die Chats brauchst du ein Konto. Wir verarbeiten dafür:</p>
     <ul>
-      <li>E-Mail-Adresse und Passwort (das Passwort wird nur als Hash gespeichert),</li>
-      <li>den von dir gewählten Benutzernamen,</li>
+      <li>deine E-Mail-Adresse und, wenn du eines festlegst, dein Passwort (gespeichert wird nur ein Hash),</li>
+      <li>deinen Benutzernamen,</li>
       <li>Profildaten wie Länderkennung, Wertungszahlen und Datum der Registrierung,</li>
       <li>Anmeldedaten wie den Zeitpunkt der letzten Anmeldung.</li>
     </ul>
     <p>Benutzername und Profildaten sind für andere sichtbar, deine E-Mail-Adresse nicht. Wähle einen Benutzernamen ohne deinen echten Namen, wenn du nicht erkannt werden möchtest. Wir senden dir E-Mails nur zur Bestätigung, zur Anmeldung und zum Zurücksetzen des Passworts.</p>
-    <p>Rechtsgrundlage ist Art. 6 Abs. 1 Buchst. b DSGVO. Ohne E-Mail-Adresse, Passwort und Benutzernamen können wir kein Konto anlegen. Analyse und Spiel gegen den Computer sind ohne Konto möglich; die Stellungen berechnet dabei dein eigenes Gerät.</p>
+    <p>Rechtsgrundlage ist Art. 6 Abs. 1 Buchst. b DSGVO. Ohne E-Mail-Adresse können wir kein Konto anlegen. Anmelden kannst du dich mit deinem Passwort oder über einen Link, den wir dir per E-Mail schicken. Analyse und Spiel gegen den Computer sind ohne Konto möglich; die Stellungen berechnet dabei dein eigenes Gerät.</p>
 
     <h2>4. Partien</h2>
-    <p>Bei Online-Partien speichern wir beide Spieler, die Züge, Bedenkzeiten, Datum und Ergebnis. Beide Spieler können ihre gemeinsamen Partien ansehen.{feature.archive && ' Beendete Partien aus der Spielersuche und Herausforderungen sind außerdem für andere angemeldete Mitglieder sichtbar. Das kannst du mit „Meine Partien vor anderen Spielern verbergen“ abschalten; Partien über einen privaten Link werden dort nicht gezeigt.'}</p>
-    <p>Rechtsgrundlage ist Art. 6 Abs. 1 Buchst. b DSGVO{feature.archive && ', für die Anzeige gegenüber anderen Mitgliedern Art. 6 Abs. 1 Buchst. f DSGVO (Austausch über gespielte Partien)'}.</p>
+    <p>Bei Online-Partien speichern wir beide Spieler, die Züge, Bedenkzeiten, Datum und Ergebnis. Beide Spieler können ihre gemeinsamen Partien ansehen.</p>
+    <p>Beendete Partien aus der Spielersuche und aus Herausforderungen können auch andere sehen: Mitglieder, mit denen du einen Raum teilst, sehen ihre Anzahl und die letzten Ergebnisse mit Gegner; Ergebnis und Züge einer Herausforderung sehen die Mitglieder des Raums, in dem sie angenommen wurde.{feature.archive && ' Alle angemeldeten Mitglieder können solche Partien außerdem im Partienarchiv ansehen.'} Mit der Einstellung „{feature.archive ? 'Meine Partien vor anderen Spielern verbergen' : 'Meine Partien nicht im Chat zeigen'}“ schaltest du das ab. Partien über einen privaten Link werden dort nicht gezeigt.</p>
+    <p>Rechtsgrundlage ist Art. 6 Abs. 1 Buchst. b DSGVO, für die Anzeige gegenüber anderen Mitgliedern Art. 6 Abs. 1 Buchst. f DSGVO (Austausch über gespielte Partien).</p>
 
     <h2>5. Schach-Treff und Nachrichten</h2>
     <p>Wir speichern deine Nachrichten, Reaktionen, Herausforderungen, Raum-Mitgliedschaften, den Lesestand, Blockierungen und Meldungen, jeweils mit Zeitpunkt. Nachrichten in einem Raum sehen dessen Mitglieder{feature.worldChat && ', Nachrichten im World Chat alle angemeldeten Nutzerinnen und Nutzer'}. Direktnachrichten sehen die beiden Beteiligten; sie sind nicht Ende-zu-Ende-verschlüsselt. Gemeldete Inhalte können Moderatoren und der Betreiber prüfen.</p>
@@ -102,10 +103,10 @@ function Datenschutz({ operator }: { operator: LegalOperator }) {
 
     {ai && <>
       <h2>{no(2)}. Funktionen mit künstlicher Intelligenz</h2>
-      {feature.coach && <p>Der KI-Trainer beantwortet Fragen zu einer Stellung. Nutzt du ihn, übermittelt unser Server deine Frage, den bisherigen Gesprächsverlauf, die Stellung und passende veröffentlichte Partien an OpenAI. Lässt du dir eine Antwort vorlesen, wird ihr Text dort in Sprache umgewandelt. Für die Eröffnungsvorbereitung können Zugfolgen ohne Namen an Google (Gemini) übermittelt werden.</p>}
+      {feature.coach && <p>Der KI-Trainer beantwortet Fragen zu einer Stellung. Nutzt du ihn, übermittelt unser Server deine Frage, den bisherigen Gesprächsverlauf, die Stellung und passende veröffentlichte Partien mit den Namen der Spieler an OpenAI. Lässt du dir eine Antwort vorlesen, wird ihr Text dort in Sprache umgewandelt. Für die Eröffnungsvorbereitung können Zugfolgen ohne Namen an Google (Gemini) übermittelt werden.</p>}
       {feature.organizer && <p>Der Turnierassistent erstellt aus deinen Angaben einen Entwurf. Dazu übermittelt unser Server deine Nachrichten, den Entwurf sowie Name, Zeit und Größe deiner letzten Turniere an OpenAI.</p>}
       <p>Sprichst du eine Frage ein, fragt dein Browser vorher nach dem Mikrofon. Die Aufnahme wird bei OpenAI in Text umgewandelt; wir speichern sie nicht.</p>
-      <p>Benutzername, E-Mail-Adresse und IP-Adresse übermitteln wir dabei nicht. Nenne in deinen Fragen bitte keine Namen oder andere persönliche Angaben. OpenAI verwendet Daten aus dieser Schnittstelle nach eigenen Angaben nicht zum Training und kann Anfragen bis zu 30 Tage speichern, um Missbrauch zu erkennen, in Ausnahmefällen länger. Die Funktionen sind freiwillig, ihre Antworten können falsch sein. Rechtsgrundlage ist Art. 6 Abs. 1 Buchst. b DSGVO.</p>
+      <p>Deinen Benutzernamen, deine E-Mail-Adresse und deine IP-Adresse fügen wir dabei nicht hinzu. Was du selbst schreibst oder sprichst, wird aber mit allen darin enthaltenen Angaben übermittelt, ebenso die Namen deiner Turniere. Nenne dort bitte keine Namen oder andere persönliche Angaben, die nicht nötig sind. OpenAI verwendet Daten aus dieser Schnittstelle nach eigenen Angaben nicht zum Training und kann Anfragen bis zu 30 Tage speichern, um Missbrauch zu erkennen, in Ausnahmefällen länger. Die Funktionen sind freiwillig, ihre Antworten können falsch sein. Rechtsgrundlage ist Art. 6 Abs. 1 Buchst. b DSGVO.</p>
     </>}
 
     <h2>{no(3)}. Speicher in deinem Browser</h2>
@@ -126,7 +127,7 @@ function Datenschutz({ operator }: { operator: LegalOperator }) {
     <p>Wir verkaufen keine Daten. Links zu anderen Websites, etwa zu Vereinen und Verbänden, übermitteln erst Daten, wenn du sie anklickst.</p>
 
     <h2>{no(3) + 2}. Speicherdauer und Löschung</h2>
-    <p>Kontodaten speichern wir, solange dein Konto besteht. Nachrichten bleiben gespeichert, bis du sie löschst oder dein Konto gelöscht wird. Möchtest du dein Konto löschen, schreib uns von deiner Konto-E-Mail an <Mail operator={operator} />. Wir löschen dann dein Konto und deine persönlichen Daten, soweit nicht ein Grund aus Art. 17 Abs. 3 DSGVO entgegensteht. Beendete Partien und Turnierergebnisse betreffen auch andere; sie bleiben erhalten, dein Benutzername wird dort durch eine neutrale Bezeichnung ersetzt. Angaben über dich, die andere eingetragen haben, etwa in Aufstellungen, prüfen und entfernen wir auf deinen Hinweis. Gesetzliche Aufbewahrungspflichten bleiben unberührt. In Sicherungskopien verschwinden gelöschte Daten, sobald die jeweilige Kopie überschrieben wird.</p>
+    <p>Kontodaten speichern wir, solange dein Konto besteht. Nachrichten bleiben gespeichert, bis du sie löschst oder dein Konto gelöscht wird. Möchtest du dein Konto löschen, schreib uns von deiner Konto-E-Mail an <Mail operator={operator} />. Wir löschen dann dein Konto und deine persönlichen Daten, soweit nicht ein Grund aus Art. 17 Abs. 3 DSGVO entgegensteht. Beendete Partien und Turnierergebnisse samt Korrekturprotokoll betreffen auch andere; sie bleiben erhalten, dein Benutzername wird dort durch eine neutrale Bezeichnung ersetzt. Angaben über dich in Texten, die andere weiter nutzen, etwa in Aufstellungen, Notizen oder Namen von Räumen und Turnieren, prüfen und entfernen wir auf deinen Hinweis. Gesetzliche Aufbewahrungspflichten bleiben unberührt. In Sicherungskopien verschwinden gelöschte Daten, sobald die jeweilige Kopie überschrieben wird.</p>
 
     <h2>{no(3) + 3}. Kinder und Jugendliche</h2>
     <p>Wenn du unter 16 Jahre alt bist, registriere dich bitte nur mit Zustimmung deiner Eltern.</p>
