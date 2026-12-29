@@ -63,7 +63,7 @@ test('Impressum and Datenschutz: complete with operator data, absent without it'
     for (const [server, count, extras] of [[on, 10, false], [all, 13, true]]) {
       await open(server, 'datenschutz', 'de', 1536, 737); await legal('datenschutz').waitFor();
       const text = await legal('datenschutz').innerText();
-      for (const part of ['Art. 13', 'Mikrofon', 'World Chat', 'Turniere und Mannschaften', 'im Partienarchiv', 'OpenAI Ireland Ltd.', 'Gemini', 'KI-Trainer', 'Turnierassistent', 'ratings.fide.com']) if (part !== 'Art. 13') assert.equal(text.includes(part), extras, part);
+      for (const part of ['Art. 13', 'Mikrofon', 'World Chat', 'Turniere und Mannschaften', 'in deinem Partienarchiv', 'OpenAI Ireland Ltd.', 'Gemini', 'KI-Trainer', 'Turnierassistent', 'ratings.fide.com']) if (part !== 'Art. 13') assert.equal(text.includes(part), extras, part);
       for (const part of ['Maria Muster', extras ? 'Meine Partien vor anderen Spielern verbergen' : 'Meine Partien nicht im Chat zeigen', 'über einen Link, den wir dir per E-Mail schicken', 'Vercel Inc.', 'Render Services, Inc.', 'Supabase, Inc.', 'Art. 46', 'Widerspruchsrecht', 'Landesbeauftragten für Datenschutz', '§ 25 Abs. 2 Nr. 2 TDDDG']) assert.ok(text.includes(part), part);
       assert.ok(!text.includes('Sentry'));
       const numbers = (await legal('datenschutz').locator('h2').allInnerTexts()).map(h => /^(\d+)\./.exec(h)?.[1]).filter(Boolean).map(Number);
