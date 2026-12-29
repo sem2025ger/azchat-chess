@@ -35,7 +35,7 @@ async function serverFor(name, env) {
 test('Impressum and Datenschutz: complete with operator data, absent without it', { timeout: 180000 }, async t => {
   const executablePath = process.env.CHROME_BIN || ['/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'].find(existsSync);
   assert.ok(executablePath, 'Chromium required');
-  const on = await serverFor('on', operator), all = await serverFor('all', { ...operator, VITE_SCHACH_TREFF_VOICE_REVIEW: 'true', VITE_WORLD_CHAT_ENABLED: 'true', VITE_SCHACHSPUR: 'true', VITE_TEAM_TOURNAMENTS_ENABLED: 'true' });
+  const on = await serverFor('on', operator), all = await serverFor('all', { ...operator, VITE_SCHACH_TREFF_VOICE_REVIEW: 'true', VITE_WORLD_CHAT_ENABLED: 'true', VITE_SCHACHSPUR: 'true', VITE_TEAM_TOURNAMENTS_ENABLED: 'true', VITE_SPIELER_V1_ENABLED: 'true', VITE_AI_COACH_ENABLED: 'true', VITE_AI_ORGANIZER_ENABLED: 'true' });
   const off = await serverFor('off', { ...operator, VITE_LEGAL_STREET: '' });
   const browser = await chromium.launch({ executablePath, headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage', ...JSON.parse(process.env.CHROME_ARGS || '[]')] });
   t.after(async () => { await browser.close(); await on.close(); await all.close(); await off.close(); });
@@ -61,10 +61,10 @@ test('Impressum and Datenschutz: complete with operator data, absent without it'
     assert.ok(!text.includes('Telefon'), 'no empty phone line'); assert.equal(await page.title(), 'Impressum – Chessaz.de'); await capture('impressum-1536');
   });
   await t.test('the privacy text names only functions of this build, with unbroken numbering', async () => {
-    for (const [server, count, extras] of [[on, 10, false], [all, 11, true]]) {
+    for (const [server, count, extras] of [[on, 10, false], [all, 13, true]]) {
       await open(server, 'datenschutz', 'de', 1536, 737); await legal('datenschutz').waitFor();
       const text = await legal('datenschutz').innerText();
-      for (const part of ['Art. 13', 'Mikrofon', 'World Chat', 'Turniere und Mannschaften', 'Meine Partien']) if (part !== 'Art. 13') assert.equal(text.includes(part), extras, part);
+      for (const part of ['Art. 13', 'Mikrofon', 'World Chat', 'Turniere und Mannschaften', 'Meine Partien', 'OpenAI Ireland Ltd.', 'Gemini', 'KI-Trainer', 'Turnierassistent', 'ratings.fide.com']) if (part !== 'Art. 13') assert.equal(text.includes(part), extras, part);
       for (const part of ['Maria Muster', 'Vercel Inc.', 'Render Services, Inc.', 'Supabase, Inc.', 'Art. 46', 'Widerspruchsrecht', 'Landesbeauftragten für Datenschutz', '§ 25 Abs. 2 Nr. 2 TDDDG']) assert.ok(text.includes(part), part);
       assert.ok(!text.includes('Sentry'));
       const numbers = (await legal('datenschutz').locator('h2').allInnerTexts()).map(h => /^(\d+)\./.exec(h)?.[1]).filter(Boolean).map(Number);
@@ -86,6 +86,16 @@ test('Impressum and Datenschutz: complete with operator data, absent without it'
     await page.locator('.legal-page > p:last-child a').scrollIntoViewIfNeeded(); await page.locator('.legal-page > p:last-child a').click(); await legal('impressum').waitFor();
     await open(on, 'settings', 'ru', 390, 844); await page.locator('.settings-hub-link').first().waitFor(); await clear('/settings'); await capture('settings-390');
   });
+  await t.test('eight menu entries and the legal links are visible together without scrolling', async () => {
+    const eight = await serverFor('eight', { ...operator, VITE_PUZZLES: 'true', VITE_CLUBS_NRW_ENABLED: 'true', VITE_SPIELTAG_ENABLED: 'true', VITE_WORLD_CHAT_ENABLED: 'true' });
+    t.after(() => eight.close());
+    for (const [width, height] of [[1280, 650], [1366, 768], [1536, 737]]) for (const lang of ['de', 'ru']) {
+      await open(eight, 'impressum', lang, width, height); await legal('impressum').waitFor();
+      const m = await page.evaluate(() => { const a = document.querySelector('aside'), nav = a.querySelector('nav'), box = nav.parentElement, links = [...nav.querySelectorAll('a')].map(e => e.getBoundingClientRect()), foot = a.querySelector('[data-legal-links]').getBoundingClientRect(); return { count: links.length, scroll: box.scrollHeight - box.clientHeight, last: links.at(-1).bottom, end: box.getBoundingClientRect().bottom, foot: innerHeight - foot.bottom, settings: innerHeight - a.querySelector('a[href="/settings"]').getBoundingClientRect().bottom }; });
+      assert.ok(m.count === 8 && m.scroll <= 1 && m.last <= m.end && m.foot >= 4 && m.settings >= 30, width + 'x' + height + lang + JSON.stringify(m));
+    }
+    await capture('menu-1536');
+  });
   await t.test('registration points to the privacy text, sign-in does not', async () => {
     for (const lang of ['de', 'en', 'az', 'tr', 'ua', 'ru']) {
       await open(on, 'profile', lang, 1536, 900); await page.locator('#auth-email').waitFor();
@@ -94,6 +104,18 @@ test('Impressum and Datenschutz: complete with operator data, absent without it'
       assert.equal(await page.locator('[data-registration-privacy] a').getAttribute('href'), '/datenschutz');
     }
     await capture('register-1536');
+  });
+  await t.test('maintenance mode hides the site but not the legal pages', async () => {
+    const hold = await serverFor('hold', { ...operator, VITE_MAINTENANCE_MODE: 'true' }); t.after(() => hold.close());
+    for (const path of ['home', 'profile', 'settings']) {
+      await open(hold, path, 'de', 390, 844); await page.getByText('We are preparing for launch.').waitFor();
+      assert.equal(await page.locator('[data-legal-links] a').count(), 2);
+      assert.equal(await page.locator('aside, [data-mobile-app-nav], #auth-email').count(), 0, path);
+    }
+    await capture('maintenance-390');
+    await page.locator('[data-legal-links] a').first().click(); await legal('impressum').waitFor();
+    await page.locator('.legal-page > p:last-child a').click(); await legal('datenschutz').waitFor();
+    assert.equal(await page.locator('aside, [data-mobile-app-nav]').count(), 0);
   });
   await t.test('incomplete operator data: no links, no pages', async () => {
     await open(off, 'impressum', 'de', 1536, 737); await page.waitForURL(/\/home/);
@@ -127,6 +149,17 @@ test('Impressum and Datenschutz: complete with operator data, absent without it'
   });
   assert.deepEqual(errors, []);
   assert.deepEqual(external.filter(url => !/^https:\/\/(mock-url\.supabase\.co|server\.test)\//.test(url)), [], 'no request to other companies');
+});
+
+test('a public production build without operator data fails, every other build passes', async () => {
+  const { default: config } = await import('../vite.config.ts'), before = process.env.VERCEL_ENV;
+  const guard = config.plugins.flat().find(plugin => plugin.name === 'chessaz-build-commit');
+  const check = (vercel, env) => { process.env.VERCEL_ENV = vercel; guard.configResolved({ env }); };
+  try {
+    assert.throws(() => check('production', {}), /Impressum is incomplete/);
+    assert.throws(() => check('production', { ...operator, VITE_LEGAL_EMAIL: '' }), /Impressum is incomplete/);
+    check('production', operator); check('production', { VITE_MAINTENANCE_MODE: 'true' }); check('preview', {});
+  } finally { if (before === undefined) delete process.env.VERCEL_ENV; else process.env.VERCEL_ENV = before; }
 });
 
 test('no image, font or script of another company in the styles', () => {

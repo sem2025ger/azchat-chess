@@ -2689,3 +2689,16 @@ aside .site-nav-link--schach-treff .schach-treff-chat-dot {display:none}
   /* The game is over: a swipe that starts on the board scrolls the page. */
   [data-mobile-play] [data-live-game-layout]:not([data-live-active], [data-practice-open]) [data-play-grid] { touch-action: pan-y pinch-zoom; }
 }
+
+/* With "Puzzles" the menu has eight entries. Owner, 29.12.2026: all of them are visible without
+   scrolling, the flags sit closer to the brand and Settings stays off the window edge. */
+@media(min-width:1280px) {
+  aside[data-eight-items]>div:first-child>div:first-child {padding-block:10px 8px}
+  aside[data-eight-items] [role=img] {zoom:.84;margin-top:2px!important}
+  aside[data-eight-items] nav {padding-top:8px!important;padding-bottom:6px}
+  aside[data-eight-items] nav .site-nav-link.sidebar-item {height:clamp(40px,calc((100dvh - 330px)/8),54px);min-height:0}
+  aside[data-eight-items]>div:last-child {padding-bottom:30px}
+  /* The Impressum and Datenschutz row stands in that free space. */
+  aside[data-eight-items]>div:last-child:has([data-legal-links]) {padding-bottom:8px}
+  aside[data-eight-items]:has([data-legal-links]) nav .site-nav-link.sidebar-item {height:clamp(38px,calc((100dvh - 344px)/8),54px)}
+}

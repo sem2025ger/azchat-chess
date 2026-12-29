@@ -1,0 +1,65 @@
+{
+  "license": "CC0-1.0",
+  "source": "https://database.lichess.org/#puzzles",
+  "exportUrl": "https://database.lichess.org/lichess_db_puzzle.csv.zst",
+  "sourceSha256": "5ca83388981ff2f480ebc2e18f532bef820ec89312ec0583cd5c19a9d52ef12a",
+  "sourceRows": 6217718,
+  "quality": {
+    "minPopularity": 75,
+    "minPlays": 30,
+    "maxRatingDeviation": 110
+  },
+  "ranges": {
+    "beginner": [
+      600,
+      1299
+    ],
+    "medium": [
+      1300,
+      1899
+    ],
+    "professional": [
+      1900,
+      null
+    ]
+  },
+  "counts": {
+    "beginner/mixed": 180,
+    "beginner/fork": 180,
+    "beginner/pin": 180,
+    "beginner/openLines": 180,
+    "beginner/defender": 180,
+    "beginner/kingAttack": 180,
+    "beginner/mate1": 180,
+    "beginner/mate2": 180,
+    "beginner/mate3": 180,
+    "beginner/endgame": 180,
+    "medium/mixed": 180,
+    "medium/fork": 180,
+    "medium/pin": 180,
+    "medium/openLines": 180,
+    "medium/defender": 180,
+    "medium/kingAttack": 180,
+    "medium/mate1": 180,
+    "medium/mate2": 180,
+    "medium/mate3": 180,
+    "medium/endgame": 180,
+    "professional/mixed": 180,
+    "professional/fork": 180,
+    "professional/pin": 180,
+    "professional/openLines": 180,
+    "professional/defender": 180,
+    "professional/kingAttack": 180,
+    "professional/mate1": 180,
+    "professional/mate2": 180,
+    "professional/mate3": 180,
+    "professional/endgame": 180
+  },
+  "unique": {
+    "beginner": 1800,
+    "medium": 1800,
+    "professional": 1800
+  },
+  "checkedCandidates": 5401,
+  "invalidCandidatesExcluded": 0
+}

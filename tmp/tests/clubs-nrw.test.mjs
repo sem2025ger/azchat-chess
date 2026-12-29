@@ -20,6 +20,27 @@ test('all NRW flags off preserves the main routing and navigation entry points',
    assert.equal(current.split(fragment).length,2,path+' World Chat integration changed');
    current=current.replace(fragment,original);
   };
+  // The desktop puzzle trainer is separately approved and default-off.
+  // Normalize ONLY its exact additions; any other routing/layout changes still fail
+  // the byte-for-byte historical comparison. The actual flag-off and mobile DOM,
+  // navigation order and lazy catalog are covered by puzzles.browser.test.mjs.
+  if(path==='src/App.tsx'){
+   restore("import { useDesktop } from './components/schachTreff/useDesktop';\n");
+   restore("const PuzzlesScreen = import.meta.env.VITE_PUZZLES === 'true'\n  ? lazy(() => import('./screens/PuzzlesScreen')) : null;\nfunction DesktopPuzzles() {\n  return useDesktop() && PuzzlesScreen ? <PuzzlesScreen /> : <Navigate to=\"/home\" replace />;\n}\n");
+   restore("                    {import.meta.env.VITE_PUZZLES === 'true' && <Route path=\"puzzles\" element={<DesktopPuzzles />} />}\n");
+  }
+  if(path===layoutPath){
+   restore('MapPin, CalendarDays, Puzzle','MapPin, CalendarDays');
+   restore("  const isDesktopPuzzlesRoute = desktop && import.meta.env.VITE_PUZZLES === 'true' && location.pathname === '/puzzles';\n");
+   restore(" data-eight-items={desktop && import.meta.env.VITE_PUZZLES === 'true' || undefined}");
+   restore('(isDesktopAnalysisRoute || isLiveGameRoute || isDesktopPuzzlesRoute)', '(isDesktopAnalysisRoute || isLiveGameRoute)');
+   restore('            {desktop && import.meta.env.VITE_PUZZLES === \'true\' && <NavItem to="/puzzles" icon={<Puzzle size={20} />} label={t(\'nav.puzzles\')} title={t(\'nav.puzzles\')} themeColor="theme-gold" />}\n');
+   restore('(isDesktopAnalysisRoute || isDesktopPuzzlesRoute) && "lg:min-h-0"', 'isDesktopAnalysisRoute && "lg:min-h-0"');
+   restore('(isDesktopAnalysisRoute || isDesktopPuzzlesRoute) && "lg:overflow-hidden lg:min-h-0"', 'isDesktopAnalysisRoute && "lg:overflow-hidden lg:min-h-0"');
+   restore('bronzeLabel = false, title }:','bronzeLabel = false }:');
+   restore('bronzeLabel?: boolean, title?: string })','bronzeLabel?: boolean })');
+   restore('      title={title}\n');
+  }
   // Normalize only the mobile tab loader changes for the historical routing comparison.
   if(path==='src/App.tsx'){
    restore("import { mobileTab } from './mobileTab';\n");
@@ -50,6 +71,8 @@ test('all NRW flags off preserves the main routing and navigation entry points',
   // Impressum and Datenschutz exist only with operator data; tested in legalPages.browser.test.mjs.
   if(path==='src/App.tsx'){
    restore("import { legalOperator } from './legal/operator';\nconst LegalScreen = lazy(() => import('./screens/LegalScreen'));\nconst DeleteAccountScreen = lazy(() => import('./screens/DeleteAccountScreen'));\n");
+   restore("import { lazy, Suspense } from 'react';","import { lazy } from 'react';");
+   restore("    // Only the operator's legal pages stay reachable; they need no sign-in and no server.\n    if (!legalOperator || !/^\\/(impressum|datenschutz)\\/?$/.test(window.location.pathname)) return <MaintenancePage />;\n    return <LanguageProvider><BrowserRouter><Suspense fallback={null}><Routes>\n      <Route path=\"/impressum\" element={<LegalScreen page=\"impressum\" />} />\n      <Route path=\"/datenschutz\" element={<LegalScreen page=\"datenschutz\" />} />\n    </Routes></Suspense></BrowserRouter></LanguageProvider>;\n","    return <MaintenancePage />;\n");
    restore("                    {import.meta.env.VITE_ACCOUNT_DELETION_ENABLED === 'true' && <Route path=\"konto-loeschen\" element={<DeleteAccountScreen />} />}\n");
    for(const page of ['impressum','datenschutz'])restore(`                    {legalOperator && <Route path="${page}" element={<LegalScreen page="${page}" />} />}\n`);
   }
@@ -260,8 +283,9 @@ test('all NRW flags off preserves the main routing and navigation entry points',
  // Reverse only the explicitly approved, default-off Home feature additions.
  // Any other change to routing, flags, layout or the play button still fails.
  const unifiedCardChanges=[
-  ["      {homeUnifiedCard && (\n        <style>{`\n          @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,700&display=swap');\n\n          @media (min-width: 1280px) {\n            .home-screen-root .home-unified-card .home-unified-slogan {\n              display: flex;\n              align-items: center;\n              justify-content: center;\n              gap: 9px;\n              font-family: 'Cormorant Garamond', Georgia, serif;\n              font-size: clamp(28px, 2.53vw, 36px);\n              font-weight: 700;\n              font-style: italic;\n              line-height: 1.15;\n              letter-spacing: 0.02em;\n              overflow: visible;\n              text-overflow: clip;\n              text-shadow: none;\n              margin-bottom: 6px;\n            }\n            .home-screen-root .home-unified-card .home-unified-slogan-part {\n              display: inline-flex;\n              align-items: center;\n              gap: 9px;\n              flex: none;\n            }\n            .home-screen-root .home-unified-card .home-unified-slogan-word {\n              background: linear-gradient(180deg, #f4f6f8 0%, #cfd5db 50%, #9aa3ac 100%);\n              background-clip: text;\n              -webkit-background-clip: text;\n              -webkit-text-fill-color: transparent;\n              color: transparent;\n              text-shadow: none;\n              filter: drop-shadow(0 0 5px rgba(220,228,235,0.18));\n            }\n            .home-screen-root .home-unified-card .home-unified-slogan-diamond {\n              display: inline-block;\n              width: 6px;\n              height: 6px;\n              flex: 0 0 6px;\n              transform: rotate(45deg);\n              background: linear-gradient(135deg, #e9d1a1, rgb(var(--chessaz-bronze-frame)));\n            }\n          }\n        `}</style>\n      )}\n",""],
+  ["      {homeUnifiedCard && (\n        <style>{`\n          @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,700&display=swap');\n\n          @media (min-width: 1280px) {\n            .home-screen-root .home-unified-card .home-unified-slogan {\n              display: flex;\n              align-items: center;\n              justify-content: center;\n              gap: 9px;\n              font-family: 'Cormorant Garamond', Georgia, serif;\n              font-size: clamp(28px, 2.53vw, 36px);\n              font-weight: 700;\n              font-style: italic;\n              line-height: 1.15;\n              letter-spacing: 0.02em;\n              overflow: visible;\n              text-overflow: clip;\n              text-shadow: none;\n              margin-bottom: 6px;\n            }\n            .home-screen-root .home-unified-card .home-unified-slogan-part {\n              display: inline-flex;\n              align-items: center;\n              gap: 9px;\n              flex: none;\n            }\n            .home-screen-root .home-unified-card .home-unified-slogan-word {\n              background: linear-gradient(180deg, #f4f6f8 0%, #cfd5db 50%, #9aa3ac 100%);\n              background-clip: text;\n              -webkit-background-clip: text;\n              -webkit-text-fill-color: transparent;\n              color: transparent;\n              text-shadow: none;\n              filter: drop-shadow(0 0 5px rgba(220,228,235,0.18));\n            }\n            .home-screen-root .home-unified-card .home-unified-slogan-diamond {\n              display: inline-block;\n              width: 6px;\n              height: 6px;\n              flex: 0 0 6px;\n              transform: rotate(45deg);\n              background: linear-gradient(135deg, #a07d4b, #7d6743 46%, #5f6266 54%, #45484c);\n            }\n          }\n        `}</style>\n      )}\n",""],
   ["  const homeUnifiedCard = import.meta.env.VITE_HOME_UNIFIED_CARD === 'true';\n",""],
+  ["import './HomeMotto.css';\n",""],
   ["          .home-screen-root .desktop-home-arena.home-unified-card {\n            background:\n              radial-gradient(120% 70% at 30% 0%, rgba(205,215,230,0.07) 0%, rgba(205,215,230,0) 55%),\n              linear-gradient(150deg, #28292b 0%, #332c25 30%, #192923 68%, #0b1a15 100%);\n          }\n",""],
   ["className={`desktop-home-slogan","className=\"desktop-home-slogan"],
   ["${homeUnifiedCard ? \" xl:hidden\" : \"\"}`}","\""],

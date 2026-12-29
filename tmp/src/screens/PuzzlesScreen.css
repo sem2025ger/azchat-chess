@@ -1,0 +1,99 @@
+/* This route alone owns the layout. No mobile/game/analysis styles are modified. */
+.puzzles-page {
+  --puzzle-surface:linear-gradient(155deg,#151614 0%,#111210 54%,#0d0e0d 100%);
+  --puzzle-border:rgba(158,146,126,.34);
+  --puzzle-line:rgba(192,162,109,.22);
+  --puzzle-muted:#a2a2a6;
+  --puzzle-text:#e4e2dd;
+  --puzzle-accent:#c9d3dc;
+  /* The accepted Analysis/Training buttons: smoke grey fill, a steel-blue frame marks the choice. */
+  --puzzle-control:linear-gradient(180deg,#32353a 0%,#232528 46%,#191b1d 54%,#27292d 100%);
+  --puzzle-control-border:rgba(214,222,231,.28);
+  --puzzle-selected:#6b89a0;
+  --puzzle-primary:linear-gradient(180deg,rgba(255,255,255,.09),transparent 46%,rgba(0,0,0,.14)),linear-gradient(100deg,#22252a,#26384b 50%,#22252a);
+  --puzzle-nav-height:clamp(32px,5.4dvh,46px);
+  flex:1; min-height:0; width:100%; display:flex; align-items:center; justify-content:center;
+  /* The row the smaller board gives back stays free below the move buttons, away from the window edge. */
+  padding:10px 16px calc(17px + var(--puzzle-nav-height)); container-type:inline-size;
+  color:var(--puzzle-text); background:#161617;
+}
+/* The panel height drives the page: board and move buttons together are exactly as high as the panel. */
+.puzzles-workspace {
+  --puzzle-turn-height:24px;
+  --puzzle-gap:clamp(12px,1.4cqw,18px);
+  --puzzle-window-height:min(780px,max(280px,calc(100dvh - 34px - var(--puzzle-turn-height) - var(--puzzle-nav-height))));
+  /* Wider only into free space: the board never gets smaller for it. */
+  --puzzle-panel-width:clamp(300px,max(min(36cqw,470px),min(39cqw,calc(100cqw - var(--puzzle-gap) - var(--puzzle-window-height)))),510px);
+  --puzzle-panel-height:min(var(--puzzle-window-height),calc(100cqw - var(--puzzle-panel-width) - var(--puzzle-gap)));
+  --puzzle-board:calc(var(--puzzle-panel-height) - var(--puzzle-nav-height) - 7px);
+  --puzzle-button-height:clamp(27.5px,calc(var(--puzzle-panel-height)*.073 - 9.6px),46px);
+  --puzzle-row-gap:clamp(5.5px,calc(var(--puzzle-panel-height)*.0135),11px);
+  display:grid; grid-template-columns:var(--puzzle-board) var(--puzzle-panel-width);
+  grid-template-rows:var(--puzzle-turn-height) var(--puzzle-board) var(--puzzle-nav-height);
+  column-gap:var(--puzzle-gap); row-gap:7px; justify-content:center; width:100%;
+}
+.puzzles-turn {grid-area:1/1; display:flex; align-items:center; gap:6px; padding-left:3px; font-size:15px; font-weight:600; line-height:1.2; letter-spacing:.01em; color:#eceae5}
+/* An ivory or black stone in a bronze and graphite ring; the ring is what separates it from the dark page. */
+.puzzles-turn-lamp {--ring:conic-gradient(from 210deg,#7d6743,#e3c891 22%,#9a7f52 40%,#5f5b55 58%,#d2b27a 78%,#7d6743); width:13px;height:13px;border-radius:50%;flex:none;box-sizing:border-box;border:2px solid transparent}
+.puzzles-turn-lamp[data-side="w"] {background:linear-gradient(#efe6d2,#efe6d2) padding-box,var(--ring) border-box;box-shadow:0 0 6px rgba(239,230,210,.28)}
+.puzzles-turn-lamp[data-side="b"] {background:linear-gradient(#15130f,#15130f) padding-box,var(--ring) border-box;box-shadow:0 0 6px rgba(210,178,122,.28)}
+/* Same finish as the Analysis panel title. */
+.puzzles-panel h1 {
+  margin:0; padding:0 0 var(--puzzle-row-gap); border-bottom:1px solid var(--puzzle-line); text-align:center;
+  font-family:'Bodoni Moda',Georgia,serif; font-size:clamp(18px,calc(var(--puzzle-panel-height)*.036),25px); font-weight:600; line-height:1.2; letter-spacing:.02em;
+}
+.puzzles-panel h1 > span {background-image:linear-gradient(110deg,#C8C4BA,#D7C192 32%,#B8A275 58%,#D1CDC4 84%,#C1B18E); background-clip:text; -webkit-background-clip:text; -webkit-text-fill-color:transparent}
+.puzzles-board-frame {grid-area:2/1; width:100%; aspect-ratio:1; border-radius:8px; overflow:hidden; padding:4px; background:#262421; box-shadow:0 12px 30px #0007; border:1px solid #514b3d; box-sizing:border-box}
+.puzzles-board-frame [data-play-grid] {touch-action:none}
+.puzzles-board-frame [data-home-chesscom-piece="w"]{filter:contrast(.8) brightness(1.08)!important}
+.puzzles-board-frame [data-home-chesscom-piece="b"][alt="bP"]{filter:grayscale(1) contrast(.42) brightness(.61) brightness(1.10)!important}
+.puzzles-board-frame [data-home-graphite-set="classic"]{filter:grayscale(1) contrast(.83) brightness(.90) drop-shadow(0 -1px 1px rgba(250,250,245,.12)) drop-shadow(0 2px 3px rgba(0,0,0,.34))!important}
+.puzzles-board-frame [data-home-graphite-set="neo"],.puzzles-board-frame [data-home-graphite-set="tournament"]{filter:grayscale(1) contrast(1.02) brightness(.90) drop-shadow(0 -1px 1px rgba(250,250,245,.12)) drop-shadow(0 2px 3px rgba(0,0,0,.34))!important}
+.puzzles-move-nav {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px; width:100%; grid-area:3/1}
+.puzzles-move-nav .puzzles-button {min-height:0; height:100%}
+.puzzles-panel {
+  grid-area:2/2/4/3; min-width:0; height:100%; box-sizing:border-box; overflow-y:auto; overscroll-behavior:contain;
+  padding:var(--puzzle-row-gap) clamp(10px,1.2cqw,16px); border:1px solid var(--puzzle-border); border-radius:16px;
+  background:var(--puzzle-surface); display:flex; flex-direction:column; justify-content:space-between; gap:var(--puzzle-row-gap);
+  box-shadow:0 14px 28px #0003; scrollbar-width:thin;
+}
+.puzzles-panel fieldset {border:0; min-width:0; margin:0; padding:0}
+.puzzles-panel legend {font-size:clamp(11px,calc(var(--puzzle-panel-height)*.02),13px); font-weight:650; color:var(--puzzle-muted); text-transform:uppercase; letter-spacing:.075em; margin:0 0 clamp(4px,calc(var(--puzzle-panel-height)*.009),7px); padding:0}
+.puzzles-levels {display:grid; grid-template-columns:minmax(0,1fr) minmax(0,.82fr) minmax(0,1.35fr); gap:5px}
+.puzzles-themes {display:grid; grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(4px,calc(var(--puzzle-panel-height)*.0095),7px)}
+.puzzles-button {
+  appearance:none; border:1px solid var(--puzzle-control-border); background:var(--puzzle-control); color:#dcdee0;
+  border-radius:11px; min-width:0; min-height:var(--puzzle-button-height); padding:4px 6px;
+  display:flex; align-items:center; justify-content:center; text-align:center;
+  font:inherit; font-size:clamp(11.5px,min(calc(var(--puzzle-panel-height)*.0242),calc(var(--puzzle-panel-width)*.034)),17px); font-weight:600; line-height:1.15; overflow-wrap:anywhere;
+  transition:border-color 140ms cubic-bezier(.22,.8,.3,1),color 140ms cubic-bezier(.22,.8,.3,1),box-shadow 140ms cubic-bezier(.22,.8,.3,1),transform 100ms cubic-bezier(.22,.8,.3,1);
+}
+.puzzles-levels .puzzles-button {font-size:clamp(11px,min(calc(var(--puzzle-panel-height)*.0225),calc(var(--puzzle-panel-width)*.0312)),16px); padding-inline:3px; overflow-wrap:normal; hyphens:auto}
+.puzzles-button:not(:disabled):hover {border-color:rgba(214,222,231,.55); color:#f3f4f5}
+.puzzles-button:not(:disabled):active,.puzzles-primary:not(:disabled):active {transform:scale(.975)}
+.puzzles-button[aria-pressed="true"],.puzzles-button[aria-pressed="true"]:not(:disabled):hover {border-color:var(--puzzle-selected); color:#f3f4f5; box-shadow:0 0 0 1px rgba(107,137,160,.45)}
+.puzzles-button:disabled {opacity:.5; cursor:default}
+.puzzles-button:focus-visible,.puzzles-primary:focus-visible {outline:2px solid #aeb8c0;outline-offset:2px}
+.puzzles-mixed {grid-column:1/-1}
+.puzzles-studies {color:#b0aa9f}
+.puzzles-primary {background:var(--puzzle-primary);color:#f4f3f0;min-height:calc(var(--puzzle-button-height) + 4px);border:1px solid rgba(196,210,224,.75);border-radius:12px;font-size:clamp(13px,calc(var(--puzzle-panel-height)*.0265),18.5px);font-weight:700;line-height:1.15;padding:6px 8px;transition:border-color 140ms,transform 100ms}
+.puzzles-primary:hover:not(:disabled){border-color:#e4e9ee}
+.puzzles-primary:disabled{opacity:.55}
+.puzzles-progress {display:flex;flex-direction:column;gap:5px}
+.puzzles-progress-label,.puzzles-footer {display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:clamp(12px,calc(var(--puzzle-panel-height)*.022),15px);color:var(--puzzle-muted);line-height:1.25}
+.puzzles-progress-label strong,.puzzles-footer strong {color:var(--puzzle-accent);font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:700}
+.puzzles-progress progress {appearance:none;width:100%;height:4px;border:0;border-radius:5px;background:#303033;overflow:hidden}
+.puzzles-progress progress::-webkit-progress-bar {background:#303033}
+.puzzles-progress progress::-webkit-progress-value {background:#80b59b}
+.puzzles-progress progress::-moz-progress-bar {background:#80b59b}
+.puzzles-feedback {min-height:calc(var(--puzzle-button-height) - 2px);box-sizing:border-box;display:flex;align-items:center;gap:7px;border:1px solid var(--puzzle-control-border);border-radius:11px;background:#1a1b1c;padding:4px 9px;font-size:clamp(12px,min(calc(var(--puzzle-panel-height)*.0242),calc(var(--puzzle-panel-width)*.034)),17px);line-height:1.2}
+.puzzles-feedback-icon{color:var(--puzzle-muted);flex:none;display:flex}
+.puzzles-feedback[data-tone="correct"]{color:#a7d4b8;border-color:#446653}
+.puzzles-feedback[data-tone="correct"] .puzzles-feedback-icon{color:#a7d4b8}
+.puzzles-feedback[data-tone="wrong"]{color:#e6a9a4;border-color:#75494a}
+.puzzles-feedback[data-tone="wrong"] .puzzles-feedback-icon{color:#e6a9a4}
+.puzzles-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(4px,calc(var(--puzzle-panel-height)*.0095),7px)}
+.puzzles-next:not(:disabled){border-color:rgba(196,210,224,.75);background:var(--puzzle-primary);color:#f4f3f0;font-weight:700}
+.puzzles-next:not(:disabled):hover{border-color:#e4e9ee}
+.puzzles-footer {padding-top:var(--puzzle-row-gap);border-top:1px solid var(--puzzle-line)}
+@media (prefers-reduced-motion:reduce){.puzzles-button,.puzzles-primary{transition:none}}

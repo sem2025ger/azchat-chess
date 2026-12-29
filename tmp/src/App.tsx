@@ -1,5 +1,5 @@
 import { mobileTab } from './mobileTab';
-import { lazy } from 'react';
+import { lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { ThemeProvider } from './context/ThemeContext';
 import { LanguageProvider } from './context/LanguageContext';
@@ -13,6 +13,7 @@ import { routeLoaders } from './routeLoaders';
 import { legalOperator } from './legal/operator';
 const LegalScreen = lazy(() => import('./screens/LegalScreen'));
 const DeleteAccountScreen = lazy(() => import('./screens/DeleteAccountScreen'));
+import { useDesktop } from './components/schachTreff/useDesktop';
 
 // Lazy-loaded Screens for code-splitting and fast initial load
 const HomeScreen = mobileTab(routeLoaders.home, true);
@@ -28,13 +29,23 @@ const RegionOverview = mobileTab(routeLoaders.regionNw, true);
 const SpieltagScreen = mobileTab(routeLoaders.spieltag, true);
 const VorbereitungScreen = lazy(routeLoaders.vorbereitung);
 const SpielerScreen = lazy(routeLoaders.spieler);
+const PuzzlesScreen = import.meta.env.VITE_PUZZLES === 'true'
+  ? lazy(() => import('./screens/PuzzlesScreen')) : null;
+function DesktopPuzzles() {
+  return useDesktop() && PuzzlesScreen ? <PuzzlesScreen /> : <Navigate to="/home" replace />;
+}
 
 // Keep the public maintenance gate active for production until separately authorized.
 function App() {
   // A full production hold: no application route (including password recovery)
   // renders while maintenance mode is enabled on either desktop or mobile.
   if (import.meta.env.VITE_MAINTENANCE_MODE === 'true') {
-    return <MaintenancePage />;
+    // Only the operator's legal pages stay reachable; they need no sign-in and no server.
+    if (!legalOperator || !/^\/(impressum|datenschutz)\/?$/.test(window.location.pathname)) return <MaintenancePage />;
+    return <LanguageProvider><BrowserRouter><Suspense fallback={null}><Routes>
+      <Route path="/impressum" element={<LegalScreen page="impressum" />} />
+      <Route path="/datenschutz" element={<LegalScreen page="datenschutz" />} />
+    </Routes></Suspense></BrowserRouter></LanguageProvider>;
   }
 
   return (
@@ -50,6 +61,7 @@ function App() {
                     <Route path="home" element={<HomeScreen />} />
                     <Route path="play" element={<PlayRoute />} />
                     <Route path="game" element={<GameRoute />} />
+                    {import.meta.env.VITE_PUZZLES === 'true' && <Route path="puzzles" element={<DesktopPuzzles />} />}
                     <Route path="chat" element={<ChatScreen />} />
                     <Route path="world-chat" element={import.meta.env.VITE_WORLD_CHAT_ENABLED === 'true' ? <WorldChatScreen /> : <Navigate to="/home" replace />} />
                     <Route path="schach-treff/einladung/:token" element={<ClubInviteScreen />} />

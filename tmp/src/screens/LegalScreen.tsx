@@ -20,9 +20,17 @@ const feature = {
   worldChat: on(import.meta.env.VITE_WORLD_CHAT_ENABLED),
   archive: on(import.meta.env.VITE_SCHACHSPUR),
   tournaments: on(import.meta.env.VITE_TEAM_TOURNAMENTS_ENABLED) || on(import.meta.env.VITE_INDIVIDUAL_TOURNAMENTS_LIVE_ENABLED) || on(import.meta.env.VITE_SPIELTAG_ENABLED),
+  players: on(import.meta.env.VITE_SPIELER_V1_ENABLED) || on(import.meta.env.VITE_VORBEREITUNG_ENABLED),
+  coach: on(import.meta.env.VITE_AI_COACH_ENABLED),
+  organizer: on(import.meta.env.VITE_AI_ORGANIZER_ENABLED),
   accountDeletion: on(import.meta.env.VITE_ACCOUNT_DELETION_ENABLED),
   monitoring: Boolean(import.meta.env.VITE_SENTRY_DSN?.trim()),
 };
+
+const ai = feature.coach || feature.organizer;
+// Sections 1 to 5 are always there, the next ones depend on this build.
+const optional = [feature.tournaments, feature.players, ai];
+const no = (position: number) => 6 + optional.slice(0, position).filter(Boolean).length;
 
 function Mail({ operator }: { operator: LegalOperator }) {
   return <a href={'mailto:' + operator.email}>{operator.email}</a>;
@@ -78,37 +86,53 @@ function Datenschutz({ operator }: { operator: LegalOperator }) {
 
     <h2>5. Schach-Treff und Nachrichten</h2>
     <p>Wir speichern deine Nachrichten, Reaktionen, Herausforderungen, Raum-Mitgliedschaften, den Lesestand, Blockierungen und Meldungen, jeweils mit Zeitpunkt. Nachrichten in einem Raum sehen dessen Mitglieder{feature.worldChat && ', Nachrichten im World Chat alle angemeldeten Nutzerinnen und Nutzer'}. Direktnachrichten sehen die beiden Beteiligten; sie sind nicht Ende-zu-Ende-verschlüsselt. Gemeldete Inhalte können Moderatoren und der Betreiber prüfen.</p>
-    {feature.voice && <p>Sprachanalysen nimmst du selbst auf. Dein Browser fragt vorher nach dem Mikrofon. Wir speichern die Aufnahme und die gezeigten Züge, bis du sie löschst; abspielen können sie die Mitglieder des Raums.</p>}
+    {feature.voice && <p>Sprachanalysen nimmst du selbst auf. Dein Browser fragt vorher nach dem Mikrofon. Wir speichern die Aufnahme und die gezeigten Züge, bis du sie löschst; die Datei wird danach automatisch entfernt. Abspielen können sie die Mitglieder des Raums.</p>}
     <p>Bitte schreibe keine sensiblen Angaben über dich oder andere in die Chats, etwa zur Gesundheit. Rechtsgrundlage ist Art. 6 Abs. 1 Buchst. b DSGVO, für Meldungen und Moderation Art. 6 Abs. 1 Buchst. c und f DSGVO (Schutz der Mitglieder und gesetzliche Pflichten).</p>
 
     {feature.tournaments && <>
-      <h2>6. Turniere und Mannschaften</h2>
+      <h2>{no(0)}. Turniere und Mannschaften</h2>
       <p>Für Turniere und Spieltage speichern wir Teilnehmer, Mannschaften, Aufstellungen, Paarungen und Ergebnisse. Namen können auch die Turnierleitung oder der Mannschaftsführer eintragen. Veröffentlichte Turniere sind mit diesen Namen und Ergebnissen für alle sichtbar. Wurdest du eingetragen und möchtest das nicht, schreib uns.</p>
       <p>Rechtsgrundlage ist Art. 6 Abs. 1 Buchst. b DSGVO, für Personen ohne Konto Art. 6 Abs. 1 Buchst. f DSGVO (Durchführung und Darstellung des Turniers).</p>
     </>}
 
-    <h2>{feature.tournaments ? 7 : 6}. Speicher in deinem Browser</h2>
+    {feature.players && <>
+      <h2>{no(1)}. Schachspieler aus öffentlichen Quellen</h2>
+      <p>In der Spielersuche und der Vorbereitung zeigen wir auch Personen ohne Konto bei uns: Name, FIDE-ID, Verband, Titel und Wertungszahl sowie veröffentlichte Partien. Die Daten stammen aus der öffentlichen Wertungsliste der FIDE (ratings.fide.com) und aus veröffentlichten Partiesammlungen, etwa den Turnierübertragungen von Lichess. Suchst du nach einem Benutzernamen bei Lichess oder Chess.com, fragt unser Server dessen öffentliche Partien dort ab; deine eigenen Kontodaten übermitteln wir dabei nicht.</p>
+      <p>Rechtsgrundlage ist Art. 6 Abs. 1 Buchst. f DSGVO. Unser berechtigtes Interesse und das der Mitglieder ist die Information über veröffentlichte Partien. Wir speichern die Daten, solange sie dafür gebraucht werden, längstens bis zu einem berechtigten Widerspruch. Möchtest du hier nicht erscheinen, schreib uns an <Mail operator={operator} />; ein Konto brauchst du dafür nicht.</p>
+    </>}
+
+    {ai && <>
+      <h2>{no(2)}. Funktionen mit künstlicher Intelligenz</h2>
+      {feature.coach && <p>Der KI-Trainer beantwortet Fragen zu einer Stellung. Nutzt du ihn, übermittelt unser Server deine Frage, den bisherigen Gesprächsverlauf, die Stellung und passende veröffentlichte Partien an OpenAI. Lässt du dir eine Antwort vorlesen, wird ihr Text dort in Sprache umgewandelt. Für die Eröffnungsvorbereitung können Zugfolgen ohne Namen an Google (Gemini) übermittelt werden.</p>}
+      {feature.organizer && <p>Der Turnierassistent erstellt aus deinen Angaben einen Entwurf. Dazu übermittelt unser Server deine Nachrichten, den Entwurf sowie Name, Zeit und Größe deiner letzten Turniere an OpenAI.</p>}
+      <p>Sprichst du eine Frage ein, fragt dein Browser vorher nach dem Mikrofon. Die Aufnahme wird bei OpenAI in Text umgewandelt; wir speichern sie nicht.</p>
+      <p>Benutzername, E-Mail-Adresse und IP-Adresse übermitteln wir dabei nicht. Nenne in deinen Fragen bitte keine Namen oder andere persönliche Angaben. OpenAI verwendet Daten aus dieser Schnittstelle nach eigenen Angaben nicht zum Training und kann Anfragen bis zu 30 Tage speichern, um Missbrauch zu erkennen, in Ausnahmefällen länger. Die Funktionen sind freiwillig, ihre Antworten können falsch sein. Rechtsgrundlage ist Art. 6 Abs. 1 Buchst. b DSGVO.</p>
+    </>}
+
+    <h2>{no(3)}. Speicher in deinem Browser</h2>
     <p>Wir setzen keine Werbe- oder Analyse-Cookies ein. Im Speicher deines Browsers liegen nur Daten, die für von dir gewünschte Funktionen nötig sind: deine Anmeldung, Sprache, Brett, Figuren und Ton, Übungsstände, Entwürfe und kurzzeitig zwischengespeicherte Inhalte. Du kannst sie jederzeit in den Browser-Einstellungen löschen; danach bist du abgemeldet.</p>
     <p>Rechtsgrundlage ist § 25 Abs. 2 Nr. 2 TDDDG, für die weitere Verarbeitung Art. 6 Abs. 1 Buchst. b und f DSGVO.</p>
 
-    <h2>{feature.tournaments ? 8 : 7}. Dienstleister und Übermittlung in Drittländer</h2>
+    <h2>{no(3) + 1}. Dienstleister und Übermittlung in Drittländer</h2>
     <p>Diese Dienstleister verarbeiten Daten in unserem Auftrag (Art. 28 DSGVO):</p>
     <ul>
       <li><strong>Vercel Inc.</strong>, USA: Auslieferung der Website. <a href="https://vercel.com/legal/privacy-policy" rel="noreferrer" target="_blank">Datenschutzhinweise von Vercel</a></li>
       <li><strong>Render Services, Inc.</strong>, USA: Spielserver. <a href="https://render.com/privacy" rel="noreferrer" target="_blank">Datenschutzhinweise von Render</a></li>
       <li><strong>Supabase, Inc.</strong>: Anmeldung, Datenbank, Dateien und Versand der Konto-E-Mails. <a href="https://supabase.com/privacy" rel="noreferrer" target="_blank">Datenschutzhinweise von Supabase</a></li>
+      {ai && <li><strong>OpenAI Ireland Ltd.</strong>, Irland, mit Verarbeitung auch in den USA: Antworten und Spracherkennung der KI-Funktionen. <a href="https://openai.com/policies/privacy-policy/" rel="noreferrer" target="_blank">Datenschutzhinweise von OpenAI</a></li>}
+      {feature.coach && <li><strong>Google</strong> (Gemini API): Texte zur Eröffnungsvorbereitung aus Zugfolgen ohne Namen. <a href="https://policies.google.com/privacy" rel="noreferrer" target="_blank">Datenschutzhinweise von Google</a></li>}
       {feature.monitoring && <li><strong>Functional Software, Inc. (Sentry)</strong>, USA: technische Fehlerberichte ohne Kontodaten und Inhalte. <a href="https://sentry.io/privacy/" rel="noreferrer" target="_blank">Datenschutzhinweise von Sentry</a></li>}
     </ul>
     <p>Dabei können Daten in den USA und anderen Ländern außerhalb der EU verarbeitet werden. Grundlage sind die Standardvertragsklauseln der EU-Kommission (Art. 46 Abs. 2 Buchst. c DSGVO), die Teil der Verträge zur Auftragsverarbeitung sind. Eine Kopie erhältst du auf Anfrage.</p>
     <p>Wir verkaufen keine Daten. Links zu anderen Websites, etwa zu Vereinen und Verbänden, übermitteln erst Daten, wenn du sie anklickst.</p>
 
-    <h2>{feature.tournaments ? 9 : 8}. Speicherdauer und Löschung</h2>
-    <p>Kontodaten speichern wir, solange dein Konto besteht. Nachrichten bleiben gespeichert, bis du sie löschst oder dein Konto gelöscht wird. {feature.accountDeletion && <>Dein Konto kannst du auf der Seite <Link to="/konto-loeschen">Konto löschen</Link> selbst löschen. </>}{feature.accountDeletion ? 'Oder schreib' : 'Möchtest du dein Konto löschen, schreib'} uns von deiner Konto-E-Mail an <Mail operator={operator} />. Wir löschen dann deine Daten. Beendete Partien betreffen auch deine Gegner; sie können ohne Bezug zu dir erhalten bleiben. Gesetzliche Aufbewahrungspflichten bleiben unberührt. In Sicherungskopien verschwinden gelöschte Daten, sobald die jeweilige Kopie überschrieben wird.</p>
+    <h2>{no(3) + 2}. Speicherdauer und Löschung</h2>
+    <p>Kontodaten speichern wir, solange dein Konto besteht. Nachrichten bleiben gespeichert, bis du sie löschst oder dein Konto gelöscht wird. {feature.accountDeletion && <>Dein Konto kannst du auf der Seite <Link to="/konto-loeschen">Konto löschen</Link> selbst löschen. </>}{feature.accountDeletion ? 'Oder schreib' : 'Möchtest du dein Konto löschen, schreib'} uns von deiner Konto-E-Mail an <Mail operator={operator} />. Wir löschen dann dein Konto und deine persönlichen Daten, soweit nicht ein Grund aus Art. 17 Abs. 3 DSGVO entgegensteht. Beendete Partien und Turnierergebnisse betreffen auch andere; sie bleiben erhalten, dein Benutzername wird dort durch eine neutrale Bezeichnung ersetzt. Angaben über dich, die andere eingetragen haben, etwa in Aufstellungen, prüfen und entfernen wir auf deinen Hinweis. Gesetzliche Aufbewahrungspflichten bleiben unberührt. In Sicherungskopien verschwinden gelöschte Daten, sobald die jeweilige Kopie überschrieben wird.</p>
 
-    <h2>{feature.tournaments ? 10 : 9}. Kinder und Jugendliche</h2>
+    <h2>{no(3) + 3}. Kinder und Jugendliche</h2>
     <p>Wenn du unter 16 Jahre alt bist, registriere dich bitte nur mit Zustimmung deiner Eltern.</p>
 
-    <h2>{feature.tournaments ? 11 : 10}. Deine Rechte</h2>
+    <h2>{no(3) + 4}. Deine Rechte</h2>
     <p>Du hast das Recht auf Auskunft (Art. 15 DSGVO), Berichtigung (Art. 16), Löschung (Art. 17), Einschränkung der Verarbeitung (Art. 18) und Datenübertragbarkeit (Art. 20). Eine Einwilligung kannst du jederzeit für die Zukunft widerrufen. Eine E-Mail an <Mail operator={operator} /> genügt.</p>
     <p>Du kannst dich bei einer Datenschutz-Aufsichtsbehörde beschweren (Art. 77 DSGVO), zum Beispiel bei der Landesbeauftragten für Datenschutz und Informationsfreiheit Nordrhein-Westfalen, Kavalleriestraße 2-4, 40213 Düsseldorf, <a href="https://www.ldi.nrw.de/" rel="noreferrer" target="_blank">www.ldi.nrw.de</a>.</p>
     <section className="legal-objection">
