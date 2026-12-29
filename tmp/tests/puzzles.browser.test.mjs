@@ -236,11 +236,11 @@ test('actual App route: desktop puzzles, fit, clicks, review and disabled/mobile
       if(lang==='ru'&&width===1536)await capture('1536x737-ready-ru');
     }
   });
-  await t.test('left menu: the puzzles label sits evenly inside its button in six languages',async()=>{
+  await t.test('left menu: the puzzles label is in line with its neighbour and inside its button in six languages',async()=>{
     for(const lang of ['de','en','az','tr','ua','ru']){
       await open(on,'puzzles',lang,1536,737);await screen().waitFor();
-      const m=await page.evaluate(()=>{const a=document.querySelector('aside nav a[href="/puzzles"]'),b=a.getBoundingClientRect(),r=document.createRange();r.selectNodeContents(a.querySelector('.site-nav-label'));const l=r.getBoundingClientRect(),i=a.querySelector('svg').getBoundingClientRect();return {left:i.left-b.left,right:b.right-l.right,gap:l.left-i.right};});
-      assert.ok(m.gap>=8&&m.right>=16,lang+' '+JSON.stringify(m));
+      const m=await page.evaluate(()=>{const a=document.querySelector('aside nav a[href="/puzzles"]'),b=a.getBoundingClientRect(),r=document.createRange();r.selectNodeContents(a.querySelector('.site-nav-label'));const l=r.getBoundingClientRect(),i=a.querySelector('svg').getBoundingClientRect();r.selectNodeContents(document.querySelector('aside nav a[href="/game"] .site-nav-label'));return {right:b.right-l.right,gap:l.left-i.right,shift:l.left-r.getBoundingClientRect().left};});
+      assert.ok(m.gap>=8&&m.right>=16&&Math.abs(m.shift)<=1,lang+' '+JSON.stringify(m));
     }
   });
   await t.test('the lamp follows the side to move and goes out when the puzzle is solved',async()=>{
