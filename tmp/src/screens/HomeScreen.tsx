@@ -10,6 +10,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
 import MyTournamentCard from '../components/teamTournaments/MyTournamentCard';
+import './HomeMotto.css';
 
 export default function HomeScreen() {
   const { t } = useLanguage();
@@ -149,7 +150,7 @@ export default function HomeScreen() {
               height: 6px;
               flex: 0 0 6px;
               transform: rotate(45deg);
-              background: linear-gradient(135deg, #e9d1a1, rgb(var(--chessaz-bronze-frame)));
+              background: linear-gradient(135deg, #a07d4b, #7d6743 46%, #5f6266 54%, #45484c);
             }
           }
         `}</style>
