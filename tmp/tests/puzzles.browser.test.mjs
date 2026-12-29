@@ -210,6 +210,48 @@ test('actual App route: desktop puzzles, fit, clicks, review and disabled/mobile
     await page.locator('[data-puzzle-id="'+series.ids[1]+'"]').waitFor();
     assert.equal(await page.locator('[data-puzzle-today]').textContent(),'1');
   });
+  // The panel is exactly as high as the board and level with it, in every state.
+  const levelWithBoard=async label=>{
+    const r=await fit();
+    const [board,panel]=await page.evaluate(()=>['[data-puzzle-board]','[data-puzzle-panel]'].map(s=>{const b=document.querySelector(s).getBoundingClientRect();return {top:b.top,height:b.height,left:b.left,right:b.right};}));
+    assert.ok(Math.abs(board.top-panel.top)<=1.5&&Math.abs(board.height-panel.height)<=1.5,label+' panel is not level with the board '+JSON.stringify({board,panel}));
+    assert.ok(panel.left-board.right>=8&&panel.left-board.right<=20,label+' panel is too far from the board');
+    assert.ok(r.controls.y-(board.top+board.height)<=10,label+' move buttons are too far from the board');
+    assert.equal(await page.locator('[data-puzzle-panel] button').evaluateAll(all=>all.every(b=>b.scrollWidth<=b.clientWidth+1)),true,label+' button text is cut');
+    assert.equal(await start().count(),1,label+' one start button');
+  };
+  for(const [width,height] of [[1024,600],[1280,650],[1366,768],[1440,900],[1536,737]])await t.test(`panel level with the board ${width}×${height}, six languages, before, during and after a puzzle`,async()=>{
+    for(const lang of ['de','en','az','tr','ua','ru']){
+      const actions=page.locator('[data-puzzle-hint],[data-puzzle-reveal],[data-puzzle-next]'),turn=page.locator('[data-puzzle-turn]');
+      await open(on,'puzzles',lang,width,height);await screen().waitFor();
+      await page.evaluate(()=>localStorage.removeItem('chessaz.puzzles.v1.lastSeries'));await page.reload();await screen().waitFor();
+      await levelWithBoard(lang+' ready');assert.equal(await actions.count(),0);assert.equal(await turn.innerText(),'');
+      await start().click();await page.locator('[data-puzzle-id]').waitFor();
+      await levelWithBoard(lang+' active');assert.equal(await actions.count(),3);assert.notEqual(await turn.innerText(),'');
+      if(lang==='ru'&&width===1536)await capture('1536x737-active-ru');
+      await page.locator('[data-puzzle-reveal]').click();
+      await levelWithBoard(lang+' solution');assert.equal(await turn.innerText(),'');
+      await page.reload();await page.locator('[data-puzzle-repeat]').waitFor();await levelWithBoard(lang+' repeat');
+      if(lang==='ru'&&width===1536)await capture('1536x737-ready-ru');
+    }
+  });
+  await t.test('the lamp follows the side to move and goes out when the puzzle is solved',async()=>{
+    await open(on,'puzzles','ru',1440,900);await screen().waitFor();
+    const pool=loadPool('beginner'),id='83oXW';
+    await page.evaluate(series=>localStorage.setItem('chessaz.puzzles.v1.lastSeries',JSON.stringify(series)),
+      {level:'beginner',theme:'mixed',ids:[id,...pool.byTheme.mixed.filter(x=>x!==id).slice(0,19)]});
+    await page.reload();await screen().waitFor();await page.locator('[data-puzzle-repeat]').click();
+    await page.locator('[data-puzzle-id="83oXW"]').waitFor();
+    const turn=page.locator('[data-puzzle-turn]');
+    assert.equal(await turn.getAttribute('data-puzzle-turn'),'w');assert.equal(await turn.innerText(),'Ход белых');
+    await page.evaluate(()=>{const e=document.querySelector('[data-puzzle-turn]');window.turns=[];new MutationObserver(()=>window.turns.push(e.dataset.puzzleTurn+':'+e.innerText)).observe(e,{attributes:true,attributeFilter:['data-puzzle-turn']});});
+    const clickSquare=async sq=>{const r=await page.locator('[data-play-grid] > div[data-square="'+sq+'"]').boundingBox();await page.mouse.click(r.x+r.width/2,r.y+r.height/2);};
+    await clickSquare('c1');await clickSquare('c8');
+    await page.waitForFunction(()=>window.turns.length===2);
+    assert.deepEqual(await page.evaluate(()=>window.turns),['b:Ход чёрных','w:Ход белых']);
+    await clickSquare('g5');await clickSquare('f6');await page.locator('[data-puzzle-next]:enabled').waitFor();
+    assert.equal(await turn.getAttribute('data-puzzle-turn'),'');assert.equal(await turn.innerText(),'');
+  });
   await t.test('switch level and theme, failed local catalog retry; active board and panel fit 1024×600',async()=>{
     await open(on,'puzzles','ru',1024,600);await screen().waitFor();
     await page.locator('[data-level="professional"]').click();await page.locator('[data-theme="mate1"]').click();

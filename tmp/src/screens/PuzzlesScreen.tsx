@@ -136,6 +136,7 @@ export default function PuzzlesScreen() {
   const puzzle = attempt?.puzzle;
   const orientation = useMemo(() => puzzle ? gameAt(puzzle, []).turn() : 'w', [puzzle]);
   const canReview = terminal(attempt);
+  const turn = attempt && !finished && !canReview ? board.turn() : null;
   const completed = series?.outcomes.length ?? 0;
   const solved = series?.outcomes.filter(x => x === 'solved').length ?? 0;
   const active = attempt?.phase === 'active' && !loading && !finished;
@@ -156,46 +157,41 @@ export default function PuzzlesScreen() {
     setSeries({ ...series, index });
     setPosition(newAttempt(series.puzzles[index]));
   };
+  // During a series the "new series" button shares the last row with "next".
+  const inSeries = Boolean(series) && !finished && !error;
   const status = loading ? copy.loading : error ? copy.error : finished ? copy.complete :
     !attempt ? copy.ready : attempt.phase === 'reply' ? copy.opponentReply :
     attempt.phase === 'solved' ? copy.solved : attempt.phase === 'revealed' ? copy.revealed :
     attempt.feedback === 'wrong' ? copy.wrong : attempt.feedback === 'correct' ? copy.correct :
-    `${copy.yourTurn}: ${orientation === 'w' ? copy.white : copy.black}`;
+    copy.findMove;
   const statusTone = error || attempt?.feedback === 'wrong' ? 'wrong' :
     attempt?.phase === 'solved' || attempt?.feedback === 'correct' ? 'correct' : 'neutral';
 
   return (
     <section className="puzzles-page" data-puzzles-screen="" aria-label={copy.nav}>
       <div className="puzzles-workspace">
-        <div className="puzzles-board-column">
-          <div className="puzzles-board-top">
-            <h1>{copy.heading}</h1>
-            <span className="puzzles-board-context">{series ? `${copy[series.level]} · ${copy[series.theme]}` : copy.preview}</span>
-          </div>
-          <div className="puzzles-board-group">
-            <div className="puzzles-side"><span className={`puzzles-color ${orientation === 'w' ? 'black' : 'white'}`} />{orientation === 'w' ? copy.black : copy.white}</div>
-            <div className="puzzles-board-frame" data-puzzle-board="" data-puzzle-id={attempt?.puzzle.id}>
-              <ChessBoard className="!p-0 !border-none" game={board} orientation={orientation}
-                overrideBoardTheme="Classic Wood" homeBlackInk homeChessComPalette={import.meta.env.VITE_HOME_CHESSCOM_PIECES === 'true'}
-                showCoordinates markInsideCoordinates
-                highlightedSquares={attempt ? hintSquare(attempt) : []}
-                readOnly={!active} onMove={onMove} />
-            </div>
-            <div className="puzzles-side bottom"><span className={`puzzles-color ${orientation === 'w' ? 'white' : 'black'}`} />{orientation === 'w' ? copy.white : copy.black}
-              {attempt && <span className="puzzles-board-turn">{copy.yourTurn}: {board.turn() === 'w' ? copy.white : copy.black}</span>}
-            </div>
-            <nav className="puzzles-move-nav" aria-label={copy.moveNavigation} data-puzzle-moves="">
-              {([
-                [copy.first, ChevronsLeft, 0, !canReview || attempt.review === 0],
-                [copy.previous, ChevronLeft, (attempt?.review ?? 0) - 1, !canReview || attempt.review === 0],
-                [copy.forward, ChevronRight, (attempt?.review ?? 0) + 1, !canReview || attempt.review === attempt.played.length],
-                [copy.last, ChevronsRight, attempt?.played.length ?? 0, !canReview || attempt.review === attempt.played.length],
-              ] as const).map(([label, Icon, cursor, disabled]) => <button key={label} type="button" className="puzzles-button" aria-label={label} title={label} disabled={disabled} onClick={() => changeReview(cursor)}><Icon size={20} aria-hidden="true" /></button>)}
-            </nav>
-          </div>
+        {/* The lamp follows the side to move and is empty before a series and after the solution. */}
+        <div className="puzzles-turn" data-puzzle-turn={turn ?? ''}>
+          {turn && <><span className="puzzles-turn-lamp" data-side={turn} aria-hidden="true" />{turn === 'w' ? copy.whiteToMove : copy.blackToMove}</>}
         </div>
+        <div className="puzzles-board-frame" data-puzzle-board="" data-puzzle-id={attempt?.puzzle.id}>
+          <ChessBoard className="!p-0 !border-none" game={board} orientation={orientation}
+            overrideBoardTheme="Classic Wood" homeBlackInk homeChessComPalette={import.meta.env.VITE_HOME_CHESSCOM_PIECES === 'true'}
+            showCoordinates markInsideCoordinates
+            highlightedSquares={attempt ? hintSquare(attempt) : []}
+            readOnly={!active} onMove={onMove} />
+        </div>
+        <nav className="puzzles-move-nav" aria-label={copy.moveNavigation} data-puzzle-moves="">
+          {([
+            [copy.first, ChevronsLeft, 0, !canReview || attempt.review === 0],
+            [copy.previous, ChevronLeft, (attempt?.review ?? 0) - 1, !canReview || attempt.review === 0],
+            [copy.forward, ChevronRight, (attempt?.review ?? 0) + 1, !canReview || attempt.review === attempt.played.length],
+            [copy.last, ChevronsRight, attempt?.played.length ?? 0, !canReview || attempt.review === attempt.played.length],
+          ] as const).map(([label, Icon, cursor, disabled]) => <button key={label} type="button" className="puzzles-button" aria-label={label} title={label} disabled={disabled} onClick={() => changeReview(cursor)}><Icon size={20} aria-hidden="true" /></button>)}
+        </nav>
 
         <div className="puzzles-panel" data-puzzle-panel="">
+          <h1><span>{copy.heading}</span></h1>
           <fieldset>
             <legend>{copy.difficulty}</legend>
             <div className="puzzles-levels">
@@ -209,7 +205,7 @@ export default function PuzzlesScreen() {
               <button type="button" className="puzzles-button puzzles-studies" disabled>{copy.studies}</button>
             </div>
           </fieldset>
-          <button type="button" className={series && !finished && !error ? "puzzles-button puzzles-new-series" : "puzzles-primary"} data-puzzle-start="" disabled={loading} onClick={() => void start(error ? failedRepeat : null)}>{error ? copy.retry : finished || series ? copy.newSeries : copy.start}</button>
+          {!inSeries && <button type="button" className="puzzles-primary" data-puzzle-start="" disabled={loading} onClick={() => void start(error ? failedRepeat : null)}>{error ? copy.retry : finished || series ? copy.newSeries : copy.start}</button>}
           <div className="puzzles-progress">
             <div className="puzzles-progress-label">
               <span>{series && !finished ? `${copy.series} ${series.index + 1}` : copy.completed}</span>
@@ -223,10 +219,11 @@ export default function PuzzlesScreen() {
           </div>
           {finished ? (
             <button type="button" className="puzzles-button puzzles-repeat" data-puzzle-repeat="" disabled={loading || !last} onClick={() => last && void start(last)}>{copy.repeat}</button>
-          ) : (
+          ) : inSeries && (
             <div className="puzzles-actions">
               <button type="button" className="puzzles-button" data-puzzle-hint="" disabled={!active || !attempt || attempt.hint} onClick={() => liveAttempt.current && setPosition({ ...liveAttempt.current, hint: true })}>{copy.hint}</button>
               <button type="button" className="puzzles-button" data-puzzle-reveal="" disabled={!active} onClick={() => liveAttempt.current && commitAttempt(reveal(liveAttempt.current))}>{copy.solution}</button>
+              <button type="button" className="puzzles-button" data-puzzle-start="" disabled={loading} onClick={() => void start(null)}>{copy.newSeries}</button>
               <button type="button" className="puzzles-button puzzles-next" data-puzzle-next="" disabled={!canReview || loading} onClick={next}>{series?.index === SERIES_LENGTH - 1 ? copy.finish : copy.next}</button>
             </div>
           )}
@@ -234,9 +231,9 @@ export default function PuzzlesScreen() {
             <button type="button" className="puzzles-button puzzles-repeat" data-puzzle-repeat="" disabled={loading} onClick={() => void start(last)}>{copy.repeat}</button>
           )}
           <div className="puzzles-footer">
-            <span>{copy.scoreToday}</span><strong data-puzzle-today="">{daily.ids.length}</strong>
+            <span>{copy.scoreToday}: <strong data-puzzle-today="">{daily.ids.length}</strong></span>
+            <a className="puzzles-source" href="https://database.lichess.org/#puzzles" target="_blank" rel="noreferrer">{copy.source}</a>
           </div>
-          <a className="puzzles-source" href="https://database.lichess.org/#puzzles" target="_blank" rel="noreferrer">{copy.source}</a>
         </div>
       </div>
     </section>
