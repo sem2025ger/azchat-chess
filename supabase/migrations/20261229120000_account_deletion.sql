@@ -5,6 +5,16 @@
 -- soft-deletes the auth user, which clears e-mail, password, metadata and sessions.
 BEGIN;
 
+-- State of every deletion, so that a restart never forgets an open one. Finished rows stay:
+-- they hold only the random id and show what to delete again after restoring a backup.
+CREATE TABLE private.account_deletions (
+  user_id uuid PRIMARY KEY,
+  started_at timestamptz NOT NULL DEFAULT now(),
+  finished_at timestamptz
+);
+ALTER TABLE private.account_deletions ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON private.account_deletions FROM PUBLIC, anon, authenticated, service_role;
+
 CREATE FUNCTION public.erase_account(p_user uuid, p_confirm text) RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $fn$
 DECLARE
@@ -59,6 +69,13 @@ BEGIN
   UPDATE public.chess_club_challenges SET status = 'cancelled'
     WHERE status = 'open' AND p_user IN (created_by, target_user_id);
   UPDATE public.chess_clubs SET pinned_body = NULL, pinned_by = NULL, pinned_at = NULL WHERE pinned_by = p_user;
+  -- Rooms and events of other members keep their title unless it contains the old name.
+  IF who.role IS DISTINCT FROM 'deleted' THEN
+    UPDATE public.chess_clubs SET name = 'Schachraum' WHERE created_by = p_user AND kind = 'room' AND position(lower(who.username) IN lower(name)) > 0;
+    UPDATE public.chess_clubs SET description = '' WHERE created_by = p_user AND kind = 'room' AND position(lower(who.username) IN lower(description)) > 0;
+    UPDATE public.chess_club_events SET title = 'Turnier' WHERE created_by = p_user AND position(lower(who.username) IN lower(title)) > 0;
+    UPDATE public.individual_tournament_drafts SET name = 'Turnier' WHERE organizer_id = p_user AND position(lower(who.username) IN lower(name)) > 0;
+  END IF;
   UPDATE public.chess_clubs SET created_by = NULL WHERE created_by = p_user;
 
   DELETE FROM public.chess_club_message_reactions WHERE user_id = p_user;
@@ -75,6 +92,9 @@ BEGIN
     AND NOT EXISTS (SELECT 1 FROM public.chess_club_members m WHERE m.club_id = c.id)
     AND NOT EXISTS (SELECT 1 FROM public.clubs_nrw_room_links l WHERE l.room_id = c.id);
   DELETE FROM public.chess_user_blocks WHERE p_user IN (blocker_id, blocked_id);
+  -- Published recordings and unused uploads alike; the server removes the files.
+  UPDATE public.schach_voice_files SET expires_at = now()
+    WHERE path LIKE '%/' || p_user::text || '/%' AND (expires_at IS NULL OR expires_at > now());
   DELETE FROM public.chessaz_feedback WHERE user_id = p_user;
   DELETE FROM public.chat_messages WHERE player_id = p_user;
   DELETE FROM public.matchmaking_queue WHERE player_id = p_user;
@@ -114,24 +134,59 @@ BEGIN
   END LOOP;
   UPDATE public.profiles SET username = placeholder, role = 'deleted', country_code = NULL,
     rating_blitz = NULL, rating_rapid = NULL, rating_bullet = NULL, created_at = NULL WHERE id = p_user;
+  INSERT INTO private.account_deletions(user_id) VALUES (p_user) ON CONFLICT (user_id) DO NOTHING;
 END
 $fn$;
 REVOKE ALL ON FUNCTION public.erase_account(uuid, text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.erase_account(uuid, text) TO service_role;
 
--- Accounts whose second step (sign-in data) is still missing; the server finishes them.
-CREATE FUNCTION public.unfinished_account_deletions() RETURNS SETOF uuid
+-- Deletions that are not finished yet; the server goes on with them after every start.
+CREATE FUNCTION public.unfinished_account_deletions() RETURNS TABLE (user_id uuid, auth_deleted boolean)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $fn$
 BEGIN
-  RETURN QUERY SELECT p.id FROM public.profiles p JOIN auth.users u ON u.id = p.id
-    WHERE p.role = 'deleted' AND u.deleted_at IS NULL LIMIT 50;
+  RETURN QUERY SELECT a.user_id, u.id IS NULL OR u.deleted_at IS NOT NULL
+    FROM private.account_deletions a LEFT JOIN auth.users u ON u.id = a.user_id
+    WHERE a.finished_at IS NULL ORDER BY a.started_at LIMIT 50;
 END
 $fn$;
-REVOKE ALL ON FUNCTION public.unfinished_account_deletions() FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.unfinished_account_deletions() TO service_role;
+
+-- Last step: clears late writes once more and finishes only when the sign-in data and all
+-- voice files are gone. Returns false while something is left.
+CREATE FUNCTION public.complete_account_deletion(p_user uuid) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $fn$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM private.account_deletions a WHERE a.user_id = p_user) THEN
+    RAISE EXCEPTION 'no_deletion' USING ERRCODE = '22023';
+  END IF;
+  PERFORM public.erase_account(p_user, '');
+  IF EXISTS (SELECT 1 FROM auth.users u WHERE u.id = p_user AND u.deleted_at IS NULL)
+    OR EXISTS (SELECT 1 FROM public.schach_voice_files f WHERE f.path LIKE '%/' || p_user::text || '/%') THEN RETURN false; END IF;
+  UPDATE private.account_deletions a SET finished_at = coalesce(a.finished_at, now()) WHERE a.user_id = p_user;
+  RETURN true;
+END
+$fn$;
+REVOKE ALL ON FUNCTION public.unfinished_account_deletions(), public.complete_account_deletion(uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.unfinished_account_deletions(), public.complete_account_deletion(uuid) TO service_role;
+
+-- A game and a deletion of the same account wait for each other: erase_account locks the
+-- profile first and then looks for a running game, a new game needs the same row.
+CREATE FUNCTION private.refuse_game_of_deleted_account() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $fn$
+DECLARE player record;
+BEGIN
+  FOR player IN SELECT p.role FROM public.profiles p
+    WHERE p.id IN ((NEW.state->'userIds'->>'w')::uuid, (NEW.state->'userIds'->>'b')::uuid) ORDER BY p.id FOR KEY SHARE LOOP
+    IF player.role = 'deleted' THEN RAISE EXCEPTION 'account_deleted' USING ERRCODE = '42501'; END IF;
+  END LOOP;
+  RETURN NEW;
+END
+$fn$;
+REVOKE ALL ON FUNCTION private.refuse_game_of_deleted_account() FROM PUBLIC, anon, authenticated;
+CREATE TRIGGER durable_games_account_guard BEFORE INSERT ON public.durable_games
+  FOR EACH ROW EXECUTE FUNCTION private.refuse_game_of_deleted_account();
 
 -- An access token that was issued before the deletion stays valid until it expires.
--- PostgREST runs this check before every request, so such a token can do nothing.
+-- PostgREST runs this check before every request once the next migration switches it on.
 CREATE FUNCTION public.refuse_deleted_account() RETURNS void
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $fn$
 BEGIN
@@ -141,15 +196,5 @@ BEGIN
 END
 $fn$;
 GRANT EXECUTE ON FUNCTION public.refuse_deleted_account() TO anon, authenticated, service_role;
-DO $hook$ BEGIN
-  IF EXISTS (SELECT 1 FROM pg_catalog.pg_db_role_setting s JOIN pg_catalog.pg_roles r ON r.oid = s.setrole, unnest(s.setconfig) c
-      WHERE r.rolname = 'authenticator' AND c LIKE 'pgrst.db_pre_request=%' AND c <> 'pgrst.db_pre_request=public.refuse_deleted_account') THEN
-    RAISE EXCEPTION 'another db_pre_request is already configured';
-  END IF;
-  IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'authenticator') THEN
-    ALTER ROLE authenticator SET pgrst.db_pre_request = 'public.refuse_deleted_account';
-    NOTIFY pgrst, 'reload config';
-  END IF;
-END $hook$;
 
 COMMIT;

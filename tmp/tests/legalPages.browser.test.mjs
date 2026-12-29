@@ -64,8 +64,8 @@ test('Impressum and Datenschutz: complete with operator data, absent without it'
     for (const [server, count, extras] of [[on, 10, false], [all, 13, true]]) {
       await open(server, 'datenschutz', 'de', 1536, 737); await legal('datenschutz').waitFor();
       const text = await legal('datenschutz').innerText();
-      for (const part of ['Art. 13', 'Mikrofon', 'World Chat', 'Turniere und Mannschaften', 'Meine Partien', 'OpenAI Ireland Ltd.', 'Gemini', 'KI-Trainer', 'Turnierassistent', 'ratings.fide.com']) if (part !== 'Art. 13') assert.equal(text.includes(part), extras, part);
-      for (const part of ['Maria Muster', 'Vercel Inc.', 'Render Services, Inc.', 'Supabase, Inc.', 'Art. 46', 'Widerspruchsrecht', 'Landesbeauftragten für Datenschutz', '§ 25 Abs. 2 Nr. 2 TDDDG']) assert.ok(text.includes(part), part);
+      for (const part of ['Art. 13', 'Mikrofon', 'World Chat', 'Turniere und Mannschaften', 'im Partienarchiv', 'OpenAI Ireland Ltd.', 'Gemini', 'KI-Trainer', 'Turnierassistent', 'ratings.fide.com']) if (part !== 'Art. 13') assert.equal(text.includes(part), extras, part);
+      for (const part of ['Maria Muster', extras ? 'Meine Partien vor anderen Spielern verbergen' : 'Meine Partien nicht im Chat zeigen', 'über einen Link, den wir dir per E-Mail schicken', 'Vercel Inc.', 'Render Services, Inc.', 'Supabase, Inc.', 'Art. 46', 'Widerspruchsrecht', 'Landesbeauftragten für Datenschutz', '§ 25 Abs. 2 Nr. 2 TDDDG']) assert.ok(text.includes(part), part);
       assert.ok(!text.includes('Sentry'));
       const numbers = (await legal('datenschutz').locator('h2').allInnerTexts()).map(h => /^(\d+)\./.exec(h)?.[1]).filter(Boolean).map(Number);
       assert.deepEqual(numbers, Array.from({ length: count }, (_, i) => i + 1));
@@ -108,7 +108,7 @@ test('Impressum and Datenschutz: complete with operator data, absent without it'
   await t.test('maintenance mode hides the site but not the legal pages', async () => {
     const hold = await serverFor('hold', { ...operator, VITE_MAINTENANCE_MODE: 'true' }); t.after(() => hold.close());
     for (const path of ['home', 'profile', 'settings']) {
-      await open(hold, path, 'de', 390, 844); await page.getByText('We are preparing for launch.').waitFor();
+      await open(hold, path, 'de', 390, 844); await page.getByText('We are preparing for launch.').waitFor(); assert.equal(await page.locator('h1').innerText(), 'chessaz.de');
       assert.equal(await page.locator('[data-legal-links] a').count(), 2);
       assert.equal(await page.locator('aside, [data-mobile-app-nav], #auth-email').count(), 0, path);
     }
@@ -151,8 +151,9 @@ test('Impressum and Datenschutz: complete with operator data, absent without it'
     await input.fill('AnnaMuster'); await capture('delete-390'); await button.click(); await state('password_required').waitFor(); assert.deepEqual([calls, signIns], [[], ['anna@example.test falsch-1']]);
     await secret.fill('richtig-1'); await button.click(); await state('active_game').waitFor();
     assert.deepEqual(calls, [['https://server.test/api/account/delete', { confirm: 'AnnaMuster' }, 'Bearer fresh.' + btoa(JSON.stringify({ sub: 'u1', exp: 4102444800 })) + '.x']]); assert.deepEqual(signIns.slice(1), ['anna@example.test richtig-1', 'logout'], 'the second sign-in ends after a refusal'); assert.equal(await page.evaluate(() => window.signedOut), undefined);
-    answer = [503, { code: 'retry' }]; await button.click(); await state('failed').waitFor(); assert.equal(await page.evaluate(() => window.signedOut), undefined);
+    answer = [503, { code: 'unavailable' }]; await button.click(); await state('failed').waitFor(); assert.equal(await page.evaluate(() => window.signedOut), undefined);
     answer = [200, { deleted: true }]; await button.click(); await state('done').waitFor(); assert.equal(await page.evaluate(() => window.signedOut), true);
+    await open(del, 'konto-loeschen', 'de&player=1', 1536, 737); await input.fill('AnnaMuster'); await secret.fill('richtig-1'); answer = [202, { deleted: true, pending: true }]; await button.click(); await state('pending').waitFor(); assert.equal(await page.evaluate(() => window.signedOut), true, 'closed, the rest follows');
     await open(del, 'datenschutz', 'de', 1536, 737); await legal('datenschutz').waitFor(); assert.equal(await legal('datenschutz').locator('a[href="/konto-loeschen"]').count(), 1);
     await open(on, 'konto-loeschen', 'de', 1536, 737); await page.waitForURL(/\/home/);
     await open(del, 'konto-loeschen', 'ru&player=1', 1536, 737); await page.locator('#delete-account-name').waitFor(); await capture('delete-1536');
@@ -168,7 +169,8 @@ test('a public production build without operator data fails, every other build p
   try {
     assert.throws(() => check('production', {}), /Impressum is incomplete/);
     assert.throws(() => check('production', { ...operator, VITE_LEGAL_EMAIL: '' }), /Impressum is incomplete/);
-    check('production', operator); check('production', { VITE_MAINTENANCE_MODE: 'true' }); check('preview', {});
+    assert.throws(() => check('production', { VITE_MAINTENANCE_MODE: 'true' }), /Impressum is incomplete/);
+    check('production', operator); check('production', { ...operator, VITE_MAINTENANCE_MODE: 'true' }); check('preview', {});
   } finally { if (before === undefined) delete process.env.VERCEL_ENV; else process.env.VERCEL_ENV = before; }
 });
 

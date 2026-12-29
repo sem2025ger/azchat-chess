@@ -8,8 +8,8 @@ export default defineConfig({
     name: 'chessaz-build-commit',
     apply: 'build',
     configResolved(config) {
-      // The public site never goes online without its Impressum and Datenschutz.
-      if (process.env.VERCEL_ENV === 'production' && config.env.VITE_MAINTENANCE_MODE !== 'true' && !readLegalOperator(config.env))
+      // chessaz.de never goes online without its Impressum and Datenschutz, not even the maintenance page.
+      if (process.env.VERCEL_ENV === 'production' && !readLegalOperator(config.env))
         throw new Error('Impressum is incomplete: set VITE_LEGAL_NAME, VITE_LEGAL_STREET, VITE_LEGAL_CITY and VITE_LEGAL_EMAIL');
       if (process.env.VERCEL_ENV !== 'preview' ||
           !['qa/mobile-integrated', 'fix/mobile-gameplay-20261218'].includes(process.env.VERCEL_GIT_COMMIT_REF ?? '')) return;

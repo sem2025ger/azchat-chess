@@ -75,7 +75,8 @@ function setTokenVerifier(verifier) {
 }
 
 async function verifyTokenProxy(token) {
-  return tokenVerifier(token);
+  const user = await tokenVerifier(token);
+  return user?.id && closedAccounts.has(user.id) ? null : user;
 }
 
 const app = express();
@@ -115,10 +116,10 @@ const corsOptions = {
 
 app.use(cors(corsOptions));
 if (process.env.SCHACH_TREFF_CLUB_BOARD === "true" && clubClient) {
-  require("./clubBoard").install(app, clubClient, verifySupabaseToken);
+  require("./clubBoard").install(app, clubClient, verifyTokenProxy);
 }
 if (process.env.SCHACH_TREFF_VOICE_REVIEW === "true" && clubClient) {
-  require("./voiceReview").registerVoiceReview(app, clubClient, verifySupabaseToken, token =>
+  require("./voiceReview").registerVoiceReview(app, clubClient, verifyTokenProxy, token =>
     createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { accessToken: async () => token }));
 }
 if (process.env.CLUBS_NRW_ENABLED === 'true') app.get('/api/clubs-nrw/news', createNrwNewsHandler({ enabled: process.env.NRW_NEWS_FEEDS_ENABLED === 'true' }));
@@ -137,13 +138,15 @@ const advanceIndividualTournaments = process.env.INDIVIDUAL_TOURNAMENTS_LIVE_ENA
     client: clubClient, verifyToken: verifyTokenProxy,
     logError: code => console.warn('[individual-tournaments]', code),
   }) : null;
-// Accounts being deleted or already deleted: no new connection, action or game.
+// Accounts being deleted or already deleted: no request, connection, action or game.
 const closedAccounts = new Set();
+// Players of a game that is being stored. Kept by account, because a socket can vanish meanwhile.
+const startingAccounts = new Set();
 const accountGate = {
   // Both storage modes: a room is in activeRooms with or without durable games.
   hold(userId) {
     const sockets = [...io.sockets.sockets.values()].filter(socket => socket.data.userId === userId);
-    if (pendingBullet.has(userId) || waitingQueue.some(socket => socket.data.userId === userId) ||
+    if (startingAccounts.has(userId) || pendingBullet.has(userId) || waitingQueue.some(socket => socket.data.userId === userId) ||
         sockets.some(socket => socket.data.startingGame) ||
         [...activeRooms.values()].some(room => room.status !== 'ended' && Object.values(room.userIds ?? {}).includes(userId))) return false;
     closedAccounts.add(userId);
@@ -152,11 +155,16 @@ const accountGate = {
   release(userId) { closedAccounts.delete(userId); },
   close(userId) {
     closedAccounts.add(userId);
+    for (const [roomId, target] of inviteTargets) if (target === userId) {
+      inviteTargets.delete(roomId);
+      const room = activeRooms.get(roomId);
+      if (room?.status === 'pending') io.to(room.players.w || room.players.b).emit('invitation_declined', { roomId });
+    }
     for (const socket of io.sockets.sockets.values()) if (socket.data.userId === userId) socket.disconnect(true);
   },
 };
 const accountDeletion = process.env.ACCOUNT_DELETION_ENABLED === 'true' && clubClient
-  ? require('./accountDeletion').installAccountDeletion(app, { client: clubClient, verifyToken: verifyTokenProxy, gate: accountGate,
+  ? require('./accountDeletion').installAccountDeletion(app, { client: clubClient, verifyToken: token => tokenVerifier(token), gate: accountGate,
     cleanVoice: () => require('./voiceReview').clean(clubClient),
     logError: code => console.warn('[account-deletion]', code) }) : null;
 require('./vorbereitung').installVorbereitungFromEnv(app,verifyTokenProxy);
@@ -192,7 +200,7 @@ const ALLOWED_TIME_CONTROLS = new Set(['1+0', '1+1', '2+1', '3+0', '3+2', '5+0',
 function getAvailableLobbySockets() {
   return [...lobbyPresence.entries()].flatMap(([id, userId]) => {
     const peer = io.sockets.sockets.get(id);
-    return peer?.connected && readyLobbySockets.has(id) && !socketToRoom.has(id) &&
+    return peer?.connected && !closedAccounts.has(userId) && readyLobbySockets.has(id) && !socketToRoom.has(id) &&
       !waitingQueue.some(s => s.id === id) && !peer.data?.startingGame
       ? [{ peer, userId }] : [];
   });
@@ -837,7 +845,7 @@ async function startClubChallengeGame(creator, opponent, timeControl) {
 
 function reserveTournamentPlayers(whiteId, blackId, reservedRoomId) {
   const players = [whiteId, blackId];
-  if (players.some(id => closedAccounts.has(id))) return null;
+  if (players.some(id => closedAccounts.has(id) || startingAccounts.has(id))) return null;
   if ([...activeRooms.values()].some(room => room.roomId !== reservedRoomId && room.status !== 'ended'
     && players.some(id => [room.userIds?.w, room.userIds?.b].includes(id)))) return null;
   const sockets = [...io.sockets.sockets.values()].filter(socket => socket.connected && players.includes(socket.data.userId));
@@ -847,7 +855,11 @@ function reserveTournamentPlayers(whiteId, blackId, reservedRoomId) {
   const [white, black] = players.map(id => sockets.find(socket => socket.data.userId === id));
   if (!white || !black) return null;
   for (const socket of sockets) socket.data.startingGame = true;
-  return { white, black, release() { for (const socket of sockets) socket.data.startingGame = false; } };
+  for (const id of players) startingAccounts.add(id);
+  return { white, black, release() {
+    for (const socket of sockets) socket.data.startingGame = false;
+    for (const id of players) startingAccounts.delete(id);
+  } };
 }
 
 async function startTournamentRoom(board, { white, black }) {
@@ -1029,6 +1041,7 @@ io.on('connection', (socket) => {
         player2.data.startingGame = true;
 
         const pair = [player1, player2];
+        for (const peer of pair) startingAccounts.add(peer.data.userId);
         const checkReady = pair.some(peer => peer.data.searchId);
         let release;
         if (checkReady) {
@@ -1038,6 +1051,7 @@ io.on('connection', (socket) => {
         const finishPairing = () => {
           for (const peer of pair) {
             peer.data.startingGame = false;
+            startingAccounts.delete(peer.data.userId);
             if (checkReady) pendingBullet.delete(peer.data.userId);
           }
           release?.();
@@ -1449,7 +1463,10 @@ io.on('connection', (socket) => {
 app.use(monitoring.expressErrorHandler);
 
 if (require.main === module) {
-  recoveryReady.then(() => server.listen(PORT, () => {
+  // A slow database must not hold up the start; resume() closes the accounts then.
+  const deletionsRestored = accountDeletion
+    ? Promise.race([accountDeletion.restore(), new Promise(resolve => { setTimeout(resolve, 5000).unref(); })]) : null;
+  Promise.all([recoveryReady, deletionsRestored]).then(() => server.listen(PORT, () => {
     console.log(`Server running on port ${PORT}`);
     if (advanceIndividualTournaments) {
       void advanceIndividualTournaments();
@@ -1493,5 +1510,7 @@ module.exports = {
   lobbyPresence,
   readyLobbySockets,
   accountGate,
+  reserveTournamentPlayers,
+  verifyTokenProxy,
 };
 

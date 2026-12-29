@@ -27,8 +27,33 @@ test('account gate: no deletion during a search or game, no game during or after
     assert.equal(accountGate.hold(a), false, 'an open invitation'); cleanupRoom(room, activeRooms.get(room));
 
     assert.equal(accountGate.hold(a), true); const second = open(a); assert.equal((await next(second, 'connect_error')).message, 'unauthorized', 'no new connection');
-    const gone = next(anna, 'disconnect'); accountGate.close(a); await gone;
+    // An invitation to a closed account is cancelled, and nobody can send a new one.
+    accountGate.release(a);
+    for (const socket of [anna, bob]) socket.emit('lobby_presence_enter'); await settle(); anna.emit('lobby_ready_set', { ready: true });
+    const hosted = next(bob, 'private_room_created'); bob.emit('create_private_room', { timeControl: '3+2' }); const { roomId: invite } = await hosted; await settle();
+    const received = next(anna, 'lobby_game_invitation'); bob.emit('invite_lobby_player', { targetUserId: a, roomId: invite }); await received;
+    assert.equal(accountGate.hold(a), true, 'an incoming invitation does not prevent the deletion');
+    const declined = next(bob, 'invitation_declined');
+    const gone = next(anna, 'disconnect'); accountGate.close(a); await gone; assert.equal((await declined).roomId, invite);
+    const failed = next(bob, 'invitation_failed'); bob.emit('invite_lobby_player', { targetUserId: a, roomId: invite }); assert.equal((await failed).reason, 'player_unavailable');
     const again = open(a), refused = next(again, 'connect_error'); assert.equal((await refused).message, 'unauthorized');
     assert.equal(bob.connected, true, 'other players stay connected');
   } finally { for (const socket of sockets) socket.disconnect(); for (const [id, room] of activeRooms) cleanupRoom(id, room); await new Promise(resolve => io.close(resolve)); }
+});
+
+test('a player who loses the connection while the game is being stored still counts as starting', async () => {
+  const { durableGames, reserveTournamentPlayers } = require('./index'); const c = '33333333-3333-4333-8333-333333333333', d = '44444444-4444-4444-8444-444444444444';
+  const sockets = [c, d].map(userId => ({ id: 's-' + userId, connected: true, data: { userId } })), original = io.sockets.sockets;
+  assert.ok(durableGames); io.sockets.sockets = new Map(sockets.map(socket => [socket.id, socket]));
+  try {
+    const reservation = reserveTournamentPlayers(c, d, null); assert.ok(reservation);
+    io.sockets.sockets = new Map(); assert.equal(accountGate.hold(c), false); assert.equal(accountGate.hold(d), false);
+    reservation.release(); assert.equal(accountGate.hold(c), true); accountGate.release(c);
+  } finally { io.sockets.sockets = original; }
+});
+
+test('no server request is accepted for a closed account', async () => {
+  const { verifyTokenProxy } = require('./index'); setTokenVerifier(async token => ({ id: token }));
+  assert.equal((await verifyTokenProxy(b)).id, b); accountGate.close(b);
+  assert.equal(await verifyTokenProxy(b), null); accountGate.release(b); assert.equal((await verifyTokenProxy(b)).id, b);
 });
