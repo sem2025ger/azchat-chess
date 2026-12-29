@@ -75,7 +75,6 @@ export default function UpdatePasswordScreen() {
 
   return (
     <div className="max-w-6xl mx-auto px-4 py-8 md:px-8 overflow-y-auto bg-transparent min-h-0 h-full touch-pan-y flex flex-col items-center justify-center relative max-md:px-3 max-md:py-3 max-md:justify-start">
-      <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/stardust.png')] opacity-30 mix-blend-overlay"></div>
       
       <div className="w-full md:w-[700px] lg:w-[740px] max-w-[calc(100vw-2rem)] bg-neutral-900/85 backdrop-blur-2xl border-[2px] border-transparent rounded-[1.75rem] p-7 md:p-10 lg:p-11 shadow-[0_30px_90px_-35px_rgba(0,0,0,0.95)] relative overflow-hidden panel-glow-cycle transition-all max-md:p-4 max-md:rounded-2xl max-md:my-auto max-md:shrink-0">
         <div className="absolute -left-20 -top-20 w-[400px] h-[400px] bg-chess-gold/10 blur-[120px] pointer-events-none" />

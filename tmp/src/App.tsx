@@ -10,6 +10,8 @@ import { TournamentOnlineBanner } from './components/teamTournaments/TournamentO
 import MaintenancePage from './components/MaintenancePage';
 const ClubInviteScreen = lazy(() => import('./screens/ClubInviteScreen'));
 import { routeLoaders } from './routeLoaders';
+import { legalOperator } from './legal/operator';
+const LegalScreen = lazy(() => import('./screens/LegalScreen'));
 
 // Lazy-loaded Screens for code-splitting and fast initial load
 const HomeScreen = mobileTab(routeLoaders.home, true);
@@ -52,6 +54,8 @@ function App() {
                     <Route path="schach-treff/einladung/:token" element={<ClubInviteScreen />} />
                     <Route path="profile" element={<ProfileScreen />} />
                     <Route path="settings" element={<SettingsScreen />} />
+                    {legalOperator && <Route path="impressum" element={<LegalScreen page="impressum" />} />}
+                    {legalOperator && <Route path="datenschutz" element={<LegalScreen page="datenschutz" />} />}
                     {import.meta.env.VITE_SPIELER_V1_ENABLED === 'true' && <Route path="spieler" element={<SpielerScreen />} />}
                     <Route path="update-password" element={<UpdatePasswordScreen />} />
                     {(import.meta.env.VITE_SPIELTAG_ENABLED === 'true' || import.meta.env.VITE_TEAM_TOURNAMENTS_ENABLED === 'true') && <Route path="spieltag" element={<SpieltagScreen />} />}
