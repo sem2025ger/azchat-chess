@@ -13,6 +13,7 @@ import { authCallbackUrl, clubReturnTarget, inviteReturnTarget, inviteAuthCallba
 import { nrwAuthReturnTarget } from '../lib/nrwAuthReturn';
 import { tournamentsEnabled } from '../services/teamTournaments';
 import { prefetchRoute } from '../routeLoaders';
+import { RegistrationPrivacyNotice } from '../legal/LegalLinks';
 import { clsx } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 
@@ -309,7 +310,6 @@ export default function ProfileScreen() {
   if (!session) {
     return (
       <div className="max-w-6xl mx-auto px-4 py-8 md:px-8 overflow-y-auto lg:overflow-hidden bg-transparent h-full min-h-0 touch-pan-y pb-28 lg:pb-0 lg:h-full flex flex-col items-center justify-center relative max-md:w-full max-md:px-3 max-md:py-2 max-md:pb-2 max-md:justify-start">
-        <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/stardust.png')] opacity-30 mix-blend-overlay"></div>
         
         <div className="w-full md:w-[620px] lg:w-[660px] max-w-[calc(100vw-2rem)] bg-[#171717] backdrop-blur-2xl border border-white/10 rounded-[1.75rem] p-7 md:p-8 lg:p-8 shadow-none animate-fade-in-up relative overflow-hidden transition-all max-md:shrink-0 max-md:p-4 max-md:rounded-2xl max-md:backdrop-blur-none">
           
@@ -415,6 +415,8 @@ export default function ProfileScreen() {
                 {authLoading ? <Loader2 size={18} className="animate-spin" /> : null}
                 {isLoginMode ? t('auth.submitLogin') : t('auth.submitRegister')}
               </button>
+
+              {!isLoginMode && <RegistrationPrivacyNotice />}
 
               {isLoginMode && (
                 <>

@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import { readLegalOperator } from './src/legal/readOperator.ts'
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -7,6 +8,9 @@ export default defineConfig({
     name: 'chessaz-build-commit',
     apply: 'build',
     configResolved(config) {
+      // chessaz.de never goes online without its Impressum and Datenschutz, not even the maintenance page.
+      if (process.env.VERCEL_ENV === 'production' && !readLegalOperator(config.env))
+        throw new Error('Impressum is incomplete: set VITE_LEGAL_NAME, VITE_LEGAL_STREET, VITE_LEGAL_CITY and VITE_LEGAL_EMAIL');
       if (process.env.VERCEL_ENV !== 'preview' ||
           !['qa/mobile-integrated', 'fix/mobile-gameplay-20261218'].includes(process.env.VERCEL_GIT_COMMIT_REF ?? '')) return;
       const required = ['VITE_SPIELTAG_ENABLED', 'VITE_PROFILE_V2', 'VITE_HOME_UNIFIED_CARD',

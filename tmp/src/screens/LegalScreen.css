@@ -1,0 +1,14 @@
+.legal-page{width:100%;max-width:800px;margin:0 auto;padding:36px 24px 72px;color:#d3d1cb;font:400 16px/1.65 Inter,system-ui,sans-serif;overflow-wrap:anywhere}
+.legal-page h1{margin:0 0 20px;color:#f2eee3;font-size:30px;line-height:1.25;font-weight:700}
+.legal-page h2{margin:34px 0 10px;color:#f2eee3;font-size:19px;line-height:1.35;font-weight:600}
+.legal-page h3{margin:20px 0 6px;color:#e6e2d8;font-size:16px;font-weight:600}
+.legal-page p{margin:0 0 12px}
+.legal-page ul{margin:0 0 12px;padding-left:22px;list-style:disc}
+.legal-page li{margin:0 0 6px}
+.legal-page a{color:#a9c3d6;text-decoration:underline;text-underline-offset:3px}
+.legal-page a:focus-visible{outline:2px solid #9fb4c5;outline-offset:2px;border-radius:3px}
+.legal-page address{margin:0 0 12px;font-style:normal}
+.legal-page .legal-note{padding:10px 14px;border:1px solid rgba(214,222,231,.22);border-radius:10px;color:#b8b8b8;font-size:14px}
+.legal-page .legal-objection{padding:14px 16px;border:1px solid #6b89a0;border-radius:10px}
+.legal-page .legal-objection h2{margin-top:0}
+@media(max-width:767px){.legal-page{padding:20px 16px 40px;font-size:15px}.legal-page h1{font-size:24px}}
