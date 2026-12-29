@@ -17,12 +17,12 @@ const cleared = `chat_messages.player_id chess_chat_settings.user_id chess_club_
  chess_club_members.user_id chess_club_message_reactions.user_id chess_club_message_reports.reporter_id chess_club_read_state.user_id
  chess_club_tournament_entries.user_id chess_clubs.created_by chess_clubs.pinned_by chess_user_blocks.blocked_id chess_user_blocks.blocker_id
  chessaz_feedback.user_id clubs_nrw_members.user_id clubs_nrw_roles.user_id individual_tournament_players.user_id matchmaking_queue.player_id
- spieler_claims.user_id spieltag_team_members.user_id team_tournament_organizers.user_id team_tournament_roles.user_id username_backfill_log.user_id`.split(/\s+/);
+ review_events.user_id spieler_claims.user_id spieltag_team_members.user_id team_tournament_organizers.user_id team_tournament_roles.user_id username_backfill_log.user_id`.split(/\s+/);
 const refused = ['spieler_opt_out.user_id'];
 // These rows only keep the random id of the anonymous placeholder.
 const pseudonymous = `chess_club_challenges.accepted_by chess_club_challenges.created_by chess_club_challenges.target_user_id chess_club_events.created_by
  chess_club_messages.author_id clubs_nrw_calendar.created_by clubs_nrw_calendar.updated_by clubs_nrw_duels.created_by clubs_nrw_league_rows.updated_by
- individual_tournament_drafts.organizer_id matches.black_id matches.white_id matches.winner_id moves.player_id profiles.id review_events.user_id
+ individual_tournament_drafts.organizer_id matches.black_id matches.white_id matches.winner_id moves.player_id profiles.id
  spieltag_matches.created_by spieltag_matches.updated_by team_tournament_m3_action_audit.actor_id team_tournament_m3_board_reports.actor_id
  team_tournament_m3_create_requests.creator team_tournament_m3_entries.captain_id team_tournament_m3_invites.redeemed_by team_tournament_m3_lineups.player_id
  team_tournament_m3_online_boards.black_id team_tournament_m3_online_boards.white_id team_tournament_m3_revision_lineups.player_id`.split(/\s+/);
@@ -35,7 +35,7 @@ test('erase_account on the complete schema', { skip: !url, timeout: 60000 }, asy
   target.pathname = '/' + name;
   const db = new Client({ connectionString: target.toString() }); await db.connect();
   t.after(async () => { await db.end(); await admin.query('DROP DATABASE ' + name + ' WITH (FORCE)'); await admin.end(); });
-  await db.query(stub);
+  await db.query(stub); await db.query('ALTER TABLE auth.users ADD COLUMN deleted_at timestamptz');
   for (const file of readdirSync(dir).filter(f => f.endsWith('.sql') && !legacy.includes(f)).sort()) await db.query(readFileSync(join(dir, file), 'utf8'));
   const one = async (sql, args = []) => (await db.query(sql, args)).rows[0];
   const count = async (sql, args = []) => Number((await one('SELECT count(*) n FROM ' + sql, args)).n);
@@ -74,7 +74,14 @@ test('erase_account on the complete schema', { skip: !url, timeout: 60000 }, asy
     const event = randomUUID();
     await db.query("INSERT INTO public.individual_tournament_drafts(id,organizer_id,name,starts_at,max_players) VALUES($1,$2,'Blitz',now()+interval '1 day',8)", [event, bob]);
     await db.query("INSERT INTO public.individual_tournament_events(id,status,round_no) VALUES($1,'playing',1)", [event]);
-    await db.query("INSERT INTO public.individual_tournament_players(event_id,player_no,user_id,name) VALUES($1,1,$2,'AnnaMuster'),($1,2,$3,'Bobby')", [event, anna, bob]);
+    await db.query("INSERT INTO public.individual_tournament_players(event_id,player_no,user_id,name) VALUES($1,1,$2,'AnnaMuster'),($1,2,$3,'Bobby'),($1,3,NULL,'GELOESCHT 1')", [event, anna, bob]);
+    // The board of the club, a review of a player claim, and a room that only she uses.
+    await db.query("INSERT INTO public.kb_seasons VALUES('2026-12-01','{}',(SELECT jsonb_agg(n) FROM generate_series(1,18) n)) ON CONFLICT DO NOTHING"); await db.query("INSERT INTO public.kb_entries VALUES('2026-12-01',$1)", [room]);
+    await db.query("INSERT INTO public.kb_players VALUES('2026-12-01',$1,$2)", [anna, room]);
+    await db.query("INSERT INTO public.kb_solves VALUES('2026-12-05',$1,$2,'2026-12-01',1,'{}')", [anna, room]);
+    await db.query("INSERT INTO spieler_admin.review_events(user_id,fide_id,kind,decision,previous_status,new_status) VALUES($1,4600001,'claim','approve','pending','verified')", [anna]);
+    const alone = (await one("INSERT INTO public.chess_clubs(slug,name,description,country_code,is_open,kind,created_by) VALUES('nur-anna','Nur ich','x','DE',false,'room',$1) RETURNING id", [anna])).id;
+    await join_(alone, anna, 'admin'); await message(alone, anna, 'Notiz');
     await db.query('INSERT INTO public.individual_tournament_pairings(event_id,round_no,board_no,white_no,black_no) VALUES($1,1,1,1,2)', [event]);
     for (const [table, column] of [['chess_club_message_reactions', 'user_id'], ['chess_club_message_reports', 'reporter_id'], ['chess_user_blocks', 'blocked_id'], ['chessaz_feedback', 'user_id'], ['individual_tournament_players', 'user_id']]) assert.equal(await count('public.' + table + ' WHERE ' + column + '=$1', [anna]), 1, table + ' is filled before');
     await assert.rejects(erase(bob, 'Bobby'), /active_tournament/);
@@ -88,7 +95,7 @@ test('erase_account on the complete schema', { skip: !url, timeout: 60000 }, asy
     assert.deepEqual([profile.role, profile.country_code, profile.rating_blitz, profile.rating_rapid, profile.rating_bullet, profile.created_at], ['deleted', null, null, null, null, null]);
     for (const ref of cleared.filter(r => r !== 'chess_chat_settings.user_id')) {
       const [table, column] = ref.split('.');
-      assert.equal(await count((table === 'username_backfill_log' ? 'private.' : 'public.') + table + ' WHERE ' + column + '=$1', [anna]), 0, ref);
+      assert.equal(await count(({ username_backfill_log: 'private.', review_events: 'spieler_admin.' }[table] ?? 'public.') + table + ' WHERE ' + column + '=$1', [anna]), 0, ref);
     }
     const settings = await one('SELECT dm_policy,hide_games FROM public.chess_chat_settings WHERE user_id=$1', [anna]);
     assert.deepEqual(settings, { dm_policy: 'none', hide_games: true });
@@ -100,14 +107,27 @@ test('erase_account on the complete schema', { skip: !url, timeout: 60000 }, asy
     assert.equal(await count('public.matches WHERE id=$1 AND white_id=$2 AND black_id=$3', [match.id, anna, bob]), 1, 'the game stays');
     assert.equal((await one('SELECT username FROM public.profiles WHERE id=$1', [bob])).username, 'Bobby');
     assert.equal(await count('public.schach_voice_files WHERE path=$1 AND expires_at<=now()', [audio]), 1, 'the audio file is queued for removal');
-    assert.deepEqual((await db.query('SELECT name FROM public.individual_tournament_players WHERE event_id=$1 ORDER BY player_no', [event])).rows.map(r => r.name), ['Geloescht 1', 'Bobby']);
+    const names = (await db.query('SELECT name FROM public.individual_tournament_players WHERE event_id=$1 ORDER BY player_no', [event])).rows.map(r => r.name);
+    assert.deepEqual(names, [names[0], 'Bobby', 'GELOESCHT 1']);
+    assert.match(names[0], /^Geloescht 1 [0-9a-f]{8}$/, 'the name is taken, so it gets an addition');
+    assert.equal(await count('public.chess_clubs WHERE id=$1', [alone]), 0, 'a room without members is gone');
+    assert.equal(await count('public.chess_clubs WHERE id=$1', [room]), 1);
+    assert.equal(await count("public.kb_solves s JOIN public.kb_players p USING(season,actor,club) WHERE s.club=$1 AND s.slot=1 AND s.actor<>$2", [room, anna]), 1, 'the board stays');
+    // Her id is left only where a finished game or a deleted message needs the placeholder.
+    const left = [];
+    for (const { s, t: table } of (await db.query("SELECT table_schema s,table_name t FROM information_schema.tables WHERE table_type='BASE TABLE' AND table_schema IN('public','private','spieler_admin')")).rows)
+      if (await count(`"${s}"."${table}" x WHERE x::text LIKE '%' || $1 || '%'`, [anna])) left.push(table);
+    assert.deepEqual(left.sort(), ['chess_chat_settings', 'chess_club_messages', 'matches', 'profiles', 'schach_voice_files']);
     assert.equal(await count('public.individual_tournament_pairings WHERE event_id=$1', [event]), 1, 'the pairing stays');
 
     // No text or JSON value anywhere still contains the old name or her words.
     const { rows } = await db.query("SELECT table_schema s,table_name t,column_name c FROM information_schema.columns JOIN information_schema.tables USING(table_schema,table_name) WHERE table_type='BASE TABLE' AND table_schema IN('public','private','spieler_admin') AND data_type IN('text','jsonb','character varying')");
     for (const { s, t: table, c } of rows) assert.equal(await count(`"${s}"."${table}" WHERE "${c}"::text ~* 'AnnaMuster|anna@|in Bochum|von Anna|Analyse von|Anna: Hallo'`), 0, table + '.' + c);
 
-    await erase(anna, 'AnnaMuster');
+    // Written by a request that was already running: the server's second call clears it.
+    await join_(club, anna); await message(club, anna, 'zu spaet'); await db.query("INSERT INTO public.chessaz_feedback(user_id,body) VALUES($1,'zu spaet')", [anna]);
+    await erase(anna, '');
+    assert.equal(await count("public.chess_club_messages WHERE body='zu spaet'") + await count("public.chessaz_feedback WHERE user_id=$1", [anna]) + await count('public.chess_club_members WHERE user_id=$1', [anna]), 0);
     assert.equal((await one('SELECT username FROM public.profiles WHERE id=$1', [anna])).username, profile.username, 'repeatable');
     assert.equal((await one("SELECT public.username_available('AnnaMuster') ok")).ok, true);
   });
@@ -124,6 +144,17 @@ test('erase_account on the complete schema', { skip: !url, timeout: 60000 }, asy
     await join_(club, dora, 'admin'); await erase(carl, 'CarlCarl');
     assert.equal(await count("public.profiles WHERE id=$1 AND role='deleted'", [carl]), 1);
     await assert.rejects(erase(randomUUID(), 'x'), /account_not_found/);
+  });
+
+  await t.test('an old access token can do nothing, an unfinished deletion is found', async () => {
+    const [fay, gus] = [await player('FayFayFay'), await player('GusGusGus')]; await erase(fay, 'FayFayFay');
+    const as = async (id, sql) => { await db.query('BEGIN'); try { await db.query("SELECT set_config('request.jwt.claim.sub',$1,true)", [id]); await db.query('SET LOCAL ROLE authenticated'); await db.query(sql); } finally { await db.query('ROLLBACK'); } };
+    await assert.rejects(as(fay, 'SELECT public.refuse_deleted_account()'), /account_deleted/);
+    await as(gus, 'SELECT public.refuse_deleted_account()'); await as('', 'SELECT public.refuse_deleted_account()');
+    await assert.rejects(as(gus, 'SELECT public.unfinished_account_deletions()'), { code: '42501' });
+    const open = async () => (await db.query('SELECT public.unfinished_account_deletions() id')).rows.map(row => row.id);
+    assert.ok((await open()).includes(fay)); assert.ok(!(await open()).includes(gus));
+    await db.query('UPDATE auth.users SET deleted_at=now() WHERE id=$1', [fay]); assert.ok(!(await open()).includes(fay));
   });
 
   await t.test('only the server role can call it', async () => {
