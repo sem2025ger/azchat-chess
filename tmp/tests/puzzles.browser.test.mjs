@@ -210,13 +210,14 @@ test('actual App route: desktop puzzles, fit, clicks, review and disabled/mobile
     await page.locator('[data-puzzle-id="'+series.ids[1]+'"]').waitFor();
     assert.equal(await page.locator('[data-puzzle-today]').textContent(),'1');
   });
-  // The panel is exactly as high as the board and level with it, in every state.
+  // Panel and board start level, the panel ends level with the move buttons, and the buttons stay off the window edge.
   const levelWithBoard=async label=>{
     const r=await fit();
     const [board,panel]=await page.evaluate(()=>['[data-puzzle-board]','[data-puzzle-panel]'].map(s=>{const b=document.querySelector(s).getBoundingClientRect();return {top:b.top,height:b.height,left:b.left,right:b.right};}));
-    assert.ok(Math.abs(board.top-panel.top)<=1.5&&Math.abs(board.height-panel.height)<=1.5,label+' panel is not level with the board '+JSON.stringify({board,panel}));
+    assert.ok(Math.abs(board.top-panel.top)<=1.5&&Math.abs(r.controls.bottom-panel.top-panel.height)<=1.5,label+' panel is not level with board and move buttons '+JSON.stringify({board,panel,controls:r.controls}));
     assert.ok(panel.left-board.right>=8&&panel.left-board.right<=20,label+' panel is too far from the board');
     assert.ok(r.controls.y-(board.top+board.height)<=10,label+' move buttons are too far from the board');
+    assert.ok(r.viewport[1]-r.controls.bottom>=45,label+' move buttons are too close to the window edge');
     assert.equal(await page.locator('[data-puzzle-panel] button').evaluateAll(all=>all.every(b=>b.scrollWidth<=b.clientWidth+1)),true,label+' button text is cut');
     assert.equal(await start().count(),1,label+' one start button');
   };
@@ -233,6 +234,13 @@ test('actual App route: desktop puzzles, fit, clicks, review and disabled/mobile
       await levelWithBoard(lang+' solution');assert.equal(await turn.innerText(),'');
       await page.reload();await page.locator('[data-puzzle-repeat]').waitFor();await levelWithBoard(lang+' repeat');
       if(lang==='ru'&&width===1536)await capture('1536x737-ready-ru');
+    }
+  });
+  await t.test('left menu: the puzzles label sits evenly inside its button in six languages',async()=>{
+    for(const lang of ['de','en','az','tr','ua','ru']){
+      await open(on,'puzzles',lang,1536,737);await screen().waitFor();
+      const m=await page.evaluate(()=>{const a=document.querySelector('aside nav a[href="/puzzles"]'),b=a.getBoundingClientRect(),r=document.createRange();r.selectNodeContents(a.querySelector('.site-nav-label'));const l=r.getBoundingClientRect(),i=a.querySelector('svg').getBoundingClientRect();return {left:i.left-b.left,right:b.right-l.right,gap:l.left-i.right};});
+      assert.ok(m.gap>=8&&m.right>=16,lang+' '+JSON.stringify(m));
     }
   });
   await t.test('the lamp follows the side to move and goes out when the puzzle is solved',async()=>{
