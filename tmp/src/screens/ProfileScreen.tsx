@@ -1,8 +1,7 @@
 import RouteLoadingFallback from '../components/RouteLoadingFallback';
-import { SchachspurDialog } from '../components/schachTreff/schachspur/History';
 import { schachspurEnabled, useSchachspurCopy } from '../components/schachTreff/schachspur/copy';
 import { displayPlayerName } from '../utils/displayPlayerName';
-import { useState, useEffect } from 'react';
+import { lazy, Suspense, useState, useEffect } from 'react';
 import MobilePlayerPassport, { type PassportRatings, type RecentGame } from '../components/profile/MobilePlayerPassport';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Target, Swords, Zap, Activity, Calendar, MapPin, LogOut, Loader2 } from 'lucide-react';
@@ -16,6 +15,8 @@ import { tournamentsEnabled } from '../services/teamTournaments';
 import { prefetchRoute } from '../routeLoaders';
 import { clsx } from 'clsx';
 import { twMerge } from 'tailwind-merge';
+
+const SchachspurDialog = lazy(() => import('../components/schachTreff/schachspur/History').then(module => ({ default: module.SchachspurDialog })));
 
 function cx(...inputs: (string | undefined | null | false)[]) {
   return twMerge(clsx(inputs));
@@ -465,7 +466,7 @@ export default function ProfileScreen() {
         onSignOut={signOut}
         myGamesAction={showDesktopPassport && schachspurEnabled && user ? <button type="button" className="min-h-11 text-sm font-bold text-[#84dbbc]" onClick={()=>setShowMyGames(true)}>{historyCopy.myGames}</button> : undefined}
       />
-      {showDesktopPassport && schachspurEnabled && showMyGames && user && <SchachspurDialog key={user.id} userId={user.id} username={displayPlayerName(profile?.username || user?.user_metadata?.username, 'Guest')} onClose={()=>setShowMyGames(false)}/>}
+      {showDesktopPassport && schachspurEnabled && showMyGames && user && <Suspense fallback={null}><SchachspurDialog key={user.id} userId={user.id} username={displayPlayerName(profile?.username || user?.user_metadata?.username, 'Guest')} onClose={()=>setShowMyGames(false)}/></Suspense>}
       </>
     );
   }

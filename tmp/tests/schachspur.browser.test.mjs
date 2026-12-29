@@ -72,9 +72,9 @@ test('Schachspur desktop entry, same history, replay, focus and flag isolation',
   t.after(async()=>{await browser.close();await on.close();await off.close();await baseline.close();});
   const context=await browser.newContext({viewport:{width:1440,height:900}});
   await context.route(/^https?:\/\/(?!127\.0\.0\.1:|localhost:)/,route=>route.abort());
-  const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(String(e)));
+  const page=await context.newPage();const errors=[],requests=[];page.on('pageerror',e=>errors.push(String(e)));page.on('request',req=>requests.push(req.url()));
   const capture=async name=>{if(process.env.SCHACHSPUR_CAPTURE){await mkdir(process.env.SCHACHSPUR_CAPTURE,{recursive:true});await page.screenshot({path:join(process.env.SCHACHSPUR_CAPTURE,name+'.png')});}};
-  const open=async(server,path,lang,width,state='ok')=>{await page.setViewportSize({width,height:900});await page.goto(server.resolvedUrls.local[0]+path+'?lang='+lang+'&state='+state+'&role=member');};
+  const open=async(server,path,lang,width,state='ok')=>{requests.length=0;await page.setViewportSize({width,height:900});await page.goto(server.resolvedUrls.local[0]+path+'?lang='+lang+'&state='+state+'&role=member');};
   const member=()=>page.locator('.st2-member-name').filter({hasText:'Maksim'}).first();
   const history=()=>page.locator('[data-schachspur-history]');
   for(const width of [1024,1366,1440])for(const [lang,labels] of Object.entries(langs)){
@@ -136,11 +136,13 @@ test('Schachspur desktop entry, same history, replay, focus and flag isolation',
     const legacyDialog=await page.locator('dialog[open]').evaluate(el=>el.outerHTML);
     await open(off,'chat','en',1440);await member().click();await page.locator('.st-player-total').waitFor();
     assert.equal(await history().count(),0);assert.equal(await page.evaluate(()=>window.archiveCalls??0),0);
+    assert.ok(!requests.some(url=>url.includes('/schachspur/History.tsx')),'flag-off chat must not load the archive module');
     assert.equal(await page.locator('dialog[open]').evaluate(el=>el.outerHTML),legacyDialog);
     await open(baseline,'profile','en',1440);await page.locator('[data-profile-v2]').waitFor();
     const legacyProfile=await page.locator('[data-profile-v2]').evaluate(el=>el.outerHTML);
     await open(off,'profile','en',1440);await page.locator('[data-profile-v2]').waitFor();assert.equal(await page.getByRole('button',{name:'My games',exact:true}).count(),0);
     assert.equal(await page.locator('[data-profile-v2]').evaluate(el=>el.outerHTML),legacyProfile);
+    assert.ok(!requests.some(url=>url.includes('/schachspur/History.tsx')),'flag-off profile must not load the archive module');
     await open(on,'profile','en',390);await page.locator('[data-profile-v2]').waitFor();assert.equal(await page.getByRole('button',{name:'My games',exact:true}).count(),0);
   });
   assert.deepEqual(errors,[]);
