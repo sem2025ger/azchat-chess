@@ -12,6 +12,7 @@ const ClubInviteScreen = lazy(() => import('./screens/ClubInviteScreen'));
 import { routeLoaders } from './routeLoaders';
 import { legalOperator } from './legal/operator';
 const LegalScreen = lazy(() => import('./screens/LegalScreen'));
+import { useDesktop } from './components/schachTreff/useDesktop';
 
 // Lazy-loaded Screens for code-splitting and fast initial load
 const HomeScreen = mobileTab(routeLoaders.home, true);
@@ -27,6 +28,11 @@ const RegionOverview = mobileTab(routeLoaders.regionNw, true);
 const SpieltagScreen = mobileTab(routeLoaders.spieltag, true);
 const VorbereitungScreen = lazy(routeLoaders.vorbereitung);
 const SpielerScreen = lazy(routeLoaders.spieler);
+const PuzzlesScreen = import.meta.env.VITE_PUZZLES === 'true'
+  ? lazy(() => import('./screens/PuzzlesScreen')) : null;
+function DesktopPuzzles() {
+  return useDesktop() && PuzzlesScreen ? <PuzzlesScreen /> : <Navigate to="/home" replace />;
+}
 
 // Keep the public maintenance gate active for production until separately authorized.
 function App() {
@@ -49,6 +55,7 @@ function App() {
                     <Route path="home" element={<HomeScreen />} />
                     <Route path="play" element={<PlayRoute />} />
                     <Route path="game" element={<GameRoute />} />
+                    {import.meta.env.VITE_PUZZLES === 'true' && <Route path="puzzles" element={<DesktopPuzzles />} />}
                     <Route path="chat" element={<ChatScreen />} />
                     <Route path="world-chat" element={import.meta.env.VITE_WORLD_CHAT_ENABLED === 'true' ? <WorldChatScreen /> : <Navigate to="/home" replace />} />
                     <Route path="schach-treff/einladung/:token" element={<ClubInviteScreen />} />

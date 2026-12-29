@@ -85,6 +85,16 @@ test('Impressum and Datenschutz: complete with operator data, absent without it'
     await page.locator('.legal-page > p:last-child a').scrollIntoViewIfNeeded(); await page.locator('.legal-page > p:last-child a').click(); await legal('impressum').waitFor();
     await open(on, 'settings', 'ru', 390, 844); await page.locator('.settings-hub-link').first().waitFor(); await clear('/settings'); await capture('settings-390');
   });
+  await t.test('eight menu entries and the legal links are visible together without scrolling', async () => {
+    const eight = await serverFor('eight', { ...operator, VITE_PUZZLES: 'true', VITE_CLUBS_NRW_ENABLED: 'true', VITE_SPIELTAG_ENABLED: 'true', VITE_WORLD_CHAT_ENABLED: 'true' });
+    t.after(() => eight.close());
+    for (const [width, height] of [[1280, 650], [1366, 768], [1536, 737]]) for (const lang of ['de', 'ru']) {
+      await open(eight, 'impressum', lang, width, height); await legal('impressum').waitFor();
+      const m = await page.evaluate(() => { const a = document.querySelector('aside'), nav = a.querySelector('nav'), box = nav.parentElement, links = [...nav.querySelectorAll('a')].map(e => e.getBoundingClientRect()), foot = a.querySelector('[data-legal-links]').getBoundingClientRect(); return { count: links.length, scroll: box.scrollHeight - box.clientHeight, last: links.at(-1).bottom, end: box.getBoundingClientRect().bottom, foot: innerHeight - foot.bottom, settings: innerHeight - a.querySelector('a[href="/settings"]').getBoundingClientRect().bottom }; });
+      assert.ok(m.count === 8 && m.scroll <= 1 && m.last <= m.end && m.foot >= 4 && m.settings >= 30, width + 'x' + height + lang + JSON.stringify(m));
+    }
+    await capture('menu-1536');
+  });
   await t.test('registration points to the privacy text, sign-in does not', async () => {
     for (const lang of ['de', 'en', 'az', 'tr', 'ua', 'ru']) {
       await open(on, 'profile', lang, 1536, 900); await page.locator('#auth-email').waitFor();

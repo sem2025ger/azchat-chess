@@ -3,7 +3,7 @@ import { Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternal
 import nightEarthAnimation from '../assets/night-earth-rotation.mp4';
 import nightEarthStill from '../assets/night-earth-still.webp';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
-import { Home, Grid, MessageSquare, User, Settings, Circle, MapPin, CalendarDays } from 'lucide-react';
+import { Home, Grid, MessageSquare, User, Settings, Circle, MapPin, CalendarDays, Puzzle } from 'lucide-react';
 import { premiumInterfaceThemes } from '../lib/interfaceThemes';
 import { useThemeContext } from '../context/ThemeContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -49,6 +49,7 @@ export default function Layout() {
     window.scrollTo(0, 0);
   }, [location.pathname]);
   const isDesktopAnalysisRoute = location.pathname === '/game';
+  const isDesktopPuzzlesRoute = desktop && import.meta.env.VITE_PUZZLES === 'true' && location.pathname === '/puzzles';
   const isReadingRoute = ['/spieler', '/spieltag', '/vorbereitung', '/impressum', '/datenschutz'].includes(location.pathname) || location.pathname.startsWith('/region/');
   const isHomeRoute = location.pathname === '/' || location.pathname === '/home';
   const needsConstrainedScroll =
@@ -78,7 +79,7 @@ export default function Layout() {
   return (
     <div className={cx(
       needsConstrainedScroll ? "h-[100dvh] overflow-hidden" : "min-h-screen max-md:h-[100dvh] max-md:min-h-0 max-md:overflow-hidden",
-      (isDesktopAnalysisRoute || isLiveGameRoute) && "lg:h-[100dvh] lg:min-h-0 lg:overflow-hidden",
+      (isDesktopAnalysisRoute || isLiveGameRoute || isDesktopPuzzlesRoute) && "lg:h-[100dvh] lg:min-h-0 lg:overflow-hidden",
       isReadingRoute && "md:h-[100dvh] md:min-h-0 md:overflow-hidden",
       isHomeRoute && "xl:h-[100dvh] xl:min-h-0 xl:overflow-hidden",
       "w-full flex selection:bg-chess-gold/30 selection:text-white",
@@ -86,7 +87,7 @@ export default function Layout() {
     )} data-analysis-route={isDesktopAnalysisRoute || undefined} data-live-game-route={isLiveGameRoute || undefined} data-reading-route={isReadingRoute || undefined} data-home-route={isHomeRoute || undefined}>
 
       {/* Premium Sidebar Navigation - Hidden on Mobile */}
-      <aside className="hidden md:flex w-20 xl:w-[240px] bg-[#11110f]/95 border-r border-white/[0.05] flex-col justify-between shrink-0 relative z-50 transition-all duration-500 overflow-hidden">
+      <aside data-eight-items={desktop && import.meta.env.VITE_PUZZLES === 'true' || undefined} className="hidden md:flex w-20 xl:w-[240px] bg-[#11110f]/95 border-r border-white/[0.05] flex-col justify-between shrink-0 relative z-50 transition-all duration-500 overflow-hidden">
         <div className="flex flex-col flex-1 overflow-y-auto custom-scrollbar">
 
           <div className="h-16 xl:h-auto xl:py-3 flex items-center justify-center xl:justify-start px-2 xl:px-4 border-b border-white/[0.03] shrink-0 bg-white/[0.01]">
@@ -119,6 +120,7 @@ export default function Layout() {
           <nav className="px-3 xl:px-4 pt-10 xl:pt-9 pb-4 space-y-1 flex-1">
             <NavItem to="/home" icon={<Home size={20} />} label={t('nav.home')} themeColor="theme-premium" alwaysGlow={!desktop} />
             <NavItem to="/game" icon={<Grid size={20} />} label={t('nav.game')} themeColor="theme-emerald" />
+            {desktop && import.meta.env.VITE_PUZZLES === 'true' && <NavItem to="/puzzles" icon={<Puzzle size={20} />} label={t('nav.puzzles')} title={t('nav.puzzles')} themeColor="theme-gold" />}
             <NavItem to="/chat" icon={<MessageSquare size={20} className="schach-treff-chat-icon"><defs><linearGradient id="sidebar-chat-dot-gradient" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stopColor="#3153A3" /><stop offset="48%" stopColor="#AD85ED" /><stop offset="78%" stopColor="#E9C36D" /><stop offset="100%" stopColor="#C49242" /></linearGradient></defs><circle className="schach-treff-chat-dot" cx="12" cy="10.5" r="3" aria-hidden="true" /></MessageSquare>} label="Schach-Treff" themeColor="theme-violet" bronzeLabel />
             {import.meta.env.VITE_CLUBS_NRW_ENABLED === 'true' && <NavItem to="/region/nrw" icon={<MapPin size={20} />} label="NRW – Schach" themeColor="theme-gold" bronzeLabel />}
             {desktop && showSpieltag && <NavItem to="/spieltag" icon={<Grid size={20} />} label={t("nav.spieltag")} themeColor="theme-gold" />}
@@ -189,7 +191,7 @@ export default function Layout() {
         "flex-1 flex flex-col relative overflow-hidden pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))] md:pb-0 max-md:min-h-0",
         immersiveGame && "pb-0",
         needsConstrainedScroll && "min-h-0",
-        isDesktopAnalysisRoute && "lg:min-h-0"
+        (isDesktopAnalysisRoute || isDesktopPuzzlesRoute) && "lg:min-h-0"
       )}>
         <div ref={routeScrollRef} data-route-scroll className={cx(
           "flex-1 min-h-0 overflow-y-auto relative z-10 custom-scrollbar flex flex-col max-md:overflow-anchor-none",
@@ -197,7 +199,7 @@ export default function Layout() {
           needsConstrainedScroll ? "overscroll-y-contain touch-pan-y min-h-0" : isReadingRoute ? "overscroll-y-auto touch-pan-y"
             // From tablets up the whole document scrolls, so this box must pass the wheel on instead of swallowing it.
             : isHomeRoute ? "overscroll-none" : "overscroll-none md:overscroll-auto",
-          isDesktopAnalysisRoute && "lg:overflow-hidden lg:min-h-0"
+          (isDesktopAnalysisRoute || isDesktopPuzzlesRoute) && "lg:overflow-hidden lg:min-h-0"
         )}>
           <Suspense key={location.pathname} fallback={<RouteLoadingFallback />}>
             <Outlet context={setActiveRoom} />
@@ -210,12 +212,13 @@ export default function Layout() {
   );
 }
 
-function NavItem({ to, icon, label, themeColor = 'theme-cyan', alwaysGlow = false, bronzeLabel = false }: { to: string, icon: React.ReactNode, label: string, themeColor?: string, alwaysGlow?: boolean, bronzeLabel?: boolean }) {
+function NavItem({ to, icon, label, themeColor = 'theme-cyan', alwaysGlow = false, bronzeLabel = false, title }: { to: string, icon: React.ReactNode, label: string, themeColor?: string, alwaysGlow?: boolean, bronzeLabel?: boolean, title?: string }) {
   const { pathname } = useLocation();
   const destination = to === '/home' && pathname === '/' ? '/' : to;
   return (
     <NavLink
       to={destination}
+      title={title}
       onPointerEnter={() => prefetchRoute(to)}
       onFocus={() => prefetchRoute(to)}
       onPointerDown={() => prefetchRoute(to)}
