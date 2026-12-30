@@ -2,7 +2,7 @@
 .schach-treff .st-invite-only-lock{display:grid;place-items:center;width:58px;height:58px;margin-bottom:20px;border-radius:50%;color:#d9c3a0;border:1px solid #7d6743;background:radial-gradient(circle at 34% 26%,#2c2e30,#161819 74%);box-shadow:0 8px 20px -12px #000}
 .schach-treff .st-invite-only h2{margin:0 0 12px;color:#f2eee3;font-size:24px;line-height:1.25;font-weight:600}
 .schach-treff .st-invite-only p{margin:0;max-width:440px;color:#c9c7c0;font-size:16px;line-height:1.6}
-.schach-treff .st-invite-only strong{color:#e3cfa8;font-weight:600;white-space:nowrap}
+.schach-treff .st-invite-only strong{color:#e3cfa8;font-size:1.18em;font-weight:600;letter-spacing:.01em;line-height:1;white-space:nowrap}
 .schach-treff .st-invite-only .st-invite-only-hint{margin-top:12px;color:#a7a9ab;font-size:15px}
 .schach-treff .st-invite-only .st-invite-only-world{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:48px;margin-top:26px;padding:10px 26px;border:1px solid #5b6269;border-radius:12px;color:#f2eee3;font-weight:600;text-decoration:none;background:linear-gradient(#3a3f44,#282c30);box-shadow:inset 0 1px 0 rgba(255,255,255,.1)}
 .schach-treff .st-invite-only .st-invite-only-world:hover{border-color:#8f7a58;background:linear-gradient(#434950,#2e3237)}
