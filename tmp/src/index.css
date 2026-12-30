@@ -2703,27 +2703,27 @@ aside .site-nav-link--schach-treff .schach-treff-chat-dot {display:none}
   aside[data-eight-items]:has([data-legal-links]) nav .site-nav-link.sidebar-item {height:clamp(38px,calc((100dvh - 344px)/8),54px)}
 }
 
-/* Desktop side menu: warm satin graphite for every section; the volume is subtle and continuous, with soft steel edges.
-   The open section keeps the same metal and is marked by its lit steel edge. */
+/* Desktop side menu: smoky near-black graphite with a restrained chocolate undertone, shared by every section.
+   The open section keeps the same surface; only its thin dark-champagne edge glows. */
 @media (min-width: 1024px) {
   #root aside .site-nav-link.sidebar-item {
-    color: #ccd1d7;
-    background: linear-gradient(180deg, #302e2d 0%, #262524 37%, #20201f 68%, #252422 100%);
-    box-shadow: inset 0 1px 0 rgba(235,229,218,.12), 0 3px 8px rgba(0,0,0,.32);
+    color: #c7c4c0;
+    background: linear-gradient(180deg, #24211f 0%, #1b1918 40%, #131212 76%, #181615 100%);
+    box-shadow: inset 0 1px 0 rgba(198,197,197,.07), 0 2px 6px rgba(0,0,0,.33);
     animation: none;
     transition: color 120ms ease, box-shadow 120ms ease, transform 90ms ease;
   }
-  #root aside .site-nav-link.sidebar-item::before { background: linear-gradient(180deg, rgba(190,187,179,.43), rgba(123,125,126,.25)) border-box; }
-  #root aside .site-nav-link.sidebar-item:not(.sidebar-item-active):not(:hover) .site-nav-label:not(.site-nav-label--bronze) { color: #d3d8de; }
+  #root aside .site-nav-link.sidebar-item::before { background: linear-gradient(180deg, #403a34, #403a34) border-box; }
+  #root aside .site-nav-link.sidebar-item:not(.sidebar-item-active):not(:hover) .site-nav-label:not(.site-nav-label--bronze) { color: #c7c4c0; }
   #root aside .site-nav-link.sidebar-item:hover { color: #f3f4f5; }
-  #root aside .site-nav-link.sidebar-item:hover::before { background: linear-gradient(180deg, rgba(211,207,197,.65), rgba(146,150,152,.40)) border-box; }
+  #root aside .site-nav-link.sidebar-item:hover::before { background: linear-gradient(180deg, #6d6053, #50473e) border-box; }
   #root aside .site-nav-link.sidebar-item-active {
-    color: #ffffff;
-    box-shadow: inset 0 1px 0 rgba(235,229,218,.12), inset 0 0 14px rgba(160,183,199,.12), 0 0 13px rgba(160,183,199,.27);
+    color: #e2d5bf;
+    box-shadow: inset 0 0 10px rgba(199,167,123,.06), 0 0 9px rgba(182,154,113,.25);
   }
   #root aside .site-nav-link.sidebar-item-active::before,
-  #root aside .site-nav-link.sidebar-item-active:hover::before { background: linear-gradient(180deg, #d3d9db, #8b9fa9) border-box; }
-  #root aside .site-nav-link.sidebar-item:focus-visible { outline: 2px solid #c3cbd5; outline-offset: 2px; }
+  #root aside .site-nav-link.sidebar-item-active:hover::before { background: linear-gradient(180deg, #b49b77, #b49b77) border-box; }
+  #root aside .site-nav-link.sidebar-item:focus-visible { outline: 2px solid #b49b77; outline-offset: 2px; }
 }
 @media (min-width: 1024px) and (forced-colors: active) {
   #root aside .site-nav-link.sidebar-item-active { outline: 2px solid Highlight; }

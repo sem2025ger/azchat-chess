@@ -17,9 +17,9 @@ test('desktop side menu: one metal for every section, only the open one has a li
     const seen = await page.evaluate(() => [...document.querySelectorAll('a')].map(link => { const own = getComputedStyle(link), edge = getComputedStyle(link, '::before');
       return { open: link.dataset.open, metal: own.backgroundImage, color: own.color, glow: own.boxShadow, edge: edge.backgroundImage + edge.backgroundColor }; }));
     const looks = open => new Set(seen.filter(item => item.open === open).map(({ metal, color, glow, edge }) => JSON.stringify([metal, color, glow, edge])));
-    assert.equal(new Set(seen.map(item => item.metal)).size, 1); assert.ok(!seen[0].metal.includes('rgb(8, 9, 11)'), 'no sharp black band'); assert.match(seen[0].metal, /rgb\(48, 46, 45\).*rgb\(32, 32, 31\)/);
+    assert.equal(new Set(seen.map(item => item.metal)).size, 1); assert.ok(!seen[0].metal.includes('rgb(8, 9, 11)'), 'no sharp black band'); assert.match(seen[0].metal, /rgb\(36, 33, 31\).*rgb\(27, 25, 24\).*rgb\(19, 18, 18\).*rgb\(24, 22, 21\)/);
     assert.equal(looks('true').size, 1, 'every open section looks the same'); assert.equal(looks('false').size, 1);
     const [open, closed] = ['true', 'false'].map(value => seen.find(item => item.open === value));
-    assert.notEqual(open.edge, closed.edge); assert.notEqual(open.glow, closed.glow); assert.notEqual(open.color, closed.color); await page.close();
+    assert.match(open.edge, /rgb\(180, 155, 119\)/, 'active dark-champagne border'); assert.match(closed.edge, /rgb\(64, 58, 52\)/, 'inactive subdued rim'); assert.match(open.glow, /rgba\(182, 154, 113, 0\.25\)/, 'only active has a restrained warm halo'); assert.ok(!closed.glow.includes('182, 154, 113'), 'inactive has no champagne halo'); assert.notEqual(open.edge, closed.edge); assert.notEqual(open.glow, closed.glow); assert.notEqual(open.color, closed.color); await page.close();
   }
 });
