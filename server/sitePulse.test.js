@@ -51,6 +51,14 @@ function fixture() {
   };
   const handler = createPulse({
     db,
+    history: (token) => ({
+      rpc(method, { p_user }) {
+        assert.equal(token, 'ok');
+        assert.equal(method, 'schachspur_summary');
+        (state.calls ||= []).push(p_user);
+        return { abortSignal: () => state.results?.[p_user] ?? { data: { state: 'ok', name: p_user, today: 0 } } };
+      },
+    }),
     rooms: new Map([['secret-room', room]]),
     sockets: new Map(),
     owner,
@@ -114,7 +122,7 @@ test('deduplicate visits without games and recheck privacy on each read', async 
   room.status = 'ended';
   visit(w, false);
   visit(w, false);
-  assert.deepEqual((await call()).items, [{ id: w, name: w }]);
+  assert.deepEqual((await call()).items, [{ id: w, name: w, today: 0 }]);
   state.hidden = [w];
   assert.deepEqual((await call()).items, []);
   state.hidden = [];
@@ -153,5 +161,31 @@ test('socket authentication overrides any client guest claim', async () => {
   } finally {
     if (before === undefined) delete process.env.CHESSAZ_PULSE_QA;
     else process.env.CHESSAZ_PULSE_QA = before;
+  }
+});
+
+test('one row per visible account, sorted by Berlin history count, no opponent data', async () => {
+  const { visit, call, state } = fixture();
+  visit(w, false);
+  visit(b, false);
+  visit(w, false);
+  visit(outsider, true);
+  state.results = {
+    [w]: { data: { state: 'ok', name: 'A', today: 1, opponents: [outsider] } },
+    [b]: { data: { state: 'ok', name: 'B', today: 5 } },
+  };
+  assert.deepEqual((await call()).items, [{ id: b, name: 'B', today: 5 }, { id: w, name: 'A', today: 1 }]);
+  assert.deepEqual(state.calls, [w, b]);
+  state.hidden = [b];
+  state.results[w] = { data: { state: 'hidden' } };
+  assert.deepEqual((await call()).items, []);
+  assert.deepEqual(state.calls, [w, b, w]);
+});
+test('failed or invalid history counts never become zero', async () => {
+  const { visit, call, state } = fixture();
+  visit(w, false);
+  for (const result of [{ error: true }, { data: { state: 'ok', today: -1 } }, { data: null }]) {
+    state.results = { [w]: result };
+    assert.equal(await call(), 503);
   }
 });

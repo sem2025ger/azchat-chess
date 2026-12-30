@@ -6,8 +6,7 @@ dialog.pulse {
     system-ui,
     sans-serif;
 }
-.pulse > header,
-.pulse-list {
+.pulse > header {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -58,3 +57,9 @@ dialog.pulse {
 .pulse > .schachspur-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .pulse-list { max-height: 28vh; overflow: auto; }
 .pulse-list button:hover { border-color: currentColor; }
+
+.pulse-list table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.pulse-list th, .pulse-list td { padding: 5px 8px; text-align: left; overflow-wrap: anywhere; }
+.pulse-list thead th { position: sticky; top: 0; background: #28282b; color: #d7bc9b; }
+.pulse-list th:last-child, .pulse-list td { text-align: right; font-variant-numeric: tabular-nums; }
+.pulse-list tbody tr + tr { border-top: 1px solid #414145; }

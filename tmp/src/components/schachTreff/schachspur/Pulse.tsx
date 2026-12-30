@@ -8,7 +8,7 @@ import { usePulseCopy } from './pulseCopy';
 import './style.css';
 import './pulse.css';
 
-type Player = { name: string; id: string };
+type Player = { name: string; id: string; today: number };
 const fields = ['online', 'playing', 'games', 'today', 'guests'] as const;
 type Snapshot = Record<(typeof fields)[number], number> & {
   at: number;
@@ -82,6 +82,8 @@ function Panel({ close }: { close: () => void }) {
         if (a.signal.aborted) return;
         if (
           !Array.isArray(x?.items) ||
+          !x.items.every((p: Player) => typeof p?.name === 'string' && typeof p.id === 'string' &&
+            Number.isSafeInteger(p.today) && p.today >= 0) ||
           ![...fields.map(k => x[k]), x.at, x.since].every(Number.isSafeInteger)
         )
           throw Error();
@@ -121,10 +123,20 @@ function Panel({ close }: { close: () => void }) {
             <div><dt>{c.visits}</dt><dd>{data.items.length}</dd></div>
           </dl>
           <p>{c.note} · {c.since} {clock.format(data.since)} – {clock.format(data.at)} · Europe/Berlin</p>
-          <h3>{c.players}</h3>
+          <h3>{c.played} · {data.items.filter(p => p.today > 0).length}</h3>
           <div className="pulse-list">
-            {data.items.map(p => <button key={p.id} onClick={() => choose(p.id)}>{p.name} →</button>)}
-            {!data.items.length && <span>—</span>}
+            <table>
+              <thead><tr><th scope="col">{c.players}</th><th scope="col">{c.count}</th></tr></thead>
+              <tbody>
+                {data.items.map(p => (
+                  <tr key={p.id}>
+                    <th scope="row"><button type="button" onClick={() => choose(p.id)}>{p.name} →</button></th>
+                    <td>{p.today}</td>
+                  </tr>
+                ))}
+                {!data.items.length && <tr><td colSpan={2}>—</td></tr>}
+              </tbody>
+            </table>
           </div>
         </>
       )}

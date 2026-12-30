@@ -37,7 +37,13 @@ async function rows(query, limit = 500) {
   return data;
 }
 // Only allowlisted QA accounts in a shared club may appear by name. Never return room IDs.
-function createPulse({ db, rooms, sockets, verify, owner, participants, now = Date.now }) {
+function ownerHistory(token) {
+  const { createClient } = require('@supabase/supabase-js');
+  return createClient(process.env.SUPABASE_URL, process.env.SUPABASE_ANON_KEY, {
+    accessToken: async () => token,
+  });
+}
+function createPulse({ db, rooms, sockets, verify, owner, participants, now = Date.now, history = ownerHistory }) {
   const accounts = [
     ...new Set(
       participants
@@ -77,7 +83,7 @@ function createPulse({ db, rooms, sockets, verify, owner, participants, now = Da
   let bucket = 0,
     hits = 0,
     busy = 0;
-  async function snapshot() {
+  async function snapshot(token) {
     const time = now();
     rotate(time);
     const base = { ...metrics(rooms, sockets), guests, since, at: time, items: [] };
@@ -108,9 +114,24 @@ function createPulse({ db, rooms, sockets, verify, owner, participants, now = Da
       rows(db.from('profiles').select('id,username').in('id', allowed)),
       rows(db.from('chess_chat_settings').select('user_id').in('user_id', allowed).eq('hide_games', true)),
     ]);
-    base.items = names
-      .filter(x => x.username && allowed.includes(x.id) && !hidden.some(h => h.user_id === x.id))
-      .map(x => ({ id: x.id, name: x.username }));
+    const visible = names.filter(x => x.username && allowed.includes(x.id) && !hidden.some(h => h.user_id === x.id));
+    if (!visible.length) return base;
+    // Use the viewer's JWT, never the service role. Reuse both players' history privacy rules.
+    const client = history(token);
+    const signal = AbortSignal.timeout(5000);
+    for (let i = 0; i < visible.length; i += 4) {
+      const batch = await Promise.all(visible.slice(i, i + 4).map(async ({ id }) => {
+        const { data, error } = await client.rpc('schachspur_summary', { p_user: id }).abortSignal(signal);
+        if (error) throw Error('unavailable');
+        if (data?.state === 'hidden' || data?.state === 'unavailable') return null;
+        if (data?.state !== 'ok' || !Number.isSafeInteger(data.today) || data.today < 0)
+          throw Error('unavailable');
+        if (typeof data.name !== 'string' || !data.name.trim()) return null;
+        return { id, name: data.name, today: data.today };
+      }));
+      base.items.push(...batch.filter(Boolean));
+    }
+    base.items.sort((a, b) => b.today - a.today || a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
     return base;
   }
   const handler = async (req, res) => {
@@ -128,7 +149,7 @@ function createPulse({ db, rooms, sockets, verify, owner, participants, now = Da
       const actor = await verify(token);
       if (!actor || actor.id !== owner || actor.is_anonymous !== false) return res.sendStatus(403);
       if (req.path.endsWith('/access')) return res.json({ owner: true });
-      const result = await snapshot();
+      const result = await snapshot(token);
       if (day(result.at) !== day(now())) return res.sendStatus(503);
       return res.json(result);
     } catch {

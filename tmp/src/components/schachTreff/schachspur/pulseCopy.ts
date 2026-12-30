@@ -1,6 +1,6 @@
 import { useOptionalLanguage } from '../../../context/LanguageContext';
 import type { Language } from '../../../translations';
-const keys = ['title', 'online', 'playing', 'games', 'today', 'guests', 'visits', 'players', 'note', 'since'] as const;
+const keys = ['title', 'online', 'playing', 'games', 'today', 'guests', 'visits', 'players', 'note', 'since', 'played', 'count'] as const;
 const rows: Record<Language, string[]> = {
   ru: [
     'Статистика сайта',
@@ -13,6 +13,8 @@ const rows: Record<Language, string[]> = {
     'Сегодня · Шахматный след',
     'Переподключения гостей считаются повторно',
     'Учёт подключений с',
+    'Играли сегодня среди видимых аккаунтов',
+    'Видимые партии за сегодня',
   ],
   de: [
     'Website-Statistik',
@@ -25,6 +27,8 @@ const rows: Record<Language, string[]> = {
     'Heute · Schachspur',
     'Erneute Gastverbindungen zählen mit',
     'Verbindungen ab',
+    'Heute aktiv unter sichtbaren Konten',
+    'Heute sichtbare Partien',
   ],
   en: [
     'Site statistics',
@@ -37,6 +41,8 @@ const rows: Record<Language, string[]> = {
     'Today · Chess history',
     'Guest reconnects count again',
     'Connections from',
+    'Visible accounts that played today',
+    'Visible games today',
   ],
   az: [
     'Sayt statistikası',
@@ -49,6 +55,8 @@ const rows: Record<Language, string[]> = {
     'Bu gün · Şahmat izi',
     'Qonaqların təkrar bağlantıları da sayılır',
     'Bağlantıların başlanğıcı',
+    'Bu gün oynayan görünən hesablar',
+    'Bu gün görünən oyunlar',
   ],
   tr: [
     'Site istatistikleri',
@@ -61,6 +69,8 @@ const rows: Record<Language, string[]> = {
     'Bugün · Satranç geçmişi',
     'Tekrar bağlanan misafirler yeniden sayılır',
     'Bağlantı başlangıcı',
+    'Bugün oynayan görünür hesaplar',
+    'Bugünkü görünür oyunlar',
   ],
   ua: [
     'Статистика сайту',
@@ -73,6 +83,8 @@ const rows: Record<Language, string[]> = {
     'Сьогодні · Шаховий слід',
     'Повторні підключення гостей враховуються',
     'Облік підключень з',
+    'Зіграли сьогодні серед видимих акаунтів',
+    'Видимі партії за сьогодні',
   ],
 };
 export function usePulseCopy() {
