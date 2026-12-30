@@ -592,7 +592,8 @@ export default function GameScreen({ mode }: GameScreenProps) {
       case 'aborted': return t('game.result.aborted');
       case 'opponent_disconnected': return t(lost ? 'game.result.disconnected.self' : 'game.result.opponentDisconnected');
       case 'checkmate': return t(winner ? winner === color ? 'game.result.checkmate.win' : 'game.result.checkmate.loss' : 'game.result.checkmate');
-      case 'draw': return t('game.result.draw');
+      // The server names a clock only when it ran out against a side that cannot mate (FIDE 6.9).
+      case 'draw': return t(data.endedBy ? 'game.result.drawOnTime' : 'game.result.draw');
       case 'stalemate': return t('game.result.stalemate');
       case 'resignation': return t(lost ? 'game.result.resignation.self' : 'game.result.resignation.opponent');
       case 'timeout': return t(lost ? 'game.result.timeout.self' : 'game.result.timeout.opponent');
