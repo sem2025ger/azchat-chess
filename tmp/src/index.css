@@ -2703,13 +2703,13 @@ aside .site-nav-link--schach-treff .schach-treff-chat-dot {display:none}
   aside[data-eight-items]:has([data-legal-links]) nav .site-nav-link.sidebar-item {height:clamp(38px,calc((100dvh - 344px)/8),54px)}
 }
 
-/* Desktop side menu: one smoky metal for every section, like the Analysis buttons but with a deeper shade.
+/* Desktop side menu: one smoky metal for every section, clearly darker than the Analysis buttons; the silver lives in the edges.
    The open section keeps the same metal and is marked by its lit steel edge. */
 @media (min-width: 768px) {
   #root aside .site-nav-link.sidebar-item {
     color: #ccd1d7;
-    background: linear-gradient(180deg, #3b4149 0%, #24282e 46%, #0f1114 54%, #22272d 100%);
-    box-shadow: inset 0 1px 0 rgba(226,236,246,.16), 0 3px 8px rgba(0,0,0,.45);
+    background: linear-gradient(180deg, #252a30 0%, #16191d 46%, #08090b 54%, #14171b 100%);
+    box-shadow: inset 0 1px 0 rgba(226,236,246,.2), 0 3px 8px rgba(0,0,0,.45);
     animation: none;
     transition: color 120ms ease, box-shadow 120ms ease, transform 90ms ease;
   }
