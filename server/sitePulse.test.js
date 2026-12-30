@@ -70,7 +70,7 @@ function fixture() {
       },
     );
   }
-  return { state, room, call };
+  return { state, room, call, visit: (userId, pulseAnonymous) => handler.observe({ data: { userId, pulseAnonymous } }) };
 }
 test('Berlin calendar includes both DST changes', () => {
   for (const [d, hours] of [
@@ -98,50 +98,60 @@ test('deny missing credentials, non-owner and anonymous owner', async () => {
   state.anon = true;
   assert.equal(await call(), 403);
 });
-test('delay positions and never disclose room handles', async () => {
-  const { call, state } = fixture();
-  const first = await call();
-  assert.equal(first.items[0].fen, null);
-  state.fen = 'latest';
-  state.time += 30001;
-  const next = await call();
-  assert.equal(next.items[0].fen, 'previous');
-  assert.doesNotMatch(JSON.stringify(next), /secret-room|latest/);
+test('count guest connections only, ignore unknown status and unlisted users', async () => {
+  const { call, visit } = fixture();
+  visit(outsider, true);
+  visit(outsider, true);
+  visit(outsider, false);
+  visit(w, undefined);
+  const x = await call();
+  assert.equal(x.guests, 2);
+  assert.deepEqual(x.items, []);
+  assert.doesNotMatch(JSON.stringify(x), /secret-room|previous|00000000-/);
 });
-test('no private, challenge or tournament live boards', async () => {
-  const { call, room } = fixture();
-  for (const kind of [true, 'challenge', 'tournament', null]) {
-    room.isPrivate = kind;
-    assert.deepEqual((await call()).items, []);
-  }
-});
-test('same key after completion, either opt-out, lost membership, failed settings read', async () => {
-  const { call, state, room } = fixture();
-  const k = (await call()).items[0].key;
+test('deduplicate visits without games and recheck privacy on each read', async () => {
+  const { call, state, room, visit } = fixture();
   room.status = 'ended';
-  state.matches = [
-    {
-      id: 'm',
-      source_room_id: 'secret-room',
-      white_id: w,
-      black_id: b,
-      result: '1-0',
-      completed_at: new Date(state.time).toISOString(),
-    },
-  ];
-  assert.equal((await call()).items[0].key, k);
-  for (const id of [w, b]) {
-    state.hidden = [id];
-    assert.deepEqual((await call()).items, []);
-  }
+  visit(w, false);
+  visit(w, false);
+  assert.deepEqual((await call()).items, [{ id: w, name: w }]);
+  state.hidden = [w];
+  assert.deepEqual((await call()).items, []);
   state.hidden = [];
   state.fail = 'chess_chat_settings';
   assert.equal(await call(), 503);
   state.members = [w, b];
   assert.deepEqual((await call()).items, []);
 });
+test('Berlin midnight drops names and guest counts', async () => {
+  const { call, state, visit } = fixture();
+  visit(w, false);
+  visit(b, true);
+  state.time = Date.parse('2026-12-30T23:00Z');
+  const x = await call();
+  assert.equal(x.guests, 0);
+  assert.deepEqual(x.items, []);
+});
 test('bound burst', async () => {
   const { call } = fixture();
   for (let i = 0; i < 90; i++) assert.equal((await call('Bearer ok', '/api/pulse/access')).owner, true);
   assert.equal(await call(), 429);
+});
+test('socket authentication overrides any client guest claim', async () => {
+  const { createSocketAuthMiddleware } = require('./socketAuth');
+  const before = process.env.CHESSAZ_PULSE_QA;
+  try {
+    process.env.CHESSAZ_PULSE_QA = 'true';
+    const { call, visit } = fixture();
+    const socket = { handshake: { auth: { accessToken: 'test', is_anonymous: false } }, data: {} };
+    const auth = createSocketAuthMiddleware(async () => ({ id: w, is_anonymous: true }));
+    await auth(socket, assert.ifError);
+    visit(socket.data.userId, socket.data.pulseAnonymous);
+    const x = await call();
+    assert.equal(x.guests, 1);
+    assert.deepEqual(x.items, []);
+  } finally {
+    if (before === undefined) delete process.env.CHESSAZ_PULSE_QA;
+    else process.env.CHESSAZ_PULSE_QA = before;
+  }
 });

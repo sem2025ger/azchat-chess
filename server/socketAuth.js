@@ -23,6 +23,7 @@ function createSocketAuthMiddleware(verifyToken) {
       return;
     }
 
+    if (process.env.CHESSAZ_PULSE_QA === 'true') socket.data.pulseAnonymous = user.is_anonymous;
     socket.data.userId = user.id;
     socket.data.user = {
       id: user.id,

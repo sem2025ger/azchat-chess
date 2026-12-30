@@ -7,10 +7,7 @@ dialog.pulse {
     sans-serif;
 }
 .pulse > header,
-.pulse > footer,
-.pulse-tools,
-.pulse-tabs,
-.pulse-list > div {
+.pulse-list {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -30,31 +27,24 @@ dialog.pulse {
   font-size: 26px;
   letter-spacing: -0.03em;
 }
-.pulse .schachspur-stats {
+.pulse > .schachspur-stats {
   margin: 18px 0 8px;
 }
-.pulse .schachspur-stats > div {
+.pulse > .schachspur-stats > div {
   padding: 14px;
   background: linear-gradient(140deg, #332d29, #242426 80%);
   border-color: #493f37;
 }
-.pulse .schachspur-stats dd {
+.pulse > .schachspur-stats dd {
   font-weight: 550;
   font-size: 26px;
 }
-.pulse .schachspur-stats dt,
-.pulse > footer,
-.pulse > p,
-.pulse-list small {
+.pulse > .schachspur-stats dt,
+.pulse > p {
   color: #bebbb8;
   font-size: 12px;
 }
-.pulse > footer {
-  justify-content: space-between;
-}
-.pulse button,
-.pulse input,
-.pulse select {
+.pulse > header button, .pulse > p button, .pulse-list button {
   background: #28282b;
   border: 1px solid #414145;
   color: inherit;
@@ -65,63 +55,6 @@ dialog.pulse {
   overflow-wrap: anywhere;
   max-width: 100%;
 }
-.pulse button:hover,
-.pulse button[aria-pressed='true'] {
-  color: #ffe2be;
-  background: #433931;
-  border-color: #947858;
-}
-.pulse :focus-visible {
-  outline: 2px solid #e6c399;
-  outline-offset: 1px;
-}
-.pulse-tabs {
-  margin-top: 22px;
-  border-top: 1px solid #39393b;
-  padding-top: 16px;
-}
-.pulse-tabs button {
-  font-size: 13px;
-}
-.pulse-tools {
-  margin-bottom: 12px;
-}
-.pulse-tools input {
-  flex: 1;
-  min-width: 120px;
-  cursor: text;
-}
-.pulse-list {
-  max-height: 34vh;
-  overflow: auto;
-}
-.pulse-list > div {
-  border-bottom: 1px solid #373739;
-  padding: 6px 0;
-}
-.pulse-list button:first-child {
-  flex: 1;
-  text-align: left;
-  background: transparent;
-  border: 0;
-}
-.pulse-list small {
-  display: block;
-  margin-top: 3px;
-}
-.pulse section {
-  margin-top: 12px;
-}
-.pulse section > button {
-  margin: 4px;
-}
-@media (max-width: 600px) {
-  dialog.pulse {
-    padding: 12px;
-    width: 95vw;
-    box-sizing: border-box;
-  }
-  .pulse .schachspur-stats {
-    grid-template-columns: repeat(2, 1fr);
-  }
-}
+.pulse > .schachspur-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.pulse-list { max-height: 28vh; overflow: auto; }
+.pulse-list button:hover { border-color: currentColor; }

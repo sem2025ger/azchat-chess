@@ -1,27 +1,13 @@
-# ChessAZ Pulse QA
+# ChessAZ statistics — isolated QA only
 
-Default off. Isolated QA project only, one API instance. No schema or clock changes.
-Use the existing Schachspur migration and disposable, informed QA players, never production data.
+Keep disabled. No migration. Use one isolated API instance and a separate test Supabase project with synthetic accounts. Never point preview at production. Restrict network access to testers. Inform testers in advance about the owner view, named attendance, purpose, duration and withdrawal. Only enroll informed test participants. Restrict access to server logs and review infrastructure retention separately.
 
-- Server: CHESSAZ_PULSE_QA=true, PULSE_OWNER_ID (verified, nonanonymous QA user UUID),
-  PULSE_QA_PLAYERS (comma-separated 2–32 test UUIDs excluding owner). Use the existing
-  Supabase service client on the server only. Without test players only totals are shown.
-- Frontend: VITE_CHESSAZ_PULSE_QA=true, VITE_SCHACHSPUR=true, Treff V2 on,
-  VITE_SERVER_URL pointing to the matching trusted QA API. Desktop chat → … → Statistics.
-- Both players must share membership with the owner and both must allow history.
-  Live observation only for ordinary matchmaking, with positions sampled on request
-  and at least 30 seconds behind. No live engine or room handle. Buffers cleared
-  after inactivity. Do not treat delay as comprehensive anti-cheat protection.
-- Counts refer to authenticated socket IDs deduplicated by account, active rooms and
-  participants on this instance, completed matches by Berlin calendar day across QA.
-  The list filters the newest 100 eligible records within 30 days before opt-outs.
-  Per-player figures refer to the displayed sample. Bookmarks are temporary in memory
-  until leaving chat or reload. Completion links via source_room_id within one server
-  lifetime, with the existing schachspur_game RPC checking playback again.
-- Verify with a second session: ordinary and anonymous accounts denied, hidden players
-  removed on refresh, membership revocation, expired tokens, slow queries, DST, reconnect,
-  live to finished transition, both chats, six languages, flag-off routes and mobile.
-  Run node --test server/sitePulse.test.js and full repository CI before acceptance.
-- Before any wider rollout, review legal basis, notice, retention, rights and consent,
-  opt-in requirements for spectators, logging and infrastructure access. No visit,
-  IP, geography or device analytics here. Disable both switches to roll back.
+- API flags CHESSAZ_PULSE_QA=true, PULSE_OWNER_ID (verified non-anonymous UUID), PULSE_QA_PLAYERS (comma-separated, at most 32 approved test UUIDs excluding owner). Empty or oversized lists disable names.
+- Preview flags VITE_CHESSAZ_PULSE_QA=true and VITE_SCHACHSPUR=true with existing V2 chats enabled. VITE_SERVER_URL must point to the trusted QA API over HTTPS.
+- On desktop open either chat as a member, then ⋯ → site statistics. Check non-owner and anonymous access is denied even via direct API. Check a test account without games, multiple tabs, hidden games, loss of shared membership and sign-out. Verify all six locales, Escape, history navigation, and failed requests. The owner view refreshes every 20 seconds. No live boards or bookmarks.
+
+Online counts distinct connected authenticated IDs including anonymous sessions. Playing counts distinct seated IDs in active rooms, including seats awaiting reconnection. Games counts active rooms. Completed counts persisted completed matches since Berlin midnight. These counters have different scopes. No room handles, moves or opponent lists in the statistics response.
+
+Guest connections count verified anonymous socket connections including reconnects. Page views without a session are invisible. Named visits count only currently visible allowlisted profiles with a shared club that connected today, once per ID. An uninterrupted connection from yesterday is not a new visit. Only the guest total and a bounded set of test IDs live in process memory until Berlin midnight or restart. Restart loses both and resets the displayed observation start. No new analytics cookie, IP log, fingerprint, country lookup or persistent attendance table. Existing authentication and infrastructure still process personal data.
+
+Stop by disabling both flags and restarting QA, which also clears attendance. Remove an ID and restart on withdrawal. Before any real use document necessity and lawful basis separately for named attendance and totals, assess compatibility with original purposes, update notices and rights procedures, review minors, retention, processors, access controls, TDDDG §25 and risk/DPIA applicability. Neither an allowlist nor a shared club establishes a legal basis.
