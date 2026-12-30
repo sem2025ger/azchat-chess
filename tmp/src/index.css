@@ -2698,4 +2698,7 @@ aside .site-nav-link--schach-treff .schach-treff-chat-dot {display:none}
   aside[data-eight-items] nav {padding-top:8px!important;padding-bottom:6px}
   aside[data-eight-items] nav .site-nav-link.sidebar-item {height:clamp(40px,calc((100dvh - 330px)/8),54px);min-height:0}
   aside[data-eight-items]>div:last-child {padding-bottom:30px}
+  /* The Impressum and Datenschutz row stands in that free space. */
+  aside[data-eight-items]>div:last-child:has([data-legal-links]) {padding-bottom:8px}
+  aside[data-eight-items]:has([data-legal-links]) nav .site-nav-link.sidebar-item {height:clamp(38px,calc((100dvh - 344px)/8),54px)}
 }

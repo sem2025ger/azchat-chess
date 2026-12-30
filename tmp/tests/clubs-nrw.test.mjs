@@ -68,6 +68,19 @@ test('all NRW flags off preserves the main routing and navigation entry points',
   if(path==='src/components/Layout.tsx'){
    restore("            {desktop && import.meta.env.VITE_WORLD_CHAT_ENABLED === 'true' && <NavItem to=\"/world-chat\" icon={<MessageSquare size={20} />} label={t(\"world.title\")} themeColor=\"theme-violet\" />}\n","            {desktop && import.meta.env.VITE_SPIELER_V1_ENABLED === 'true' && <NavItem to=\"/spieler\" icon={<User size={20} />} label={t(\"nav.spieler\")} themeColor=\"theme-blue\" />}\n");
   }
+  // Impressum and Datenschutz exist only with operator data; tested in legalPages.browser.test.mjs.
+  if(path==='src/App.tsx'){
+   restore("import { legalOperator } from './legal/operator';\nconst LegalScreen = lazy(() => import('./screens/LegalScreen'));\n");
+   restore("import { lazy, Suspense } from 'react';","import { lazy } from 'react';");
+   restore("    // Only the operator's legal pages stay reachable; they need no sign-in and no server.\n    if (!legalOperator || !/^\\/(impressum|datenschutz)\\/?$/.test(window.location.pathname)) return <MaintenancePage />;\n    return <LanguageProvider><BrowserRouter><Suspense fallback={null}><Routes>\n      <Route path=\"/impressum\" element={<LegalScreen page=\"impressum\" />} />\n      <Route path=\"/datenschutz\" element={<LegalScreen page=\"datenschutz\" />} />\n    </Routes></Suspense></BrowserRouter></LanguageProvider>;\n","    return <MaintenancePage />;\n");
+   for(const page of ['impressum','datenschutz'])restore(`                    {legalOperator && <Route path="${page}" element={<LegalScreen page="${page}" />} />}\n`);
+  }
+  if(path===layoutPath){
+   restore("import { LegalLinks } from '../legal/LegalLinks';\n");
+   restore(", '/vorbereitung', '/impressum', '/datenschutz']",", '/vorbereitung']");
+   restore("            <LegalLinks />\n");
+   restore("          {['/profile', '/settings'].includes(location.pathname) && <LegalLinks className=\"md:hidden shrink-0 py-2\" />}\n");
+  }
   if(path==='src/routeLoaders.ts'){
    restore("  const queue = ['/game', '/play', '/profile', '/settings', '/chat', '/spieltag', '/region/nrw']\n","  const queue = ['/game', '/play', '/profile', '/settings', '/chat', '/spieler', '/spieltag', '/region/nrw']\n");
    restore("  // World Chat is in the menu on the computer only.\n  if (destinations['/world-chat'] && currentPath !== '/world-chat' && window.matchMedia('(min-width: 1024px)').matches) queue.push('/world-chat');\n");

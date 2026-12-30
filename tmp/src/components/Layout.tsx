@@ -7,6 +7,7 @@ import { Home, Grid, MessageSquare, User, Settings, Circle, MapPin, CalendarDays
 import { premiumInterfaceThemes } from '../lib/interfaceThemes';
 import { useThemeContext } from '../context/ThemeContext';
 import { useLanguage } from '../context/LanguageContext';
+import { LegalLinks } from '../legal/LegalLinks';
 import { languageOptions, type Language } from '../translations';
 import { clsx } from 'clsx';
 import { twMerge } from 'tailwind-merge';
@@ -49,7 +50,7 @@ export default function Layout() {
   }, [location.pathname]);
   const isDesktopAnalysisRoute = location.pathname === '/game';
   const isDesktopPuzzlesRoute = desktop && import.meta.env.VITE_PUZZLES === 'true' && location.pathname === '/puzzles';
-  const isReadingRoute = ['/spieler', '/spieltag', '/vorbereitung'].includes(location.pathname) || location.pathname.startsWith('/region/');
+  const isReadingRoute = ['/spieler', '/spieltag', '/vorbereitung', '/impressum', '/datenschutz'].includes(location.pathname) || location.pathname.startsWith('/region/');
   const isHomeRoute = location.pathname === '/' || location.pathname === '/home';
   const needsConstrainedScroll =
     location.pathname.startsWith('/profile') ||
@@ -169,6 +170,7 @@ export default function Layout() {
 
           <div className="space-y-3">
             <NavItem to="/settings" icon={<Settings size={20} />} label={t('nav.settings')} themeColor="theme-gold" alwaysGlow={!desktop} />
+            <LegalLinks />
           </div>
         </div>
       </aside>
@@ -202,6 +204,7 @@ export default function Layout() {
           <Suspense key={location.pathname} fallback={<RouteLoadingFallback />}>
             <Outlet context={setActiveRoom} />
           </Suspense>
+          {['/profile', '/settings'].includes(location.pathname) && <LegalLinks className="md:hidden shrink-0 py-2" />}
         </div>
       </main>
 

@@ -366,6 +366,7 @@
 }
 .nrw-news-source-link:hover{border-color:#C9A46A;text-decoration:underline}
 .nrw-news-disclosure{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0 12px;margin-top:8px}
+.nrw-news-disclosure>span{flex:1 1 300px}
 .nrw-shell :is(a,summary,select,button,input):focus-visible{outline:2px solid #E2C49A}
 @media(max-width:767px){
  .nrw-news-source-groups{grid-template-columns:minmax(0,1fr)}
