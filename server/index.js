@@ -9,6 +9,7 @@ const cors = require('cors');
 const { createNrwNewsHandler, createGermanyNewsHandler } = require('./clubsNrwNews');
 const { createClient } = require('@supabase/supabase-js');
 const { createSocketAuthMiddleware } = require('./socketAuth');
+const { timeoutOutcome } = require('./timeoutResult');
 const { createMatchPersistenceFromEnv, persistRoomCompletedMatch } = require('./matchPersistence');
 const { createSocketRateLimiter } = require('./rateLimiter');
 const { createDurableStoreFromEnv } = require('./durableStore');
@@ -554,13 +555,7 @@ function checkRoomTimeouts() {
       if (currentTurn === 'w') room.whiteTimeMs = 0;
       else room.blackTimeMs = 0;
 
-      const winnerColor = oppositeColor(currentTurn);
-      finalizeGame(roomId, {
-        reason: 'timeout',
-        result: winnerColor === 'w' ? '1-0' : '0-1',
-        winnerColor,
-        endedBy: currentTurn,
-      });
+      finalizeGame(roomId, timeoutOutcome(room.game, currentTurn));
     }
   }
 }
@@ -1340,13 +1335,7 @@ io.on('connection', (socket) => {
         if (moverColor === 'w') roomData.whiteTimeMs = 0;
         else roomData.blackTimeMs = 0;
 
-        const winnerColor = oppositeColor(moverColor);
-        finalizeGame(roomId, {
-          reason: 'timeout',
-          result: winnerColor === 'w' ? '1-0' : '0-1',
-          winnerColor,
-          endedBy: moverColor,
-        });
+        finalizeGame(roomId, timeoutOutcome(game, moverColor));
         return;
       }
 
