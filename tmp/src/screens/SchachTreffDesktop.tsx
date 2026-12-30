@@ -27,6 +27,7 @@ import PlayerSummary from '../components/schachTreff/PlayerSummary';
 import { schachspurEnabled } from '../components/schachTreff/schachspur/copy';
 import ClubRooms, { RoomTitle, useMobileClubRoomList } from '../components/schachTreff/ClubRooms';
 import GeneralRoomLink from '../components/schachTreff/GeneralRoomLink';
+import InviteOnlyCard from '../components/schachTreff/InviteOnlyCard';
 import DachLine from '../components/schachTreff/v2/DachLine';
 import WelcomeLine from '../components/schachTreff/v2/WelcomeLine';
 import AboutCard from '../components/schachTreff/v2/AboutCard';
@@ -150,6 +151,7 @@ function SchachTreffRoom({ hideRooms = false, worldChat = false, desktop, snapsh
   const [inviteRevision, setInviteRevision] = useState(0);
   const chatMenuButton = useRef<HTMLButtonElement>(null);
   const [canInvite, setCanInvite] = useState(false);
+  const [canRevoke, setCanRevoke] = useState(false);
   const [pinEdit, setPinEdit] = useState(false);
   const [pinDraft, setPinDraft] = useState('');
   const [member, setMember] = useState(Boolean(openEntry));
@@ -197,7 +199,7 @@ function SchachTreffRoom({ hideRooms = false, worldChat = false, desktop, snapsh
       clearVisible: () => {
         setShowWarm(false);
         setRolesConfirmed(true);
-        setMember(false); setModerator(false); setPrivateAdmin(false); setCanInvite(false); setCanPin(false);
+        setMember(false); setModerator(false); setPrivateAdmin(false); setCanRevoke(false); setCanInvite(false); setCanPin(false);
         setMessages([]); setProfiles([]); setRoster([]); setV2Data(null);
         setPin(null); setPinAvailable(false); setPinEdit(false); setPinMenu(false);
         setVoiceRoom(null); setBoardRoom(null); startVoice(null); setThread(null); setComposer(null);
@@ -612,20 +614,23 @@ function SchachTreffRoom({ hideRooms = false, worldChat = false, desktop, snapsh
       }
     } else setPin(null);
     setPinAvailable(pinMigrationAvailable);
-    if (!user || !clubData) { denyMobileAccess(); setModerator(false); setPrivateAdmin(false); setCanInvite(false); setCanPin(false); setMember(false); setMessages([]); setProfiles([]); setV2Data(null); return false; }
+    if (!user || !clubData) { denyMobileAccess(); setModerator(false); setPrivateAdmin(false); setCanRevoke(false); setCanInvite(false); setCanPin(false); setMember(false); setMessages([]); setProfiles([]); setV2Data(null); return false; }
     const membership = freshMembership ?? await readMembership(clubData.id, user.id);
     if (!current()) return false;
     if (membership.error) { denyMobileAccess(); throw membership.error; }
     const staff = ['admin', 'moderator'].includes(membership.data?.role ?? '');
+    // The general Schach-Treff, once it is open to invited people only.
+    const invitedGeneral = clubData.slug === 'chessaz-deutsch' && clubData.is_open === false;
     const nextRoles = {
       moderator: moderationEnabled && staff,
       privateAdmin: moderationEnabled && membership.data?.role === 'admin' && clubData.kind === 'room' && !clubData.is_open && clubData.slug !== 'chessaz-deutsch',
-      canInvite: Boolean(requested) && staff,
+      canInvite: (Boolean(requested) || invitedGeneral) && staff,
       canPin: pinMigrationAvailable && staff,
     };
     if (moderationEnabled) {
       setModerator(nextRoles.moderator);
       setPrivateAdmin(nextRoles.privateAdmin);
+      setCanRevoke(nextRoles.privateAdmin || (invitedGeneral && membership.data?.role === 'admin'));
     }
     setMember(Boolean(membership.data));
     setCanInvite(nextRoles.canInvite);
@@ -919,7 +924,7 @@ function SchachTreffRoom({ hideRooms = false, worldChat = false, desktop, snapsh
       {(v2Enabled || menu) && <nav hidden={!menu} aria-label={t.more}>{(['tournaments', 'members', 'ranking', 'about'] as const).map(key => <button key={key} onClick={() => { setPanel(key); setMenu(false); }}>{t[key]}{key === 'tournaments' && <small>{t.soon}</small>}</button>)}{v2Enabled && <FeedbackButton />}</nav>}
     </div></header>}
     {error && (v2Enabled ? <Toast message={error} closeLabel={t.close} onClose={() => setError('')} /> : <p role="alert">{error}</p>)}
-    {(isLoading || (loading && !loadingClubShell && !(!warmOnEntry && mobileV2 && !worldChat && !isClub && member && clubId))) ? <p role="status">{t.loading}</p> : !clubId && !loadingClubShell ? <p>{worldChat ? world('unavailable') : t.noClub}</p> : !member && joiningWorld ? <p role="status">{t.loading}</p> : !member && !loadingClubShell ? <div className="st-surface">{mobileClubNavigation}<p>{worldChat ? world('joinHint') : t.joinHint}</p>{user ? <button disabled={busy} onClick={() => void perform(() => supabase.from('chess_club_members').insert({ club_id: clubId, user_id: user.id, role: 'member' }))}>{t.join}</button> : <Link to={worldChat ? "/profile?returnTo=%2Fworld-chat" : "/profile?returnTo=%2Fchat"}>{t.login}</Link>}</div> :
+    {(isLoading || (loading && !loadingClubShell && !(!warmOnEntry && mobileV2 && !worldChat && !isClub && member && clubId))) ? <p role="status">{t.loading}</p> : !clubId && !loadingClubShell ? worldChat || isClub || error ? <p>{worldChat ? world('unavailable') : t.noClub}</p> : <InviteOnlyCard /> : !member && joiningWorld ? <p role="status">{t.loading}</p> : !member && !loadingClubShell ? <div className="st-surface">{mobileClubNavigation}<p>{worldChat ? world('joinHint') : t.joinHint}</p>{user ? <button disabled={busy} onClick={() => void perform(() => supabase.from('chess_club_members').insert({ club_id: clubId, user_id: user.id, role: 'member' }))}>{t.join}</button> : <Link to={worldChat ? "/profile?returnTo=%2Fworld-chat" : "/profile?returnTo=%2Fchat"}>{t.login}</Link>}</div> :
     <div className={hideRooms && v2Enabled ? 'st-columns st2-no-rooms' : seekInRooms ? 'st-columns st2-seek-in-rooms' : 'st-columns'}>{!hideRooms && <aside className="st-surface st-rooms">{generalLink('st-general-link')}<ClubRooms currentClubId={clubId} heading={v2Enabled ? copy1.myClubs : undefined} />{v2Enabled && <DirectList currentClubId={clubId} prepared={direct} showFailure={false} />}{seekInRooms && <div className="st2-rooms-seek"><SeekButton /></div>}</aside>}
       <section className="st-surface st-chat" inert={mobileV2 && Boolean(thread && v2?.reactions)}>
         {(showCachedSettings || showCachedInvite || (mobileV2 ? mobileClubRoom || hasChatActions || Boolean(dmChat) || canInvite : isClub || hasChatActions || v2Enabled)) && <div className={desktopClubRoom ? "st-chat-header st-club-board-header" : "st-chat-header"}>
@@ -939,6 +944,7 @@ function SchachTreffRoom({ hideRooms = false, worldChat = false, desktop, snapsh
             </span>
             {!seekInRooms && <SeekButton />}
           </div>}
+          {!isClub && canInvite && clubId && <RoomInvite key={clubId + '-' + inviteRevision} clubId={clubId} iconOnly />}
           {isClub && <>
             {!mobileV2 && <><a className={desktopClubRoom ? "st-back-general st-back-club-board" : "st-back-general"} href="/chat"><ArrowLeft size={16} aria-hidden="true" /><span>{t.general}</span></a>
             <h2>{dmChat ? <span className="st2-dm-title" style={nameStyle(dmChat.partnerId)}>{dmChat.partnerName}</span> : roomName}</h2></>}
@@ -956,10 +962,8 @@ function SchachTreffRoom({ hideRooms = false, worldChat = false, desktop, snapsh
                 setPinMenu(false); setPinEdit(true); setPinDraft(pin?.body ?? '');
               }}>{t.editPin}</button>}
               {moderationEnabled && moderator && <button type="button" onClick={() => openChatAction({ kind: 'reports' })}>{t.reports}</button>}
-              {moderationEnabled && privateAdmin && <>
-                <button type="button" onClick={() => openChatAction({ kind: 'clear' })}>{t.clearChat}</button>
-                <button type="button" onClick={() => openChatAction({ kind: 'revoke' })}>{t.revokeInvites}</button>
-              </>}
+              {moderationEnabled && privateAdmin && <button type="button" onClick={() => openChatAction({ kind: 'clear' })}>{t.clearChat}</button>}
+              {moderationEnabled && canRevoke && <button type="button" onClick={() => openChatAction({ kind: 'revoke' })}>{t.revokeInvites}</button>}
             </div>}
           </div>}
         </div>}
@@ -1192,7 +1196,7 @@ function MessageItems({ messages, profiles, me, onPlayer, stamp, moderator, open
   </MobileSheet>}</>;
 }
 
-function RoomInvite({ clubId, displayOnly = false }: { clubId: string; displayOnly?: boolean }) {
+function RoomInvite({ clubId, displayOnly = false, iconOnly = false }: { clubId: string; displayOnly?: boolean; iconOnly?: boolean }) {
   const t = useSchachTreffCopy();
   const cacheKey = inviteCacheKey(clubId);
   const mounted = useRef(false);
@@ -1275,7 +1279,7 @@ function RoomInvite({ clubId, displayOnly = false }: { clubId: string; displayOn
   }
 
   return <div className="st-invite-control" inert={displayOnly}>
-    <button type="button" className="st-invite-trigger" disabled={displayOnly || busy}
+    <button type="button" className={iconOnly ? 'st-invite-trigger st-invite-icon' : 'st-invite-trigger'} title={iconOnly ? t.inviteLink : undefined} disabled={displayOnly || busy}
       aria-label={copied ? t.linkCopied : t.inviteLink} onClick={displayOnly ? undefined : () => void copyInvite()}>
       {copied ? <Check size={16} aria-hidden="true" /> : <Link2 size={16} aria-hidden="true" />}
       <span className="st-invite-label">{copied ? '✓ ' + t.linkCopied : t.inviteLink}</span>
