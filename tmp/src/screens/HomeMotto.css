@@ -1,24 +1,36 @@
-/* Home motto, owner 29.12.2026, desktop only: the Arena card stands at once; "Play ◆ Learn ◆ Win" comes in
-   word by word, dissolves, returns a little faster like a turning page, and then stays still.
-   Only opacity moves before the page turn, so the card and the words never shift. */
+/* Desktop only: whole words arrive in order, dissolve, then individual letters
+   and the diamonds fade in from left to right. The original word always reserves
+   its precise space, including during the reveal, and is the only accessible text. */
+.home-motto-word-slot {position:relative;display:inline-flex}
+.home-motto-letters {display:none}
 @media(min-width:1280px) and (prefers-reduced-motion:no-preference) {
-  .home-unified-card .home-unified-slogan {perspective:700px}
   .home-unified-card .home-unified-slogan :is(.home-unified-slogan-word,.home-unified-slogan-diamond) {
-    transform-origin:0 50%;
-    animation:homeMottoIn .75s ease-out both,homeMottoOut .8s ease-in-out 3.5s forwards,homeMottoTurn .62s cubic-bezier(.22,.7,.25,1) forwards;
-    animation-delay:calc(.35s + var(--motto-step)*.62s),3.5s,calc(4.45s + var(--motto-step)*.34s);
+    animation:homeMottoIn .75s ease-out both,homeMottoOut .8s ease-in-out 3.5s forwards,homeMottoReturn 0s step-end 6.8s forwards;
+    animation-delay:calc(.35s + var(--motto-step)*.62s),3.5s,6.8s;
   }
-  .home-unified-card .home-unified-slogan .home-unified-slogan-diamond {transform-origin:50% 50%;animation-name:homeMottoIn,homeMottoOut,homeMottoIn;animation-fill-mode:both,forwards,forwards}
+  .home-unified-card .home-unified-slogan .home-unified-slogan-diamond {
+    animation-name:homeMottoIn,homeMottoOut,homeMottoIn;
+    animation-duration:.75s,.8s,.25s;
+    animation-timing-function:ease-out,ease-in-out,ease-out;
+    animation-delay:calc(.35s + var(--motto-step)*.62s),3.5s,calc(4.45s + var(--motto-letter)*.075s);
+  }
   .home-unified-slogan-part:nth-child(1) .home-unified-slogan-word {--motto-step:0}
   .home-unified-slogan-part:nth-child(2) .home-unified-slogan-diamond {--motto-step:.45}
   .home-unified-slogan-part:nth-child(2) .home-unified-slogan-word {--motto-step:1}
   .home-unified-slogan-part:nth-child(3) .home-unified-slogan-diamond {--motto-step:1.45}
   .home-unified-slogan-part:nth-child(3) .home-unified-slogan-word {--motto-step:2}
+  .home-unified-card .home-unified-slogan .home-motto-letters {
+    display:block;position:absolute;inset:0;white-space:pre;pointer-events:none;
+    animation:homeMottoOut 0s step-end 6.8s forwards;
+  }
+  .home-unified-card .home-unified-slogan .home-motto-letter {
+    background:linear-gradient(180deg,#f4f6f8 0%,#cfd5db 50%,#9aa3ac 100%);
+    background-clip:text;-webkit-background-clip:text;-webkit-text-fill-color:transparent;
+    color:transparent;text-shadow:none;filter:drop-shadow(0 0 5px rgba(220,228,235,.18));
+    animation:homeMottoIn .25s ease-out both;
+    animation-delay:calc(4.45s + var(--motto-letter)*.075s);
+  }
 }
 @keyframes homeMottoIn {from {opacity:0} to {opacity:1}}
 @keyframes homeMottoOut {from {opacity:1} to {opacity:0}}
-@keyframes homeMottoTurn {
-  from {opacity:0;rotate:0 1 0 -82deg;translate:-10px 0}
-  60% {opacity:1}
-  to {opacity:1;rotate:0 1 0 0deg;translate:0 0}
-}
+@keyframes homeMottoReturn {to {opacity:1}}

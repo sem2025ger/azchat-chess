@@ -549,12 +549,20 @@ export default function HomeScreen() {
 
           {homeUnifiedCard && (
             <span className="desktop-home-slogan-text home-unified-slogan hidden">
-              {t('home.slogan').split(/\s*[•·]\s*/u).map((part, index) => (
-                <span key={part + index} className="home-unified-slogan-part">
-                  {index > 0 && <span className="home-unified-slogan-diamond" aria-hidden="true" />}
-                  <span className="home-unified-slogan-word">{part}</span>
-                </span>
-              ))}
+              {t('home.slogan').split(/\s*[•·]\s*/u).map((part, index, parts) => {
+                const offset = parts.slice(0, index).reduce((count, word) => count + Array.from(word).length + 1, 0);
+                return (
+                  <span key={part + index} className="home-unified-slogan-part">
+                    {index > 0 && <span className="home-unified-slogan-diamond" aria-hidden="true" style={{ '--motto-letter': offset - 1 } as React.CSSProperties} />}
+                    <span className="home-motto-word-slot">
+                      <span className="home-unified-slogan-word">{part}</span>
+                      <span className="home-motto-letters" aria-hidden="true">
+                        {Array.from(part).map((letter, letterIndex) => <span className="home-motto-letter" key={letterIndex} style={{ '--motto-letter': offset + letterIndex } as React.CSSProperties}>{letter}</span>)}
+                      </span>
+                    </span>
+                  </span>
+                );
+              })}
             </span>
           )}
 
