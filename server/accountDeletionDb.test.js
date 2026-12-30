@@ -129,7 +129,7 @@ test('erase_account on the complete schema', { skip: !url, timeout: 60000 }, asy
     for (const { s, t: table, c } of rows) assert.equal(await count(`"${s}"."${table}" WHERE "${c}"::text ~* 'AnnaMuster|anna@|in Bochum|von Anna|Analyse von|Anna: Hallo'`), 0, table + '.' + c);
 
     // Written by a request that was authorised before: the database refuses it.
-    for (const late of [() => join_(club, anna), () => message(club, anna, 'zu spaet'), () => db.query("INSERT INTO public.chessaz_feedback(user_id,body) VALUES($1,'zu spaet')", [anna]),
+    for (const late of [() => db.query('INSERT INTO public.schach_voice_files(path) VALUES($1)', [room + '/' + anna + '/' + randomUUID() + '.webm']), () => join_(club, anna), () => message(club, anna, 'zu spaet'), () => db.query("INSERT INTO public.chessaz_feedback(user_id,body) VALUES($1,'zu spaet')", [anna]),
       () => db.query('INSERT INTO public.chess_chat_settings(user_id,dm_policy,hide_games) VALUES($1,$2,false) ON CONFLICT (user_id) DO UPDATE SET hide_games=false', [anna, 'all'])]) await assert.rejects(late(), { code: 'ACDEL' });
     const complete = async () => (await one('SELECT public.complete_account_deletion($1) ok', [anna])).ok;
     assert.equal(await complete(), false, 'sign-in data and files are still there');

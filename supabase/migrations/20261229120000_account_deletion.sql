@@ -203,7 +203,11 @@ CREATE TRIGGER durable_games_account_guard BEFORE INSERT ON public.durable_games
 -- settles the order: either it writes first and erase_account clears it, or it is refused.
 CREATE FUNCTION private.refuse_row_of_deleted_account() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $fn$
-DECLARE account uuid := (to_jsonb(NEW)->>TG_ARGV[0])::uuid; account_role text;
+DECLARE
+  value text := to_jsonb(NEW)->>TG_ARGV[0];
+  -- A voice file names its author in the path: room/author/file.
+  account uuid := (CASE WHEN TG_ARGV[0] = 'path' THEN split_part(value, '/', 2) ELSE value END)::uuid;
+  account_role text;
 BEGIN
   IF account IS NULL THEN RETURN NEW; END IF;
   SELECT p.role INTO account_role FROM public.profiles p WHERE p.id = account FOR KEY SHARE;
@@ -230,6 +234,8 @@ BEGIN
     EXECUTE format('CREATE TRIGGER %I BEFORE INSERT OR UPDATE OF %I ON %s FOR EACH ROW EXECUTE FUNCTION private.refuse_row_of_deleted_account(%L)',
       'deleted_account_guard_' || col, col, tab, col);
   END LOOP;
+  CREATE TRIGGER deleted_account_guard_path BEFORE INSERT ON public.schach_voice_files
+    FOR EACH ROW EXECUTE FUNCTION private.refuse_row_of_deleted_account('path');
 END $guards$;
 
 -- An access token that was issued before the deletion stays valid until it expires.
