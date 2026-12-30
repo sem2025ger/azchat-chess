@@ -8,17 +8,17 @@ import './InviteOnlyCard.css';
 
 type Copy = { title: string; text: string; hint: string; world: string; member: string; login: string; rooms: string };
 const texts: Record<Language, Copy> = {
-  de: { title: 'Zugang auf Einladung', text: 'Der Schach-Treff ist ein geschlossener Kreis, in dem sich Schachfreunde treffen. Neue Mitglieder kommen auf Einladung dazu.',
+  de: { title: 'Zugang auf Einladung', text: 'Der Schach-Treff ist ein geschlossener Club, in dem sich Schachfreunde treffen. Neue Mitglieder kommen auf Einladung dazu.',
     hint: 'Du hast bereits eine Einladung? Öffne einfach den Link, den du erhalten hast.', world: 'Zum World Chat', member: 'Schon Mitglied?', login: 'Anmelden', rooms: 'Deine Vereinschats' },
-  en: { title: 'By invitation', text: 'Schach-Treff is a private circle where chess friends meet. New members join by invitation.',
+  en: { title: 'By invitation', text: 'Schach-Treff is a private club where chess friends meet. New members join by invitation.',
     hint: 'Already have an invitation? Simply open the link you received.', world: 'Go to World Chat', member: 'Already a member?', login: 'Sign in', rooms: 'Your club chats' },
-  az: { title: 'Giriş dəvətlə', text: 'Schach-Treff şahmat dostlarının görüşdüyü qapalı bir dairədir. Yeni üzvlər dəvətlə qoşulur.',
+  az: { title: 'Giriş dəvətlə', text: 'Schach-Treff şahmat dostlarının görüşdüyü qapalı bir klubdur. Yeni üzvlər dəvətlə qoşulur.',
     hint: 'Artıq dəvətiniz var? Sadəcə aldığınız linki açın.', world: 'Dünya söhbətinə keç', member: 'Artıq üzvsünüz?', login: 'Daxil olun', rooms: 'Klub söhbətləriniz' },
-  tr: { title: 'Davetle giriş', text: 'Schach-Treff, satranç dostlarının buluştuğu özel bir çevredir. Yeni üyeler davetle katılır.',
+  tr: { title: 'Davetle giriş', text: 'Schach-Treff, satranç dostlarının buluştuğu özel bir kulüptür. Yeni üyeler davetle katılır.',
     hint: 'Zaten bir davetiniz var mı? Aldığınız bağlantıyı açmanız yeterli.', world: 'Dünya Sohbeti’ne git', member: 'Zaten üye misiniz?', login: 'Giriş yapın', rooms: 'Kulüp sohbetleriniz' },
-  ua: { title: 'Вхід за запрошенням', text: 'Schach-Treff — закрите коло, де зустрічаються друзі по шахах. Нові учасники приєднуються за запрошенням.',
+  ua: { title: 'Вхід за запрошенням', text: 'Schach-Treff — закритий клуб, де зустрічаються друзі по шахах. Нові учасники приєднуються за запрошенням.',
     hint: 'Уже маєте запрошення? Просто відкрийте посилання, яке ви отримали.', world: 'Перейти до світового чату', member: 'Уже учасник?', login: 'Увійти', rooms: 'Ваші клубні чати' },
-  ru: { title: 'Вход по приглашению', text: 'Schach-Treff — закрытый круг, где встречаются друзья по шахматам. Новые участники приходят по приглашению.',
+  ru: { title: 'Вход по приглашению', text: 'Schach-Treff — закрытый клуб, где встречаются друзья по шахматам. Новые участники приходят по приглашению.',
     hint: 'Уже есть приглашение? Просто откройте ссылку, которую вы получили.', world: 'Перейти в мировой чат', member: 'Уже участник?', login: 'Войти', rooms: 'Ваши клубные чаты' },
 };
 
