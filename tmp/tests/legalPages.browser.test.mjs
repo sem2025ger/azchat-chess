@@ -15,11 +15,12 @@ const fixture = () => ({ name: 'legal-fixture', enforce: 'pre', resolveId(id) {
 }, load(id) {
   if (id === '/__legal_fixture.tsx') return `import '@fontsource/inter/400.css';import '@fontsource/inter/600.css';import '@fontsource/inter/700.css';import '/src/index.css';import React from 'react';import{createRoot}from'react-dom/client';import App from '/src/App.tsx';
 const lang=new URLSearchParams(location.search).get('lang');if(lang)localStorage.setItem('app-language',lang);createRoot(document.getElementById('root')).render(<App/>);`;
-  if (id === '\0legal-auth') return 'export function AuthProvider({children}){return children}export function useAuth(){return {user:null,session:null,isLoading:false}}';
+  if (id === '\0legal-auth') return `import{useState}from'react';let update;const player={session:{access_token:'token-1'},user:{id:'u1',email:'anna@example.test'},profile:{username:'AnnaMuster'},isLoading:false},guest={user:null,session:null,profile:null,isLoading:false};
+export function AuthProvider({children}){return children}export function useAuth(){const [value,set]=useState(new URLSearchParams(location.search).has('player')?player:guest);update=set;return {...value,signOut:async()=>{window.signedOut=true;update(guest)}}}`;
   if (id === '\0legal-socket') return 'export function SocketProvider({children}){return children}export function useSocket(){return {socket:null,isConnected:false}}';
 }, configureServer(server) {
   server.middlewares.use(async (req, res, next) => {
-    if (!/^\/(?:home|profile|settings|impressum|datenschutz)?(?:\?|$)/.test(req.url)) return next();
+    if (!/^\/(?:home|profile|settings|impressum|datenschutz|konto-loeschen)?(?:\?|$)/.test(req.url)) return next();
     res.setHeader('content-type', 'text/html');
     res.end(await server.transformIndexHtml('/legal-fixture', '<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0"><div id="root"></div><script type="module" src="/__legal_fixture.tsx"></script></body></html>'));
   });
@@ -120,8 +121,45 @@ test('Impressum and Datenschutz: complete with operator data, absent without it'
     await open(off, 'impressum', 'de', 1536, 737); await page.waitForURL(/\/home/);
     assert.equal(await page.locator('[data-legal-links]').count(), 0);
   });
+  await t.test('account deletion: needs the exact name, reports refusals, signs out only after success', async () => {
+    const del = await serverFor('delete', { ...operator, VITE_ACCOUNT_DELETION_ENABLED: 'true', VITE_SERVER_URL: 'https://server.test' });
+    t.after(() => del.close());
+    const calls = []; let answer = [409, { code: 'active_game' }];
+    await context.route('https://server.test/**', route => {
+      if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' } });
+      calls.push([route.request().url(), route.request().postDataJSON(), route.request().headers().authorization]);
+      return route.fulfill({ status: answer[0], json: answer[1], headers: { 'access-control-allow-origin': '*' } });
+    });
+    const signIns = [];
+    await context.route('https://mock-url.supabase.co/auth/v1/**', route => {
+      const url = route.request().url(), headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-expose-headers': 'x-supabase-api-version' };
+      if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+      if (!url.includes('grant_type=password')) { signIns.push(new URL(url).pathname.split('/').at(-1)); return route.fulfill({ status: 204, headers }); }
+      const { email, password } = route.request().postDataJSON(); signIns.push(email + ' ' + password);
+      return password === 'richtig-1' ? route.fulfill({ status: 200, headers, json: { access_token: 'fresh.' + btoa(JSON.stringify({ sub: 'u1', exp: 4102444800 })) + '.x', token_type: 'bearer', expires_in: 3600, refresh_token: 'r', user: { id: 'u1', email } } })
+        : route.fulfill({ status: 400, headers: { ...headers, 'x-supabase-api-version': '2024-01-01' }, json: { code: 'invalid_credentials', message: 'Invalid login credentials' } });
+    });
+    const state = value => page.locator('[data-delete-account="' + value + '"]');
+    const guest = async lang => { await open(del, 'konto-loeschen', lang, 1536, 737); await state('idle').waitFor(); };
+    for (const lang of ['de', 'en', 'az', 'tr', 'ua', 'ru']) {
+      await guest(lang); assert.equal(await page.locator('#delete-account-name').count(), 0); assert.equal(await page.locator('main a[href="/profile"]').count(), 1);
+      await open(del, 'konto-loeschen', lang + '&player=1', 390, 844); await page.locator('#delete-account-name').waitFor();
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, lang);
+    }
+    const button = page.locator('.legal-page form button'), input = page.locator('#delete-account-name'), secret = page.locator('#delete-account-password');
+    assert.equal(await button.isDisabled(), true); await input.fill('annamuster'); assert.equal(await button.isDisabled(), true, 'the password is needed'); await secret.fill('falsch-1'); await button.click(); await state('confirmation_mismatch').waitFor(); assert.deepEqual(calls, []);
+    await input.fill('AnnaMuster'); await capture('delete-390'); await button.click(); await state('password_required').waitFor(); assert.deepEqual([calls, signIns], [[], ['anna@example.test falsch-1']]);
+    await secret.fill('richtig-1'); await button.click(); await state('active_game').waitFor();
+    assert.deepEqual(calls, [['https://server.test/api/account/delete', { confirm: 'AnnaMuster' }, 'Bearer fresh.' + btoa(JSON.stringify({ sub: 'u1', exp: 4102444800 })) + '.x']]); assert.deepEqual(signIns.slice(1), ['anna@example.test richtig-1', 'logout'], 'the second sign-in ends after a refusal'); assert.equal(await page.evaluate(() => window.signedOut), undefined);
+    answer = [503, { code: 'unavailable' }]; await button.click(); await state('failed').waitFor(); assert.equal(await page.evaluate(() => window.signedOut), undefined);
+    answer = [200, { deleted: true }]; await button.click(); await state('done').waitFor(); assert.equal(await page.evaluate(() => window.signedOut), true);
+    await open(del, 'konto-loeschen', 'de&player=1', 1536, 737); await input.fill('AnnaMuster'); await secret.fill('richtig-1'); answer = [202, { deleted: true, pending: true }]; await button.click(); await state('pending').waitFor(); assert.equal(await page.evaluate(() => window.signedOut), true, 'closed, the rest follows');
+    await open(del, 'datenschutz', 'de', 1536, 737); await legal('datenschutz').waitFor(); assert.equal(await legal('datenschutz').locator('a[href="/konto-loeschen"]').count(), 1);
+    await open(on, 'konto-loeschen', 'de', 1536, 737); await page.waitForURL(/\/home/);
+    await open(del, 'konto-loeschen', 'ru&player=1', 1536, 737); await page.locator('#delete-account-name').waitFor(); await capture('delete-1536');
+  });
   assert.deepEqual(errors, []);
-  assert.deepEqual(external.filter(url => !url.startsWith('https://mock-url.supabase.co')), [], 'no request to other companies');
+  assert.deepEqual(external.filter(url => !/^https:\/\/(mock-url\.supabase\.co|server\.test)\//.test(url)), [], 'no request to other companies');
 });
 
 test('a public production build without operator data fails, every other build passes', async () => {
