@@ -28,10 +28,11 @@ export default function InviteOnlyCard() {
   const { user } = useAuth();
   const { rooms } = useMobileClubRoomList(user?.id ?? null);
   const t = texts[language];
+  const [before, after] = t.text.split('Schach-Treff');
   return <section className="st-invite-only" data-invite-only aria-labelledby="st-invite-only-title">
     <span className="st-invite-only-lock" aria-hidden="true"><LockKeyhole size={24} strokeWidth={1.6} /></span>
     <h2 id="st-invite-only-title">{t.title}</h2>
-    <p>{t.text}</p>
+    <p>{before}<strong>Schach-Treff</strong>{after}</p>
     <p className="st-invite-only-hint">{t.hint}</p>
     {import.meta.env.VITE_WORLD_CHAT_ENABLED === 'true' && <Link className="st-invite-only-world" to="/world-chat">{t.world}<ArrowRight size={17} aria-hidden="true" /></Link>}
     {!user && <p className="st-invite-only-login">{t.member} <Link to="/profile?returnTo=%2Fchat">{t.login}</Link></p>}
