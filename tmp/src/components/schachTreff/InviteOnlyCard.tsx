@@ -30,8 +30,11 @@ export default function InviteOnlyCard() {
   const t = texts[language];
   const [before, after] = t.text.split('Schach-Treff');
   return <section className="st-invite-only" data-invite-only aria-labelledby="st-invite-only-title">
-    <span className="st-invite-only-lock" aria-hidden="true"><LockKeyhole size={24} strokeWidth={1.6} /></span>
-    <h2 id="st-invite-only-title">{t.title}</h2>
+    <div className="st-invite-only-heading">
+      <span className="st-invite-only-lock" aria-hidden="true"><LockKeyhole size={20} strokeWidth={1.6} /></span>
+      <h2 id="st-invite-only-title">Schach-Treff Club</h2>
+    </div>
+    <p className="st-invite-only-access">{t.title}</p>
     <p>{before}<strong>Schach-Treff</strong>{after}</p>
     <p className="st-invite-only-hint">{t.hint}</p>
     {import.meta.env.VITE_WORLD_CHAT_ENABLED === 'true' && <Link className="st-invite-only-world" to="/world-chat">{t.world}<ArrowRight size={17} aria-hidden="true" /></Link>}

@@ -64,7 +64,7 @@ test('Schach-Treff by invitation: the card for visitors, the link for admins', {
   await t.test('six languages, computer and phone, guests and signed-in players', async () => {
     for (const [lang, title] of Object.entries(titles)) for (const width of [1440, 390]) for (const who of ['guest', 'visitor']) {
       const page = await open(`chat?lang=${lang}&who=${who}`, width, width === 390 ? 844 : 900), card = page.locator('[data-invite-only]'); await card.waitFor();
-      assert.equal(await card.locator('h2').innerText(), title); assert.equal(await card.locator('p strong').innerText(), 'Schach-Treff'); assert.equal(await card.locator('.st-invite-only-world').getAttribute('href'), '/world-chat');
+      assert.equal(await card.locator('h2').innerText(), 'Schach-Treff Club'); assert.equal(await card.locator('.st-invite-only-access').innerText(), title); assert.equal(await card.locator('p strong').innerText(), 'Schach-Treff'); assert.equal(await card.locator('.st-invite-only-heading .st-invite-only-lock').count(), 1); assert.ok(parseFloat(await card.locator('p:has(strong)').evaluate(el => getComputedStyle(el).fontSize)) >= (width === 390 ? 18 : 19)); assert.equal(await card.locator('.st-invite-only-world').getAttribute('href'), '/world-chat');
       assert.equal(await card.locator('.st-invite-only-login').count(), who === 'guest' ? 1 : 0); assert.equal(await page.locator('.st-messages, .st-invite-trigger').count(), 0);
       const fit = await card.evaluate(el => { const box = el.getBoundingClientRect(); return { left: box.left >= 0, right: box.right <= innerWidth, page: document.documentElement.scrollWidth <= innerWidth, inside: el.scrollWidth <= el.clientWidth + 1 }; });
       assert.deepEqual(fit, { left: true, right: true, page: true, inside: true }, lang + width);
@@ -76,7 +76,7 @@ test('Schach-Treff by invitation: the card for visitors, the link for admins', {
     await page.locator('.st-invite-only-world').click(); await page.waitForURL(/\/world-chat/); await page.locator('[data-invite-only]').waitFor({ state: 'detached' }); await page.close();
   });
   await t.test('open community and members: no card', async () => {
-    for (const path of ['chat?lang=de&who=visitor&open=1', 'chat?lang=de&who=member']) { const page = await open(path); await page.locator('.st-surface').first().waitFor(); assert.equal(await page.locator('[data-invite-only]').count(), 0, path);
+    for (const path of ['chat?lang=de&who=visitor&open=1', 'chat?lang=de&who=member']) { const page = await open(path); await page.locator('.st-surface').first().waitFor(); assert.equal(await page.locator('[data-invite-only]').count(), 0, path); assert.equal(await page.getByText('Schach-Treff Club', {exact: true}).count(), 0, 'member heading not changed');
       assert.equal(await page.locator('.st-invite-trigger').count(), 0, path); await page.close(); }
   });
   await t.test('admins and moderators of the closed Schach-Treff copy a link, only admins revoke links', async () => {

@@ -110,7 +110,8 @@ export async function checkSectionLayouts(options={}){
     const style=(e,keys)=>Object.fromEntries(keys.map(k=>[k,getComputedStyle(e)[k]]));
     const m=new DOMMatrix(getComputedStyle(king).transform);
     const replacement=brand.closest('aside').querySelector('nav a[href="/spieler"], nav a[href="/world-chat"]');
-    return {navSlot:replacement?box(replacement):null,word:box(word),king:box(king),text:word.textContent,visibleWords:spans.filter(e=>e.getClientRects().length&&e.querySelector('.sidebar-brand-silver')).length,dot:dot.textContent,dotRatio:parseFloat(getComputedStyle(dot).fontSize)/parseFloat(getComputedStyle(silver).fontSize),deMargin:getComputedStyle(de).marginLeft,kingX:m.m41,kingY:m.m42,kingTop:king.getBoundingClientRect().top,src:img.getAttribute('src'),styles:{word:style(word,['fontFamily','fontSize','fontWeight','letterSpacing','lineHeight']),silver:style(silver,['backgroundImage','color']),de:style(de,['backgroundImage','color','fontSize']),king:style(king,['opacity','filter']),img:style(img,['objectFit','opacity','filter','width','height']),sheen:style(sheen,['backgroundImage','backgroundSize','backgroundPosition','maskImage','opacity','animationName'])}};
+    const menu=[...brand.closest('aside').querySelectorAll('a.site-nav-link.sidebar-item, button.site-nav-link.sidebar-item')].filter(e=>e.getClientRects().length).map(box);
+    return {menu,navSlot:replacement?box(replacement):null,word:box(word),king:box(king),text:word.textContent,visibleWords:spans.filter(e=>e.getClientRects().length&&e.querySelector('.sidebar-brand-silver')).length,dot:dot.textContent,dotRatio:parseFloat(getComputedStyle(dot).fontSize)/parseFloat(getComputedStyle(silver).fontSize),deMargin:getComputedStyle(de).marginLeft,kingX:m.m41,kingY:m.m42,kingTop:king.getBoundingClientRect().top,src:img.getAttribute('src'),styles:{word:style(word,['fontFamily','fontSize','fontWeight','letterSpacing','lineHeight']),silver:style(silver,['backgroundImage','color']),de:style(de,['backgroundImage','color','fontSize']),king:style(king,['opacity','filter']),img:style(img,['objectFit','opacity','filter','width','height']),sheen:style(sheen,['backgroundImage','backgroundSize','backgroundPosition','maskImage','opacity','animationName'])}};
    })()`);
    const geometryPath=join(captureRoot,phase+'-'+key+'-wordmark.json');
    await writeFile(geometryPath,JSON.stringify(metrics,null,2));
@@ -140,6 +141,14 @@ export async function checkSectionLayouts(options={}){
     const slot={left:Math.floor(box.left)-2,top:Math.floor(box.top)-2,right:Math.ceil(box.right)+2,bottom:Math.ceil(box.bottom)+2};
     assert.ok(slot.left>=0&&slot.right<=240&&slot.top>=76&&slot.bottom<height&&slot.bottom-slot.top<=72,'Navigation slot outside its allowed bounds: '+JSON.stringify(slot));
     regions.push(slot);
+   }
+   // The approved desktop menu finish changes paint only, never the navigation geometry.
+   const unchangedMenu=m=>m.menu.filter(box=>JSON.stringify(box)!==JSON.stringify(m.navSlot));
+   assert.deepEqual(unchangedMenu(metrics),unchangedMenu(previous),'Side menu button geometry changed outside the previously approved navigation slot');
+   for(const box of [...previous.menu,...metrics.menu]){
+    const pad=17;
+    assert.ok(box.left>=0&&box.right<=240&&box.top>=76&&box.bottom<=height,'Menu button outside its allowed bounds '+JSON.stringify(box));
+    regions.push({left:Math.max(0,Math.floor(box.left)-pad),top:Math.max(76,Math.floor(box.top)-pad),right:Math.min(240,Math.ceil(box.right)+pad),bottom:Math.min(height,Math.ceil(box.bottom)+pad)});
    }
    const before=await readFile(join(captureRoot,'before-'+key+'.png'),'base64');
    const diff=await evaluate(`(async()=>{
