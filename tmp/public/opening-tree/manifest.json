@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "sources": [
+    "https://database.lichess.org/broadcast/lichess_db_broadcast_2026-10.pgn.zst",
+    "https://database.lichess.org/broadcast/lichess_db_broadcast_2026-11.pgn.zst"
+  ],
+  "license": "https://creativecommons.org/licenses/by-sa/4.0/",
+  "minRating": 2400,
+  "maxPlies": 40,
+  "count": 4041,
+  "sourceRecords": 71967,
+  "indexedPositions": 109746,
+  "excludedNoMoves": 16,
+  "excludedWithoutFideIds": 950,
+  "requiresFideIds": true,
+  "files": [
+    {
+      "name": "corpus-01.json.gz",
+      "sha256": "33e5318feb531611af551b3c09516916e9f64007f27f9d61815575875acf9492",
+      "count": 450
+    },
+    {
+      "name": "corpus-02.json.gz",
+      "sha256": "b66090ff9b7e446f1fee241bd88dc51a8eb2f58fdb8fb2e8ff301c4518a84288",
+      "count": 450
+    },
+    {
+      "name": "corpus-03.json.gz",
+      "sha256": "37d54a4feca04ebc5ce4db60237f2aa84e0590a2e5f6d1a28a21500926b30a03",
+      "count": 450
+    },
+    {
+      "name": "corpus-04.json.gz",
+      "sha256": "d6c243bea5382dd709314eb15714cb38e3de2d3339e2e8baa39c3631e0f1737f",
+      "count": 450
+    },
+    {
+      "name": "corpus-05.json.gz",
+      "sha256": "8dcc688d9d1cb78a031f2747efd9734fa45ab6d5f9a844882f11da815849c612",
+      "count": 450
+    },
+    {
+      "name": "corpus-06.json.gz",
+      "sha256": "ebe3e07236f25754bb0d7c12bcdef6e30723e3ec1a46822d3089258309f3540a",
+      "count": 450
+    },
+    {
+      "name": "corpus-07.json.gz",
+      "sha256": "93928b1afb43a39ce0198d0955f6d5e88b540de6268743aefa96a473b3a4b4a0",
+      "count": 450
+    },
+    {
+      "name": "corpus-08.json.gz",
+      "sha256": "a28aa48449ec6e0f60d07eda052b41c1b6fb4adfefb61473dead20ec85a82ddd",
+      "count": 450
+    },
+    {
+      "name": "corpus-09.json.gz",
+      "sha256": "afd1802c461ea655285dbed14e425f45eee5a33c303a7ed3f47f6d75d1b093f2",
+      "count": 441
+    }
+  ]
+}

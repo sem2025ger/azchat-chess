@@ -1731,7 +1731,7 @@ export default function GameScreen({ mode }: GameScreenProps) {
       onPractice={() => setPracticeChosenRoom(practiceChosen ? null : roomId)} analysisMode={isPostGameAnalysis} />;
   }
 
-  const canExplore = mode === 'review' && !isLiveMultiplayer && !computerBranch && !drillGame && !showPracticeOnly;
+  const canExplore = isWideDesktop && mode === 'review' && !isLiveMultiplayer && !computerBranch && !drillGame && !showPracticeOnly;
   const showTree = canExplore && treeOpen && (!isWideDesktop || workspaceTab === 'analysis');
   const analyzeHere = () => {
     setTreeOpen(false);
@@ -2242,7 +2242,6 @@ export default function GameScreen({ mode }: GameScreenProps) {
           </button>}
         </nav>
       )}
-      {canExplore && !isDesktop && <div className="mx-2 my-1 shrink-0">{treeSection}</div>}
       {compactPractice && !showPracticeOnly && (
         <button type="button" ref={practiceLauncherRef} className="computer-v2-launcher md:hidden"
           data-computer-v2-launcher aria-expanded={practiceSetupOpen} aria-controls="mobile-computer-practice"

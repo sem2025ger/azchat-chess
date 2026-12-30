@@ -16,6 +16,7 @@ import { analysisCopy } from "./copy";
 // FEN keys generated from https://github.com/lichess-org/chess-openings a–e.tsv (CC0 1.0).
 import book from "./openingIndex.json";
 import "./openingTree.css";
+import BroadcastTree from "./BroadcastTree";
 
 const Coach = lazy(() => import("../spieler/CoachChat"));
 const names: Record<string, string> = book;
@@ -103,6 +104,7 @@ export default function OpeningTree(props: Props) {
   const { fen, history, ply, language, token, accountId } = props;
   const words = analysisCopy[language],
     l = labels[language];
+  const [source, setSource] = useState<"broadcast" | "archive">("broadcast");
   const [scope, setScope] = useState<"all" | "nrw">("all");
   const [sort, setSort] = useState<"newest" | "strongest">("newest");
   const moves = useMemo(() => bookMoves(fen, names), [fen]);
@@ -125,17 +127,13 @@ export default function OpeningTree(props: Props) {
           {l[7]} ↗
         </button>
       </div>
-      {moves.length > 0 && (
-        <div className="az-book" role="group" aria-label={l[6]}>
-          {moves.map(move => (
-            <button type="button" key={move.san}
-              title={names[openingKey(move.after)]}
-              onClick={() => props.onMove(move.from, move.to, move.promotion)}>
-              {move.san}
-            </button>
-          ))}
+      {token && import.meta.env.VITE_POSITION_SEARCH_ENABLED === "true" && (
+        <div className="az-filter az-source-tabs">
+          <button type="button" aria-pressed={source === "broadcast"} onClick={() => setSource("broadcast")}>Lichess Broadcast</button>
+          <button type="button" aria-pressed={source === "archive"} onClick={() => setSource("archive")}>ChessAZ</button>
         </div>
       )}
+      {source === "broadcast" && <BroadcastTree fen={fen} language={language} onMove={props.onMove} onGame={props.onGame} reference={moves} />}
       {token && import.meta.env.VITE_AI_COACH_ENABLED === "true" && (
         <Suspense fallback={words.loading}>
           <Coach
@@ -146,7 +144,7 @@ export default function OpeningTree(props: Props) {
           />
         </Suspense>
       )}
-      {!token ? (
+      {source === "archive" && (!token ? (
         <p role="status">{l[3]}</p>
       ) : import.meta.env.VITE_POSITION_SEARCH_ENABLED !== "true" ? (
         <p role="status">{l[4]}</p>
@@ -181,7 +179,7 @@ export default function OpeningTree(props: Props) {
             sort={sort}
           />
         </>
-      )}
+      ))}
     </div>
   );
 }
