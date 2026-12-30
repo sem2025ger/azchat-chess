@@ -42,6 +42,7 @@ const reasons = [
   [{ reason: 'opponent_disconnected' }, 'Соперник отключился. Партия окончена.', 'Der Gegner hat die Verbindung verloren. Die Partie ist beendet.', 'Rəqibin bağlantısı kəsildi. Partiya bitdi.'],
   [{ reason: 'checkmate' }, 'Партия окончена: мат.', 'Partie beendet: Schachmatt.', 'Partiya bitdi: mat.'],
   [{ reason: 'draw' }, 'Партия окончена: ничья.', 'Partie beendet: Remis.', 'Partiya bitdi: heç-heçə.'],
+  [{ reason: 'draw', endedBy: 'b' }, 'Ничья: время вышло, но для мата не хватает фигур.', 'Remis: Zeit abgelaufen, aber das Material reicht nicht zum Matt.', 'Heç-heçə: vaxt bitdi, amma mat üçün fiqur çatmır.'],
   [{ reason: 'stalemate' }, 'Партия окончена: пат.', 'Partie beendet: Patt.', 'Partiya bitdi: pat.'],
   [{ reason: 'resignation', endedBy: 'w' }, 'Вы сдались.', 'Du hast aufgegeben.', 'Siz təslim oldunuz.'],
   [{ reason: 'resignation', endedBy: 'b' }, 'Соперник сдался.', 'Gegner hat aufgegeben.', 'Rəqib təslim oldu.'],
@@ -60,7 +61,7 @@ for (const [localeIndex, locale] of ['ru', 'de', 'az'].entries()) {
     const Component = evaluate(dialogSource, { require: name =>
       name === '../context/LanguageContext' ? { useLanguage: () => ({ t }) } : require(name),
     }).default;
-    assert.equal(map({ reason: 'timeout', winnerColor: 'b' }), reasons[6][localeIndex + 1]);
+    assert.equal(map({ reason: 'timeout', winnerColor: 'b' }), reasons[7][localeIndex + 1]);
     const english = /You lost on time|Opponent lost on time|Game over|Opponent disconnected|You resigned|Opponent resigned|Draw by agreement|New game|Close result|>\s*(?:Analysis|Moves|Unrated|Player)\s*</i;
     for (const [data, ...expected] of reasons) {
       const markup = renderToStaticMarkup(React.createElement(Component, {
