@@ -3,6 +3,7 @@ import {lazy,Suspense} from 'react';
 import {line as boardLine} from '../components/schachTreff/v2/clubBoard/copy';
 const boardEnabled=import.meta.env.VITE_SCHACH_TREFF_CLUB_BOARD==='true';
 const ClubBoard=lazy(()=>import('../components/schachTreff/v2/clubBoard'));
+const Pulse=lazy(()=>import('../components/schachTreff/schachspur/Pulse'));
 const SchachspurHistory=lazy(()=>import('../components/schachTreff/schachspur/History').then(module=>({default:module.SchachspurHistory})));
 import { useVoiceCopy } from '../components/schachTreff/v2/voice/copy';
 import { VoiceButton } from '../components/schachTreff/v2/voice/VoiceButton';
@@ -916,7 +917,7 @@ function SchachTreffRoom({ hideRooms = false, worldChat = false, desktop, snapsh
         <div className="st-mobile-sheet-rows">{(['members', 'ranking', 'tournaments', 'about'] as const).map(key => key === 'tournaments' && import.meta.env.VITE_SPIELTAG_ENABLED === 'true' ? <Link key={key} to="/spieltag">{t[key]}</Link> : <button type="button" key={key} onClick={() => { setMobileSheet(null); setPanel(key); }}>{t[key]}</button>)}<FeedbackButton /></div>
       </MobileSheet>}
     </div> : <header><h1>{title}</h1>{!worldChat && import.meta.env.VITE_CLUBS_NRW_ENABLED === 'true' && <Link className="st-region-entry" to="/region/nrw" aria-label={regional('NRW-Regionalübersicht öffnen')}>NRW ↗</Link>}<div className="st-menu"><button aria-label={t.more} aria-expanded={menu} onClick={() => setMenu(!menu)}>⋯</button>
-      {(v2Enabled || menu) && <nav hidden={!menu} aria-label={t.more}>{(['tournaments', 'members', 'ranking', 'about'] as const).map(key => <button key={key} onClick={() => { setPanel(key); setMenu(false); }}>{t[key]}{key === 'tournaments' && <small>{t.soon}</small>}</button>)}{v2Enabled && <FeedbackButton />}</nav>}
+      {(v2Enabled || menu) && <nav hidden={!menu} aria-label={t.more}>{(['tournaments', 'members', 'ranking', 'about'] as const).map(key => <button key={key} onClick={() => { setPanel(key); setMenu(false); }}>{t[key]}{key === 'tournaments' && <small>{t.soon}</small>}</button>)}{desktop && member && v2Enabled && schachspurEnabled && import.meta.env.VITE_CHESSAZ_PULSE_QA === 'true' && <Suspense fallback={null}><Pulse closeMenu={()=>setMenu(false)}/></Suspense>}{v2Enabled && <FeedbackButton />}</nav>}
     </div></header>}
     {error && (v2Enabled ? <Toast message={error} closeLabel={t.close} onClose={() => setError('')} /> : <p role="alert">{error}</p>)}
     {(isLoading || (loading && !loadingClubShell && !(!warmOnEntry && mobileV2 && !worldChat && !isClub && member && clubId))) ? <p role="status">{t.loading}</p> : !clubId && !loadingClubShell ? <p>{worldChat ? world('unavailable') : t.noClub}</p> : !member && joiningWorld ? <p role="status">{t.loading}</p> : !member && !loadingClubShell ? <div className="st-surface">{mobileClubNavigation}<p>{worldChat ? world('joinHint') : t.joinHint}</p>{user ? <button disabled={busy} onClick={() => void perform(() => supabase.from('chess_club_members').insert({ club_id: clubId, user_id: user.id, role: 'member' }))}>{t.join}</button> : <Link to={worldChat ? "/profile?returnTo=%2Fworld-chat" : "/profile?returnTo=%2Fchat"}>{t.login}</Link>}</div> :
