@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { Chess, DEFAULT_POSITION } from "chess.js";
 import {
   openingKey,
+  bookMoves,
   openingMove,
   openingGame,
   whiteDrawBlack,
@@ -70,4 +71,18 @@ test("position API forwards cancellation and respects the selected scope", async
     ).total,
     0,
   );
+});
+
+test("offline tree follows legal continuations and stops outside the book", () => {
+  const book = JSON.parse(readFileSync(
+    new URL("../src/components/analysis/openingIndex.json", import.meta.url),
+  ));
+  const game = new Chess();
+  for (const san of ["e4", "c5", "Nf3", "d6", "d4"]) {
+    const next = bookMoves(game.fen(), book).find(move => move.san === san);
+    assert.ok(next, san);
+    game.move(next);
+    assert.equal(game.fen(), next.after);
+  }
+  assert.deepEqual(bookMoves(game.fen(), {}), []);
 });

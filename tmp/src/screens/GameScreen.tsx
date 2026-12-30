@@ -1739,6 +1739,10 @@ export default function GameScreen({ mode }: GameScreenProps) {
     setWorkspaceTab('analysis');
     if (!isDesktop) requestAnimationFrame(() => document.getElementById('mobile-analysis-details')?.scrollIntoView({block:'nearest'}));
   };
+  const treeSnapshot = () => treeReturn || {
+    moves: [...moveHistory], start: positionHistory[0], view: viewMoveIndex,
+    title: loadedGameTitle, players: loadedGameDetails || undefined,
+  };
   const treeSection = canExplore && (
     <>
       <button type="button" aria-expanded={showTree} aria-controls="analysis-opening-tree"
@@ -1755,15 +1759,22 @@ export default function GameScreen({ mode }: GameScreenProps) {
         loadWorkspaceAnalysis({ ...original, viewMoveIndex: treeReturn.view }, treeReturn.title, treeReturn.players);
         setTreeOpen(true);
       }}>← {openingTitles[language]} · {words.analysis}</button>}
-      <div id="analysis-opening-tree" hidden={!showTree} className="min-h-0 overflow-y-auto custom-scrollbar">
+      <div id="analysis-opening-tree" hidden={!showTree} className="min-h-0 max-lg:max-h-[48dvh] overflow-y-auto custom-scrollbar">
         {showTree && <Suspense fallback={<p role="status">{words.loading}</p>}>
           <OpeningTree fen={displayedGame.fen()} history={positionHistory}
             ply={viewMoveIndex === -1 ? moveHistory.length : viewMoveIndex}
             language={language} token={session?.access_token || ''} accountId={user?.id}
-            onMove={handleGameMove} onAnalyze={analyzeHere}
+            onBack={() => setViewMoveIndex(Math.max(0, practicePly - 1))}
+            onMove={(from, to, promotion) => {
+              const moved = handleGameMove(from, to, promotion);
+              if (moved === true) {
+                if (practicePly < moveHistory.length) setTreeReturn(treeSnapshot());
+                document.getElementById('analysis-opening-tree')?.scrollTo(0, 0);
+              }
+              return moved;
+            }} onAnalyze={analyzeHere}
             onGame={(parsed, record) => {
-              const restore = treeReturn || { moves: [...moveHistory], start: positionHistory[0], view: viewMoveIndex,
-                title: loadedGameTitle, players: loadedGameDetails || undefined };
+              const restore = treeSnapshot();
               loadWorkspaceAnalysis(parsed, record.white + ' – ' + record.black, { white: record.white, black: record.black });
               setTreeReturn(restore);
               analyzeHere();

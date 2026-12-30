@@ -1,10 +1,11 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import {
   createPositionSearchApi,
   type PositionSearchResult,
   type PositionGame,
 } from "../../services/positions";
 import {
+  bookMoves,
   openingGame,
   openingKey,
   openingMove,
@@ -93,6 +94,7 @@ type Props = {
   language: keyof typeof labels;
   token: string;
   accountId?: string;
+  onBack: () => void;
   onAnalyze: () => void;
   onMove: (from: string, to: string, promotion?: string) => unknown;
   onGame: (analysis: AnalysisLoad, game: PositionGame) => void;
@@ -103,6 +105,7 @@ export default function OpeningTree(props: Props) {
     l = labels[language];
   const [scope, setScope] = useState<"all" | "nrw">("all");
   const [sort, setSort] = useState<"newest" | "strongest">("newest");
+  const moves = useMemo(() => bookMoves(fen, names), [fen]);
   const exact = names[openingKey(fen)];
   let title = exact;
   for (let i = ply - 1; !title && i >= 0; i--)
@@ -115,9 +118,24 @@ export default function OpeningTree(props: Props) {
           <h3>{title}</h3>
         </div>
       )}
-      <button type="button" className="az-engine" onClick={props.onAnalyze}>
-        {l[7]} ↗
-      </button>
+      <div className="az-filter">
+        <button type="button" className="az-back" onClick={props.onBack} disabled={!ply}
+          aria-label={words.undo} title={words.undo}>←</button>
+        <button type="button" className="az-engine" onClick={props.onAnalyze}>
+          {l[7]} ↗
+        </button>
+      </div>
+      {moves.length > 0 && (
+        <div className="az-book" role="group" aria-label={l[6]}>
+          {moves.map(move => (
+            <button type="button" key={move.san}
+              title={names[openingKey(move.after)]}
+              onClick={() => props.onMove(move.from, move.to, move.promotion)}>
+              {move.san}
+            </button>
+          ))}
+        </div>
+      )}
       {token && import.meta.env.VITE_AI_COACH_ENABLED === "true" && (
         <Suspense fallback={words.loading}>
           <Coach

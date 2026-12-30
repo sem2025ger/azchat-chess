@@ -79,3 +79,22 @@
 .az-opening :focus-visible {
   outline: 2px solid #e6c58e;
 }
+.az-opening .az-book {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(52px, 1fr));
+  gap: 4px;
+  margin-bottom: 12px;
+}
+.az-opening .az-book button,
+.az-opening .az-back {
+  min-height: 44px;
+  min-width: 44px;
+  border-radius: 9px;
+  background: #ffffff09;
+  border: 1px solid #ffffff12;
+  color: #efd19d;
+  font-weight: 600;
+}
+.az-opening .az-back { font-size: 19px; }
+.az-opening .az-back:disabled { opacity: .35; }
+.az-opening .az-book button:hover { background: #d6b67822; }
