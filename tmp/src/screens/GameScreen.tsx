@@ -6,7 +6,7 @@ import ChessBoard, { type ChessBoardMoveRefusal } from '../components/ChessBoard
 import GameResultDialog from '../components/GameResultDialog';
 import LiveGameView, { CopyMovesButton, type GameScore } from './LiveGameView';
 import './LiveGameLayout.css';
-import { Flag, Handshake, ChevronLeft, ChevronRight, FastForward, Rewind, History, Cpu, RotateCcw, Clock, Map, FolderOpen, Pencil, X, ArrowUpDown, Undo2 } from 'lucide-react';
+import { BookOpen, Flag, Handshake, ChevronLeft, ChevronRight, FastForward, Rewind, History, Cpu, RotateCcw, Clock, Map, FolderOpen, Pencil, X, ArrowUpDown, Undo2 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
 import { clsx } from 'clsx';
@@ -45,6 +45,8 @@ import { analysisCopy } from '../components/analysis/copy';
 import { attachLiveRecovery, decodeLiveSnapshot } from '../utils/liveGameRecovery';
 import { displayPlayerName } from '../utils/displayPlayerName';
 import { fetchLivePlayerCards, readPlayerIds, type PlayerIds } from '../services/playerNames';
+const OpeningTree = lazy(() => import('../components/analysis/OpeningTree'));
+const openingTitles = { ru: 'Дерево дебютов', en: 'Opening tree', de: 'Eröffnungsbaum', az: 'Debüt ağacı', tr: 'Açılış ağacı', ua: 'Дерево дебютів' };
 const PositionMap = lazy(() => import('../components/analysis/PositionMap'));
 const PositionMapVariations = lazy(() => import('../components/analysis/PositionMapVariations'));
 const SavedGamesPanel = lazy(() => import('../components/analysis/SavedGamesPanel'));
@@ -347,7 +349,12 @@ export default function GameScreen({ mode }: GameScreenProps) {
     setPositionDraftValue(positionDraftUndo[positionDraftUndo.length - 1]);
     setPositionDraftUndo(previous => previous.slice(0, -1));
   };
-  const { user, profile } = useAuth();
+  const { user, profile, session } = useAuth();
+  const [treeOpen, setTreeOpen] = useState(false);
+  const [treeReturn, setTreeReturn] = useState<{
+    moves: string[]; start: string; view: number; title: string;
+    players?: { white: string; black: string; timeControl?: string };
+  } | null>(null);
   const [initialAnalysis] = useState(() => {
     if (mode !== 'review') return emptyAnalysisSession();
     const params = new URLSearchParams(window.location.search);
@@ -875,6 +882,8 @@ export default function GameScreen({ mode }: GameScreenProps) {
 
   const loadWorkspaceAnalysis = (analysis: AnalysisLoad, title = '', details?: { white: string; black: string; timeControl?: string }) => {
     if (mode !== 'review') return;
+    setTreeReturn(null);
+    setTreeOpen(false);
     endComputer();
     engineRef.current?.stop();
     setEvaluations({});
@@ -899,6 +908,8 @@ export default function GameScreen({ mode }: GameScreenProps) {
   };
 
   const startNewAnalysis = () => {
+    setTreeOpen(false);
+    setTreeReturn(null);
     endComputer();
     engineRef.current?.stop();
     setEvaluations({});
@@ -1720,6 +1731,48 @@ export default function GameScreen({ mode }: GameScreenProps) {
       onPractice={() => setPracticeChosenRoom(practiceChosen ? null : roomId)} analysisMode={isPostGameAnalysis} />;
   }
 
+  const canExplore = mode === 'review' && !isLiveMultiplayer && !computerBranch && !drillGame && !showPracticeOnly;
+  const showTree = canExplore && treeOpen && (!isWideDesktop || workspaceTab === 'analysis');
+  const analyzeHere = () => {
+    setTreeOpen(false);
+    setActiveTab('analysis');
+    setWorkspaceTab('analysis');
+    if (!isDesktop) requestAnimationFrame(() => document.getElementById('mobile-analysis-details')?.scrollIntoView({block:'nearest'}));
+  };
+  const treeSection = canExplore && (
+    <>
+      <button type="button" aria-expanded={showTree} aria-controls="analysis-opening-tree"
+        className="flex items-center gap-3 w-full min-h-11 rounded-xl border border-amber-100/15 bg-gradient-to-b from-neutral-800 to-neutral-900 px-3 text-sm font-semibold text-amber-100 hover:border-amber-100/40 focus-visible:outline-amber-200"
+        onClick={() => {
+          if (!showTree && compactPractice) setPracticeSetupOpen(false);
+          setTreeOpen(!showTree);
+        }}>
+        <BookOpen size={17} aria-hidden="true" />{openingTitles[language]}
+        <ChevronRight className={cx('ml-auto transition-transform', showTree && 'rotate-90')} size={16} aria-hidden="true" />
+      </button>
+      {treeReturn && <button type="button" className="w-full min-h-11 text-sm text-amber-100" onClick={() => {
+        const original = analysisFromMoves(treeReturn.moves, treeReturn.start);
+        loadWorkspaceAnalysis({ ...original, viewMoveIndex: treeReturn.view }, treeReturn.title, treeReturn.players);
+        setTreeOpen(true);
+      }}>← {openingTitles[language]} · {words.analysis}</button>}
+      <div id="analysis-opening-tree" hidden={!showTree} className="min-h-0 overflow-y-auto custom-scrollbar">
+        {showTree && <Suspense fallback={<p role="status">{words.loading}</p>}>
+          <OpeningTree fen={displayedGame.fen()} history={positionHistory}
+            ply={viewMoveIndex === -1 ? moveHistory.length : viewMoveIndex}
+            language={language} token={session?.access_token || ''} accountId={user?.id}
+            onMove={handleGameMove} onAnalyze={analyzeHere}
+            onGame={(parsed, record) => {
+              const restore = treeReturn || { moves: [...moveHistory], start: positionHistory[0], view: viewMoveIndex,
+                title: loadedGameTitle, players: loadedGameDetails || undefined };
+              loadWorkspaceAnalysis(parsed, record.white + ' – ' + record.black, { white: record.white, black: record.black });
+              setTreeReturn(restore);
+              analyzeHere();
+            }} />
+        </Suspense>}
+      </div>
+    </>
+  );
+
   return (
     <div data-computer-analysis-three={mobilePracticeAnalysis && !showPracticeOnly ? "" : undefined} data-live-game-layout={isMultiplayer ? "" : undefined} data-postgame-analysis={isPostGameAnalysis ? "" : undefined} ref={reviewWorkspaceRef} style={mode === 'review' && reviewGeometry ? {
       "--review-scale": reviewGeometry.scale,
@@ -2178,6 +2231,7 @@ export default function GameScreen({ mode }: GameScreenProps) {
           </button>}
         </nav>
       )}
+      {canExplore && !isDesktop && <div className="mx-2 my-1 shrink-0">{treeSection}</div>}
       {compactPractice && !showPracticeOnly && (
         <button type="button" ref={practiceLauncherRef} className="computer-v2-launcher md:hidden"
           data-computer-v2-launcher aria-expanded={practiceSetupOpen} aria-controls="mobile-computer-practice"
@@ -2266,7 +2320,9 @@ export default function GameScreen({ mode }: GameScreenProps) {
             </Suspense>
           </>
         )}
-        <div className={cx("hidden md:flex flex-1 min-h-0 flex-col overflow-hidden bg-black/[0.05]", !isMultiplayer && "xl:bg-white/[0.015]", mode === 'review' && workspaceTab !== 'analysis' && "lg:hidden", showPracticeOnly && "!hidden")}>
+        {canExplore && isDesktop && (!isWideDesktop || workspaceTab === 'analysis') &&
+          <div className={cx('mx-2 my-1 flex min-h-0 flex-col', showTree ? 'flex-1' : 'shrink-0')}>{treeSection}</div>}
+        <div className={cx("hidden md:flex flex-1 min-h-0 flex-col overflow-hidden bg-black/[0.05]", showTree && "!hidden", !isMultiplayer && "xl:bg-white/[0.015]", mode === 'review' && workspaceTab !== 'analysis' && "lg:hidden", showPracticeOnly && "!hidden")}>
           {mode === 'review' && loadedGameTitle && <p role="status" className="hidden lg:block truncate px-4 pt-2 text-[11px] text-amber-100/60" title={loadedGameTitle}>{loadedGameTitle}</p>}
 
 

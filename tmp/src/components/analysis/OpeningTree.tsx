@@ -1,0 +1,297 @@
+import { lazy, Suspense, useEffect, useState } from "react";
+import {
+  createPositionSearchApi,
+  type PositionSearchResult,
+  type PositionGame,
+} from "../../services/positions";
+import {
+  openingGame,
+  openingKey,
+  openingMove,
+  whiteDrawBlack,
+} from "../../utils/openingTree";
+import type { AnalysisLoad } from "../../utils/analysisWorkspace";
+import { analysisCopy } from "./copy";
+// FEN keys generated from https://github.com/lichess-org/chess-openings a–e.tsv (CC0 1.0).
+import book from "./openingIndex.json";
+import "./openingTree.css";
+
+const Coach = lazy(() => import("../spieler/CoachChat"));
+const names: Record<string, string> = book;
+const labels = {
+  ru: [
+    "Все",
+    "Новые",
+    "Сильнейшие",
+    "Войдите для доступа к базе",
+    "База недоступна",
+    "Партий с этой позицией нет",
+    "Ход",
+    "Анализ со Stockfish",
+    "Последний известный дебют",
+  ],
+  en: [
+    "All",
+    "Newest",
+    "Strongest",
+    "Sign in to browse games",
+    "Database unavailable",
+    "No matching games",
+    "Move",
+    "Analyze with Stockfish",
+    "Last known opening",
+  ],
+  de: [
+    "Alle",
+    "Neueste",
+    "Stärkste",
+    "Zum Suchen anmelden",
+    "Datenbank nicht verfügbar",
+    "Keine passenden Partien",
+    "Zug",
+    "Mit Stockfish analysieren",
+    "Letzte bekannte Eröffnung",
+  ],
+  az: [
+    "Hamısı",
+    "Yeni",
+    "Ən güclü",
+    "Bazaya baxmaq üçün daxil olun",
+    "Baza əlçatan deyil",
+    "Partiya tapılmadı",
+    "Gediş",
+    "Stockfish ilə təhlil",
+    "Son məlum debüt",
+  ],
+  tr: [
+    "Tümü",
+    "En yeni",
+    "En güçlü",
+    "Aramak için giriş yapın",
+    "Veritabanı kullanılamıyor",
+    "Parti bulunamadı",
+    "Hamle",
+    "Stockfish ile analiz",
+    "Son bilinen açılış",
+  ],
+  ua: [
+    "Усі",
+    "Нові",
+    "Найсильніші",
+    "Увійдіть для пошуку",
+    "База недоступна",
+    "Партій не знайдено",
+    "Хід",
+    "Аналіз зі Stockfish",
+    "Останній відомий дебют",
+  ],
+};
+type Props = {
+  fen: string;
+  history: string[];
+  ply: number;
+  language: keyof typeof labels;
+  token: string;
+  accountId?: string;
+  onAnalyze: () => void;
+  onMove: (from: string, to: string, promotion?: string) => unknown;
+  onGame: (analysis: AnalysisLoad, game: PositionGame) => void;
+};
+export default function OpeningTree(props: Props) {
+  const { fen, history, ply, language, token, accountId } = props;
+  const words = analysisCopy[language],
+    l = labels[language];
+  const [scope, setScope] = useState<"all" | "nrw">("all");
+  const [sort, setSort] = useState<"newest" | "strongest">("newest");
+  const exact = names[openingKey(fen)];
+  let title = exact;
+  for (let i = ply - 1; !title && i >= 0; i--)
+    title = names[openingKey(history[i])];
+  return (
+    <div className="az-opening">
+      {title && (
+        <div>
+          {!exact && <small>{l[8]}</small>}
+          <h3>{title}</h3>
+        </div>
+      )}
+      <button type="button" className="az-engine" onClick={props.onAnalyze}>
+        {l[7]} ↗
+      </button>
+      {token && import.meta.env.VITE_AI_COACH_ENABLED === "true" && (
+        <Suspense fallback={words.loading}>
+          <Coach
+            fen={fen}
+            side={fen.split(" ")[1] === "w" ? "white" : "black"}
+            token={token}
+            accountId={accountId && "analysis:" + accountId}
+          />
+        </Suspense>
+      )}
+      {!token ? (
+        <p role="status">{l[3]}</p>
+      ) : import.meta.env.VITE_POSITION_SEARCH_ENABLED !== "true" ? (
+        <p role="status">{l[4]}</p>
+      ) : (
+        <>
+          <div className="az-filter">
+            <select
+              aria-label={words.games}
+              value={scope}
+              onChange={(e) =>
+                setScope(e.target.value === "nrw" ? "nrw" : "all")
+              }
+            >
+              <option value="all">{l[0]}</option>
+              <option value="nrw">NRW</option>
+            </select>
+            <select
+              aria-label={words.recent}
+              value={sort}
+              onChange={(e) =>
+                setSort(e.target.value === "newest" ? "newest" : "strongest")
+              }
+            >
+              <option value="newest">{l[1]}</option>
+              <option value="strongest">{l[2]}</option>
+            </select>
+          </div>
+          <Results
+            key={JSON.stringify([fen, scope, sort, accountId])}
+            {...props}
+            scope={scope}
+            sort={sort}
+          />
+        </>
+      )}
+    </div>
+  );
+}
+function Results({
+  fen,
+  token,
+  language,
+  scope,
+  sort,
+  onGame,
+  onMove,
+}: Props & Pick<PositionSearchResult, "scope" | "sort">) {
+  const [result, setResult] = useState<PositionSearchResult | null | "error">(
+    null,
+  );
+  const [retry, setRetry] = useState(0);
+  const [invalid, setInvalid] = useState(false);
+  const words = analysisCopy[language],
+    l = labels[language];
+  useEffect(() => {
+    const controller = new AbortController();
+    const signal = controller.signal;
+    const id = setTimeout(async () => {
+      try {
+        const data = await createPositionSearchApi(
+          import.meta.env.VITE_SERVER_URL || "",
+        ).search(
+          { fen, side: "any", fideId: "", sort, scope, limit: 20 },
+          token,
+          signal,
+        );
+        if (!signal.aborted) setResult(data);
+      } catch {
+        if (!signal.aborted) setResult("error");
+      }
+    }, 240);
+    return () => {
+      clearTimeout(id);
+      controller.abort();
+    };
+  }, [fen, scope, sort, token, retry]);
+  if (result === null) return <p role="status">{words.loading}</p>;
+  if (result === "error")
+    return (
+      <p role="alert">
+        {words.loadError}{" "}
+        <button
+          type="button"
+          onClick={() => {
+            setResult(null);
+            setRetry((n) => n + 1);
+          }}
+        >
+          {words.retry}
+        </button>
+      </p>
+    );
+  if (!result.total) return <p role="status">{l[5]}</p>;
+  return (
+    <>
+      <div className="az-row">
+        <span>{l[6]}</span>
+        <span>{words.games}</span>
+        <small>
+          {words.white} / {words.draw} / {words.black}
+        </small>
+      </div>
+      {invalid && <p role="alert">{words.gameError}</p>}
+      {result.nextMoves.map((row) => {
+        const values = whiteDrawBlack(row, result.perspective);
+        return (
+          <button
+            type="button"
+            key={row.move}
+            className="az-row"
+            onClick={() => {
+              try {
+                if (onMove(...openingMove(fen, row.move)) === false)
+                  setInvalid(true);
+              } catch {
+                setInvalid(true);
+              }
+            }}
+          >
+            <strong>{row.move}</strong>
+            <span>{row.count.toLocaleString()}</span>
+            <span>
+              {values.some(Boolean) ? (
+                <>
+                  {values.join("% · ")}%
+                  <span className="az-strip" aria-hidden="true">
+                    {values.map((v, i) => (
+                      <i key={i} style={{ flex: v }} />
+                    ))}
+                  </span>
+                </>
+              ) : (
+                "—"
+              )}
+            </span>
+          </button>
+        );
+      })}
+      <h3>
+        {words.games} · {result.total.toLocaleString()}
+      </h3>
+      {result.games.map((g) => (
+        <button
+          type="button"
+          key={g.id}
+          className="az-game"
+          onClick={() => {
+            try {
+              onGame(openingGame(fen, g), g);
+            } catch {
+              setInvalid(true);
+            }
+          }}
+        >
+          <span>
+            {g.white} {g.whiteRating || ""} – {g.black} {g.blackRating || ""}
+          </span>
+          <strong>{g.result}</strong>
+          <small>
+            {[g.date, g.event, g.source].filter(Boolean).join(" · ")}
+          </small>
+        </button>
+      ))}
+    </>
+  );
+}
