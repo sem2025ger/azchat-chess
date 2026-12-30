@@ -10,14 +10,14 @@ const themes = ['premium', 'emerald', 'gold', 'violet', 'blue'];
 test('desktop side menu: one metal for every section, only the open one has a lit edge', { timeout: 60000 }, async t => {
   const executablePath = process.env.CHROME_BIN || ['/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'].find(existsSync); assert.ok(executablePath, 'Chromium required');
   const browser = await chromium.launch({ executablePath, headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage', ...JSON.parse(process.env.CHROME_ARGS || '[]')] }); t.after(() => browser.close());
-  for (const width of [800, 1440]) {
+  for (const width of [1024, 1440]) {
     const page = await browser.newPage({ viewport: { width, height: 900 } });
     await page.setContent(`<style>${css}</style><div id="root"><aside><nav>${themes.map(theme => ['', 'sidebar-item-active '].map(active =>
       `<a href="#" data-open="${Boolean(active)}" class="site-nav-link sidebar-item ${active}theme-${theme}">x</a>`).join('')).join('')}</nav></aside></div>`);
     const seen = await page.evaluate(() => [...document.querySelectorAll('a')].map(link => { const own = getComputedStyle(link), edge = getComputedStyle(link, '::before');
       return { open: link.dataset.open, metal: own.backgroundImage, color: own.color, glow: own.boxShadow, edge: edge.backgroundImage + edge.backgroundColor }; }));
     const looks = open => new Set(seen.filter(item => item.open === open).map(({ metal, color, glow, edge }) => JSON.stringify([metal, color, glow, edge])));
-    assert.equal(new Set(seen.map(item => item.metal)).size, 1); assert.match(seen[0].metal, /rgb\(37, 42, 48\).*rgb\(8, 9, 11\)/);
+    assert.equal(new Set(seen.map(item => item.metal)).size, 1); assert.ok(!seen[0].metal.includes('rgb(8, 9, 11)'), 'no sharp black band'); assert.match(seen[0].metal, /rgb\(48, 46, 45\).*rgb\(32, 32, 31\)/);
     assert.equal(looks('true').size, 1, 'every open section looks the same'); assert.equal(looks('false').size, 1);
     const [open, closed] = ['true', 'false'].map(value => seen.find(item => item.open === value));
     assert.notEqual(open.edge, closed.edge); assert.notEqual(open.glow, closed.glow); assert.notEqual(open.color, closed.color); await page.close();
