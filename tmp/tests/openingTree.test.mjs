@@ -1,0 +1,88 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { Chess, DEFAULT_POSITION } from "chess.js";
+import {
+  openingKey,
+  bookMoves,
+  openingMove,
+  openingGame,
+  whiteDrawBlack,
+} from "../src/utils/openingTree.ts";
+import { playAnalysisMoveAtView } from "../src/utils/analysisWorkspace.ts";
+import { createPositionSearchApi } from "../src/services/positions.ts";
+
+test("moves from a historical position use the same review branch as the board", () => {
+  const game = new Chess();
+  game.move("e4");
+  const fen = game.fen();
+  game.move("e5");
+  const branch = playAnalysisMoveAtView(
+    ["e4", "e5"],
+    [DEFAULT_POSITION, fen, game.fen()],
+    1,
+    ...openingMove(fen, "c5"),
+  );
+  assert.deepEqual(branch.analysis.moveHistory, ["e4", "c5"]);
+  assert.throws(() => openingMove(fen, "e4"));
+});
+test("PGN must match the requested position and exact ply", () => {
+  const game = new Chess();
+  game.move("e4");
+  const record = { pgn: "1. e4 e5 2. Nf3 Nc6 *", ply: 1 };
+  assert.equal(openingGame(game.fen(), record).viewMoveIndex, 1);
+  for (const ply of [-1, 0, 2, 6])
+    assert.throws(() => openingGame(game.fen(), { ...record, ply }));
+  assert.throws(() => openingGame(game.fen(), { ...record, pgn: "bad" }));
+});
+test("black to move keeps white at the left of the result bar", () => {
+  const row = { winPct: 43, drawPct: 30, lossPct: 27 };
+  assert.deepEqual(whiteDrawBlack(row, "black"), [27, 30, 43]);
+  assert.deepEqual(whiteDrawBlack(row, "white"), [43, 30, 27]);
+});
+test("Spanish opening matches the board including castling rights", () => {
+  const book = JSON.parse(
+    readFileSync(
+      new URL("../src/components/analysis/openingIndex.json", import.meta.url),
+    ),
+  );
+  const game = new Chess();
+  for (const move of "e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7".split(" "))
+    game.move(move);
+  const key = openingKey(game.fen());
+  assert.match(book[key], /^C8[0-9] .*Ruy Lopez/);
+  assert.notEqual(key, openingKey(game.fen().replace(" kq ", " - ")));
+});
+test("position API forwards cancellation and respects the selected scope", async () => {
+  const signal = new AbortController().signal;
+  const api = createPositionSearchApi("https://example.test", (url, opts) => {
+    assert.equal(url.searchParams.get("scope"), "nrw");
+    assert.equal(url.searchParams.get("fen"), DEFAULT_POSITION);
+    assert.equal(opts.signal, signal);
+    return Response.json({ games: [], nextMoves: [], total: 0 });
+  });
+  assert.equal(
+    (
+      await api.search(
+        { fen: DEFAULT_POSITION, scope: "nrw", side: "any", fideId: "" },
+        "test",
+        signal,
+      )
+    ).total,
+    0,
+  );
+});
+
+test("offline tree follows legal continuations and stops outside the book", () => {
+  const book = JSON.parse(readFileSync(
+    new URL("../src/components/analysis/openingIndex.json", import.meta.url),
+  ));
+  const game = new Chess();
+  for (const san of ["e4", "c5", "Nf3", "d6", "d4"]) {
+    const next = bookMoves(game.fen(), book).find(move => move.san === san);
+    assert.ok(next, san);
+    game.move(next);
+    assert.equal(game.fen(), next.after);
+  }
+  assert.deepEqual(bookMoves(game.fen(), {}), []);
+});

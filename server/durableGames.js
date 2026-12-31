@@ -4,6 +4,7 @@ const { randomUUID } = require('node:crypto');
 const { Chess, DEFAULT_POSITION } = require('chess.js');
 const { persistRoomCompletedMatch } = require('./matchPersistence');
 const { DurableError } = require('./durableStore');
+const { timeoutOutcome } = require('./timeoutResult');
 
 const STATE_FIELDS = ['userIds', 'initialFen', 'timeControl', 'initialTime', 'increment',
   'whiteTimeMs', 'blackTimeMs', 'lastMoveTimestamp', 'startedAt', 'status',
@@ -203,8 +204,7 @@ function createDurableGames({ store, enabled = false, rooms, socketToRoom, io,
     // After downtime, resolve the first deadline that actually elapsed. A later
     // clock expiry must not reverse an earlier recorded disconnect outcome.
     if (clockDeadline <= now() && (!disconnected || clockDeadline <= room.disconnects[disconnected].deadline)) {
-      const winnerColor = opposite(color);
-      return { reason: 'timeout', result: winnerColor === 'w' ? '1-0' : '0-1', winnerColor, endedBy: color, effectiveAt: clockDeadline };
+      return { ...timeoutOutcome(room.game, color), effectiveAt: clockDeadline };
     }
     if (!disconnected) return null;
     const winnerColor = opposite(disconnected);
@@ -216,7 +216,7 @@ function createDurableGames({ store, enabled = false, rooms, socketToRoom, io,
     if (room.status !== 'active') return false;
     const state = snapshot(room);
     terminal(state, payload);
-    if (payload.reason === 'timeout') state[payload.endedBy === 'w' ? 'whiteTimeMs' : 'blackTimeMs'] = 0;
+    if (payload.reason === 'timeout' || (payload.reason === 'draw' && payload.endedBy)) state[payload.endedBy === 'w' ? 'whiteTimeMs' : 'blackTimeMs'] = 0;
     await commit(room, state);
     notifyRoomEnded(room);
     void finishResult(room);
