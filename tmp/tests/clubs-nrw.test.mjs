@@ -25,8 +25,8 @@ test('all NRW flags off preserves the main routing and navigation entry points',
   if(path===layoutPath){
    restore("import { pulseChatDestination, pulseDemo } from './schachTreff/schachspur/pulseMode';\n");
    restore("  const pulseReview = desktop && pulseDemo();\n");
-   restore('<NavItem to="/chat" pulseReview={pulseReview}', '<NavItem to="/chat"');
-   restore('<NavItem to="/world-chat" pulseReview={pulseReview}', '<NavItem to="/world-chat"');
+   restore('label="Schach-Treff" themeColor="theme-violet" bronzeLabel pulseReview={pulseReview} />', 'label="Schach-Treff" themeColor="theme-violet" bronzeLabel />');
+   restore('label={t("world.title")} themeColor="theme-violet" pulseReview={pulseReview} />', 'label={t("world.title")} themeColor="theme-violet" />');
    restore('bronzeLabel = false, title, pulseReview = false }:','bronzeLabel = false, title }:');
    restore('bronzeLabel?: boolean, title?: string, pulseReview?: boolean })','bronzeLabel?: boolean, title?: string })');
    restore("const destination = to === '/home' && pathname === '/' ? '/' : pulseChatDestination(pathname, to, pulseReview);","const destination = to === '/home' && pathname === '/' ? '/' : to;");
