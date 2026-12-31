@@ -166,10 +166,10 @@ test('all NRW flags off preserves the main routing and navigation entry points',
     assert.equal(current.split(next).length,2,'approved king sizing occurs exactly once');
     current=current.replace(next,previous);
    }
-   // Allow only the separately reviewed 240px desktop sidebar geometry change (PR #219).
+   // Allow only the owner-approved 224px desktop rail, preserving all other geometry and routes.
    // All route entries and feature-flagged links must remain byte-for-byte identical.
    for(const [next, previous] of [
-    ['w-20 xl:w-[240px]', 'w-20 xl:w-[260px]'],
+    ['w-20 xl:w-[224px]', 'w-20 xl:w-[260px]'],
     ['xl:justify-start px-2 xl:px-4 border-b', 'xl:justify-start px-2 xl:px-6 border-b'],
     ['<nav className="px-3 xl:px-4 pt-10', '<nav className="px-3 xl:px-5 pt-10'],
     ['<div className="p-2 xl:p-4 space-y-3 border-t', '<div className="p-2 xl:p-5 space-y-3 border-t'],
