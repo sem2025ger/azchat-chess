@@ -50,3 +50,15 @@ test('subdued text and live-status palette retains minimum contrast',()=>{
     assert.ok((luminance(fg)+.05)/(luminance('32353a')+.05)>=4.5,fg);
   }
 });
+
+test('statistics default frame is fixed and only collections scroll on normal desktop',()=>{
+  const base='../src/components/schachTreff/schachspur/';
+  const source=readFileSync(new URL(base+'Pulse.tsx',import.meta.url),'utf8');
+  const css=readFileSync(new URL(base+'pulse.css',import.meta.url),'utf8');
+  assert.match(css,/dialog\.pulse\{[^}]*height:min\(840px,calc\(100dvh - 48px\)\);[^}]*scrollbar-gutter:stable/);
+  assert.match(css,/dialog\.pulse\[open\]\{display:flex;flex-direction:column\}/);
+  assert.match(css,/\.pulse>header,\.pulse>\.schachspur-stats,\.pulse>p,\.pulse>\.pulse-tabs\{flex:none\}/);
+  assert.match(css,/\.pulse>\.pulse-content,\.pulse>\.schachspur-history\{[^}]*overflow:auto;scrollbar-gutter:stable/);
+  assert.match(source,/useState\(\(\)=>isDemo\?'demo':''\)/);
+  assert.match(source,/function switchTab\(i:number\)\{[^}]*scrollTo\(\{top:0\}\)/);
+});
