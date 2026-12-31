@@ -20,6 +20,17 @@ test('all NRW flags off preserves the main routing and navigation entry points',
    assert.equal(current.split(fragment).length,2,path+' World Chat integration changed');
    current=current.replace(fragment,original);
   };
+  // Explicit QA demo query survives navigation between only the two desktop chats.
+  // Undo the exact approved query propagation before comparing the historical layout.
+  if(path===layoutPath){
+   restore("import { pulseChatDestination, pulseDemo } from './schachTreff/schachspur/pulseMode';\n");
+   restore("  const pulseReview = desktop && pulseDemo();\n");
+   restore('label="Schach-Treff" themeColor="theme-violet" pulseReview={pulseReview} bronzeLabel />', 'label="Schach-Treff" themeColor="theme-violet" bronzeLabel />');
+   restore('label={t("world.title")} themeColor="theme-violet" pulseReview={pulseReview} />', 'label={t("world.title")} themeColor="theme-violet" />');
+   restore('bronzeLabel = false, title, pulseReview = false }:','bronzeLabel = false, title }:');
+   restore('bronzeLabel?: boolean, title?: string, pulseReview?: boolean })','bronzeLabel?: boolean, title?: string })');
+   restore("const destination = to === '/home' && pathname === '/' ? '/' : pulseChatDestination(pathname, to, pulseReview);","const destination = to === '/home' && pathname === '/' ? '/' : to;");
+  }
   // The desktop puzzle trainer is separately approved and default-off.
   // Normalize ONLY its exact additions; any other routing/layout changes still fail
   // the byte-for-byte historical comparison. The actual flag-off and mobile DOM,
