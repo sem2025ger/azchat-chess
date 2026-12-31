@@ -129,7 +129,9 @@ test('flag off keeps the existing Schach-Treff markup paths', () => {
   assert.match(source, /\(mobileV2 \? mobileClubRoom \|\| hasChatActions \|\| Boolean\(dmChat\) \|\| canInvite : isClub \|\| hasChatActions \|\| v2Enabled\)/);
   assert.match(source, /\{!mobileV2 && v2Enabled && !isClub && <div className="st2-general-heading">/);
   assert.match(source, /let threaded = v2Enabled;/);
-  assert.match(source, /threaded \? query\.is\('parent_id', null\) : query/);
+  // The guest-only cutoff is applied before the unchanged threaded/non-threaded branches.
+  assert.match(source, /const recent = chatVisibleSince \? query\.gte\('created_at', chatVisibleSince\) : query;/);
+  assert.match(source, /threaded \? recent\.is\('parent_id', null\) : recent/);
   const challenges = readFileSync(new URL('../src/components/schachTreff/Challenges.tsx', import.meta.url), 'utf8');
   assert.match(challenges, /seek: time => request\('create',\{clubId,timeControl:time,targetUserId:null\}\)/);
 });
