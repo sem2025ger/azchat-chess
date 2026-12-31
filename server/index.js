@@ -211,6 +211,14 @@ async function confirmBullet(player) {
 }
 
 const activeRooms = new Map(); // roomId -> { game, players: [{ socket, color }] }
+if (process.env.CHESSAZ_PULSE_QA === 'true' && clubClient && process.env.PULSE_OWNER_ID) {
+  const pulse = require('./sitePulse').createPulse({
+    db: clubClient, rooms: activeRooms, sockets: io.sockets.sockets, verify: verifySupabaseToken,
+    owner: process.env.PULSE_OWNER_ID, participants: process.env.PULSE_QA_PLAYERS || '',
+  });
+  app.get(['/api/pulse', '/api/pulse/access'], pulse);
+  io.on('connection', pulse.observe);
+}
 const socketToRoom = new Map(); // socket.id -> roomId
 const durableEnabled = process.env.DURABLE_ACTIVE_GAMES === 'true';
 const durableGames = createDurableGames({
