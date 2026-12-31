@@ -75,8 +75,8 @@ async function getGame(id:string,anchor:string,isDemo:boolean,signal:AbortSignal
 }
 export default function Pulse({closeMenu}:{closeMenu:()=>void}){
   const c=usePulseCopy(),isDemo=pulseDemo();
-  const [owner,setOwner]=useState(''),[open,show]=useState(false);
-  const known=useRef('');
+  const [owner,setOwner]=useState(()=>isDemo?'demo':''),[open,show]=useState(false);
+  const known=useRef(isDemo?'demo':'');
   useEffect(()=>{
     if(isDemo){known.current='demo';setOwner('demo');return}
     const abort=new AbortController();let generation=0;let timer=0;
@@ -168,7 +168,7 @@ function Panel({owner,isDemo,close}:{owner:string;isDemo:boolean;close:()=>void}
     }catch{if(!a.signal.aborted){setRows([]);setRowError(true)}}finally{if(!a.signal.aborted)rowsLoading(false)}}
     void load();return()=>a.abort();
   },[tab,data,player,saved,isDemo,retry,owner,allowed]);
-  function switchTab(i:number){archiveScope.current='';requestRef.current?.abort();setViewer(null);choose('');setSearch('');setDay('');setGameError(false);setGamePending(false);setTab(i)}
+  function switchTab(i:number){ref.current?.querySelector<HTMLElement>(':scope > .pulse-content, :scope > .schachspur-history')?.scrollTo({top:0});archiveScope.current='';requestRef.current?.abort();setViewer(null);choose('');setSearch('');setDay('');setGameError(false);setGamePending(false);setTab(i)}
   function writeSaved(next:Saved[]){setSaved(next);try{localStorage.setItem(storageKey,JSON.stringify(next))}catch{/* session only */}}
   function toggle(g:GameRow){writeSaved(saved.some(x=>x.id===g.id)?saved.filter(x=>x.id!==g.id):[...saved,{id:g.id,anchor:g.anchor}].slice(-40))}
   async function openGame(g:GameRow){
