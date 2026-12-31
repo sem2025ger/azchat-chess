@@ -27,3 +27,26 @@ test('demo is a separate desktop-only review entry; real entry retains owner gat
   assert.match(source,/const x=await request\('\/access',abort\.signal,s\.user\.id\)/);
   assert.match(source,/if\(!owner\|\|\(isDemo&&owner!=='demo'\)\|\|\(!isDemo&&owner==='demo'\)\)return null/);
 });
+
+test('statistics toggles only its window size and reuses localized GameViewer labels',()=>{
+  const base='../src/components/schachTreff/schachspur/';
+  const source=readFileSync(new URL(base+'Pulse.tsx',import.meta.url),'utf8');
+  const css=readFileSync(new URL(base+'pulse.css',import.meta.url),'utf8');
+  assert.match(source,/\[full,setFull\]=useState\(false\)/);
+  assert.match(source,/aria-label=\{full\?s.restore:s.expand\}/);
+  assert.match(source,/aria-pressed=\{full\}/);
+  assert.match(source,/onClick=\{\(\)=>setFull\(value=>!value\)\}/);
+  assert.match(source,/event.preventDefault\(\);\s*if\(full\)setFull\(false\);else close\(\)/);
+  assert.match(css,/dialog\.pulse\.pulse-full\{[^}]*width:100vw;[^}]*height:100dvh/);
+});
+test('subdued text and live-status palette retains minimum contrast',()=>{
+  const luminance=hex=>{
+    const rgb=hex.match(/../g).map(v=>parseInt(v,16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
+    return rgb[0]*.2126+rgb[1]*.7152+rgb[2]*.0722;
+  };
+  const css=readFileSync(new URL('../src/components/schachTreff/schachspur/pulse.css',import.meta.url),'utf8');
+  for(const fg of ['ded9cf','c1bdb5','c4c0b9','d8d4cb','dfdbd3','c0bcb5','9bc5a8']){
+    assert.ok(css.includes('#'+fg));
+    assert.ok((luminance(fg)+.05)/(luminance('32353a')+.05)>=4.5,fg);
+  }
+});

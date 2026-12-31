@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { Maximize2, Minimize2 } from 'lucide-react';
 import { supabase } from '../../../services/supabase';
 import { SchachspurHistory } from './History';
 import { GameViewer } from '../v2/Stage2';
@@ -105,6 +106,7 @@ export default function Pulse({closeMenu}:{closeMenu:()=>void}){
 }
 function Panel({owner,isDemo,close}:{owner:string;isDemo:boolean;close:()=>void}){
   const c=usePulseCopy(),s=useSchachspurCopy(),t=useSchachTreffCopy(),l=usePulseSectionsCopy();
+  const [full,setFull]=useState(false);
   const [tab,setTab]=useState(0),[search,setSearch]=useState(''),[day,setDay]=useState(''),[chosen,choose]=useState('');
   const [data,setData]=useState<Snapshot|null>(isDemo?demoData():null),[failed,fail]=useState(false),[retry,reload]=useState(0);
   const [rows,setRows]=useState<GameRow[]>([]),[loadingRows,rowsLoading]=useState(false),[rowError,setRowError]=useState(false);
@@ -188,9 +190,13 @@ function Panel({owner,isDemo,close}:{owner:string;isDemo:boolean;close:()=>void}
       <button type="button" aria-pressed={saved.some(x=>x.id===g.id)} onClick={()=>toggle(g)}>{saved.some(x=>x.id===g.id)?'★ '+l.remove:'☆ '+l.save}</button>
     </div>)}{!visible.length&&<p>{l.empty}</p>}</div>
   }
-  return <dialog ref={ref} aria-label={c.title} className="schachspur-dialog pulse" onCancel={close}>
+  return <dialog ref={ref} aria-label={c.title} className={"schachspur-dialog pulse"+(full?" pulse-full":"")} onCancel={event=>{
+    event.preventDefault();
+    if(full)setFull(false);else close();
+  }}>
     <header><div><small>{isDemo?l.demo:'ChessAZ · QA · '+l.owner}</small><h2>{c.title}</h2></div>
       {player&&<button type="button" onClick={()=>choose('')}>← {c.title}</button>}
+      <button type="button" className="pulse-window-toggle" aria-label={full?s.restore:s.expand} title={full?s.restore:s.expand} aria-pressed={full} onClick={()=>setFull(value=>!value)}>{full?<Minimize2 size={18}/>:<Maximize2 size={18}/>}</button>
       <button type="button" onClick={close} aria-label={t.close}>×</button></header>
     {failed?<p role="alert">{t.error} <button type="button" onClick={()=>reload(v=>v+1)}>{s.retry}</button></p>:!data?<p role="status">{s.loading}</p>:<>
       <dl className="schachspur-stats">{fields.map(k=><div key={k}><dt>{c[k]}</dt><dd>{data[k]}</dd></div>)}
