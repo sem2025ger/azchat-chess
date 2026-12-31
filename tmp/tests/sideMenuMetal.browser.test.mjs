@@ -23,3 +23,75 @@ test('desktop side menu: one metal for every section, only the open one has a li
     assert.match(open.edge, /rgb\(180, 155, 119\)/, 'active dark-champagne border'); assert.match(closed.edge, /rgb\(55, 54, 50\)/, 'inactive subdued rim'); assert.match(open.glow, /rgba\(182, 154, 113, 0\.25\)/, 'only active has a restrained warm halo'); assert.equal(closed.glow, 'none', 'inactive rail rows stay flush, with no raised shadow'); assert.notEqual(open.edge, closed.edge); assert.notEqual(open.glow, closed.glow); assert.notEqual(open.color, closed.color); await page.close();
   }
 });
+
+test('desktop side menu: selected edge and halo cross-fade without movement, respecting reduced motion', { timeout: 60000 }, async t => {
+  const executablePath = process.env.CHROME_BIN || ['/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'].find(existsSync); assert.ok(executablePath, 'Chromium required');
+  const browser = await chromium.launch({ executablePath, headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage', ...JSON.parse(process.env.CHROME_ARGS || '[]')] }); t.after(() => browser.close());
+  for (const reducedMotion of ['no-preference', 'reduce']) {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion });
+    await page.setContent(`<style>${css}</style><div id="root"><aside><nav><a href="#" class="site-nav-link sidebar-item sidebar-item-active theme-premium">Home</a><a href="#" class="site-nav-link sidebar-item theme-emerald">Analysis</a></nav></aside></div>`);
+    const result = await page.evaluate(async () => {
+      const links = [...document.querySelectorAll('a')];
+      const snapshot = () => links.map(el => {
+        const own = getComputedStyle(el), pseudo = getComputedStyle(el, '::before'), rect = el.getBoundingClientRect();
+        return { edge: pseudo.backgroundImage, halo: own.boxShadow, metal: own.backgroundImage, transform: own.transform, rect: [rect.x, rect.y, rect.width, rect.height], duration: pseudo.transitionDuration };
+      });
+      const before = snapshot();
+      links[0].classList.remove('sidebar-item-active');
+      links[1].classList.add('sidebar-item-active');
+      snapshot(); // flush the style change to instantiate CSS transitions
+      const animations = document.getAnimations().filter(a => a instanceof CSSTransition);
+      for (const animation of animations) { animation.pause(); animation.currentTime = 90; }
+      const mid = snapshot();
+      for (const animation of animations) animation.finish();
+      const after = snapshot();
+      return { before, mid, after, properties: animations.map(a => a.transitionProperty) };
+    });
+    const { before, mid, after, properties } = result;
+    assert.equal(after[0].edge, before[1].edge);
+    assert.equal(after[1].edge, before[0].edge);
+    assert.equal(after[0].halo, before[1].halo);
+    assert.equal(after[1].halo, before[0].halo);
+    for (let i = 0; i < 2; i++) {
+      for (const current of [mid, after]) {
+        assert.equal(current[i].metal, before[i].metal);
+        assert.equal(current[i].transform, 'none');
+        assert.deepEqual(current[i].rect, before[i].rect);
+      }
+    }
+    if (reducedMotion === 'reduce') {
+      assert.equal(properties.length, 0);
+      assert.deepEqual(mid, after);
+      assert.equal(after[0].duration, '0s');
+    } else {
+      assert.ok(properties.includes('--desktop-nav-rim-top') && properties.includes('--desktop-nav-rim-bottom') && properties.includes('box-shadow'));
+      for (let i = 0; i < 2; i++) {
+        assert.notEqual(mid[i].edge, before[i].edge);
+        assert.notEqual(mid[i].edge, after[i].edge);
+        assert.notEqual(mid[i].halo, before[i].halo);
+        assert.notEqual(mid[i].halo, after[i].halo);
+      }
+    }
+
+    // Actual pointer press: a restrained surface response only; no row displacement.
+    const button = page.locator('a').nth(1);
+    const pressedSnapshot = () => button.evaluate(el => {
+      const own = getComputedStyle(el), r = el.getBoundingClientRect();
+      return { top: own.getPropertyValue('--desktop-nav-surface-top').trim(), metal: own.backgroundImage, transform: own.transform, rect: [r.x, r.y, r.width, r.height] };
+    });
+    const pos = await button.boundingBox();
+    assert.ok(pos && pos.width && pos.height);
+    await page.mouse.move(pos.x + pos.width / 2, pos.y + pos.height / 2);
+    const resting = await pressedSnapshot();
+    await page.mouse.down();
+    await page.waitForFunction(() => getComputedStyle(document.querySelectorAll('a')[1]).getPropertyValue('--desktop-nav-surface-top').trim() === 'rgb(52, 42, 36)');
+    const pressed = await pressedSnapshot();
+    assert.notEqual(pressed.metal, resting.metal);
+    assert.deepEqual(pressed.rect, resting.rect);
+    assert.equal(pressed.transform, 'none');
+    await page.mouse.up();
+    await page.waitForFunction(() => getComputedStyle(document.querySelectorAll('a')[1]).getPropertyValue('--desktop-nav-surface-top').trim() === 'rgb(46, 36, 30)');
+    assert.deepEqual(await pressedSnapshot(), resting);
+    await page.close();
+  }
+});

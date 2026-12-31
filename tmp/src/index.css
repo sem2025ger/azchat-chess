@@ -2705,27 +2705,66 @@ aside .site-nav-link--schach-treff .schach-treff-chat-dot {display:none}
   aside[data-eight-items]:has([data-legal-links]) nav .site-nav-link.sidebar-item {height:clamp(38px,calc((100dvh - 344px)/8),54px)}
 }
 
+/* Registered colour stops let the existing metallic edge cross-fade and the
+   surface brighten gently under a press, without moving the row. */
+@property --desktop-nav-surface-top {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: #2e241e;
+}
+@property --desktop-nav-rim-top {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: #373632;
+}
+@property --desktop-nav-rim-bottom {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: #373632;
+}
+
 /* Desktop side menu: smoky near-black graphite with a restrained chocolate undertone, shared by every section.
    The open section keeps the same surface; only its thin dark-champagne edge glows. */
 @media (min-width: 1024px) {
   #root aside .site-nav-link.sidebar-item {
     color: #c7c4c0;
-    background: linear-gradient(180deg, #2e241e 0%, #231d1b 40%, #141416 76%, #191817 100%);
+    --desktop-nav-surface-top: #2e241e;
+    background: linear-gradient(180deg, var(--desktop-nav-surface-top) 0%, #231d1b 40%, #141416 76%, #191817 100%);
     box-shadow: none;
     animation: none;
-    transition: color 120ms ease, box-shadow 120ms ease, transform 90ms ease;
+    transition: color 180ms ease-in-out, box-shadow 180ms ease-in-out, --desktop-nav-surface-top 180ms ease-out;
   }
-  #root aside .site-nav-link.sidebar-item::before { background: linear-gradient(180deg, #373632, #373632) border-box; }
+  #root aside .site-nav-link.sidebar-item:active {
+    --desktop-nav-surface-top: #342a24;
+    transform: none;
+    transition-duration: 180ms, 180ms, 90ms;
+  }
+  #root aside .site-nav-link.sidebar-item::before {
+    --desktop-nav-rim-top: #373632;
+    --desktop-nav-rim-bottom: #373632;
+    background: linear-gradient(180deg, var(--desktop-nav-rim-top), var(--desktop-nav-rim-bottom)) border-box;
+    transition: --desktop-nav-rim-top 180ms ease-in-out, --desktop-nav-rim-bottom 180ms ease-in-out;
+  }
   #root aside .site-nav-link.sidebar-item:not(.sidebar-item-active):not(:hover) .site-nav-label:not(.site-nav-label--bronze) { color: #c7c4c0; }
   #root aside .site-nav-link.sidebar-item:hover { color: #f3f4f5; }
-  #root aside .site-nav-link.sidebar-item:hover::before { background: linear-gradient(180deg, #6d6053, #50473e) border-box; }
+  #root aside .site-nav-link.sidebar-item:hover::before {
+    --desktop-nav-rim-top: #6d6053;
+    --desktop-nav-rim-bottom: #50473e;
+  }
   #root aside .site-nav-link.sidebar-item-active {
     color: #e2d5bf;
     box-shadow: inset 0 0 10px rgba(199,167,123,.06), 0 0 9px rgba(182,154,113,.25);
   }
   #root aside .site-nav-link.sidebar-item-active::before,
-  #root aside .site-nav-link.sidebar-item-active:hover::before { background: linear-gradient(180deg, #b49b77, #b49b77) border-box; }
+  #root aside .site-nav-link.sidebar-item-active:hover::before {
+    --desktop-nav-rim-top: #b49b77;
+    --desktop-nav-rim-bottom: #b49b77;
+  }
   #root aside .site-nav-link.sidebar-item:focus-visible { outline: 2px solid #b49b77; outline-offset: 2px; }
+}
+@media (min-width: 1024px) and (prefers-reduced-motion: reduce) {
+  #root aside .site-nav-link.sidebar-item,
+  #root aside .site-nav-link.sidebar-item::before { transition: none; }
 }
 @media (min-width: 1024px) and (forced-colors: active) {
   #root aside .site-nav-link.sidebar-item-active { outline: 2px solid Highlight; }
