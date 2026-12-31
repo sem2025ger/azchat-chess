@@ -2708,12 +2708,12 @@ aside .site-nav-link--schach-treff .schach-treff-chat-dot {display:none}
 @media (min-width: 1024px) {
   #root aside .site-nav-link.sidebar-item {
     color: #c7c4c0;
-    background: linear-gradient(180deg, #2e241e 0%, #231d1b 40%, #161313 76%, #1b1715 100%);
+    background: linear-gradient(180deg, #2e241e 0%, #231d1b 40%, #141416 76%, #191817 100%);
     box-shadow: none;
     animation: none;
     transition: color 120ms ease, box-shadow 120ms ease, transform 90ms ease;
   }
-  #root aside .site-nav-link.sidebar-item::before { background: linear-gradient(180deg, #403a34, #403a34) border-box; }
+  #root aside .site-nav-link.sidebar-item::before { background: linear-gradient(180deg, #373632, #373632) border-box; }
   #root aside .site-nav-link.sidebar-item:not(.sidebar-item-active):not(:hover) .site-nav-label:not(.site-nav-label--bronze) { color: #c7c4c0; }
   #root aside .site-nav-link.sidebar-item:hover { color: #f3f4f5; }
   #root aside .site-nav-link.sidebar-item:hover::before { background: linear-gradient(180deg, #6d6053, #50473e) border-box; }
