@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { isPulseDemo } from '../src/components/schachTreff/schachspur/pulseMode.ts';
+import { isPulseDemo, pulseChatDestination } from '../src/components/schachTreff/schachspur/pulseMode.ts';
 const args=['true','https://chessaz-deutsch-qa-api.onrender.com','https://iukmpcytsuofqhxsumbu.supabase.co','chessaz-preview-workspace-abc-123-semov20207-3068s-projects.vercel.app','?pulse-demo=1'];
 test('synthetic Pulse needs every isolated preview gate',()=>{
   assert.equal(isPulseDemo(...args),true);
@@ -61,4 +61,24 @@ test('statistics default frame is fixed and only collections scroll on normal de
   assert.match(css,/\.pulse>\.pulse-content,\.pulse>\.schachspur-history\{[^}]*overflow:auto;scrollbar-gutter:stable/);
   assert.match(source,/useState\(\(\)=>isDemo\?'demo':''\)/);
   assert.match(source,/function switchTab\(i:number\)\{[^}]*scrollTo\(\{top:0\}\)/);
+});
+
+test('explicit QA demo query follows only the two desktop chat routes',()=>{
+  const active=isPulseDemo(...args);
+  assert.equal(pulseChatDestination('/world-chat','/chat',active),'/chat?pulse-demo=1');
+  assert.equal(pulseChatDestination('/chat','/world-chat',active),'/world-chat?pulse-demo=1');
+  assert.equal(pulseChatDestination('/chat','/chat',active),'/chat?pulse-demo=1');
+  for(const [from,to] of [['/chat','/home'],['/home','/chat'],['/world-chat','/settings'],['/chat','/chat/private']])
+    assert.equal(pulseChatDestination(from,to,active),to);
+  for(const search of ['','?pulse-demo=0','?pulse-demo=2']){
+    const fresh=[...args];fresh[4]=search;
+    assert.equal(pulseChatDestination('/world-chat','/chat',isPulseDemo(...fresh)),'/chat');
+  }
+  const prod=[...args];prod[3]='chessaz.de';
+  assert.equal(pulseChatDestination('/world-chat','/chat',isPulseDemo(...prod)),'/chat');
+  const layout=readFileSync(new URL('../src/components/Layout.tsx',import.meta.url),'utf8');
+  assert.match(layout,/const pulseReview = desktop && pulseDemo\(\)/);
+  assert.match(layout,/<NavItem to="\/chat" pulseReview=\{pulseReview\}/);
+  assert.match(layout,/<NavItem to="\/world-chat" pulseReview=\{pulseReview\}/);
+  assert.match(layout,/pulseChatDestination\(pathname, to, pulseReview\)/);
 });
