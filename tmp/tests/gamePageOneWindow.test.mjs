@@ -651,7 +651,7 @@ test('desktop Analysis: every tab name and the score stay inside their frames in
         assert.deepEqual(outside, [], `${language} ${width}px`);
         const rail = await f.page.evaluate(() => {
           const box = el => el.getBoundingClientRect();
-          const aside = document.querySelector('#root aside'), frame = box(aside);
+          const aside = document.querySelector('#root aside[data-site-sidebar]'), frame = box(aside);
           const brand = aside.querySelector('[aria-label="Chessaz.de"]');
           const visible = el => box(el).width > 0 && box(el).height > 0;
           const fits = el => box(el).left >= frame.left && box(el).right <= frame.right;

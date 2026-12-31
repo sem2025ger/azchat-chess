@@ -2558,7 +2558,8 @@ aside .site-nav-link--schach-treff .schach-treff-chat-dot {display:none}
   .desktop-analysis-screen > .desktop-analysis-panel {box-sizing:border-box;width:var(--review-panel-width)!important;min-width:0!important;max-width:var(--review-panel-width)!important;margin-left:0!important;}
 }
 @media (min-width:1280px) {
-  #root aside {width:224px;min-width:224px;max-width:224px;}
+  #root aside {width:240px;min-width:240px;max-width:240px;}
+  #root aside[data-site-sidebar] {width:224px;min-width:224px;max-width:224px;}
   #root aside .site-nav-link .site-nav-label {white-space:nowrap;}
 }
 

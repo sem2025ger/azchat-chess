@@ -92,7 +92,7 @@ export async function checkSectionLayouts(options={}){
    // Compare the historic Home at its approved 240px sidebar width; the new 224px
    // rail is checked separately against the real, unmodified desktop Analysis layout.
    const historicalSidebar = verify && phase==='after' && width>=1280 && name==='home';
-   if(historicalSidebar)await evaluate("(()=>{const s=document.createElement('style');s.id='historical-sidebar-width';s.textContent='#root aside {width:240px;min-width:240px;max-width:240px;transition:none!important}';document.head.append(s)})()");
+   if(historicalSidebar)await evaluate("(()=>{const s=document.createElement('style');s.id='historical-sidebar-width';s.textContent='#root aside[data-site-sidebar] {width:240px;min-width:240px;max-width:240px;transition:none!important}';document.head.append(s)})()");
    // Text already painted before a style above moved the board can keep its old subpixel
    // glyph raster. Rebuild the route the same way in both phases, then compare every pixel.
    if(width>=1280&&name==='home')await evaluate(`(async()=>{

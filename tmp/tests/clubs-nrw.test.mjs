@@ -166,6 +166,9 @@ test('all NRW flags off preserves the main routing and navigation entry points',
     assert.equal(current.split(next).length,2,'approved king sizing occurs exactly once');
     current=current.replace(next,previous);
    }
+   // The new explicit marker scopes the width to the site rail, never inner chat panels.
+   assert.equal(current.split(' data-site-sidebar=""').length, 2);
+   current=current.replace(' data-site-sidebar=""','');
    // Allow only the owner-approved 224px desktop rail, preserving all other geometry and routes.
    // All route entries and feature-flagged links must remain byte-for-byte identical.
    for(const [next, previous] of [
