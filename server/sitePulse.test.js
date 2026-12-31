@@ -189,3 +189,20 @@ test('failed or invalid history counts never become zero', async () => {
     assert.equal(await call(), 503);
   }
 });
+
+test('live names only for two currently visible consenting public matchmaking players', async () => {
+  const {visit,call,room,state}=fixture();
+  visit(w,false); visit(b,false);
+  room.searchIds={w:'pair-w',b:'pair-b'};
+  assert.equal((await call()).items.filter(p=>p.playing).length,2);
+  for (const kind of [true,'challenge','tournament',false,'unknown']) {
+    room.isPrivate=kind;
+    assert.equal((await call()).items.filter(p=>p.playing).length,0);
+  }
+  delete room.isPrivate;
+  state.hidden=[b]; assert.equal((await call()).items.some(p=>p.playing),false);
+  state.hidden=[]; state.members=[owner,w]; assert.equal((await call()).items.some(p=>p.playing),false);
+  state.members=[owner,w,b]; state.results={[b]:{data:{state:'hidden'}}};
+  assert.equal((await call()).items.some(p=>p.playing),false);
+  state.results={}; delete room.searchIds; assert.equal((await call()).items.some(p=>p.playing),false);
+});

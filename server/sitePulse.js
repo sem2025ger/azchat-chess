@@ -127,10 +127,22 @@ function createPulse({ db, rooms, sockets, verify, owner, participants, now = Da
         if (data?.state !== 'ok' || !Number.isSafeInteger(data.today) || data.today < 0)
           throw Error('unavailable');
         if (typeof data.name !== 'string' || !data.name.trim()) return null;
-        return { id, name: data.name, today: data.today };
+        return { id, name: data.name, today: data.today, ...(['total','wins','draws','losses'].every(k => Number.isSafeInteger(data[k]) && data[k] >= 0) ? {total:data.total,wins:data.wins,draws:data.draws,losses:data.losses} : {}) };
       }));
       base.items.push(...batch.filter(Boolean));
     }
+    // Only freshly paired public matchmaking with both players actually visible in one shared club.
+    const returnedIds = new Set(base.items.map(p => p.id));
+    const liveIds = new Set();
+    for (const room of rooms.values()) {
+      const w = room.userIds?.w, b = room.userIds?.b;
+      if (room.status !== 'active' || room.isPrivate !== undefined || !w || !b || w === b ||
+          !returnedIds.has(w) || !returnedIds.has(b) || !room.searchIds?.w || !room.searchIds?.b) continue;
+      if (![...clubs].some(club => members.some(m => m.club_id === club && m.user_id === w) &&
+          members.some(m => m.club_id === club && m.user_id === b))) continue;
+      liveIds.add(w); liveIds.add(b);
+    }
+    for (const p of base.items) if (liveIds.has(p.id)) p.playing = true;
     base.items.sort((a, b) => b.today - a.today || a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
     return base;
   }
