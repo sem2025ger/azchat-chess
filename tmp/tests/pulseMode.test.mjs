@@ -78,7 +78,7 @@ test('explicit QA demo query follows only the two desktop chat routes',()=>{
   assert.equal(pulseChatDestination('/world-chat','/chat',isPulseDemo(...prod)),'/chat');
   const layout=readFileSync(new URL('../src/components/Layout.tsx',import.meta.url),'utf8');
   assert.match(layout,/const pulseReview = desktop && pulseDemo\(\)/);
-  assert.match(layout,/<NavItem to="\/chat" pulseReview=\{pulseReview\}/);
-  assert.match(layout,/<NavItem to="\/world-chat" pulseReview=\{pulseReview\}/);
+  assert.match(layout,/<NavItem to="\/chat" [^\n]* pulseReview=\{pulseReview\}/);
+  assert.match(layout,/<NavItem to="\/world-chat" [^\n]* pulseReview=\{pulseReview\}/);
   assert.match(layout,/pulseChatDestination\(pathname, to, pulseReview\)/);
 });
