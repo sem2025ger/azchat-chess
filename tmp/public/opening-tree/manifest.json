@@ -1,63 +1,295 @@
 {
   "version": 1,
   "sources": [
+    "https://database.lichess.org/broadcast/lichess_db_broadcast_2026-01.pgn.zst",
+    "https://database.lichess.org/broadcast/lichess_db_broadcast_2026-02.pgn.zst",
+    "https://database.lichess.org/broadcast/lichess_db_broadcast_2026-03.pgn.zst",
+    "https://database.lichess.org/broadcast/lichess_db_broadcast_2026-04.pgn.zst",
+    "https://database.lichess.org/broadcast/lichess_db_broadcast_2026-05.pgn.zst",
+    "https://database.lichess.org/broadcast/lichess_db_broadcast_2026-06.pgn.zst",
+    "https://database.lichess.org/broadcast/lichess_db_broadcast_2026-07.pgn.zst",
+    "https://database.lichess.org/broadcast/lichess_db_broadcast_2026-08.pgn.zst",
+    "https://database.lichess.org/broadcast/lichess_db_broadcast_2026-09.pgn.zst",
     "https://database.lichess.org/broadcast/lichess_db_broadcast_2026-10.pgn.zst",
     "https://database.lichess.org/broadcast/lichess_db_broadcast_2026-11.pgn.zst"
   ],
   "license": "https://creativecommons.org/licenses/by-sa/4.0/",
   "minRating": 2400,
   "maxPlies": 40,
-  "count": 4041,
-  "sourceRecords": 71967,
-  "indexedPositions": 109746,
-  "excludedNoMoves": 16,
-  "excludedWithoutFideIds": 950,
+  "count": 20194,
+  "sourceRecords": 368968,
+  "indexedPositions": 494804,
+  "excludedNoMoves": 102,
+  "excludedWithoutFideIds": 3278,
   "requiresFideIds": true,
   "files": [
     {
       "name": "corpus-01.json.gz",
-      "sha256": "33e5318feb531611af551b3c09516916e9f64007f27f9d61815575875acf9492",
+      "sha256": "85469bdbcb460748ec9010280d28ec94ea2d6418ebd7b5343533f7c2baed2861",
       "count": 450
     },
     {
       "name": "corpus-02.json.gz",
-      "sha256": "b66090ff9b7e446f1fee241bd88dc51a8eb2f58fdb8fb2e8ff301c4518a84288",
+      "sha256": "dad43c05a18a53ee95e9af929e5df1824b683cf48465ee97395da62c3afea039",
       "count": 450
     },
     {
       "name": "corpus-03.json.gz",
-      "sha256": "37d54a4feca04ebc5ce4db60237f2aa84e0590a2e5f6d1a28a21500926b30a03",
+      "sha256": "74bccbf6b7010e6e2e052c67fdbd50319bb732a3a9c00a4f9cc80977fee950da",
       "count": 450
     },
     {
       "name": "corpus-04.json.gz",
-      "sha256": "d6c243bea5382dd709314eb15714cb38e3de2d3339e2e8baa39c3631e0f1737f",
+      "sha256": "2e5f123d5fc8379101a3b6e7e4a2c6161e75ffc4efd340709112749f9147eb44",
       "count": 450
     },
     {
       "name": "corpus-05.json.gz",
-      "sha256": "8dcc688d9d1cb78a031f2747efd9734fa45ab6d5f9a844882f11da815849c612",
+      "sha256": "2ab59db7cb30d5a80b7b86b95203d967fb7dcc3f6bd44a7d7152bf61b7338906",
       "count": 450
     },
     {
       "name": "corpus-06.json.gz",
-      "sha256": "ebe3e07236f25754bb0d7c12bcdef6e30723e3ec1a46822d3089258309f3540a",
+      "sha256": "922ac8503a17adea670f2015b5761674b770492e61dd4b9d5550bd6f64ff1dbe",
       "count": 450
     },
     {
       "name": "corpus-07.json.gz",
-      "sha256": "93928b1afb43a39ce0198d0955f6d5e88b540de6268743aefa96a473b3a4b4a0",
+      "sha256": "8de02870cce84ac4aa10606376a727079413f646c799c6f221cb57f5b77ec829",
       "count": 450
     },
     {
       "name": "corpus-08.json.gz",
-      "sha256": "a28aa48449ec6e0f60d07eda052b41c1b6fb4adfefb61473dead20ec85a82ddd",
+      "sha256": "266640fe9198fe6ba75e1daa74b637e3f4e5b9ad5d7577b53501d7011c3f790e",
       "count": 450
     },
     {
       "name": "corpus-09.json.gz",
-      "sha256": "afd1802c461ea655285dbed14e425f45eee5a33c303a7ed3f47f6d75d1b093f2",
-      "count": 441
+      "sha256": "5fe5511a86412d9ef1f524b6b36bb95d26a28367f29bf3dd78805bde483da554",
+      "count": 450
+    },
+    {
+      "name": "corpus-10.json.gz",
+      "sha256": "16bf0d589001f026b511e7b0dba8e18233b9923fe7e68f381d95b8b805cf89c8",
+      "count": 450
+    },
+    {
+      "name": "corpus-11.json.gz",
+      "sha256": "bb0f3f52990178a8d2e9a0a076ceb4267411dc3029a7c2ccffbe7050e1c91d13",
+      "count": 450
+    },
+    {
+      "name": "corpus-12.json.gz",
+      "sha256": "d3a3bc6253d71a927e0529568a3aacaa06fc7f559a5834967dad010d57baf1db",
+      "count": 450
+    },
+    {
+      "name": "corpus-13.json.gz",
+      "sha256": "7b9a3abe962f240237b210504f24ee9f376a0c47fa691a541be81c9a0fe38bf5",
+      "count": 450
+    },
+    {
+      "name": "corpus-14.json.gz",
+      "sha256": "88afc1531548cb11c0c96bfc2d239fd781f6073625086356c813cccfdefb46e3",
+      "count": 450
+    },
+    {
+      "name": "corpus-15.json.gz",
+      "sha256": "06d6ad0d4dd7a52012649dbf74bdb273ab7cda6995b2d81e418e94a0c0b035ab",
+      "count": 450
+    },
+    {
+      "name": "corpus-16.json.gz",
+      "sha256": "1712009d8d97d8fdaa5c9837260de09fc7d7cb201e5cc3ceb747127ceee40ac7",
+      "count": 450
+    },
+    {
+      "name": "corpus-17.json.gz",
+      "sha256": "9a90d64669a1c53ee7ac0efd4b2fcaa6ca6252efe737fe5df56699e5de376cb0",
+      "count": 450
+    },
+    {
+      "name": "corpus-18.json.gz",
+      "sha256": "3cd5caed5941889bd3e86198bab014758a434e3042e043786471982e077daa1b",
+      "count": 450
+    },
+    {
+      "name": "corpus-19.json.gz",
+      "sha256": "45fcd25f9fc274d4110e82ec1f6ad3f9a048556c76762baf33f3f8a532c7d8ba",
+      "count": 450
+    },
+    {
+      "name": "corpus-20.json.gz",
+      "sha256": "d9115fdd5a9fe88c1d2a5d842368f3c4a42042f17247db6867fcffca8cea76c1",
+      "count": 450
+    },
+    {
+      "name": "corpus-21.json.gz",
+      "sha256": "598dd4dd240804915ab63948f6cfa0bab5ccfc196679ed1b5ce2173d4e96d867",
+      "count": 450
+    },
+    {
+      "name": "corpus-22.json.gz",
+      "sha256": "a9c0ebb0f79bfaba320caf01712ee621108d4f4d9a83314d11a9bbfbbb2bc6d9",
+      "count": 450
+    },
+    {
+      "name": "corpus-23.json.gz",
+      "sha256": "2e9dcba69a4833625876faf894934bb8f64917051d547ea549ae330f94c43750",
+      "count": 450
+    },
+    {
+      "name": "corpus-24.json.gz",
+      "sha256": "f697db486fc1626c186f6b4e1849eb1bf7346cbedf64408ad444b91f36ec5106",
+      "count": 450
+    },
+    {
+      "name": "corpus-25.json.gz",
+      "sha256": "6be4396985a3d915ef5de6cbf6c46cafe6035cc550c7be70ac926f00ca749576",
+      "count": 450
+    },
+    {
+      "name": "corpus-26.json.gz",
+      "sha256": "6e8e4a13bb0d57cefe3310d336be92b1ddd9b2d1f00562715da12bde6f65d322",
+      "count": 450
+    },
+    {
+      "name": "corpus-27.json.gz",
+      "sha256": "5ec68d59f6aba82d5d10551dc1fd2292c2f184ad597597f5c9cfb0db916fbd18",
+      "count": 450
+    },
+    {
+      "name": "corpus-28.json.gz",
+      "sha256": "938f04b2897a8e5c6a37aedc0a5b735931d7c1dfdae9772304feef5d1dd0b09f",
+      "count": 450
+    },
+    {
+      "name": "corpus-29.json.gz",
+      "sha256": "dff22d0cb63b547e7964535f35f81eab8cce3f03f3d13cdc7ec7f2082afd64a3",
+      "count": 450
+    },
+    {
+      "name": "corpus-30.json.gz",
+      "sha256": "b55e3efd31d0a1cfcdfc3dac5442c8c3901d849a21e8b0907539c8241bc3d725",
+      "count": 450
+    },
+    {
+      "name": "corpus-31.json.gz",
+      "sha256": "f6fd01203e6dd54ac3c286b9964b254624d22fdf6fbb09dfd66380bc3ac3ce88",
+      "count": 450
+    },
+    {
+      "name": "corpus-32.json.gz",
+      "sha256": "f0ac0ad164952677a6dfa6d451c19877d8f573ffe562e43e3d115929bfae5e0e",
+      "count": 450
+    },
+    {
+      "name": "corpus-33.json.gz",
+      "sha256": "68bb6e5d04f60dc2aabd274fcb615b01a3087db793e8224853fdf356aabd600b",
+      "count": 450
+    },
+    {
+      "name": "corpus-34.json.gz",
+      "sha256": "7ea2b36d678c81465def097eb522e36592fab35c6bbc8833521d322ec01b7c26",
+      "count": 450
+    },
+    {
+      "name": "corpus-35.json.gz",
+      "sha256": "67fc91500496afc3c592f44e9b89fe9109300d0e989d14b67f6bbebb5b8331c8",
+      "count": 450
+    },
+    {
+      "name": "corpus-36.json.gz",
+      "sha256": "755073a5bd4467e45a2b1d966726aba3707ea4d37d85d28cbf45d821defbc177",
+      "count": 450
+    },
+    {
+      "name": "corpus-37.json.gz",
+      "sha256": "0db52e990a5e78820bf7269039015dc3be8d6a76f79fb544179f7fb1fda39fff",
+      "count": 450
+    },
+    {
+      "name": "corpus-38.json.gz",
+      "sha256": "f77f34af1a489072906d946a90b37250fc340c77892b17c7ed8b974f885da7e1",
+      "count": 450
+    },
+    {
+      "name": "corpus-39.json.gz",
+      "sha256": "817dce5bcd8b55d1216a070cf06680478b334fb988157d36a91e6f69f294b539",
+      "count": 450
+    },
+    {
+      "name": "corpus-40.json.gz",
+      "sha256": "6f95ddd702a8e5952f4e17a53fcc9ac3dad5e2f84d3b37ec5777296ff700ba1c",
+      "count": 450
+    },
+    {
+      "name": "corpus-41.json.gz",
+      "sha256": "54bc9da06964ac9fd9833551cb6e1b4624e4585dfc9044d32024cba53989578b",
+      "count": 450
+    },
+    {
+      "name": "corpus-42.json.gz",
+      "sha256": "8cac57e8bb89f2e56bccb2fd9490f9b682203bec53e398fef0bfcee2bed7fa8f",
+      "count": 450
+    },
+    {
+      "name": "corpus-43.json.gz",
+      "sha256": "6ebf0f2cf8b6d538b2b6a76d7172aafd0386500ef16144eebdd4b7fbccf8acd8",
+      "count": 450
+    },
+    {
+      "name": "corpus-44.json.gz",
+      "sha256": "75c9cd9083288864dd6d20a8f3db2a42339090a9d264c7a42fdca3b2dc91f797",
+      "count": 450
+    },
+    {
+      "name": "corpus-45.json.gz",
+      "sha256": "a7eeb882ab4538d144eeddc670039a40e292af6d979c8cf5ca369680f27088cb",
+      "count": 394
     }
-  ]
+  ],
+  "months": {
+    "2026-01": 1244,
+    "2026-02": 1105,
+    "2026-03": 2383,
+    "2026-04": 1821,
+    "2026-05": 1891,
+    "2026-06": 2547,
+    "2026-07": 1409,
+    "2026-08": 2336,
+    "2026-09": 1433,
+    "2026-10": 1712,
+    "2026-11": 2313
+  },
+  "excludedOnePly": 41,
+  "excludedDuplicateGames": 9,
+  "excludedOutsideYearOrUnknownDate": 84,
+  "excludedInvalid": 0,
+  "gamesByDateMonth": {
+    "2026-01": 1271,
+    "2026-02": 1124,
+    "2026-03": 2489,
+    "2026-04": 1743,
+    "2026-05": 1892,
+    "2026-06": 2606,
+    "2026-07": 1382,
+    "2026-08": 2296,
+    "2026-09": 1438,
+    "2026-10": 1721,
+    "2026-11": 2232
+  },
+  "sourceSha256": {
+    "https://database.lichess.org/broadcast/lichess_db_broadcast_2026-01.pgn.zst": "9abf10d106a8bf5ecd41359825b3bf55c2f124c8a790a380cb98844c2cca5dca",
+    "https://database.lichess.org/broadcast/lichess_db_broadcast_2026-02.pgn.zst": "ea977569917718b33940ba5379db2adad77d58876c29084294d357f15fe6a31b",
+    "https://database.lichess.org/broadcast/lichess_db_broadcast_2026-03.pgn.zst": "1a5ad83fc9f440dcdadde17b11cc81a953f4895aaf8b8588470b3078209dc7fc",
+    "https://database.lichess.org/broadcast/lichess_db_broadcast_2026-04.pgn.zst": "97b036f3a3639ae3be59c1508b1e18c76ac1b2e8fada4587d1b5c5a93c438d5d",
+    "https://database.lichess.org/broadcast/lichess_db_broadcast_2026-05.pgn.zst": "d212987f7972a70268809ff6c726acff8bf0987161aacd7647b160f8564f6a53",
+    "https://database.lichess.org/broadcast/lichess_db_broadcast_2026-06.pgn.zst": "65905d611c0d78d90ab57cd9edd3821f4119b46c22b5489fd7e265a74c6767b3",
+    "https://database.lichess.org/broadcast/lichess_db_broadcast_2026-07.pgn.zst": "714d0eb99f99fca8d791142038b6c59b5ca6a51b3339bd3891a92f4bdffcbf0c",
+    "https://database.lichess.org/broadcast/lichess_db_broadcast_2026-08.pgn.zst": "e227c35c3207ebade754849c1825982e2717ae82c013013d896778e27be77724",
+    "https://database.lichess.org/broadcast/lichess_db_broadcast_2026-09.pgn.zst": "27a39d035767a30901b89602f33f2a7b27d4ab5025842071165fa079f8fff1df",
+    "https://database.lichess.org/broadcast/lichess_db_broadcast_2026-10.pgn.zst": "d9c0c78c7ed8cd200723c9972b01a1cd35fd8568dd4b6324fbcc3ee7c07374c9",
+    "https://database.lichess.org/broadcast/lichess_db_broadcast_2026-11.pgn.zst": "b6803dbb689344ada45fd0562a4f921a0b344596918774a1dddc09503977812d"
+  }
 }

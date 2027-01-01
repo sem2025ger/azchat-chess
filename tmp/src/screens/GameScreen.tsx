@@ -41,6 +41,7 @@ import { useThemeContext } from '../context/ThemeContext';
 import { createTimeoutManager } from '../utils/timeoutManager';
 import { emptyAnalysisSession, loadAnalysisSession, saveAnalysisSession } from '../utils/analysisSession';
 import { analysisMovePairs, playAnalysisMoveAtView, positionDraft, placeDraftPiece, analysisFromFen, analysisFromMoves, type PositionDraft, type AnalysisLoad } from '../utils/analysisWorkspace';
+import { stepOpeningTreeView } from '../utils/openingTree';
 import { analysisCopy } from '../components/analysis/copy';
 import { attachLiveRecovery, decodeLiveSnapshot } from '../utils/liveGameRecovery';
 import { displayPlayerName } from '../utils/displayPlayerName';
@@ -1782,7 +1783,9 @@ export default function GameScreen({ mode }: GameScreenProps) {
           <OpeningTree fen={displayedGame.fen()} history={positionHistory}
             ply={viewMoveIndex === -1 ? moveHistory.length : viewMoveIndex}
             language={language} token={session?.access_token || ''} accountId={user?.id}
-            onBack={() => setViewMoveIndex(Math.max(0, practicePly - 1))}
+            onFirst={() => setViewMoveIndex(current => stepOpeningTreeView(current, moveHistory.length, 'first'))}
+            onBack={() => setViewMoveIndex(current => stepOpeningTreeView(current, moveHistory.length, 'back'))}
+            onForward={() => setViewMoveIndex(current => stepOpeningTreeView(current, moveHistory.length, 'forward'))}
             onMove={(from, to, promotion) => {
               const moved = handleGameMove(from, to, promotion);
               if (moved === true) {

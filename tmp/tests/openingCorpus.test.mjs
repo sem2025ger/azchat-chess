@@ -12,16 +12,32 @@ const corpus = await loadOpeningCorpus('https://example.test/data/', async url=>
   const file=new URL(url).pathname.split('/').at(-1);
   return new Response(readFileSync(new URL(file,base)));
 });
-test('all licensed shards match manifest, contain unique eligible games and 4,041 real records',()=>{
-  assert.equal(corpus.games.length,4041);
-  assert.equal(manifest.count,4041);
+test('all licensed shards match manifest, contain unique eligible games and 20,194 real records',()=>{
+  assert.equal(corpus.games.length,20194);
+  assert.equal(manifest.count,20194);
   assert.equal(manifest.license,'https://creativecommons.org/licenses/by-sa/4.0/');
   for (const f of manifest.files) {
     const raw=readFileSync(new URL(f.name,base));
     assert.equal(createHash('sha256').update(raw).digest('hex'),f.sha256);
     assert.equal(JSON.parse(gunzipSync(raw)).length,f.count);
   }
-  assert.equal(new Set(corpus.games.map(g=>g[0])).size,4041);
+  assert.deepEqual(Object.keys(manifest.months), Array.from({length:11},(_,i)=>'2026-'+String(i+1).padStart(2,'0')));
+  assert.equal(Object.values(manifest.months).reduce((a,b)=>a+b,0),manifest.count);
+  assert.equal(manifest.sources.length,11);
+  for (const url of manifest.sources) {
+    assert.match(url,/^https:\/\/database\.lichess\.org\/broadcast\/lichess_db_broadcast_2026-\d{2}\.pgn\.zst$/);
+    assert.match(manifest.sourceSha256[url],/^[a-f0-9]{64}$/);
+  }
+  assert.equal(new Set(corpus.games.map(g=>[g[10],g[11],g[5],g[7],g[8]].join('|'))).size,manifest.count);
+  const months={};
+  for (const g of corpus.games) {
+    assert.match(g[5],/^2026\.\d{2}\.\d{2}$/);
+    assert.ok(g[8].split(' ').length>=2,'technical one-ply game excluded');
+    const month=g[5].slice(0,7).replace('.','-');
+    months[month]=(months[month]||0)+1;
+  }
+  assert.deepEqual(months,manifest.gamesByDateMonth);
+  assert.equal(new Set(corpus.games.map(g=>g[0])).size,20194);
   for (const g of corpus.games) {
     assert.ok(g[3]>=2400&&g[4]>=2400);
     assert.match(g[0],/^https:\/\/lichess\.org\/broadcast\//);
