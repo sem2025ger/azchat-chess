@@ -149,9 +149,8 @@
 
 /* The explorer owns only its own panel; the analysis board and engine stay untouched. */
 .az-opening .az-corpus { border-top: 1px solid #ffffff14; padding-top: 8px; }
-.az-opening .az-corpus-meta { display: grid; gap: 3px; margin: 3px 0 8px; }
-.az-opening .az-corpus-meta > strong { font-size: 16px; }
-.az-opening .az-corpus-meta > small { line-height: 1.4; }
+/* Keep the tree's scrollbar width and scroll anchor independent of the current variation. */
+#analysis-opening-tree { scrollbar-gutter: stable; overflow-anchor: none; }
 .az-opening .az-corpus-filters label { flex: 1; min-width: 0; color: #b9bdc2; font-size: 12px; }
 .az-opening .az-corpus-filters select { margin-top: 3px; min-height: 36px; }
 .az-opening .az-corpus-summary { background: #d6b6780b; border: 1px solid #d6b67825; border-radius: 9px; padding: 8px 10px; display: grid; gap: 4px; }
@@ -175,3 +174,15 @@
 .az-opening .az-source-tabs button { flex:1; padding:6px; border:1px solid #ffffff18; border-radius:6px; }
 .az-opening .az-source-tabs button[aria-pressed=true] { border-color:#b49b77; color:#d8ccba; }
 .az-opening .az-reference { margin-top:8px; }
+
+/* The explorer shares the desktop Analysis selected/pressed silver-champagne accent. */
+.az-opening .az-source-tabs button[aria-pressed="true"]:not(:disabled),
+.az-opening button:not(:disabled):active {
+  border-color:#b8b2a1;
+  box-shadow:0 0 0 1px rgba(184,178,161,.28),inset 0 1px 0 rgba(231,225,209,.07);
+}
+@media (prefers-reduced-motion:no-preference) {
+  .az-opening :is(.az-history-button,.az-engine,.az-source-tabs button,.az-more,.az-game,.az-move,.az-book button,.az-practical button) {
+    transition: border-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+  }
+}

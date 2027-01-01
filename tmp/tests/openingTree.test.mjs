@@ -116,3 +116,18 @@ test("tree first goes to custom analysis FEN and forward uses only the new branc
   assert.notEqual(branch.game.fen(), c5.game.fen());
   assert.equal(stepOpeningTreeView(end, branch.moveHistory.length, "forward"), -1);
 });
+
+
+test("opening tree has no conditional debut title or verbose archive header that shifts the controls", () => {
+  const source = readFileSync(new URL("../src/components/analysis/OpeningTree.tsx", import.meta.url), "utf8");
+  const corpus = readFileSync(new URL("../src/components/analysis/BroadcastTree.tsx", import.meta.url), "utf8");
+  const css = readFileSync(new URL("../src/components/analysis/openingTree.css", import.meta.url), "utf8");
+  const game = readFileSync(new URL("../src/screens/GameScreen.tsx", import.meta.url), "utf8");
+  assert.match(source, /<div className="az-opening">\s*<div className="az-filter az-history-row">/);
+  assert.doesNotMatch(source, /<h3>\{title\}<\/h3>/);
+  assert.doesNotMatch(corpus, /className="az-corpus-meta"/);
+  assert.match(corpus, /<footer className="az-source"><a title=/);
+  assert.match(css, /\.az-opening button:not\(:disabled\):active\s*\{\s*border-color:#b8b2a1;/);
+  assert.match(css, /#analysis-opening-tree\s*\{[^}]*scrollbar-gutter:\s*stable;[^}]*overflow-anchor:\s*none;/);
+  assert.match(game, /\{!showTree && treeRestoreButton\}[\s\S]*?<OpeningTree[\s\S]*?\{showTree && treeRestoreButton\}/);
+});

@@ -1771,13 +1771,14 @@ export default function GameScreen({ mode }: GameScreenProps) {
     moves: [...moveHistory], start: positionHistory[0], view: viewMoveIndex,
     title: loadedGameTitle, players: loadedGameDetails || undefined,
   };
+  const treeRestoreButton = treeReturn && <button type="button" className="w-full min-h-11 text-sm text-amber-100" onClick={() => {
+    const original = analysisFromMoves(treeReturn.moves, treeReturn.start);
+    loadWorkspaceAnalysis({ ...original, viewMoveIndex: treeReturn.view }, treeReturn.title, treeReturn.players);
+    setTreeOpen(true);
+  }}>← {openingTitles[language]} · {words.analysis}</button>;
   const treeSection = canExplore && (
     <>
-      {treeReturn && <button type="button" className="w-full min-h-11 text-sm text-amber-100" onClick={() => {
-        const original = analysisFromMoves(treeReturn.moves, treeReturn.start);
-        loadWorkspaceAnalysis({ ...original, viewMoveIndex: treeReturn.view }, treeReturn.title, treeReturn.players);
-        setTreeOpen(true);
-      }}>← {openingTitles[language]} · {words.analysis}</button>}
+      {!showTree && treeRestoreButton}
       <div id="analysis-opening-tree" hidden={!showTree} className="min-h-0 max-lg:max-h-[48dvh] overflow-y-auto custom-scrollbar">
         {showTree && <Suspense fallback={<p role="status">{words.loading}</p>}>
           <OpeningTree fen={displayedGame.fen()} history={positionHistory}
@@ -1801,6 +1802,7 @@ export default function GameScreen({ mode }: GameScreenProps) {
               analyzeHere();
             }} />
         </Suspense>}
+        {showTree && treeRestoreButton}
       </div>
     </>
   );
@@ -2347,10 +2349,10 @@ export default function GameScreen({ mode }: GameScreenProps) {
             {workspaceTab === 'multiverse' && multiversePanel && isWideDesktop && <div className="hidden lg:block min-h-0 flex-1 overflow-y-auto custom-scrollbar p-2">{multiversePanel}</div>}
             {workspaceTab === 'games'  && <div className="hidden lg:flex min-h-0 flex-1 flex-col"><SavedGamesPanel key={user?.id || 'guest'} userId={user?.id} language={language} words={words} onLoad={loadWorkspaceAnalysis} /></div>}
             {workspaceTab === 'map' && <div className="hidden lg:flex min-h-0 flex-1 flex-col">
-              {mapSnapshot?.frozen && <button type="button" className="mx-4 mt-3 rounded-lg border border-amber-200/20 px-3 py-2 text-xs font-semibold text-amber-100 hover:bg-white/5" onClick={() => {
-                setMapSnapshot({ ...createPositionMapSnapshot(displayedGame.fen(), moveHistory, viewMoveIndex), result: currentEngineResult });
-              }}>{({ru:'Новые варианты текущей позиции',en:'New lines for current position',de:'Neue Varianten der aktuellen Stellung',az:'Cari mövqe üçün yeni variantlar',tr:'Geçerli konum için yeni varyantlar',ua:'Нові варіанти поточної позиції'} as const)[language]}</button>}
               <PositionMapVariations key={mapSnapshot?.fen || displayedGame.fen()} fen={mapSnapshot?.fen || displayedGame.fen()} result={mapSnapshot?.result || null} language={language} failed={engineFailed}
+                refreshAction={mapSnapshot?.frozen && <button type="button" className="w-full mt-3 rounded-lg border border-amber-200/20 px-3 py-2 text-xs font-semibold text-amber-100 hover:bg-white/5" onClick={() => {
+                  setMapSnapshot({ ...createPositionMapSnapshot(displayedGame.fen(), moveHistory, viewMoveIndex), result: currentEngineResult });
+                }}>{({ru:'Новые варианты текущей позиции',en:'New lines for current position',de:'Neue Varianten der aktuellen Stellung',az:'Cari mövqe üçün yeni variantlar',tr:'Geçerli konum için yeni varyantlar',ua:'Нові варіанти поточної позиції'} as const)[language]}</button>}
                 onSelectLine={(moves) => { if (!mapSnapshot) return; try {
                   const { analysis, snapshot } = selectPositionMapVariation(mapSnapshot, mapSnapshot.result, moves, positionHistory[0]);
                   loadWorkspaceAnalysis(analysis);
