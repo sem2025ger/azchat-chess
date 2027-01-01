@@ -7,6 +7,34 @@ import type {
 
 export const openingKey = (fen: string) => fen.split(" ", 4).join(" ");
 
+export type OpeningTreeSelection = {
+  source: "broadcast" | "archive";
+  scope: "all" | "nrw";
+  archiveSort: "newest" | "strongest";
+  broadcastRating: number;
+  broadcastSort: "newest" | "strongest";
+};
+
+export type OpeningTreeReturnSnapshot = {
+  moves: string[];
+  start: string;
+  view: number;
+  title: string;
+  players?: { white: string; black: string; timeControl?: string };
+  selection?: OpeningTreeSelection;
+};
+
+// Each example captures the CURRENT analysis line and viewed ply, independently
+// of the earlier undo-branch snapshot. Copy mutable values before loading a game.
+export function captureOpeningTreeReturn(snapshot: OpeningTreeReturnSnapshot): OpeningTreeReturnSnapshot {
+  return {
+    ...snapshot,
+    moves: [...snapshot.moves],
+    players: snapshot.players && { ...snapshot.players },
+    selection: snapshot.selection && { ...snapshot.selection },
+  };
+}
+
 // Navigate this existing analysis line only. The endpoint is represented by -1;
 // index 0 is its actual initial position, including a custom starting FEN.
 export function stepOpeningTreeView(

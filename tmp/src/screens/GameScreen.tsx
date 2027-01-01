@@ -41,7 +41,7 @@ import { useThemeContext } from '../context/ThemeContext';
 import { createTimeoutManager } from '../utils/timeoutManager';
 import { emptyAnalysisSession, loadAnalysisSession, saveAnalysisSession } from '../utils/analysisSession';
 import { analysisMovePairs, playAnalysisMoveAtView, positionDraft, placeDraftPiece, analysisFromFen, analysisFromMoves, type PositionDraft, type AnalysisLoad } from '../utils/analysisWorkspace';
-import { stepOpeningTreeView } from '../utils/openingTree';
+import { stepOpeningTreeView, captureOpeningTreeReturn, type OpeningTreeReturnSnapshot, type OpeningTreeSelection } from '../utils/openingTree';
 import { analysisCopy } from '../components/analysis/copy';
 import { attachLiveRecovery, decodeLiveSnapshot } from '../utils/liveGameRecovery';
 import { displayPlayerName } from '../utils/displayPlayerName';
@@ -354,10 +354,8 @@ export default function GameScreen({ mode }: GameScreenProps) {
   const [treeOpen, setTreeOpen] = useState(false);
   const treeEntryRef = useRef<HTMLDivElement>(null);
   const workspaceTabsRef = useRef<HTMLElement>(null);
-  const [treeReturn, setTreeReturn] = useState<{
-    moves: string[]; start: string; view: number; title: string;
-    players?: { white: string; black: string; timeControl?: string };
-  } | null>(null);
+  const [treeReturn, setTreeReturn] = useState<OpeningTreeReturnSnapshot | null>(null);
+  const [treeInitialSelection, setTreeInitialSelection] = useState<OpeningTreeSelection>();
   const [initialAnalysis] = useState(() => {
     if (mode !== 'review') return emptyAnalysisSession();
     const params = new URLSearchParams(window.location.search);
@@ -886,6 +884,7 @@ export default function GameScreen({ mode }: GameScreenProps) {
   const loadWorkspaceAnalysis = (analysis: AnalysisLoad, title = '', details?: { white: string; black: string; timeControl?: string }) => {
     if (mode !== 'review') return;
     setTreeReturn(null);
+    setTreeInitialSelection(undefined);
     setTreeOpen(false);
     endComputer();
     engineRef.current?.stop();
@@ -913,6 +912,7 @@ export default function GameScreen({ mode }: GameScreenProps) {
   const startNewAnalysis = () => {
     setTreeOpen(false);
     setTreeReturn(null);
+    setTreeInitialSelection(undefined);
     endComputer();
     engineRef.current?.stop();
     setEvaluations({});
@@ -1767,15 +1767,16 @@ export default function GameScreen({ mode }: GameScreenProps) {
     setWorkspaceTab('analysis');
     if (!isDesktop) requestAnimationFrame(() => document.getElementById('mobile-analysis-details')?.scrollIntoView({block:'nearest'}));
   };
-  const treeSnapshot = () => treeReturn || {
-    moves: [...moveHistory], start: positionHistory[0], view: viewMoveIndex,
-    title: loadedGameTitle, players: loadedGameDetails || undefined,
-  };
-  const treeRestoreButton = treeReturn && <button type="button" className="w-full min-h-11 text-sm text-amber-100" onClick={() => {
+  const treeSnapshot = (selection?: OpeningTreeSelection) => captureOpeningTreeReturn({
+    moves: moveHistory, start: positionHistory[0], view: viewMoveIndex,
+    title: loadedGameTitle, players: loadedGameDetails || undefined, selection,
+  });
+  const treeRestoreButton = treeReturn && <button type="button" className="w-full min-h-12 text-sm text-amber-100 flex items-center justify-center gap-1" onClick={() => {
     const original = analysisFromMoves(treeReturn.moves, treeReturn.start);
     loadWorkspaceAnalysis({ ...original, viewMoveIndex: treeReturn.view }, treeReturn.title, treeReturn.players);
+    setTreeInitialSelection(treeReturn.selection);
     setTreeOpen(true);
-  }}>← {openingTitles[language]} · {words.analysis}</button>;
+  }}><ChevronLeft size={24} aria-hidden="true" className="shrink-0" />{openingTitles[language]} · {words.analysis}</button>;
   const treeSection = canExplore && (
     <>
       {!showTree && treeRestoreButton}
@@ -1784,19 +1785,20 @@ export default function GameScreen({ mode }: GameScreenProps) {
           <OpeningTree fen={displayedGame.fen()} history={positionHistory}
             ply={viewMoveIndex === -1 ? moveHistory.length : viewMoveIndex}
             language={language} token={session?.access_token || ''} accountId={user?.id}
+            initialSelection={treeInitialSelection}
             onFirst={() => setViewMoveIndex(current => stepOpeningTreeView(current, moveHistory.length, 'first'))}
             onBack={() => setViewMoveIndex(current => stepOpeningTreeView(current, moveHistory.length, 'back'))}
             onForward={() => setViewMoveIndex(current => stepOpeningTreeView(current, moveHistory.length, 'forward'))}
             onMove={(from, to, promotion) => {
               const moved = handleGameMove(from, to, promotion);
               if (moved === true) {
-                if (practicePly < moveHistory.length) setTreeReturn(treeSnapshot());
+                if (viewMoveIndex !== -1 && viewMoveIndex < moveHistory.length) setTreeReturn(treeReturn || treeSnapshot());
                 document.getElementById('analysis-opening-tree')?.scrollTo(0, 0);
               }
               return moved;
             }} onAnalyze={analyzeHere}
-            onGame={(parsed, record) => {
-              const restore = treeSnapshot();
+            onGame={(parsed, record, selection) => {
+              const restore = treeSnapshot(selection);
               loadWorkspaceAnalysis(parsed, record.white + ' – ' + record.black, { white: record.white, black: record.black });
               setTreeReturn(restore);
               analyzeHere();
