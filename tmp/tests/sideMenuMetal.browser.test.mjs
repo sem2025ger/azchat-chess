@@ -17,10 +17,10 @@ test('desktop side menu: one metal for every section, only the open one has a li
     const seen = await page.evaluate(() => [...document.querySelectorAll('a')].map(link => { const own = getComputedStyle(link), edge = getComputedStyle(link, '::before');
       return { open: link.dataset.open, metal: own.backgroundImage, color: own.color, glow: own.boxShadow, edge: edge.backgroundImage + edge.backgroundColor }; }));
     const looks = open => new Set(seen.filter(item => item.open === open).map(({ metal, color, glow, edge }) => JSON.stringify([metal, color, glow, edge])));
-    assert.equal(new Set(seen.map(item => item.metal)).size, 1); assert.ok(!seen[0].metal.includes('rgb(8, 9, 11)'), 'no sharp black band'); assert.match(seen[0].metal, /128deg, rgb\(27, 25, 24\).*rgb\(23, 22, 21\).*rgb\(20, 20, 22\).*rgb\(20, 21, 19\)/);
+    assert.equal(new Set(seen.map(item => item.metal)).size, 1); assert.ok(!seen[0].metal.includes('rgb(8, 9, 11)'), 'no sharp black band'); assert.match(seen[0].metal, /128deg, rgb\(33, 28, 24\).*rgb\(28, 25, 23\).*rgb\(20, 20, 22\).*rgb\(24, 22, 20\)/);
     assert.equal(looks('true').size, 1, 'every open section looks the same'); assert.equal(looks('false').size, 1);
     const [open, closed] = ['true', 'false'].map(value => seen.find(item => item.open === value));
-    assert.match(open.edge, /rgb\(180, 155, 119\)/, 'active dark-champagne border'); assert.match(closed.edge, /rgb\(55, 54, 50\)/, 'inactive subdued rim'); assert.match(open.glow, /rgba\(182, 154, 113, 0\.25\)/, 'only active has a restrained warm halo'); assert.equal(closed.glow, 'none', 'inactive rail rows stay flush, with no raised shadow'); assert.notEqual(open.edge, closed.edge); assert.notEqual(open.glow, closed.glow); assert.notEqual(open.color, closed.color); await page.close();
+    assert.match(open.edge, /rgb\(192, 170, 134\)/, 'active dark-champagne border'); assert.match(closed.edge, /rgb\(55, 54, 50\)/, 'inactive subdued rim'); assert.match(open.glow, /rgba\(194, 171, 135, 0\.32\)/, 'only active has a restrained warm halo'); assert.equal(closed.glow, 'none', 'inactive rail rows stay flush, with no raised shadow'); assert.notEqual(open.edge, closed.edge); assert.notEqual(open.glow, closed.glow); assert.notEqual(open.color, closed.color); await page.close();
   }
 });
 
@@ -84,14 +84,43 @@ test('desktop side menu: selected edge and halo cross-fade without movement, res
     await page.mouse.move(pos.x + pos.width / 2, pos.y + pos.height / 2);
     const resting = await pressedSnapshot();
     await page.mouse.down();
-    await page.waitForFunction(() => getComputedStyle(document.querySelectorAll('a')[1]).getPropertyValue('--desktop-nav-surface-top').trim() === 'rgb(34, 32, 30)');
+    await page.waitForFunction(() => getComputedStyle(document.querySelectorAll('a')[1]).getPropertyValue('--desktop-nav-surface-top').trim() === 'rgb(40, 34, 30)');
     const pressed = await pressedSnapshot();
     assert.notEqual(pressed.metal, resting.metal);
     assert.deepEqual(pressed.rect, resting.rect);
     assert.equal(pressed.transform, 'none');
     await page.mouse.up();
-    await page.waitForFunction(() => getComputedStyle(document.querySelectorAll('a')[1]).getPropertyValue('--desktop-nav-surface-top').trim() === 'rgb(27, 25, 24)');
+    await page.waitForFunction(() => getComputedStyle(document.querySelectorAll('a')[1]).getPropertyValue('--desktop-nav-surface-top').trim() === 'rgb(33, 28, 24)');
     assert.deepEqual(await pressedSnapshot(), resting);
+
+    // The short satin wave is a real spatial highlight, not just a colour flash.
+    const wave = () => button.evaluate(el => {
+      const s = getComputedStyle(el, '::after');
+      return { position: s.backgroundPosition, opacity: Number(s.opacity), display: s.display, pointer: s.pointerEvents };
+    });
+    await page.waitForFunction(() => Number(getComputedStyle(document.querySelectorAll('a')[1], '::after').opacity) === 0 || getComputedStyle(document.querySelectorAll('a')[1], '::after').display === 'none');
+    await page.mouse.down();
+    await page.waitForTimeout(35);
+    const startWave = await wave();
+    if (reducedMotion === 'reduce') assert.equal(startWave.display, 'none');
+    else {
+      assert.equal(startWave.position, '85% 50%');
+      assert.equal(startWave.opacity, 1);
+      assert.equal(startWave.pointer, 'none');
+    }
+    await page.mouse.up();
+    if (reducedMotion !== 'reduce') {
+      await page.waitForFunction(() => {
+        const s = getComputedStyle(document.querySelectorAll('a')[1], '::after');
+        const pos = parseFloat(s.backgroundPosition);
+        return pos > 0 && pos < 85 && Number(s.opacity) > 0 && Number(s.opacity) < 1;
+      });
+      await page.waitForFunction(() => {
+        const s = getComputedStyle(document.querySelectorAll('a')[1], '::after');
+        return s.backgroundPosition === '0% 50%' && Number(s.opacity) === 0;
+      });
+    }
+    assert.deepEqual(await button.boundingBox(), pos);
     await page.close();
   }
 });

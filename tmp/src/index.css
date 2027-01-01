@@ -2710,7 +2710,7 @@ aside .site-nav-link--schach-treff .schach-treff-chat-dot {display:none}
 @property --desktop-nav-surface-top {
   syntax: "<color>";
   inherits: false;
-  initial-value: #1b1918;
+  initial-value: #211c18;
 }
 @property --desktop-nav-rim-top {
   syntax: "<color>";
@@ -2728,16 +2728,35 @@ aside .site-nav-link--schach-treff .schach-treff-chat-dot {display:none}
 @media (min-width: 1024px) {
   #root aside .site-nav-link.sidebar-item {
     color: #c7c4c0;
-    --desktop-nav-surface-top: #1b1918;
-    background: linear-gradient(128deg, var(--desktop-nav-surface-top) 0%, #171615 46%, #141416 78%, #141513 100%);
+    --desktop-nav-surface-top: #211c18;
+    background: linear-gradient(128deg, var(--desktop-nav-surface-top) 0%, #1c1917 46%, #141416 78%, #181614 100%);
     box-shadow: none;
     animation: none;
     transition: color 180ms ease-in-out, box-shadow 180ms ease-in-out, --desktop-nav-surface-top 180ms ease-out;
   }
   #root aside .site-nav-link.sidebar-item:active {
-    --desktop-nav-surface-top: #22201e;
+    --desktop-nav-surface-top: #28221e;
     transform: none;
     transition-duration: 180ms, 180ms, 90ms;
+  }
+  /* A short satin highlight travels across the button on mouse release.
+     It uses an independent, non-interactive surface layer, never row geometry. */
+  #root aside .site-nav-link.sidebar-item::after {
+    content: '';
+    position: absolute;
+    inset: 1px;
+    border-radius: inherit;
+    pointer-events: none;
+    background: linear-gradient(112deg, transparent 32%, rgba(209,181,146,.15) 50%, transparent 68%) no-repeat;
+    background-size: 240% 100%;
+    background-position: 0% 50%;
+    opacity: 0;
+    transition: background-position 220ms ease-out, opacity 240ms ease-out;
+  }
+  #root aside .site-nav-link.sidebar-item:active::after {
+    background-position: 85% 50%;
+    opacity: 1;
+    transition: none;
   }
   #root aside .site-nav-link.sidebar-item::before {
     --desktop-nav-rim-top: #373632;
@@ -2753,20 +2772,22 @@ aside .site-nav-link--schach-treff .schach-treff-chat-dot {display:none}
   }
   #root aside .site-nav-link.sidebar-item-active {
     color: #e2d5bf;
-    box-shadow: inset 0 0 10px rgba(199,167,123,.06), 0 0 9px rgba(182,154,113,.25);
+    box-shadow: inset 0 0 10px rgba(199,167,123,.06), 0 0 9px rgba(194,171,135,.32);
   }
   #root aside .site-nav-link.sidebar-item-active::before,
   #root aside .site-nav-link.sidebar-item-active:hover::before {
-    --desktop-nav-rim-top: #b49b77;
-    --desktop-nav-rim-bottom: #b49b77;
+    --desktop-nav-rim-top: #c0aa86;
+    --desktop-nav-rim-bottom: #c0aa86;
   }
   #root aside .site-nav-link.sidebar-item:focus-visible { outline: 2px solid #b49b77; outline-offset: 2px; }
 }
 @media (min-width: 1024px) and (prefers-reduced-motion: reduce) {
   #root aside .site-nav-link.sidebar-item,
   #root aside .site-nav-link.sidebar-item::before { transition: none; }
+  #root aside .site-nav-link.sidebar-item::after { display: none; transition: none; }
 }
 @media (min-width: 1024px) and (forced-colors: active) {
+  #root aside .site-nav-link.sidebar-item::after { display: none; }
   #root aside .site-nav-link.sidebar-item-active { outline: 2px solid Highlight; }
 }
 
