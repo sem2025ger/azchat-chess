@@ -320,6 +320,8 @@ export const supabase={from(table){window.nrwDbReads=(window.nrwDbReads||0)+1;le
       assert.deepEqual(bronzeLabels.filter(v=>v.metal).map(v=>v.label).sort(),['NRW – Schach','Schach-Treff'],'only NRW and Schach-Treff receive bronze lettering');
       assert.ok(bronzeLabels.filter(v=>v.metal).every(v=>v.gradient),'metallic gradient rendered');
       assert.ok(bronzeLabels.filter(v=>!v.metal).every(v=>!v.gradient),'other menu labels unchanged');
+      const chatTextMetal=await evaluate(`(()=>{const label=document.querySelector('aside .site-nav-link--schach-treff .site-nav-label');return getComputedStyle(label).backgroundImage;})()`);
+      assert.ok(chatTextMetal.includes('rgb(181, 181, 178)')&&chatTextMetal.includes('rgb(227, 221, 209)'),'Schach-Treff text uses only the approved silver/champagne gradient');
       const nrwHeadings=await evaluate(`(()=>[...document.querySelectorAll('.nrw-card-head h2')].map(el=>getComputedStyle(el).backgroundImage.includes('linear-gradient')))()`);
       assert.ok(nrwHeadings.length===3 && nrwHeadings.every(value=>!value),'three solid headings in the approved cards');
      }

@@ -2462,6 +2462,15 @@ aside .site-nav-link--schach-treff .schach-treff-chat-dot {display:none}
   aside .site-nav-link--schach-treff .site-nav-copy {margin-left:4px}
   aside .site-nav-link--schach-treff .site-nav-label {font-size:18px;line-height:22px;font-weight:650}
 }
+/* Schach-Treff text only: restrained silver/champagne metal, unchanged type and geometry. */
+@media (min-width:1280px) and (prefers-contrast:no-preference) and (forced-colors:none) {
+  aside .site-nav-link--schach-treff .site-nav-label--bronze {
+    background-image:linear-gradient(110deg,#B5B5B2 0%,#E3DDD1 35%,#B9A994 70%,#D3D0C8 100%);
+  }
+  aside .site-nav-link--schach-treff.sidebar-item-active .site-nav-label--bronze {
+    background-image:linear-gradient(110deg,#C5C6C5 0%,#EEE7D9 35%,#C2AE90 70%,#DDD8CE 100%);
+  }
+}
 @media (min-width:1024px) and (prefers-contrast:more), (min-width:1024px) and (forced-colors:active) {
   aside .site-nav-link--schach-treff .schach-treff-chat-icon > path {stroke:currentColor}
 }

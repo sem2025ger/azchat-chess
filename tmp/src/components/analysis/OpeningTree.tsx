@@ -10,6 +10,7 @@ import {
   openingGame,
   openingMove,
   whiteDrawBlack,
+  type OpeningTreeSelection,
 } from "../../utils/openingTree";
 import type { AnalysisLoad } from "../../utils/analysisWorkspace";
 import { analysisCopy } from "./copy";
@@ -109,16 +110,20 @@ type Props = {
   onForward: () => void;
   onAnalyze: () => void;
   onMove: (from: string, to: string, promotion?: string) => unknown;
-  onGame: (analysis: AnalysisLoad, game: PositionGame) => void;
+  initialSelection?: OpeningTreeSelection;
+  onGame: (analysis: AnalysisLoad, game: PositionGame, selection: OpeningTreeSelection) => void;
 };
 export default function OpeningTree(props: Props) {
   const { fen, history, ply, language, token, accountId } = props;
   const words = analysisCopy[language],
     l = labels[language];
   const nav = navigationLabels[language];
-  const [source, setSource] = useState<"broadcast" | "archive">("broadcast");
-  const [scope, setScope] = useState<"all" | "nrw">("all");
-  const [sort, setSort] = useState<"newest" | "strongest">("newest");
+  const [source, setSource] = useState<"broadcast" | "archive">(props.initialSelection?.source ?? "broadcast");
+  const [scope, setScope] = useState<"all" | "nrw">(props.initialSelection?.scope ?? "all");
+  const [sort, setSort] = useState<"newest" | "strongest">(props.initialSelection?.archiveSort ?? "newest");
+  const [broadcastRating, setBroadcastRating] = useState(props.initialSelection?.broadcastRating ?? 2400);
+  const [broadcastSort, setBroadcastSort] = useState<"newest" | "strongest">(props.initialSelection?.broadcastSort ?? "newest");
+  const selected: OpeningTreeSelection = { source, scope, archiveSort: sort, broadcastRating, broadcastSort };
   const moves = useMemo(() => bookMoves(fen, names), [fen]);
   return (
     <div className="az-opening">
@@ -139,7 +144,9 @@ export default function OpeningTree(props: Props) {
           <button type="button" aria-pressed={source === "archive"} onClick={() => setSource("archive")}>ChessAZ</button>
         </div>
       )}
-      {source === "broadcast" && <BroadcastTree fen={fen} language={language} onMove={props.onMove} onGame={props.onGame} reference={moves} />}
+      {source === "broadcast" && <BroadcastTree fen={fen} language={language} onMove={props.onMove}
+        onGame={(analysis, game) => props.onGame(analysis, game, selected)} reference={moves}
+        rating={broadcastRating} sort={broadcastSort} onRatingChange={setBroadcastRating} onSortChange={setBroadcastSort} />}
       {token && import.meta.env.VITE_AI_COACH_ENABLED === "true" && (
         <Suspense fallback={words.loading}>
           <Coach
@@ -181,6 +188,7 @@ export default function OpeningTree(props: Props) {
           <Results
             key={JSON.stringify([fen, scope, sort, accountId])}
             {...props}
+            onGame={(analysis, game) => props.onGame(analysis, game, selected)}
             scope={scope}
             sort={sort}
           />
@@ -197,7 +205,7 @@ function Results({
   sort,
   onGame,
   onMove,
-}: Props & Pick<PositionSearchResult, "scope" | "sort">) {
+}: Omit<Props, "onGame"> & { onGame: (analysis: AnalysisLoad, game: PositionGame) => void } & Pick<PositionSearchResult, "scope" | "sort">) {
   const [result, setResult] = useState<PositionSearchResult | null | "error">(
     null,
   );

@@ -7,10 +7,11 @@ import {
   bookMoves,
   openingMove,
   openingGame,
+  captureOpeningTreeReturn,
   stepOpeningTreeView,
   whiteDrawBlack,
 } from "../src/utils/openingTree.ts";
-import { playAnalysisMoveAtView } from "../src/utils/analysisWorkspace.ts";
+import { analysisFromMoves, playAnalysisMoveAtView } from "../src/utils/analysisWorkspace.ts";
 import { createPositionSearchApi } from "../src/services/positions.ts";
 
 test("moves from a historical position use the same review branch as the board", () => {
@@ -130,4 +131,34 @@ test("opening tree has no conditional debut title or verbose archive header that
   assert.match(css, /\.az-opening button:not\(:disabled\):active\s*\{\s*border-color:#b8b2a1;/);
   assert.match(css, /#analysis-opening-tree\s*\{[^}]*scrollbar-gutter:\s*stable;[^}]*overflow-anchor:\s*none;/);
   assert.match(game, /\{!showTree && treeRestoreButton\}[\s\S]*?<OpeningTree[\s\S]*?\{showTree && treeRestoreButton\}/);
+});
+
+
+test("example return uses the current Spanish position and preserves the exact filters, not an earlier branch", () => {
+  const moves = ["e4", "e5", "Nf3", "Nc6", "Bb5"];
+  const selection = {source:"broadcast",scope:"all",archiveSort:"newest",broadcastRating:2500,broadcastSort:"strongest"};
+  const earlier = captureOpeningTreeReturn({moves:["e4"],start:DEFAULT_POSITION,view:-1,title:""});
+  const current = captureOpeningTreeReturn({moves,start:DEFAULT_POSITION,view:-1,title:"",selection});
+  const viewedGame = openingGame(analysisFromMoves(current.moves,current.start).game.fen(),{pgn:"1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 *",ply:5});
+  assert.equal(viewedGame.viewMoveIndex,5);
+  moves.push("a6"); selection.broadcastRating=2700;
+  assert.deepEqual(current.moves,["e4","e5","Nf3","Nc6","Bb5"]);
+  assert.equal(current.selection.broadcastRating,2500);
+  assert.equal(current.selection.broadcastSort,"strongest");
+  assert.notEqual(analysisFromMoves(earlier.moves,earlier.start).game.fen(),analysisFromMoves(current.moves,current.start).game.fen());
+  const source = readFileSync(new URL("../src/screens/GameScreen.tsx", import.meta.url), "utf8");
+  assert.match(source,/onGame=\{\(parsed, record, selection\) => \{\s*const restore = treeSnapshot\(selection\)/);
+  assert.match(source,/setTreeInitialSelection\(treeReturn.selection\)/);
+  assert.match(source,/viewMoveIndex !== -1 && viewMoveIndex < moveHistory.length\) setTreeReturn\(treeReturn \|\| treeSnapshot\(\)\)/);
+  assert.match(source,/treeRestoreButton = treeReturn && <button type="button" className="w-full min-h-12/);
+  assert.match(source,/<ChevronLeft size=\{24\} aria-hidden="true" className="shrink-0" \/>/);
+});
+
+test("example return preserves a custom root and a historical view without truncating forward history", () => {
+  const root = new Chess(); root.move("e4");
+  const snapshot = captureOpeningTreeReturn({moves:["c5","Nf3","d6"],start:root.fen(),view:1,title:"Example",players:{white:"White",black:"Black"}});
+  const restored = analysisFromMoves(snapshot.moves,snapshot.start);
+  assert.equal(restored.positionHistory[snapshot.view],new Chess(root.fen()).move("c5").after);
+  assert.equal(stepOpeningTreeView(snapshot.view,snapshot.moves.length,"forward"),2);
+  assert.equal(snapshot.players.white,"White");
 });

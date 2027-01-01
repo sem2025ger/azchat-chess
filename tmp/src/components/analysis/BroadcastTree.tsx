@@ -15,7 +15,8 @@ const strings = {
 };
 export type TreeLanguage = keyof typeof strings;
 type Props = { fen: string; language: TreeLanguage; onMove: (from:string,to:string,promotion?:string)=>unknown;
-  onGame: (analysis: AnalysisLoad,game:PositionGame)=>void; reference: {san:string;from:string;to:string;promotion?:string}[]; };
+  onGame: (analysis: AnalysisLoad,game:PositionGame)=>void; reference: {san:string;from:string;to:string;promotion?:string}[];
+  rating: number; sort: 'newest'|'strongest'; onRatingChange: (value:number)=>void; onSortChange: (value:'newest'|'strongest')=>void; };
 const sortLabels = {ru:'Сортировка', en:'Sort', de:'Sortierung', az:'Sıralama', tr:'Sıralama', ua:'Сортування'};
 const loc = { ru:'ru-RU', en:'en-GB', de:'de-DE', az:'az-AZ', tr:'tr-TR', ua:'uk-UA' };
 function ResultBar({counts,language}:{counts:number[];language:TreeLanguage}) {
@@ -27,12 +28,10 @@ function ResultBar({counts,language}:{counts:number[];language:TreeLanguage}) {
     <span className="az-strip" aria-hidden="true">{counts.map((n,i)=><i key={i} style={{flex:n}} />)}</span>
   </span>;
 }
-export default function BroadcastTree({fen,language,onMove,onGame,reference}:Props) {
+export default function BroadcastTree({fen,language,onMove,onGame,reference,rating,sort,onRatingChange,onSortChange}:Props) {
   const l = strings[language], words = analysisCopy[language];
   const [corpus,setCorpus] = useState<Corpus | 'error' | null>(null);
   const [retry,setRetry] = useState(0);
-  const [rating,setRating] = useState(2400);
-  const [sort,setSort] = useState<'newest'|'strongest'>('newest');
   const [page,setPage] = useState({fen,visible:8});
   const visible = page.fen===fen?page.visible:8;
   const setVisible = (value:number) => setPage({fen,visible:value});
@@ -53,8 +52,8 @@ export default function BroadcastTree({fen,language,onMove,onGame,reference}:Pro
   if(corpus==='error')return <><p role="alert">{words.loadError} <button type="button" onClick={()=>{setCorpus(null);setRetry(v=>v+1);}}>{words.retry}</button></p>{fallback}</>;
   return <section className="az-corpus" aria-label={l.title}>
     <div className="az-filter az-corpus-filters">
-      <label>{l.both}<select aria-label={l.both} value={rating} onChange={e=>{setRating(Number(e.target.value));setVisible(8);}}><option value="2400">2400+</option><option value="2500">2500+</option><option value="2600">2600+</option><option value="2700">2700+</option></select></label>
-      <label>{sortLabels[language]}<select aria-label={sortLabels[language]} value={sort} onChange={e=>{setSort(e.target.value==='strongest'?'strongest':'newest');setVisible(8);}}><option value="newest">{language==='ru'?'Новые':language==='de'?'Neueste':language==='az'?'Yeni':language==='tr'?'En yeni':language==='ua'?'Нові':'Newest'}</option><option value="strongest">{language==='ru'?'Сильнейшие':language==='de'?'Stärkste':language==='az'?'Ən güclü':language==='tr'?'En güçlü':language==='ua'?'Найсильніші':'Strongest'}</option></select></label>
+      <label>{l.both}<select aria-label={l.both} value={rating} onChange={e=>{onRatingChange(Number(e.target.value));setVisible(8);}}><option value="2400">2400+</option><option value="2500">2500+</option><option value="2600">2600+</option><option value="2700">2700+</option></select></label>
+      <label>{sortLabels[language]}<select aria-label={sortLabels[language]} value={sort} onChange={e=>{onSortChange(e.target.value==='strongest'?'strongest':'newest');setVisible(8);}}><option value="newest">{language==='ru'?'Новые':language==='de'?'Neueste':language==='az'?'Yeni':language==='tr'?'En yeni':language==='ua'?'Нові':'Newest'}</option><option value="strongest">{language==='ru'?'Сильнейшие':language==='de'?'Stärkste':language==='az'?'Ən güclü':language==='tr'?'En güçlü':language==='ua'?'Найсильніші':'Strongest'}</option></select></label>
     </div>
     {invalid&&<p role="alert">{words.gameError}</p>}
     {!result?.matches.length ? <><p role="status">{l.no}</p>{fallback}</> : <>
