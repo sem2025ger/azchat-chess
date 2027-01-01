@@ -7,6 +7,23 @@ import type {
 
 export const openingKey = (fen: string) => fen.split(" ", 4).join(" ");
 
+// Navigate this existing analysis line only. The endpoint is represented by -1;
+// index 0 is its actual initial position, including a custom starting FEN.
+export function stepOpeningTreeView(
+  viewMoveIndex: number,
+  moveCount: number,
+  action: "first" | "back" | "forward",
+) {
+  const ply = viewMoveIndex === -1 ? moveCount : viewMoveIndex;
+  if (!Number.isInteger(moveCount) || moveCount < 0 ||
+      !Number.isInteger(ply) || ply < 0 || ply > moveCount) return viewMoveIndex;
+  const next = action === "first" ? 0
+    : action === "back" ? Math.max(0, ply - 1)
+    : Math.min(moveCount, ply + 1);
+  if (next === ply) return viewMoveIndex;
+  return next === moveCount ? -1 : next;
+}
+
 export function openingMove(fen: string, san: string) {
   const move = new Chess(fen).move(san, { strict: true });
   return [move.from, move.to, move.promotion] as const;

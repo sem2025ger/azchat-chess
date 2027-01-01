@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { RotateCcw, ChevronLeft, ChevronRight, ArrowUpRight } from "lucide-react";
 import {
   createPositionSearchApi,
   type PositionSearchResult,
@@ -88,6 +89,15 @@ const labels = {
     "Останній відомий дебют",
   ],
 };
+const navigationLabels = {
+  ru: { first: "К началу", back: "Назад", forward: "Вперёд" },
+  en: { first: "First position", back: "Previous move", forward: "Next move" },
+  de: { first: "Zum Anfang", back: "Vorheriger Zug", forward: "Nächster Zug" },
+  az: { first: "Başlanğıca", back: "Geri", forward: "İrəli" },
+  tr: { first: "Başa dön", back: "Geri", forward: "İleri" },
+  ua: { first: "До початку", back: "Назад", forward: "Вперед" },
+};
+
 type Props = {
   fen: string;
   history: string[];
@@ -95,7 +105,9 @@ type Props = {
   language: keyof typeof labels;
   token: string;
   accountId?: string;
+  onFirst: () => void;
   onBack: () => void;
+  onForward: () => void;
   onAnalyze: () => void;
   onMove: (from: string, to: string, promotion?: string) => unknown;
   onGame: (analysis: AnalysisLoad, game: PositionGame) => void;
@@ -104,6 +116,7 @@ export default function OpeningTree(props: Props) {
   const { fen, history, ply, language, token, accountId } = props;
   const words = analysisCopy[language],
     l = labels[language];
+  const nav = navigationLabels[language];
   const [source, setSource] = useState<"broadcast" | "archive">("broadcast");
   const [scope, setScope] = useState<"all" | "nrw">("all");
   const [sort, setSort] = useState<"newest" | "strongest">("newest");
@@ -120,11 +133,15 @@ export default function OpeningTree(props: Props) {
           <h3>{title}</h3>
         </div>
       )}
-      <div className="az-filter">
-        <button type="button" className="az-back" onClick={props.onBack} disabled={!ply}
-          aria-label={words.undo} title={words.undo}>←</button>
+      <div className="az-filter az-history-row">
+        <button type="button" className="az-history-button az-first" onClick={props.onFirst} disabled={ply <= 0}
+          aria-label={nav.first} title={nav.first}><RotateCcw size={22} aria-hidden="true" /></button>
+        <button type="button" className="az-history-button az-back" onClick={props.onBack} disabled={ply <= 0}
+          aria-label={nav.back} title={nav.back}><ChevronLeft size={27} aria-hidden="true" /></button>
+        <button type="button" className="az-history-button az-forward" onClick={props.onForward} disabled={ply >= history.length - 1}
+          aria-label={nav.forward} title={nav.forward}><ChevronRight size={27} aria-hidden="true" /></button>
         <button type="button" className="az-engine" onClick={props.onAnalyze}>
-          {l[7]} ↗
+          <span className="az-engine-label">{l[7]}</span><ArrowUpRight size={14} aria-hidden="true" />
         </button>
       </div>
       {token && import.meta.env.VITE_POSITION_SEARCH_ENABLED === "true" && (

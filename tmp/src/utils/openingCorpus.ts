@@ -91,8 +91,8 @@ async function readCorpus(base: string, fetchImpl: typeof fetch): Promise<Corpus
   if (!response.ok) throw Error('corpus manifest unavailable');
   const manifest: CorpusManifest = await response.json();
   if (manifest.version !== 1 || manifest.requiresFideIds !== true || manifest.minRating !== 2400 || manifest.maxPlies !== 40 ||
-      !Number.isInteger(manifest.count) || manifest.count < 1 || manifest.count > 20000 ||
-      !Array.isArray(manifest.files) || manifest.files.length > 50 ||
+      !Number.isInteger(manifest.count) || manifest.count < 1 || manifest.count > 30000 ||
+      !Array.isArray(manifest.files) || manifest.files.length > 70 ||
       manifest.files.some(f => !/^corpus-\d{2}\.json\.gz$/.test(f.name) || !Number.isInteger(f.count) || f.count < 1))
     throw Error('invalid corpus manifest');
   const parts = await Promise.all(manifest.files.map(async f => {

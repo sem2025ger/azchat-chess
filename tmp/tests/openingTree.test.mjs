@@ -7,6 +7,7 @@ import {
   bookMoves,
   openingMove,
   openingGame,
+  stepOpeningTreeView,
   whiteDrawBlack,
 } from "../src/utils/openingTree.ts";
 import { playAnalysisMoveAtView } from "../src/utils/analysisWorkspace.ts";
@@ -85,4 +86,33 @@ test("offline tree follows legal continuations and stops outside the book", () =
     assert.equal(game.fen(), next.after);
   }
   assert.deepEqual(bookMoves(game.fen(), {}), []);
+});
+
+test("tree navigation moves within the existing line and never invents a continuation", () => {
+  assert.equal(stepOpeningTreeView(-1, 0, "back"), -1);
+  assert.equal(stepOpeningTreeView(-1, 0, "forward"), -1);
+  assert.equal(stepOpeningTreeView(-1, 0, "first"), -1);
+  assert.equal(stepOpeningTreeView(-1, 4, "forward"), -1);
+  assert.equal(stepOpeningTreeView(-1, 4, "back"), 3);
+  assert.equal(stepOpeningTreeView(3, 4, "forward"), -1);
+  assert.equal(stepOpeningTreeView(1, 4, "first"), 0);
+  assert.equal(stepOpeningTreeView(-1, 4, "first"), 0);
+  assert.equal(stepOpeningTreeView(0, 4, "back"), 0);
+  assert.equal(stepOpeningTreeView(0, 4, "forward"), 1);
+});
+
+test("tree first goes to custom analysis FEN and forward uses only the new branch", () => {
+  const root = new Chess();
+  root.move("e4");
+  const fen = root.fen();
+  const c5 = playAnalysisMoveAtView([], [fen], -1, ...openingMove(fen, "c5")).analysis;
+  const branch = playAnalysisMoveAtView(c5.moveHistory, c5.positionHistory, 0, ...openingMove(fen, "e5")).analysis;
+  const first = stepOpeningTreeView(-1, branch.moveHistory.length, "first");
+  const end = stepOpeningTreeView(first, branch.moveHistory.length, "forward");
+  assert.equal(first, 0);
+  assert.equal(branch.positionHistory[first], fen);
+  assert.equal(end, -1);
+  assert.deepEqual(branch.moveHistory, ["e5"]);
+  assert.notEqual(branch.game.fen(), c5.game.fen());
+  assert.equal(stepOpeningTreeView(end, branch.moveHistory.length, "forward"), -1);
 });
