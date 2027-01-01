@@ -313,7 +313,7 @@ export const supabase={from(table){window.nrwDbReads=(window.nrwDbReads||0)+1;le
        assert.equal(chatAccent.dotCount,1,'decorative dot retained in markup');
        assert.ok(chatAccent.dotDecorative&&chatAccent.dotHidden,'hide decorative light, not a notification badge');
        assert.ok(chatAccent.motion.every(v=>v==='none'),'no blinking or moving icon accents');
-       assert.deepEqual(chatAccent.stops,['rgb(215, 191, 155)','rgb(215, 191, 155)','rgb(215, 191, 155)','rgb(215, 191, 155)'],'uniform champagne-platinum outline');
+       assert.deepEqual(chatAccent.stops,['rgb(170, 186, 200)','rgb(170, 186, 200)','rgb(170, 186, 200)','rgb(170, 186, 200)'],'uniform smoky graphite-platinum outline');
        assert.ok(chatAccent.contrast||chatAccent.stroke.includes('sidebar-chat-dot-gradient'),'still metallic gradient on the outline');
        assert.ok(chatAccent.fits,'enlarged Schach-Treff label stays clear of the active indicator');
       const bronzeLabels=await evaluate(`(()=>{const labels=[...document.querySelectorAll('aside .site-nav-label')].filter(e=>e.getClientRects().length);return labels.map(el=>({label:el.textContent,metal:el.classList.contains('site-nav-label--bronze'),gradient:getComputedStyle(el).backgroundImage.includes('linear-gradient')}));})()`);
@@ -321,7 +321,7 @@ export const supabase={from(table){window.nrwDbReads=(window.nrwDbReads||0)+1;le
       assert.ok(bronzeLabels.filter(v=>v.metal).every(v=>v.gradient),'metallic gradient rendered');
       assert.ok(bronzeLabels.filter(v=>!v.metal).every(v=>!v.gradient),'other menu labels unchanged');
       const chatTextMetal=await evaluate(`(()=>{const label=document.querySelector('aside .site-nav-link--schach-treff .site-nav-label');return getComputedStyle(label).backgroundImage;})()`);
-      assert.ok(chatTextMetal.includes('180deg')&&chatTextMetal.includes('rgb(223, 199, 163)')&&chatTextMetal.includes('rgb(208, 178, 139)'),'Schach-Treff text uses only the approved silver/champagne gradient');
+      assert.ok(chatTextMetal.includes('180deg')&&chatTextMetal.includes('rgb(185, 201, 210)')&&chatTextMetal.includes('rgb(141, 154, 168)'),'Schach-Treff text uses only the approved silver/champagne gradient');
       const nrwHeadings=await evaluate(`(()=>[...document.querySelectorAll('.nrw-card-head h2')].map(el=>getComputedStyle(el).backgroundImage.includes('linear-gradient')))()`);
       assert.ok(nrwHeadings.length===3 && nrwHeadings.every(value=>!value),'three solid headings in the approved cards');
      }
