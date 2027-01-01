@@ -2737,24 +2737,20 @@ aside .site-nav-link--schach-treff .schach-treff-chat-dot {display:none}
     transform: none;
     transition-duration: 180ms, 180ms, 90ms;
   }
-  /* A short satin highlight travels across the button on mouse release.
-     It uses an independent, non-interactive surface layer, never row geometry. */
+  /* A whole-surface press pulse, with no travelling highlight or geometry change. */
   #root aside .site-nav-link.sidebar-item::after {
     content: '';
     position: absolute;
     inset: 1px;
     border-radius: inherit;
     pointer-events: none;
-    background: linear-gradient(112deg, transparent 32%, rgba(209,181,146,.15) 50%, transparent 68%) no-repeat;
-    background-size: 240% 100%;
-    background-position: 0% 50%;
+    background: rgba(209,181,146,.10);
     opacity: 0;
-    transition: background-position 220ms ease-out, opacity 240ms ease-out;
+    transition: opacity 240ms ease-out;
   }
   #root aside .site-nav-link.sidebar-item:active::after {
-    background-position: 85% 50%;
     opacity: 1;
-    transition: none;
+    transition-duration: 55ms;
   }
   #root aside .site-nav-link.sidebar-item::before {
     --desktop-nav-rim-top: #373632;

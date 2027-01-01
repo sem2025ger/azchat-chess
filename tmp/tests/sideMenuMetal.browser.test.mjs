@@ -93,32 +93,40 @@ test('desktop side menu: selected edge and halo cross-fade without movement, res
     await page.waitForFunction(() => getComputedStyle(document.querySelectorAll('a')[1]).getPropertyValue('--desktop-nav-surface-top').trim() === 'rgb(33, 28, 24)');
     assert.deepEqual(await pressedSnapshot(), resting);
 
-    // The short satin wave is a real spatial highlight, not just a colour flash.
-    const wave = () => button.evaluate(el => {
+    // Uniform, gently fading press pulse: no directional highlight, no movement.
+    const pulse = () => button.evaluate(el => {
       const s = getComputedStyle(el, '::after');
-      return { position: s.backgroundPosition, opacity: Number(s.opacity), display: s.display, pointer: s.pointerEvents };
+      return { position: s.backgroundPosition, image: s.backgroundImage, color: s.backgroundColor, opacity: Number(s.opacity), display: s.display, pointer: s.pointerEvents };
     });
     await page.waitForFunction(() => Number(getComputedStyle(document.querySelectorAll('a')[1], '::after').opacity) === 0 || getComputedStyle(document.querySelectorAll('a')[1], '::after').display === 'none');
+    const idle = await pulse();
     await page.mouse.down();
-    await page.waitForTimeout(35);
-    const startWave = await wave();
-    if (reducedMotion === 'reduce') assert.equal(startWave.display, 'none');
-    else {
-      assert.equal(startWave.position, '85% 50%');
-      assert.equal(startWave.opacity, 1);
-      assert.equal(startWave.pointer, 'none');
-    }
+    if (reducedMotion !== 'reduce') {
+      await page.waitForFunction(() => Number(getComputedStyle(document.querySelectorAll('a')[1], '::after').opacity) === 1);
+      const full = await pulse();
+      assert.equal(full.image, 'none');
+      assert.equal(full.color, 'rgba(209, 181, 146, 0.1)');
+      assert.equal(full.position, idle.position);
+      assert.equal(full.pointer, 'none');
+    } else assert.equal((await pulse()).display, 'none');
     await page.mouse.up();
     if (reducedMotion !== 'reduce') {
       await page.waitForFunction(() => {
         const s = getComputedStyle(document.querySelectorAll('a')[1], '::after');
-        const pos = parseFloat(s.backgroundPosition);
-        return pos > 0 && pos < 85 && Number(s.opacity) > 0 && Number(s.opacity) < 1;
+        return Number(s.opacity) > 0 && Number(s.opacity) < 1;
       });
-      await page.waitForFunction(() => {
-        const s = getComputedStyle(document.querySelectorAll('a')[1], '::after');
-        return s.backgroundPosition === '0% 50%' && Number(s.opacity) === 0;
-      });
+      const fade = await pulse();
+      assert.equal(fade.position, idle.position);
+      assert.equal(fade.image, 'none');
+      await page.waitForFunction(() => Number(getComputedStyle(document.querySelectorAll('a')[1], '::after').opacity) === 0);
+      assert.deepEqual(await pulse(), idle);
+      // A quick actual click still produces a detectable uniform response.
+      await page.mouse.down();
+      await page.waitForTimeout(35);
+      const quick = await pulse();
+      assert.ok(quick.opacity > 0 && quick.opacity <= 1);
+      await page.mouse.up();
+      await page.waitForFunction(() => Number(getComputedStyle(document.querySelectorAll('a')[1], '::after').opacity) === 0);
     }
     assert.deepEqual(await button.boundingBox(), pos);
     await page.close();
