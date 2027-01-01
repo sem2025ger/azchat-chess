@@ -2518,7 +2518,8 @@ aside .site-nav-link--schach-treff .schach-treff-chat-dot {display:none}
   #root .desktop-analysis-screen .desktop-analysis-panel :is(.desktop-analysis-workspace-tabs, .desktop-analysis-transport-stack, .analysis-redesign-header) :is(button, summary):not(:disabled):hover {border-color:rgba(214,222,231,.5)!important;color:#ebeae5;box-shadow:0 0 0 0 rgba(120,168,204,0),0 0 0 0 rgba(120,168,204,0);}
   #root .desktop-analysis-screen .desktop-analysis-panel :is(.desktop-analysis-workspace-tabs, .desktop-analysis-transport-stack, .analysis-redesign-header) :is(button, summary):not(:disabled):active {transform:scale(.975);}
   /* Tabs: every fill is the smoke grey of the Play lobby buttons, darker; only a steel-blue frame marks the open section. */
-  #root .desktop-analysis-screen .desktop-analysis-workspace-tabs > button[aria-pressed] {background:linear-gradient(180deg,#32353a 0%,#232528 46%,#191b1d 54%,#27292d 100%)!important;border-color:rgba(214,222,231,.22)!important;color:#c3c5c8;}
+  #root .desktop-analysis-screen .desktop-analysis-workspace-tabs > button[aria-pressed],
+  #root .desktop-analysis-screen .desktop-analysis-tree-entry > button {background:linear-gradient(180deg,#32353a 0%,#232528 46%,#191b1d 54%,#27292d 100%)!important;border-color:rgba(214,222,231,.22)!important;color:#c3c5c8;}
   #root .desktop-analysis-screen .desktop-analysis-panel :is(.desktop-analysis-workspace-tabs, .desktop-analysis-transport-stack, .analysis-redesign-header) :is(button, summary)[aria-pressed="true"],
   #root .desktop-analysis-screen .desktop-analysis-panel :is(.desktop-analysis-workspace-tabs, .desktop-analysis-transport-stack, .analysis-redesign-header) :is(button, summary)[aria-pressed="true"]:not(:disabled):hover {border-color:#6b89a0!important;color:#f3f4f5;box-shadow:0 0 0 1px rgba(107,137,160,.45),0 0 0 0 rgba(120,168,204,0);}
   @media (prefers-reduced-motion:reduce) {
@@ -2701,4 +2702,62 @@ aside .site-nav-link--schach-treff .schach-treff-chat-dot {display:none}
   /* The Impressum and Datenschutz row stands in that free space. */
   aside[data-eight-items]>div:last-child:has([data-legal-links]) {padding-bottom:8px}
   aside[data-eight-items]:has([data-legal-links]) nav .site-nav-link.sidebar-item {height:clamp(38px,calc((100dvh - 344px)/8),54px)}
+}
+
+/* Opening tree: docked under the two middle workspace tabs, desktop review only. */
+@media (min-width:1024px) {
+  .desktop-analysis-screen .desktop-analysis-tree-entry {width:50%;margin-inline-start:25%;margin-top:-1px;margin-bottom:6px;min-width:0;}
+  #root .desktop-analysis-screen .desktop-analysis-tree-entry > button {box-shadow:none;border-top-left-radius:0;border-top-right-radius:0;white-space:nowrap;transition:border-color 140ms ease,color 140ms ease;}
+  #root .desktop-analysis-screen .desktop-analysis-tree-entry > button:hover {border-color:rgba(214,222,231,.5)!important;color:#ebeae5;}
+  #root .desktop-analysis-screen .desktop-analysis-tree-entry > button[aria-expanded="true"] {border-color:#6b89a0!important;color:#f3f4f5;}
+  .desktop-analysis-screen .analysis-engine-indicator + .analysis-stockfish-name {margin-inline-start:-7px;}
+}
+@media (min-width:1024px) and (prefers-reduced-motion:reduce) {
+  #root .desktop-analysis-screen .desktop-analysis-tree-entry > button {transition:none;}
+}
+
+/* Desktop review: a stable notation grid does not reflow when SAN width changes. */
+@media (min-width:1024px) {
+  .desktop-analysis-screen .desktop-analysis-move-scroll {scrollbar-gutter:stable;}
+  .desktop-analysis-screen .desktop-analysis-move-table {table-layout:fixed;}
+  .desktop-analysis-screen .desktop-analysis-move-table thead th:first-child {width:51px;}
+}
+/* Desktop Analysis: one restrained silver-metal/champagne frame for persistent selections. */
+@media (min-width:1024px) {
+  #root .desktop-analysis-screen .desktop-analysis-panel :is(
+    .desktop-analysis-workspace-tabs > button[aria-pressed="true"],
+    .desktop-analysis-tree-entry > button[aria-expanded="true"],
+    .computer-v2-split > button[aria-pressed="true"],
+    .computer-v2-strength > button[aria-pressed="true"],
+    .desktop-analysis-flip-button[aria-pressed="true"]
+  ):not(:disabled),
+  #root .desktop-analysis-screen .desktop-analysis-panel :is(
+    .desktop-analysis-workspace-tabs > button[aria-pressed="true"],
+    .desktop-analysis-tree-entry > button[aria-expanded="true"],
+    .computer-v2-split > button[aria-pressed="true"],
+    .computer-v2-strength > button[aria-pressed="true"],
+    .desktop-analysis-flip-button[aria-pressed="true"]
+  ):not(:disabled):hover {
+    border-color:#b8b2a1!important;
+    box-shadow:0 0 0 1px rgba(184,178,161,.28),inset 0 1px 0 rgba(231,225,209,.07);
+  }
+  /* Momentary press uses the same rim, only on bordered panel controls, not SAN or the board. */
+  #root .desktop-analysis-screen .desktop-analysis-panel :is(
+    button[class~="border"], summary[class~="border"],
+    .desktop-analysis-workspace-tabs > button, .desktop-analysis-tree-entry > button,
+    .desktop-analysis-transport > button, .desktop-analysis-bottom-actions > button,
+    .desktop-analysis-save-menu-root > summary, .analysis-redesign-menu > summary,
+    .computer-v2 button, .computer-v2-result-nav button,
+    .analysis-tool-button, .position-map-plan
+  ):not(:disabled, .az-move, .az-opening button):active {
+    border-color:#b8b2a1!important;
+    box-shadow:0 0 0 1px rgba(184,178,161,.28),inset 0 1px 0 rgba(231,225,209,.07);
+    transform:none!important;
+  }
+  #root .desktop-analysis-screen .desktop-analysis-tree-entry > button {
+    transition:border-color 140ms ease,color 140ms ease,box-shadow 140ms ease;
+  }
+}
+@media (min-width:1024px) and (prefers-reduced-motion:reduce) {
+  #root .desktop-analysis-screen .desktop-analysis-tree-entry > button {transition:none;}
 }
