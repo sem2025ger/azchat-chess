@@ -2451,7 +2451,7 @@ aside nav{padding-top:12px!important}
 
 /* Schach-Treff only: a still, softly highlighted dark-metal chat outline. */
 aside .site-nav-link--schach-treff .schach-treff-chat-dot {display:none}
-@media (min-width:768px) {
+@media (min-width:1024px) {
   aside .site-nav-link--schach-treff .schach-treff-chat-icon > path {fill:none;stroke:url(#sidebar-chat-dot-gradient)}
   aside .site-nav-link--schach-treff #sidebar-chat-dot-gradient > stop:nth-child(1) {stop-color:#827C74}
   aside .site-nav-link--schach-treff #sidebar-chat-dot-gradient > stop:nth-child(2) {stop-color:#C1B9AD}
@@ -2462,7 +2462,7 @@ aside .site-nav-link--schach-treff .schach-treff-chat-dot {display:none}
   aside .site-nav-link--schach-treff .site-nav-copy {margin-left:4px}
   aside .site-nav-link--schach-treff .site-nav-label {font-size:18px;line-height:22px;font-weight:650}
 }
-@media (min-width:768px) and (prefers-contrast:more), (min-width:768px) and (forced-colors:active) {
+@media (min-width:1024px) and (prefers-contrast:more), (min-width:1024px) and (forced-colors:active) {
   aside .site-nav-link--schach-treff .schach-treff-chat-icon > path {stroke:currentColor}
 }
 
