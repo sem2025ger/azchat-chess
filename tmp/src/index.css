@@ -2708,7 +2708,7 @@ aside .site-nav-link--schach-treff .schach-treff-chat-dot {display:none}
 @property --desktop-nav-surface-top {
   syntax: "<color>";
   inherits: false;
-  initial-value: #2e241e;
+  initial-value: #1b1918;
 }
 @property --desktop-nav-rim-top {
   syntax: "<color>";
@@ -2726,14 +2726,14 @@ aside .site-nav-link--schach-treff .schach-treff-chat-dot {display:none}
 @media (min-width: 1024px) {
   #root aside .site-nav-link.sidebar-item {
     color: #c7c4c0;
-    --desktop-nav-surface-top: #2e241e;
-    background: linear-gradient(180deg, var(--desktop-nav-surface-top) 0%, #231d1b 40%, #141416 76%, #191817 100%);
+    --desktop-nav-surface-top: #1b1918;
+    background: linear-gradient(128deg, var(--desktop-nav-surface-top) 0%, #171615 46%, #141416 78%, #141513 100%);
     box-shadow: none;
     animation: none;
     transition: color 180ms ease-in-out, box-shadow 180ms ease-in-out, --desktop-nav-surface-top 180ms ease-out;
   }
   #root aside .site-nav-link.sidebar-item:active {
-    --desktop-nav-surface-top: #342a24;
+    --desktop-nav-surface-top: #22201e;
     transform: none;
     transition-duration: 180ms, 180ms, 90ms;
   }
