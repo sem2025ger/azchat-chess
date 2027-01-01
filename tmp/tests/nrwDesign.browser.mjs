@@ -321,7 +321,8 @@ export const supabase={from(table){window.nrwDbReads=(window.nrwDbReads||0)+1;le
       assert.ok(bronzeLabels.filter(v=>v.metal).every(v=>v.gradient),'metallic gradient rendered');
       assert.ok(bronzeLabels.filter(v=>!v.metal).every(v=>!v.gradient),'other menu labels unchanged');
       const chatTextMetal=await evaluate(`(()=>{const label=document.querySelector('aside .site-nav-link--schach-treff .site-nav-label');return getComputedStyle(label).backgroundImage;})()`);
-      assert.ok(chatTextMetal.includes('180deg')&&chatTextMetal.includes('rgb(223, 199, 163)')&&chatTextMetal.includes('rgb(208, 178, 139)'),'Schach-Treff text uses only the approved silver/champagne gradient');
+      // Chromium serializes the default 180deg direction without an explicit angle.
+      assert.match(chatTextMetal,/^linear-gradient\((?:180deg, |to bottom, )?rgb\(239, 223, 197\) 0%, rgb\(223, 199, 163\) 54%, rgb\(208, 178, 139\) 100%\)$/,'Schach-Treff retains the exact vertical platinum/champagne gradient');
       const nrwHeadings=await evaluate(`(()=>[...document.querySelectorAll('.nrw-card-head h2')].map(el=>getComputedStyle(el).backgroundImage.includes('linear-gradient')))()`);
       assert.ok(nrwHeadings.length===3 && nrwHeadings.every(value=>!value),'three solid headings in the approved cards');
      }
