@@ -2449,30 +2449,20 @@ aside nav{padding-top:12px!important}
 @media(min-width:1280px) and (prefers-contrast:more){aside .site-nav-link .site-nav-label--bronze{animation:none}}
 
 
-/* Schach-Treff only: keep the outlined bubble and pulse its small decorative center dot. */
+/* Schach-Treff only: a still, softly highlighted dark-metal chat outline. */
 aside .site-nav-link--schach-treff .schach-treff-chat-dot {display:none}
+@media (min-width:768px) {
+  aside .site-nav-link--schach-treff .schach-treff-chat-icon > path {fill:none;stroke:url(#sidebar-chat-dot-gradient)}
+  aside .site-nav-link--schach-treff #sidebar-chat-dot-gradient > stop:nth-child(1) {stop-color:#827C74}
+  aside .site-nav-link--schach-treff #sidebar-chat-dot-gradient > stop:nth-child(2) {stop-color:#C1B9AD}
+  aside .site-nav-link--schach-treff #sidebar-chat-dot-gradient > stop:nth-child(3) {stop-color:#8F877C}
+  aside .site-nav-link--schach-treff #sidebar-chat-dot-gradient > stop:nth-child(4) {stop-color:#A9A298}
+}
 @media (min-width:1280px) {
   aside .site-nav-link--schach-treff .site-nav-copy {margin-left:4px}
-  aside .site-nav-link--schach-treff .site-nav-label {font-size:18px;line-height:22px}
-  aside .site-nav-link--schach-treff .schach-treff-chat-icon > path {fill:none}
-  aside .site-nav-link--schach-treff .schach-treff-chat-icon > path {stroke:rgb(var(--chessaz-bronze-frame))}
-  aside .site-nav-link--schach-treff .schach-treff-chat-dot {display:inline;fill:url(#sidebar-chat-dot-gradient);stroke:none;opacity:1;pointer-events:none}
+  aside .site-nav-link--schach-treff .site-nav-label {font-size:18px;line-height:22px;font-weight:650}
 }
-@media (min-width:1280px) and (prefers-reduced-motion:no-preference) and (prefers-contrast:no-preference) {
-  aside .site-nav-link--schach-treff .schach-treff-chat-dot {animation:schachTreffChatDotPulse 2.8s ease-in-out infinite}
-  aside .site-nav-link--schach-treff #sidebar-chat-dot-gradient > stop {animation:schachTreffChatDotColor 8.4s ease-in-out infinite}
-  aside .site-nav-link--schach-treff #sidebar-chat-dot-gradient > stop:nth-child(2) {animation-delay:-.6s}
-  aside .site-nav-link--schach-treff #sidebar-chat-dot-gradient > stop:nth-child(3) {animation-delay:-1.2s}
-  aside .site-nav-link--schach-treff #sidebar-chat-dot-gradient > stop:nth-child(4) {animation-delay:-1.8s}
-}
-@keyframes schachTreffChatDotPulse {0%,100%{opacity:.45}50%{opacity:1}}
-@keyframes schachTreffChatDotColor {
-  0%,100% {stop-color:#3153A3}
-  33.333% {stop-color:#AD85ED}
-  66.667% {stop-color:#C49242}
-}
-@media (min-width:1280px) and (prefers-contrast:more) {
-  aside .site-nav-link--schach-treff .schach-treff-chat-dot {fill:currentColor;animation:none;opacity:1}
+@media (min-width:768px) and (prefers-contrast:more), (min-width:768px) and (forced-colors:active) {
   aside .site-nav-link--schach-treff .schach-treff-chat-icon > path {stroke:currentColor}
 }
 
