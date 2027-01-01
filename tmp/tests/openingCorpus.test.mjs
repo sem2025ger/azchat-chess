@@ -12,18 +12,23 @@ const corpus = await loadOpeningCorpus('https://example.test/data/', async url=>
   const file=new URL(url).pathname.split('/').at(-1);
   return new Response(readFileSync(new URL(file,base)));
 });
-test('all licensed shards match manifest, contain unique eligible games and 20,194 real records',()=>{
-  assert.equal(corpus.games.length,20194);
-  assert.equal(manifest.count,20194);
+test('all licensed shards match manifest, contain unique eligible games and 24,263 real records',()=>{
+  assert.equal(corpus.games.length,24263);
+  assert.equal(manifest.count,24263);
   assert.equal(manifest.license,'https://creativecommons.org/licenses/by-sa/4.0/');
   for (const f of manifest.files) {
     const raw=readFileSync(new URL(f.name,base));
     assert.equal(createHash('sha256').update(raw).digest('hex'),f.sha256);
     assert.equal(JSON.parse(gunzipSync(raw)).length,f.count);
   }
-  assert.deepEqual(Object.keys(manifest.months), Array.from({length:11},(_,i)=>'2026-'+String(i+1).padStart(2,'0')));
+  assert.deepEqual(Object.keys(manifest.months), Array.from({length:12},(_,i)=>'2026-'+String(i+1).padStart(2,'0')));
   assert.equal(Object.values(manifest.months).reduce((a,b)=>a+b,0),manifest.count);
-  assert.equal(manifest.sources.length,11);
+  assert.equal(manifest.sources.length,12);
+  assert.equal(manifest.sourceRecords,407913);
+  assert.equal(manifest.months['2026-12'],4069);
+  assert.equal(manifest.gamesByDateMonth['2026-12'],3989);
+  assert.equal(manifest.sourceSha256['https://database.lichess.org/broadcast/lichess_db_broadcast_2026-12.pgn.zst'],'990784db2a030f9be9ad11816a7bf02e3611320ccc02f17088b0f7b7acf177c6');
+  assert.equal(manifest.excludedInvalid,0);
   for (const url of manifest.sources) {
     assert.match(url,/^https:\/\/database\.lichess\.org\/broadcast\/lichess_db_broadcast_2026-\d{2}\.pgn\.zst$/);
     assert.match(manifest.sourceSha256[url],/^[a-f0-9]{64}$/);
@@ -37,7 +42,8 @@ test('all licensed shards match manifest, contain unique eligible games and 20,1
     months[month]=(months[month]||0)+1;
   }
   assert.deepEqual(months,manifest.gamesByDateMonth);
-  assert.equal(new Set(corpus.games.map(g=>g[0])).size,20194);
+  assert.deepEqual(Object.keys(months).sort(),Array.from({length:12},(_,i)=>'2026-'+String(i+1).padStart(2,'0')));
+  assert.equal(new Set(corpus.games.map(g=>g[0])).size,24263);
   for (const g of corpus.games) {
     assert.ok(g[3]>=2400&&g[4]>=2400);
     assert.match(g[0],/^https:\/\/lichess\.org\/broadcast\//);
