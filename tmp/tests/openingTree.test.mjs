@@ -129,6 +129,7 @@ test("opening tree has no conditional debut title or verbose archive header that
   assert.doesNotMatch(corpus, /className="az-corpus-meta"/);
   assert.match(corpus, /<footer className="az-source"><a title=/);
   assert.match(css, /\.az-opening button:not\(:disabled\):active\s*\{\s*border-color:#b8b2a1;/);
+  assert.match(css, /\.az-opening \.az-engine-label \{ font-size: 17px; line-height: 18px; \}/);
   assert.match(css, /#analysis-opening-tree\s*\{[^}]*scrollbar-gutter:\s*stable;[^}]*overflow-anchor:\s*none;/);
   assert.match(game, /\{!showTree && treeRestoreButton\}[\s\S]*?<OpeningTree[\s\S]*?\{showTree && treeRestoreButton\}/);
 });

@@ -50,6 +50,10 @@
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
 }
+/* Readable desktop label without increasing the existing 18px line box. */
+@media (min-width:1024px) {
+  .az-opening .az-engine-label { font-size: 17px; line-height: 18px; }
+}
 .az-opening .az-filter {
   display: flex;
   gap: 6px;
