@@ -8,7 +8,6 @@ import {
 import {
   bookMoves,
   openingGame,
-  openingKey,
   openingMove,
   whiteDrawBlack,
 } from "../../utils/openingTree";
@@ -121,18 +120,8 @@ export default function OpeningTree(props: Props) {
   const [scope, setScope] = useState<"all" | "nrw">("all");
   const [sort, setSort] = useState<"newest" | "strongest">("newest");
   const moves = useMemo(() => bookMoves(fen, names), [fen]);
-  const exact = names[openingKey(fen)];
-  let title = exact;
-  for (let i = ply - 1; !title && i >= 0; i--)
-    title = names[openingKey(history[i])];
   return (
     <div className="az-opening">
-      {title && (
-        <div>
-          {!exact && <small>{l[8]}</small>}
-          <h3>{title}</h3>
-        </div>
-      )}
       <div className="az-filter az-history-row">
         <button type="button" className="az-history-button az-first" onClick={props.onFirst} disabled={ply <= 0}
           aria-label={nav.first} title={nav.first}><RotateCcw size={22} aria-hidden="true" /></button>

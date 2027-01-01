@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { Chess, DEFAULT_POSITION } from 'chess.js';
 import { createPositionMapSnapshot, selectPositionMapVariation } from '../src/utils/positionMapNavigation.ts';
 
@@ -39,4 +40,15 @@ test('rejects unrelated, truncated and stale moves', () => {
   assert.throws(() => selectPositionMapVariation(snapshot, result, ['d4'], fen));
   assert.throws(() => selectPositionMapVariation(snapshot, result, ['e4'], fen));
   assert.throws(() => selectPositionMapVariation(snapshot, { ...result, analyzedFen: 'stale' }, ['e4','e5'], fen));
+});
+
+test('desktop frozen-map refresh stays below plans inside the stable scroll area', () => {
+  const screen = readFileSync(new URL('../src/screens/GameScreen.tsx', import.meta.url), 'utf8');
+  const map = readFileSync(new URL('../src/components/analysis/PositionMapVariations.tsx', import.meta.url), 'utf8');
+  assert.match(screen, /<PositionMapVariations[^>]*refreshAction=\{mapSnapshot\?\.frozen && <button/);
+  assert.doesNotMatch(screen, /\{workspaceTab === 'map' && <div[^>]*>\s*\{mapSnapshot\?\.frozen/);
+  assert.match(map, /<section[^>]*analysis-position-map[^>]*scrollbar-gutter:stable/);
+  const plans = map.indexOf('map.plans.slice(0, 3).map');
+  const action = map.indexOf('{refreshAction}', plans);
+  assert.ok(plans >= 0 && action > plans && action < map.indexOf('</section>', plans));
 });
