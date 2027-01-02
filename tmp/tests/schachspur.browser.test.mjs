@@ -57,6 +57,7 @@ function plugin(baseline=false){
   }};
 }
 const langs={de:['Meine Partien','Nächste Seite','Zur Liste','Vollbild'],en:['My games','Next page','Back to list','Full screen'],az:['Oyunlarım','Növbəti səhifə','Siyahıya qayıt','Tam ekran'],tr:['Oyunlarım','Sonraki sayfa','Listeye dön','Tam ekran'],ua:['Мої партії','Наступна сторінка','До списку','На весь екран'],ru:['Мои партии','Следующая страница','К списку','На весь экран']};
+const historyTitles={de:'Schachhistorie',en:'Chess history',az:'Şahmat tarixçəsi',tr:'Satranç geçmişi',ua:'Шахова історія',ru:'Шахматная история'};
 async function serverFor(flag,baseline=false){
   const server=await createServer({configFile:false,plugins:[plugin(baseline),react()],server:{host:'127.0.0.1',port:0,hmr:false,fs:{strict:false}},
     cacheDir:'node_modules/.vite-schachspur-'+flag+(baseline?'-baseline':''),optimizeDeps:{noDiscovery:true,include:['react','react-dom/client','react-router-dom','lucide-react','chess.js']},
@@ -83,9 +84,24 @@ test('Schachspur desktop entry, same history, replay, focus and flag isolation',
         await open(on,path,lang,width);await member().waitFor();await member().click();
         await history().locator('tbody tr').first().waitFor();
         assert.equal(await history().locator('tbody tr').count(),25);
+        assert.equal(await history().locator('.schachspur-header h2').textContent(),historyTitles[lang]);
         assert.equal(await history().locator('.schachspur-stats dd').first().textContent(),'28');
         assert.equal(await page.locator('.st-player-actions button').count()>0,true);
         const box=await history().boundingBox();assert.ok(box.x>=0&&box.x+box.width<=width);
+        if(width===1366&&lang==='de'){
+          const dialog=page.locator('dialog.schachspur-dialog[open]').first();
+          const toggle=history().locator('.schachspur-window-toggle');
+          const start=await dialog.boundingBox();
+          await toggle.click();assert.equal(await toggle.getAttribute('aria-pressed'),'true');
+          assert.ok((await dialog.boundingBox()).width>start.width+100);
+          await toggle.click();assert.equal(await toggle.getAttribute('aria-pressed'),'false');
+          assert.equal((await dialog.boundingBox()).width,start.width);
+          for(const height of [650,768,900]){
+            await page.setViewportSize({width,height});
+            const sizes=await dialog.evaluate(d=>{const box=d.getBoundingClientRect(),scroll=d.querySelector('.schachspur-table-scroll'),nav=d.querySelector('.schachspur-pages'),actions=d.querySelector('.st-player-actions');return {overflow:d.scrollHeight-d.clientHeight,scrolls:scroll.scrollHeight>scroll.clientHeight,navFits:nav.getBoundingClientRect().bottom<=box.bottom,actionsFit:!actions||actions.getBoundingClientRect().bottom<=box.bottom};});
+            assert.ok(sizes.overflow<=1&&sizes.scrolls&&sizes.navFits&&sizes.actionsFit,JSON.stringify(sizes));
+          }
+        }
         await page.getByRole('button',{name:labels[1]}).click();await history().locator('[data-match="match-25"]').waitFor();
         assert.equal(await history().locator('tbody tr').count(),3);
         await history().locator('[data-match="match-25"]').click();
@@ -103,7 +119,7 @@ test('Schachspur desktop entry, same history, replay, focus and flag isolation',
       }
       await open(on,'profile',lang,width);
       await page.getByRole('button',{name:labels[0],exact:true}).click();await history().locator('tbody tr').first().waitFor();
-      if(width===1440&&lang==='de'){await capture('window');await history().locator('[data-match="match-0"]').click();await page.locator('dialog.st2-viewer[open] .st2-board').waitFor();await capture('game');}
+      if(width===1440&&lang==='de'){const toggle=history().locator('.schachspur-window-toggle');await toggle.click();assert.equal(await toggle.getAttribute('aria-pressed'),'true');await toggle.click();assert.equal(await toggle.getAttribute('aria-pressed'),'false');await capture('window');await history().locator('[data-match="match-0"]').click();await page.locator('dialog.st2-viewer[open] .st2-board').waitFor();await capture('game');}
       await page.keyboard.press('Escape');
     });
   }
