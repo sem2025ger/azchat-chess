@@ -23,6 +23,7 @@ const feature = {
   players: on(import.meta.env.VITE_SPIELER_V1_ENABLED) || on(import.meta.env.VITE_VORBEREITUNG_ENABLED),
   coach: on(import.meta.env.VITE_AI_COACH_ENABLED),
   organizer: on(import.meta.env.VITE_AI_ORGANIZER_ENABLED),
+  accountDeletion: on(import.meta.env.VITE_ACCOUNT_DELETION_ENABLED),
   monitoring: Boolean(import.meta.env.VITE_SENTRY_DSN?.trim()),
 };
 
@@ -127,7 +128,7 @@ function Datenschutz({ operator }: { operator: LegalOperator }) {
     <p>Wir verkaufen keine Daten. Links zu anderen Websites, etwa zu Vereinen und Verbänden, übermitteln erst Daten, wenn du sie anklickst.</p>
 
     <h2>{no(3) + 2}. Speicherdauer und Löschung</h2>
-    <p>Kontodaten speichern wir, solange dein Konto besteht. Nachrichten bleiben gespeichert, bis du sie löschst oder dein Konto gelöscht wird. Möchtest du dein Konto löschen, schreib uns von deiner Konto-E-Mail an <Mail operator={operator} />. Wir löschen dann dein Konto und deine persönlichen Daten, soweit nicht ein Grund aus Art. 17 Abs. 3 DSGVO entgegensteht. Beendete Partien und Turnierergebnisse samt Korrekturprotokoll betreffen auch andere; sie bleiben erhalten, dein Benutzername wird dort durch eine neutrale Bezeichnung ersetzt. Angaben über dich in Texten, die andere weiter nutzen, etwa in Aufstellungen, Notizen oder Namen von Räumen und Turnieren, prüfen und entfernen wir auf deinen Hinweis. Gesetzliche Aufbewahrungspflichten bleiben unberührt. In Sicherungskopien verschwinden gelöschte Daten, sobald die jeweilige Kopie überschrieben wird.</p>
+    <p>Kontodaten speichern wir, solange dein Konto besteht. Nachrichten bleiben gespeichert, bis du sie löschst oder dein Konto gelöscht wird. {feature.accountDeletion && <>Dein Konto kannst du auf der Seite <Link to="/konto-loeschen">Konto löschen</Link> selbst löschen. </>}{feature.accountDeletion ? 'Oder schreib' : 'Möchtest du dein Konto löschen, schreib'} uns von deiner Konto-E-Mail an <Mail operator={operator} />. Wir löschen dann dein Konto und deine persönlichen Daten, soweit nicht ein Grund aus Art. 17 Abs. 3 DSGVO entgegensteht. Beendete Partien und Turnierergebnisse samt Korrekturprotokoll betreffen auch andere; sie bleiben erhalten, dein Benutzername wird dort durch eine neutrale Bezeichnung ersetzt. Angaben über dich in Texten, die andere weiter nutzen, etwa in Aufstellungen, Notizen oder Namen von Räumen und Turnieren, prüfen und entfernen wir auf deinen Hinweis. Gesetzliche Aufbewahrungspflichten bleiben unberührt. In Sicherungskopien verschwinden gelöschte Daten, sobald die jeweilige Kopie überschrieben wird.</p>
 
     <h2>{no(3) + 3}. Kinder und Jugendliche</h2>
     <p>Wenn du unter 16 Jahre alt bist, registriere dich bitte nur mit Zustimmung deiner Eltern.</p>

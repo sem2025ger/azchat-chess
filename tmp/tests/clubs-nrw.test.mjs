@@ -20,6 +20,17 @@ test('all NRW flags off preserves the main routing and navigation entry points',
    assert.equal(current.split(fragment).length,2,path+' World Chat integration changed');
    current=current.replace(fragment,original);
   };
+  // Explicit QA demo query survives navigation between only the two desktop chats.
+  // Undo the exact approved query propagation before comparing the historical layout.
+  if(path===layoutPath){
+   restore("import { pulseChatDestination, pulseDemo } from './schachTreff/schachspur/pulseMode';\n");
+   restore("  const pulseReview = desktop && pulseDemo();\n");
+   restore('label="Schach-Treff" themeColor="theme-violet" pulseReview={pulseReview} bronzeLabel />', 'label="Schach-Treff" themeColor="theme-violet" bronzeLabel />');
+   restore('label={t("world.title")} themeColor="theme-violet" pulseReview={pulseReview} />', 'label={t("world.title")} themeColor="theme-violet" />');
+   restore('bronzeLabel = false, title, pulseReview = false }:','bronzeLabel = false, title }:');
+   restore('bronzeLabel?: boolean, title?: string, pulseReview?: boolean })','bronzeLabel?: boolean, title?: string })');
+   restore("const destination = to === '/home' && pathname === '/' ? '/' : pulseChatDestination(pathname, to, pulseReview);","const destination = to === '/home' && pathname === '/' ? '/' : to;");
+  }
   // The desktop puzzle trainer is separately approved and default-off.
   // Normalize ONLY its exact additions; any other routing/layout changes still fail
   // the byte-for-byte historical comparison. The actual flag-off and mobile DOM,
@@ -70,14 +81,15 @@ test('all NRW flags off preserves the main routing and navigation entry points',
   }
   // Impressum and Datenschutz exist only with operator data; tested in legalPages.browser.test.mjs.
   if(path==='src/App.tsx'){
-   restore("import { legalOperator } from './legal/operator';\nconst LegalScreen = lazy(() => import('./screens/LegalScreen'));\n");
+   restore("import { legalOperator } from './legal/operator';\nconst LegalScreen = lazy(() => import('./screens/LegalScreen'));\nconst DeleteAccountScreen = lazy(() => import('./screens/DeleteAccountScreen'));\n");
    restore("import { lazy, Suspense } from 'react';","import { lazy } from 'react';");
    restore("    // Only the operator's legal pages stay reachable; they need no sign-in and no server.\n    if (!legalOperator || !/^\\/(impressum|datenschutz)\\/?$/.test(window.location.pathname)) return <MaintenancePage />;\n    return <LanguageProvider><BrowserRouter><Suspense fallback={null}><Routes>\n      <Route path=\"/impressum\" element={<LegalScreen page=\"impressum\" />} />\n      <Route path=\"/datenschutz\" element={<LegalScreen page=\"datenschutz\" />} />\n    </Routes></Suspense></BrowserRouter></LanguageProvider>;\n","    return <MaintenancePage />;\n");
+   restore("                    {import.meta.env.VITE_ACCOUNT_DELETION_ENABLED === 'true' && <Route path=\"konto-loeschen\" element={<DeleteAccountScreen />} />}\n");
    for(const page of ['impressum','datenschutz'])restore(`                    {legalOperator && <Route path="${page}" element={<LegalScreen page="${page}" />} />}\n`);
   }
   if(path===layoutPath){
    restore("import { LegalLinks } from '../legal/LegalLinks';\n");
-   restore(", '/vorbereitung', '/impressum', '/datenschutz']",", '/vorbereitung']");
+   restore(", '/vorbereitung', '/impressum', '/datenschutz', '/konto-loeschen']",", '/vorbereitung']");
    restore("            <LegalLinks />\n");
    restore("          {['/profile', '/settings'].includes(location.pathname) && <LegalLinks className=\"md:hidden shrink-0 py-2\" />}\n");
   }
@@ -166,10 +178,13 @@ test('all NRW flags off preserves the main routing and navigation entry points',
     assert.equal(current.split(next).length,2,'approved king sizing occurs exactly once');
     current=current.replace(next,previous);
    }
-   // Allow only the separately reviewed 240px desktop sidebar geometry change (PR #219).
+   // The new explicit marker scopes the width to the site rail, never inner chat panels.
+   assert.equal(current.split(' data-site-sidebar=""').length, 2);
+   current=current.replace(' data-site-sidebar=""','');
+   // Allow only the owner-approved 224px desktop rail, preserving all other geometry and routes.
    // All route entries and feature-flagged links must remain byte-for-byte identical.
    for(const [next, previous] of [
-    ['w-20 xl:w-[240px]', 'w-20 xl:w-[260px]'],
+    ['w-20 xl:w-[224px]', 'w-20 xl:w-[260px]'],
     ['xl:justify-start px-2 xl:px-4 border-b', 'xl:justify-start px-2 xl:px-6 border-b'],
     ['<nav className="px-3 xl:px-4 pt-10', '<nav className="px-3 xl:px-5 pt-10'],
     ['<div className="p-2 xl:p-4 space-y-3 border-t', '<div className="p-2 xl:p-5 space-y-3 border-t'],
@@ -290,7 +305,7 @@ test('all NRW flags off preserves the main routing and navigation entry points',
   ["${homeUnifiedCard ? \" xl:hidden\" : \"\"}`}","\""],
   ["className={`mobile-home-arena desktop-home-arena","className=\"mobile-home-arena desktop-home-arena"],
   ["${homeUnifiedCard ? \" home-unified-card\" : \"\"}`}","\""],
-  ["          {homeUnifiedCard && (\n            <span className=\"desktop-home-slogan-text home-unified-slogan hidden\">\n              {t('home.slogan').split(/\\s*[•·]\\s*/u).map((part, index) => (\n                <span key={part + index} className=\"home-unified-slogan-part\">\n                  {index > 0 && <span className=\"home-unified-slogan-diamond\" aria-hidden=\"true\" />}\n                  <span className=\"home-unified-slogan-word\">{part}</span>\n                </span>\n              ))}\n            </span>\n          )}\n\n",""],
+  ["          {homeUnifiedCard && (\n            <span className=\"desktop-home-slogan-text home-unified-slogan hidden\">\n              {t('home.slogan').split(/\\s*[•·]\\s*/u).map((part, index, parts) => {\n                const offset = parts.slice(0, index).reduce((count, word) => count + Array.from(word).length + 1, 0);\n                return (\n                  <span key={part + index} className=\"home-unified-slogan-part\">\n                    {index > 0 && <span className=\"home-unified-slogan-diamond\" aria-hidden=\"true\" style={{ '--motto-letter': offset - 1 } as React.CSSProperties} />}\n                    <span className=\"home-motto-word-slot\">\n                      <span className=\"home-unified-slogan-word\">{part}</span>\n                      <span className=\"home-motto-letters\" aria-hidden=\"true\">\n                        {Array.from(part).map((letter, letterIndex) => <span className=\"home-motto-letter\" key={letterIndex} style={{ '--motto-letter': offset + letterIndex } as React.CSSProperties}>{letter}</span>)}\n                      </span>\n                    </span>\n                  </span>\n                );\n              })}\n            </span>\n          )}\n\n",""],
  ];
  // Owner-approved desktop wordmark tracking (PR #257); preserve the exact baseline elsewhere.
  const approvedHomePieceChanges = [

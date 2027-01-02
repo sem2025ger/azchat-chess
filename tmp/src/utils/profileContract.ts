@@ -16,7 +16,8 @@ export interface UserProfileContract {
   ratingBlitz: number;
   ratingRapid: number;
   ratingBullet: number;
-  countryCode: string;
+  /** Missing until the player chooses one. */
+  countryCode?: string;
   role: string;
   createdAt?: string;
   rating_blitz?: number;
@@ -37,13 +38,13 @@ export function mapProfileRow(data: DbProfileRow | null | undefined): UserProfil
     ratingBlitz: data.rating_blitz ?? 1200,
     ratingRapid: data.rating_rapid ?? 1200,
     ratingBullet: data.rating_bullet ?? 1200,
-    countryCode: data.country_code ?? 'AZ',
+    countryCode: data.country_code ?? undefined,
     role: data.role ?? 'player',
     createdAt: data.created_at ?? undefined,
     rating_blitz: data.rating_blitz ?? 1200,
     rating_rapid: data.rating_rapid ?? 1200,
     rating_bullet: data.rating_bullet ?? 1200,
-    country_code: data.country_code ?? 'AZ',
+    country_code: data.country_code ?? undefined,
     created_at: data.created_at ?? undefined,
   };
 }

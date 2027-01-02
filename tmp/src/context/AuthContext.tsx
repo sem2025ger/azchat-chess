@@ -5,6 +5,7 @@ import React, { createContext, useContext, useEffect, useState } from 'react';
 import { supabase, type UserProfile } from '../services/supabase';
 import { type Session, type User } from '@supabase/supabase-js';
 import { mapProfileRow } from '../utils/profileContract';
+import { enterAsGuest, guestEntryOpen } from '../utils/guestEntry';
 
 interface AuthContextType {
   session: Session | null;
@@ -12,6 +13,8 @@ interface AuthContextType {
   profile: UserProfile | null;
   isLoading: boolean;
   signOut: () => Promise<void>;
+  /** Reads the own profile again after the player changed it. */
+  refreshProfile: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType>({
@@ -20,6 +23,7 @@ const AuthContext = createContext<AuthContextType>({
   profile: null,
   isLoading: true,
   signOut: async () => {},
+  refreshProfile: async () => {},
 });
 
 export const useAuth = () => useContext(AuthContext);
@@ -31,12 +35,19 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
+    let guestPending = guestEntryOpen(import.meta.env.VITE_GUEST_ENTRY_UNTIL, import.meta.env.VITE_SUPABASE_URL);
     // 1. Get initial session
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session);
       setUser(session?.user ?? null);
       if (session?.user) {
         fetchProfile(session.user.id);
+      } else if (guestPending) {
+        // On success the auth listener below receives the guest session.
+        void enterAsGuest(supabase).then(entered => {
+          guestPending = false;
+          if (!entered) setIsLoading(false);
+        });
       } else {
         setIsLoading(false);
       }
@@ -53,7 +64,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         } else {
           if (_event === 'SIGNED_OUT') clearPositionSearchState();
           setProfile(null);
-          setIsLoading(false);
+          if (!guestPending) setIsLoading(false);
         }
       }
     );
@@ -81,12 +92,16 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     }
   };
 
+  const refreshProfile = async () => {
+    if (user) await fetchProfile(user.id);
+  };
+
   const signOut = async () => {
     await supabase.auth.signOut();
   };
 
   return (
-    <AuthContext.Provider value={{ session, user, profile, isLoading, signOut }}>
+    <AuthContext.Provider value={{ session, user, profile, isLoading, signOut, refreshProfile }}>
       {moderationEnabled ? <ClubUnreadProvider userId={user?.id}>{children}</ClubUnreadProvider> : children}
     </AuthContext.Provider>
   );

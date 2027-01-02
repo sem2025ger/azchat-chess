@@ -76,7 +76,12 @@ function setTokenVerifier(verifier) {
 }
 
 async function verifyTokenProxy(token) {
-  return tokenVerifier(token);
+  const user = await tokenVerifier(token);
+  if (!user?.id) return user;
+  if (closedAccounts.has(user.id)) return null;
+  // Until the list of open deletions is loaded, the database answers for each account.
+  if (accountDeletion && !accountDeletion.restored() && await accountDeletion.isClosed(user.id)) return null;
+  return user;
 }
 
 const app = express();
@@ -116,10 +121,10 @@ const corsOptions = {
 
 app.use(cors(corsOptions));
 if (process.env.SCHACH_TREFF_CLUB_BOARD === "true" && clubClient) {
-  require("./clubBoard").install(app, clubClient, verifySupabaseToken);
+  require("./clubBoard").install(app, clubClient, verifyTokenProxy);
 }
 if (process.env.SCHACH_TREFF_VOICE_REVIEW === "true" && clubClient) {
-  require("./voiceReview").registerVoiceReview(app, clubClient, verifySupabaseToken, token =>
+  require("./voiceReview").registerVoiceReview(app, clubClient, verifyTokenProxy, token =>
     createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { accessToken: async () => token }));
 }
 if (process.env.CLUBS_NRW_ENABLED === 'true') app.get('/api/clubs-nrw/news', createNrwNewsHandler({ enabled: process.env.NRW_NEWS_FEEDS_ENABLED === 'true' }));
@@ -138,6 +143,35 @@ const advanceIndividualTournaments = process.env.INDIVIDUAL_TOURNAMENTS_LIVE_ENA
     client: clubClient, verifyToken: verifyTokenProxy,
     logError: code => console.warn('[individual-tournaments]', code),
   }) : null;
+// Accounts being deleted or already deleted: no request, connection, action or game.
+const closedAccounts = new Set();
+// Players of a game that is being stored. Kept by account, because a socket can vanish meanwhile.
+const startingAccounts = new Set();
+const accountGate = {
+  // Both storage modes: a room is in activeRooms with or without durable games.
+  hold(userId) {
+    const sockets = [...io.sockets.sockets.values()].filter(socket => socket.data.userId === userId);
+    if (startingAccounts.has(userId) || pendingBullet.has(userId) || waitingQueue.some(socket => socket.data.userId === userId) ||
+        sockets.some(socket => socket.data.startingGame) ||
+        [...activeRooms.values()].some(room => room.status !== 'ended' && Object.values(room.userIds ?? {}).includes(userId))) return false;
+    closedAccounts.add(userId);
+    return true;
+  },
+  release(userId) { closedAccounts.delete(userId); },
+  close(userId) {
+    closedAccounts.add(userId);
+    for (const [roomId, target] of inviteTargets) if (target === userId) {
+      inviteTargets.delete(roomId);
+      const room = activeRooms.get(roomId);
+      if (room?.status === 'pending') io.to(room.players.w || room.players.b).emit('invitation_declined', { roomId });
+    }
+    for (const socket of io.sockets.sockets.values()) if (socket.data.userId === userId) socket.disconnect(true);
+  },
+};
+const accountDeletion = process.env.ACCOUNT_DELETION_ENABLED === 'true' && clubClient
+  ? require('./accountDeletion').installAccountDeletion(app, { client: clubClient, verifyToken: token => tokenVerifier(token), gate: accountGate,
+    cleanVoice: () => require('./voiceReview').clean(clubClient),
+    logError: code => console.warn('[account-deletion]', code) }) : null;
 require('./vorbereitung').installVorbereitungFromEnv(app,verifyTokenProxy);
 const coachIndex=require('./positions').installPositionsFromEnv(app,verifyTokenProxy);
 require('./aiCoach').installAiCoachFromEnv(app,verifyTokenProxy,coachIndex);
@@ -153,6 +187,11 @@ const io = new Server(server, {
   allowRequest: (req, callback) => callback(null, isOriginAllowed(req.headers.origin)),
 });
 io.use(createSocketAuthMiddleware(verifyTokenProxy));
+io.use((socket, next) => {
+  if (closedAccounts.has(socket.data.userId)) return next(new Error('unauthorized'));
+  socket.use((_event, handle) => { if (!closedAccounts.has(socket.data.userId)) handle(); });
+  next();
+});
 
 // State
 let waitingQueue = []; // Array of socket objects
@@ -166,7 +205,7 @@ const ALLOWED_TIME_CONTROLS = new Set(['1+0', '1+1', '2+1', '3+0', '3+2', '5+0',
 function getAvailableLobbySockets() {
   return [...lobbyPresence.entries()].flatMap(([id, userId]) => {
     const peer = io.sockets.sockets.get(id);
-    return peer?.connected && readyLobbySockets.has(id) && !socketToRoom.has(id) &&
+    return peer?.connected && !closedAccounts.has(userId) && readyLobbySockets.has(id) && !socketToRoom.has(id) &&
       !waitingQueue.some(s => s.id === id) && !peer.data?.startingGame
       ? [{ peer, userId }] : [];
   });
@@ -211,6 +250,14 @@ async function confirmBullet(player) {
 }
 
 const activeRooms = new Map(); // roomId -> { game, players: [{ socket, color }] }
+if (process.env.CHESSAZ_PULSE_QA === 'true' && clubClient && process.env.PULSE_OWNER_ID) {
+  const pulse = require('./sitePulse').createPulse({
+    db: clubClient, rooms: activeRooms, sockets: io.sockets.sockets, verify: verifySupabaseToken,
+    owner: process.env.PULSE_OWNER_ID, participants: process.env.PULSE_QA_PLAYERS || '',
+  });
+  app.get(['/api/pulse', '/api/pulse/access'], pulse);
+  io.on('connection', pulse.observe);
+}
 const socketToRoom = new Map(); // socket.id -> roomId
 const durableEnabled = process.env.DURABLE_ACTIVE_GAMES === 'true';
 const durableGames = createDurableGames({
@@ -751,10 +798,11 @@ async function joinPrivateRoom(socket, payload, limiterChecked = false) {
         const startedRoom = { ...roomData, status: 'active' };
         await durableGames.start(startedRoom);
         Object.assign(roomData, startedRoom);
-      } catch {
+      } catch (error) {
+        const reason = error?.code === 'ACDEL' ? 'player_unavailable' : 'storage_unavailable';
         cleanupRoom(roomId, roomData);
-        io.to(creatorSocketId).emit('join_failed', { reason: 'storage_unavailable' });
-        socket.emit('join_failed', { reason: 'storage_unavailable' }); return;
+        io.to(creatorSocketId).emit('join_failed', { reason });
+        socket.emit('join_failed', { reason }); return;
       } finally { socket.data.startingGame = false; }
       roomData.status = 'active';
 
@@ -785,7 +833,7 @@ async function joinPrivateRoom(socket, payload, limiterChecked = false) {
   }
 
 async function startClubChallengeGame(creator, opponent, timeControl) {
-      if (!creator.connected || !opponent.connected || socketToRoom.has(creator.id) || socketToRoom.has(opponent.id) ||
+      if ([creator, opponent].some(peer => closedAccounts.has(peer.data.userId)) || !creator.connected || !opponent.connected || socketToRoom.has(creator.id) || socketToRoom.has(opponent.id) ||
           waitingQueue.some(peer => [creator.data.userId,opponent.data.userId].includes(peer.data?.userId))) {
         throw Object.assign(new Error('player_unavailable'),{reason:'player_unavailable'});
       }
@@ -805,6 +853,7 @@ async function startClubChallengeGame(creator, opponent, timeControl) {
 
 function reserveTournamentPlayers(whiteId, blackId, reservedRoomId) {
   const players = [whiteId, blackId];
+  if (players.some(id => closedAccounts.has(id) || startingAccounts.has(id))) return null;
   if ([...activeRooms.values()].some(room => room.roomId !== reservedRoomId && room.status !== 'ended'
     && players.some(id => [room.userIds?.w, room.userIds?.b].includes(id)))) return null;
   const sockets = [...io.sockets.sockets.values()].filter(socket => socket.connected && players.includes(socket.data.userId));
@@ -814,7 +863,11 @@ function reserveTournamentPlayers(whiteId, blackId, reservedRoomId) {
   const [white, black] = players.map(id => sockets.find(socket => socket.data.userId === id));
   if (!white || !black) return null;
   for (const socket of sockets) socket.data.startingGame = true;
-  return { white, black, release() { for (const socket of sockets) socket.data.startingGame = false; } };
+  for (const id of players) startingAccounts.add(id);
+  return { white, black, release() {
+    for (const socket of sockets) socket.data.startingGame = false;
+    for (const id of players) startingAccounts.delete(id);
+  } };
 }
 
 async function startTournamentRoom(board, { white, black }) {
@@ -996,6 +1049,7 @@ io.on('connection', (socket) => {
         player2.data.startingGame = true;
 
         const pair = [player1, player2];
+        for (const peer of pair) startingAccounts.add(peer.data.userId);
         const checkReady = pair.some(peer => peer.data.searchId);
         let release;
         if (checkReady) {
@@ -1005,6 +1059,7 @@ io.on('connection', (socket) => {
         const finishPairing = () => {
           for (const peer of pair) {
             peer.data.startingGame = false;
+            startingAccounts.delete(peer.data.userId);
             if (checkReady) pendingBullet.delete(peer.data.userId);
           }
           release?.();
@@ -1070,10 +1125,11 @@ io.on('connection', (socket) => {
 
         try {
           await durableGames.start(roomData);
-        } catch {
+        } catch (error) {
+          const reason = error?.code === 'ACDEL' ? 'player_unavailable' : 'storage_unavailable';
           player1.leave(roomId); player2.leave(roomId);
-          player1.emit('join_failed', { reason: 'storage_unavailable' });
-          player2.emit('join_failed', { reason: 'storage_unavailable' });
+          player1.emit('join_failed', { reason });
+          player2.emit('join_failed', { reason });
           return;
         } finally {
           finishPairing();
@@ -1410,13 +1466,22 @@ io.on('connection', (socket) => {
 app.use(monitoring.expressErrorHandler);
 
 if (require.main === module) {
-  recoveryReady.then(() => server.listen(PORT, () => {
+  // A slow database must not hold up the start; until then verifyTokenProxy asks it per account.
+  const deletionsRestored = accountDeletion
+    ? Promise.race([accountDeletion.restore(), new Promise(resolve => { setTimeout(resolve, 5000).unref(); })]) : null;
+  Promise.all([recoveryReady, deletionsRestored]).then(() => server.listen(PORT, () => {
     console.log(`Server running on port ${PORT}`);
     if (advanceIndividualTournaments) {
       void advanceIndividualTournaments();
       const timer = setInterval(advanceIndividualTournaments, 5000);
       timer.unref();
       server.once('close', () => clearInterval(timer));
+    }
+    if (accountDeletion) {
+      void accountDeletion.resume();
+      const timer = setInterval(accountDeletion.resume, 10 * 60 * 1000);
+      const retry = setInterval(() => { if (accountDeletion.pendingCheck()) void accountDeletion.resume(); }, 15000);
+      for (const each of [timer, retry]) { each.unref(); server.once('close', () => clearInterval(each)); }
     }
   }));
 }
@@ -1447,5 +1512,8 @@ module.exports = {
   recoveryReady,
   lobbyPresence,
   readyLobbySockets,
+  accountGate,
+  reserveTournamentPlayers,
+  verifyTokenProxy,
 };
 

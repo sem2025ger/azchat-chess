@@ -2,6 +2,7 @@ import RouteLoadingFallback from '../components/RouteLoadingFallback';
 import { schachspurEnabled, useSchachspurCopy } from '../components/schachTreff/schachspur/copy';
 import { displayPlayerName } from '../utils/displayPlayerName';
 import { lazy, Suspense, useState, useEffect } from 'react';
+import CountryPicker from '../components/profile/CountryPicker';
 import MobilePlayerPassport, { type PassportRatings, type RecentGame } from '../components/profile/MobilePlayerPassport';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Target, Swords, Zap, Activity, Calendar, MapPin, LogOut, Loader2 } from 'lucide-react';
@@ -17,6 +18,7 @@ import { RegistrationPrivacyNotice } from '../legal/LegalLinks';
 import { clsx } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 
+const countryPickerEnabled = import.meta.env.VITE_PROFILE_COUNTRY_ENABLED === 'true';
 const SchachspurDialog = lazy(() => import('../components/schachTreff/schachspur/History').then(module => ({ default: module.SchachspurDialog })));
 
 function cx(...inputs: (string | undefined | null | false)[]) {
@@ -52,7 +54,7 @@ export default function ProfileScreen() {
       desktopQuery.removeEventListener('change', update);
     };
   }, []);
-  const { session, profile, isLoading, signOut, user } = useAuth();
+  const { session, profile, isLoading, signOut, refreshProfile, user } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const requestedReturn = searchParams.get('returnTo');
@@ -442,6 +444,9 @@ export default function ProfileScreen() {
   }
 
 
+  const countryControl = countryPickerEnabled && user && profile
+    ? <CountryPicker key={user.id} value={profile.countryCode} onSaved={refreshProfile}/> : undefined;
+
   // Authentication and the same real profile data serve both Passport layouts.
   if (showMobilePassport || showDesktopPassport) {
     return (
@@ -454,6 +459,7 @@ export default function ProfileScreen() {
         username={displayPlayerName(profile?.username || user?.user_metadata?.username, 'Guest')}
         role={profile?.role}
         countryCode={profile?.countryCode}
+        countryControl={countryControl}
         joinedAt={profile?.createdAt ?? profile?.created_at}
         ratings={passportRatings ?? {
           blitz: profile?.ratingBlitz ?? null,
@@ -516,12 +522,13 @@ export default function ProfileScreen() {
             </div>
             
             <div className="flex flex-wrap items-center gap-2.5 text-neutral-400 font-black text-[0.6rem] uppercase tracking-[0.15em] pt-1 max-md:gap-1.5 max-md:pt-0 max-md:text-[11px] max-md:tracking-normal max-md:[overflow-wrap:anywhere]">
-              {profile?.countryCode && (
+              {countryControl}
+              {!countryControl && profile?.countryCode && (
                 <div className="flex items-center gap-1.5 px-3 py-1 bg-white/5 border border-white/5 rounded-full backdrop-blur-md shadow-inner ring-1 ring-white/5 max-md:max-w-full max-md:px-2 max-md:leading-4 max-md:[&_svg]:shrink-0">
                   <MapPin size={12} className="text-chess-active" /> {profile.countryCode}
                 </div>
               )}
-              {!profile?.countryCode && (
+              {!countryControl && !profile?.countryCode && (
                 <div className="flex items-center gap-1.5 px-3 py-1 bg-white/5 border border-white/5 rounded-full backdrop-blur-md shadow-inner ring-1 ring-white/5 max-md:max-w-full max-md:px-2 max-md:leading-4 max-md:[&_svg]:shrink-0 opacity-60">
                   <MapPin size={12} className="text-neutral-500" /> {t('profile.countryNotSet')}
                 </div>

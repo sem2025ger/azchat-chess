@@ -45,13 +45,27 @@ supabase.auth.onAuthStateChange(event => {
   if (event === 'SIGNED_OUT') clearPasswordRecoveryIntent();
 });
 
+/**
+ * Checks the password with a second sign-in that is kept in memory only, so the session
+ * of the page does not change. Null: wrong password. Other failures are thrown.
+ */
+export async function signInAgain(email: string, password: string): Promise<{ token: string; end: () => Promise<void> } | null> {
+  const client = createClient(supabaseUrl, supabaseAnonKey, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'chessaz-sign-in-again' },
+  });
+  const { data, error } = await client.auth.signInWithPassword({ email, password });
+  if (error?.code === 'invalid_credentials') return null;
+  if (error || !data.session) throw error ?? new Error('no session');
+  return { token: data.session.access_token, end: async () => { await client.auth.signOut({ scope: 'local' }).catch(() => {}); } };
+}
+
 export interface UserProfile {
   id: string;
   username: string;
   ratingBlitz: number;
   ratingRapid: number;
   ratingBullet: number;
-  countryCode: string;
+  countryCode?: string;
   role: string;
   createdAt?: string;
   rating_blitz?: number;

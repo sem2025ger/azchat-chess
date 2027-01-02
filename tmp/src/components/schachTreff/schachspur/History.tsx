@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { X, ChevronLeft, ChevronRight } from 'lucide-react';
+import { X, ChevronLeft, ChevronRight, Maximize2, Minimize2 } from 'lucide-react';
 import { supabase } from '../../../services/supabase';
 import { useOptionalLanguage } from '../../../context/LanguageContext';
 import { useSchachTreffCopy } from '../copy';
@@ -16,10 +16,11 @@ type Cursor = { completed_at: string; id: string } | null;
 type Page = { state: ResultState; rows?: Row[]; has_more?: boolean };
 type Data = { summary: Summary; page: Page };
 
-export function SchachspurHistory({ userId, username }: { userId: string; username: string }) {
+export function SchachspurHistory({ userId, username, windowControls = false }: { userId: string; username: string; windowControls?: boolean }) {
   const c = useSchachspurCopy(), t = useSchachTreffCopy();
   const locale = useOptionalLanguage()?.language ?? 'de';
   const date = new Intl.DateTimeFormat(locale === 'ua' ? 'uk' : locale, { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Berlin' });
+  const [expanded, setExpanded] = useState(false);
   const [cursors, setCursors] = useState<Cursor[]>([null]);
   const [data, setData] = useState<Data | null>(null);
   const [error,setError] = useState(false);
@@ -65,10 +66,11 @@ export function SchachspurHistory({ userId, username }: { userId: string; userna
   const state = data?.summary.state !== 'ok' ? data?.summary.state : data?.page.state;
   const rows = data?.page.rows ?? [];
   const name = data?.summary.name ?? username;
-  return <section className="schachspur-history" data-schachspur-history>
+  return <section className="schachspur-history" data-schachspur-history data-window-control={windowControls || undefined} data-history-expanded={windowControls && expanded || undefined}>
     <header className="schachspur-header">
       <span className="schachspur-avatar" style={nameStyle(userId)} aria-hidden="true">{Array.from(name)[0]?.toLocaleUpperCase() ?? '?'}</span>
-      <div><h2 id="st-player-name">{name}</h2><p>{c.title}</p></div>
+      <div>{windowControls ? <><h2 id="st-player-name">{c.title}</h2><p className="schachspur-player-name">{name}</p></> : <><h2 id="st-player-name">{name}</h2><p>{c.title}</p></>}</div>
+      {windowControls && <button type="button" className="schachspur-window-toggle" aria-label={expanded ? c.restore : c.expand} title={expanded ? c.restore : c.expand} aria-pressed={expanded} onClick={() => setExpanded(value => !value)}>{expanded ? <Minimize2 size={18} aria-hidden="true"/> : <Maximize2 size={18} aria-hidden="true"/>}</button>}
     </header>
     {error ? <div role="alert" className="schachspur-state">{t.error}<button type="button" className="st2-secondary" onClick={tryAgain}>{c.retry}</button></div>
       : !data ? <p role="status" className="schachspur-state">{c.loading}</p>
@@ -105,6 +107,6 @@ export function SchachspurDialog({userId,username,onClose}:{userId:string;userna
   useEffect(()=>{const el=dialog.current;el?.showModal();return()=>{el?.close();};},[]);
   return <dialog ref={dialog} className="st2-modal schachspur-dialog" aria-labelledby="st-player-name" onCancel={onClose} onClose={onClose}>
     <button type="button" className="st2-icon-button schachspur-close" aria-label={t.close} onClick={onClose}><X size={20}/></button>
-    <SchachspurHistory key={userId} userId={userId} username={username}/>
+    <SchachspurHistory key={userId} userId={userId} username={username} windowControls/>
   </dialog>;
 }
