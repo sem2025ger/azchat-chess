@@ -22,6 +22,8 @@ type Props = {
   ratings: PassportRatings; ratingsVerified?: boolean; performance: MatchStats; recentGames: RecentGame[];
   onPlay: () => void; onSettings: () => void; onSignOut: () => void | Promise<void>;
   myGamesAction?: React.ReactNode;
+  /** Replaces the plain country label when the player may choose one. */
+  countryControl?: React.ReactNode;
 };
 
 const i18n = {
@@ -105,7 +107,7 @@ function PassportColumn({ desktop, className, children }: { desktop: boolean; cl
   return desktop ? <div className={className}>{children}</div> : children;
 }
 
-export default function MobilePlayerPassport({ desktop = false, desktopColumn = false, surfaceD = false, mobileV2 = false, username, role, countryCode, joinedAt, ratings, ratingsVerified = true, performance, recentGames, onPlay, onSettings, onSignOut, myGamesAction }: Props) {
+export default function MobilePlayerPassport({ desktop = false, desktopColumn = false, surfaceD = false, mobileV2 = false, username, role, countryCode, joinedAt, ratings, ratingsVerified = true, performance, recentGames, onPlay, onSettings, onSignOut, myGamesAction, countryControl }: Props) {
   const { language, setLanguage, t } = useLanguage();
   const words = i18n[language] || i18n.en;
   const v2 = mobileV2 && !desktop;
@@ -192,7 +194,7 @@ export default function MobilePlayerPassport({ desktop = false, desktopColumn = 
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2 mt-3">
-            {countryCode && <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#c1d4c9] bg-white/[0.045] border border-white/10 rounded-full px-2.5 py-1.5"><MapPin size={12} className="text-teal-300"/>{countryCode.toUpperCase()}</span>}
+            {countryControl ?? (countryCode && <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#c1d4c9] bg-white/[0.045] border border-white/10 rounded-full px-2.5 py-1.5"><MapPin size={12} className="text-teal-300"/>{countryCode.toUpperCase()}</span>)}
             {joinedYear && <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#c1d4c9] bg-white/[0.045] border border-white/10 rounded-full px-2.5 py-1.5"><Calendar size={12} className={v2 ? 'passport-calendar-icon' : 'text-amber-300'}/>{words.member} {joinedYear}</span>}
           </div>
         </div>
