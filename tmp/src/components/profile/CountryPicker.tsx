@@ -45,7 +45,7 @@ export default function CountryPicker({ value, onSaved }: { value?: string; onSa
     <label data-country-picker className={'relative inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.045] px-3 text-[12px] font-semibold normal-case tracking-normal text-[#c1d4c9] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-teal-300' + (saving ? ' opacity-60' : '')}>
       {current ? <span aria-hidden="true" className="text-[15px] leading-none">{countryFlag(current.code)}</span>
         : <MapPin size={12} aria-hidden="true" className="shrink-0 text-teal-300"/>}
-      <span aria-hidden="true" className="truncate">{current?.name ?? words.choose}</span>
+      <span aria-hidden="true" className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">{current?.name ?? words.choose}</span>
       <ChevronDown size={14} aria-hidden="true" className="shrink-0"/>
       <select aria-label={words.label} value={current?.code ?? ''} disabled={saving} onChange={event => void save(event.target.value)}
         className="absolute inset-0 h-full w-full cursor-pointer opacity-0">

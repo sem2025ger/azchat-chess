@@ -32,7 +32,7 @@ test('a player chooses, changes and removes the country in the profile', { timeo
   const executablePath = process.env.CHROME_BIN || ['/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'].find(existsSync);
   assert.ok(executablePath, 'Chromium required');
   const server = await createServer({ configFile: false, plugins: [fixture, react()], server: { host: '127.0.0.1', port: 0, hmr: false }, cacheDir: 'node_modules/.vite-profile-country-test',
-    optimizeDeps: { include: ['react', 'react-dom/client', 'react-router-dom', 'chess.js', 'lucide-react'], noDiscovery: true }, define: { 'import.meta.env.VITE_PROFILE_V2': '"true"' } });
+    optimizeDeps: { include: ['react', 'react-dom/client', 'react-router-dom', 'chess.js', 'lucide-react'], noDiscovery: true }, define: { 'import.meta.env.VITE_PROFILE_V2': '"true"', 'import.meta.env.VITE_SURFACES_D': '"true"' } });
   const browser = await chromium.launch({ executablePath, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
   try {
     await server.listen();
@@ -56,6 +56,7 @@ test('a player chooses, changes and removes the country in the profile', { timeo
       await select.selectOption({ label: 'Österreich' });
       await p.waitForFunction(() => document.querySelector('[data-country-picker]').textContent.includes('🇦🇹'));
       assert.match(await picker.locator('span').last().innerText(), /Österreich/);
+      assert.equal(await picker.locator('span').last().evaluate(el => getComputedStyle(el).backgroundColor), 'rgba(0, 0, 0, 0)', 'the name has no box of its own');
       await p.evaluate(() => { globalThis.fail = true; });
       await select.selectOption('DE');
       await p.getByRole('alert').waitFor();
