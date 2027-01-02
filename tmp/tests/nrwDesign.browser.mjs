@@ -304,22 +304,27 @@ export const supabase={from(table){window.nrwDbReads=(window.nrwDbReads||0)+1;le
      if(width===1280){assert.ok(navMetrics.length>=5,'desktop menu mounted');
       assert.ok(navMetrics.every(v=>Math.abs(v.topGap-v.bottomGap)<=2),'vertical center: '+JSON.stringify(navMetrics));
       assert.ok(navMetrics.every(v=>Math.abs(v.iconCenter-v.labelCenter)<=2),'icon-label center: '+JSON.stringify(navMetrics));
-      assert.ok(navMetrics.every(v=>!v.wrap&&!v.clipped&&(v.name==='Schach-Treff'?v.fontSize===18:v.fontSize>=15&&v.fontSize<=16)&&v.weight>=500&&v.weight<=600),'readable one-line navigation: '+JSON.stringify(navMetrics));
+      assert.ok(navMetrics.every(v=>!v.wrap&&!v.clipped&&(v.name==='Schach-Treff'?v.fontSize===18:v.fontSize>=15&&v.fontSize<=16)&&(v.name==='Schach-Treff'?v.weight===650:v.weight>=500&&v.weight<=600)),'readable one-line navigation: '+JSON.stringify(navMetrics));
       assert.ok(new Set(navMetrics.map(v=>Math.round(v.height))).size===1,'equal menu heights');
       assert.equal(navMetrics.find(v=>v.name==='Schach-Treff')?.name,'Schach-Treff','no subtitle');
-       const chatAccent=await evaluate(`(()=>{const link=document.querySelector('aside .site-nav-link--schach-treff'),icon=link?.querySelector('.schach-treff-chat-icon'),path=icon?.querySelector('path'),dot=icon?.querySelector('.schach-treff-chat-dot'),label=link?.querySelector('.site-nav-label');return {count:document.querySelectorAll('.schach-treff-chat-icon').length,fill:path?getComputedStyle(path).fill:'',dotCount:icon?.querySelectorAll('.schach-treff-chat-dot').length??0,dotFill:dot?getComputedStyle(dot).fill:'',dotStroke:dot?getComputedStyle(dot).stroke:'',dotRadius:dot?.getAttribute('r'),dotAnimation:dot?getComputedStyle(dot).animationName:'',motion:matchMedia('(prefers-reduced-motion:no-preference) and (prefers-contrast:no-preference)').matches,contrast:matchMedia('(prefers-contrast:more)').matches,stops:icon?.querySelectorAll('linearGradient stop').length??0,fits:!!label&&label.getBoundingClientRect().right<=link.getBoundingClientRect().right-20};})()`);
+       const chatAccent=await evaluate(`(()=>{const link=document.querySelector('aside .site-nav-link--schach-treff'),icon=link?.querySelector('.schach-treff-chat-icon'),path=icon?.querySelector('path'),dot=icon?.querySelector('.schach-treff-chat-dot'),label=link?.querySelector('.site-nav-label'),stops=[...icon.querySelectorAll('linearGradient stop')];return {count:document.querySelectorAll('.schach-treff-chat-icon').length,fill:getComputedStyle(path).fill,stroke:getComputedStyle(path).stroke,dotCount:icon.querySelectorAll('.schach-treff-chat-dot').length,dotHidden:getComputedStyle(dot).display==='none',dotDecorative:dot.getAttribute('aria-hidden')==='true',motion:[path,dot,...stops].map(el=>getComputedStyle(el).animationName),contrast:matchMedia('(prefers-contrast:more), (forced-colors:active)').matches,stops:stops.map(el=>getComputedStyle(el).stopColor),fits:!!label&&label.getBoundingClientRect().right<=link.getBoundingClientRect().right-20};})()`);
        assert.equal(chatAccent.count,1,'chat accent is exclusive to desktop Schach-Treff');
        assert.equal(chatAccent.fill,'none','chat bubble remains unfilled');
-       assert.equal(chatAccent.dotCount,1,'one decorative center dot');
-       assert.equal(chatAccent.dotRadius,'3','small dot radius');
-       assert.equal(chatAccent.dotStroke,'none','dot has no outline');
-       assert.ok(chatAccent.stops===4&&(chatAccent.contrast||chatAccent.dotFill.includes('sidebar-chat-dot-gradient')),'metallic gradient confined to dot');
-       assert.equal(chatAccent.dotAnimation,chatAccent.motion?'schachTreffChatDotPulse':'none','pulse respects motion and contrast preferences');
+       assert.equal(chatAccent.dotCount,1,'decorative dot retained in markup');
+       assert.ok(chatAccent.dotDecorative&&chatAccent.dotHidden,'hide decorative light, not a notification badge');
+       assert.ok(chatAccent.motion.every(v=>v==='none'),'no blinking or moving icon accents');
+       assert.deepEqual(chatAccent.stops,['rgb(238, 221, 195)','rgb(223, 199, 163)','rgb(115, 155, 155)','rgb(49, 95, 100)'],'champagne petrol metallic outline');
+       assert.ok(chatAccent.contrast||chatAccent.stroke.includes('sidebar-chat-dot-gradient'),'still metallic gradient on the outline');
        assert.ok(chatAccent.fits,'enlarged Schach-Treff label stays clear of the active indicator');
       const bronzeLabels=await evaluate(`(()=>{const labels=[...document.querySelectorAll('aside .site-nav-label')].filter(e=>e.getClientRects().length);return labels.map(el=>({label:el.textContent,metal:el.classList.contains('site-nav-label--bronze'),gradient:getComputedStyle(el).backgroundImage.includes('linear-gradient')}));})()`);
       assert.deepEqual(bronzeLabels.filter(v=>v.metal).map(v=>v.label).sort(),['NRW – Schach','Schach-Treff'],'only NRW and Schach-Treff receive bronze lettering');
       assert.ok(bronzeLabels.filter(v=>v.metal).every(v=>v.gradient),'metallic gradient rendered');
       assert.ok(bronzeLabels.filter(v=>!v.metal).every(v=>!v.gradient),'other menu labels unchanged');
+      const chatTextMetal=await evaluate(`(()=>{const label=document.querySelector('aside .site-nav-link--schach-treff .site-nav-label');return getComputedStyle(label).backgroundImage;})()`);
+      // Chromium serializes the default 180deg direction without an explicit angle.
+      assert.match(chatTextMetal,/^linear-gradient\((?:180deg, |to bottom, )?rgb\(238, 221, 195\) 0%, rgb\(223, 199, 163\) 43%, rgb\(115, 155, 155\) 65%, rgb\(115, 155, 155\) 100%\)$/,'Schach-Treff retains the exact vertical platinum/champagne/petrol gradient');
+      const chatTextEffects=await evaluate(`(()=>{const s=getComputedStyle(document.querySelector('aside .site-nav-link--schach-treff .site-nav-label'));return [s.filter,s.textShadow,s.webkitTextStrokeWidth,s.animationName];})()`);
+      assert.deepEqual(chatTextEffects,['none','none','0px','none'],'crisp stationary Schach-Treff text without blur');
       const nrwHeadings=await evaluate(`(()=>[...document.querySelectorAll('.nrw-card-head h2')].map(el=>getComputedStyle(el).backgroundImage.includes('linear-gradient')))()`);
       assert.ok(nrwHeadings.length===3 && nrwHeadings.every(value=>!value),'three solid headings in the approved cards');
      }

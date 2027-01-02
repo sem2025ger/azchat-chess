@@ -6,4 +6,6 @@
 - Upstream attribution and license list: https://github.com/lichess-org/lila/blob/1c94e9e8d4615147df5da8a9d3b65f54991c7169/COPYING.md
 - License: https://www.gnu.org/licenses/old-licenses/gpl-2.0.html
 
+- Azerbaijani country names (`tmp/src/utils/countryNamesAz.ts`): Unicode CLDR, Unicode License v3, https://www.unicode.org/license.txt
+
 No Chess.com or Schach.de images, textures, SVGs or PNGs are copied or hosted.

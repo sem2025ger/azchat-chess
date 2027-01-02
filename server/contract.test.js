@@ -56,7 +56,9 @@ test('CT-2: mapProfileRow applies fallback defaults on missing/null fields', () 
   assert.equal(profile.ratingBlitz, 1200);
   assert.equal(profile.ratingRapid, 1200);
   assert.equal(profile.ratingBullet, 1200);
-  assert.equal(profile.countryCode, 'AZ');
+  // Owner, 02.01.2027: no flag until the player chooses a country.
+  assert.equal(profile.countryCode, undefined);
+  assert.equal(profile.country_code, undefined);
   assert.equal(profile.role, 'player');
   assert.equal(profile.createdAt, undefined);
 

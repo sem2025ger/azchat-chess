@@ -1,0 +1,344 @@
+{
+  "version": 1,
+  "sources": [
+    "https://database.lichess.org/broadcast/lichess_db_broadcast_2026-01.pgn.zst",
+    "https://database.lichess.org/broadcast/lichess_db_broadcast_2026-02.pgn.zst",
+    "https://database.lichess.org/broadcast/lichess_db_broadcast_2026-03.pgn.zst",
+    "https://database.lichess.org/broadcast/lichess_db_broadcast_2026-04.pgn.zst",
+    "https://database.lichess.org/broadcast/lichess_db_broadcast_2026-05.pgn.zst",
+    "https://database.lichess.org/broadcast/lichess_db_broadcast_2026-06.pgn.zst",
+    "https://database.lichess.org/broadcast/lichess_db_broadcast_2026-07.pgn.zst",
+    "https://database.lichess.org/broadcast/lichess_db_broadcast_2026-08.pgn.zst",
+    "https://database.lichess.org/broadcast/lichess_db_broadcast_2026-09.pgn.zst",
+    "https://database.lichess.org/broadcast/lichess_db_broadcast_2026-10.pgn.zst",
+    "https://database.lichess.org/broadcast/lichess_db_broadcast_2026-11.pgn.zst",
+    "https://database.lichess.org/broadcast/lichess_db_broadcast_2026-12.pgn.zst"
+  ],
+  "license": "https://creativecommons.org/licenses/by-sa/4.0/",
+  "minRating": 2400,
+  "maxPlies": 40,
+  "count": 24263,
+  "sourceRecords": 407913,
+  "indexedPositions": 592185,
+  "excludedNoMoves": 108,
+  "excludedWithoutFideIds": 3654,
+  "requiresFideIds": true,
+  "files": [
+    {
+      "name": "corpus-01.json.gz",
+      "sha256": "2392be29ceba87504998428f49a873000ed17a9c1367430dcd9c6f05a292b1e4",
+      "count": 450
+    },
+    {
+      "name": "corpus-02.json.gz",
+      "sha256": "46e24f689ea15009d71f0ad94bbe5b624e5f998f1bb404752eaafbb684d9daaa",
+      "count": 450
+    },
+    {
+      "name": "corpus-03.json.gz",
+      "sha256": "38828158b5e0e3645fd2a899614991089fa081f6742123cfdde69e7fda6c8ae0",
+      "count": 450
+    },
+    {
+      "name": "corpus-04.json.gz",
+      "sha256": "7d75fe32f8acf21565df91f994caae40a11165fd2b527a8bea71110023271b59",
+      "count": 450
+    },
+    {
+      "name": "corpus-05.json.gz",
+      "sha256": "dd0f3e8c43adee2a1c93b3df157995baa00b7a526f7f7db4210dfebd17e1a858",
+      "count": 450
+    },
+    {
+      "name": "corpus-06.json.gz",
+      "sha256": "dbec6c3bd97b4f8c6b6040508f41a21fa4fb02f13f6f19412b85ca28ef17aa91",
+      "count": 450
+    },
+    {
+      "name": "corpus-07.json.gz",
+      "sha256": "b0a348b5e4a74e956b0a421d82610b906defaa59dd95f6376e2ce5f88d887348",
+      "count": 450
+    },
+    {
+      "name": "corpus-08.json.gz",
+      "sha256": "3de5e5901f885bdc5f1d731d4e2fc828fdafb24b4e33c2c747bb4584061a6cdf",
+      "count": 450
+    },
+    {
+      "name": "corpus-09.json.gz",
+      "sha256": "1bdc6dbe64ee96098b81f68b8d5b61d8c65d4b87b27cb4692672275f50c9a6c3",
+      "count": 450
+    },
+    {
+      "name": "corpus-10.json.gz",
+      "sha256": "ed9f0baee3debab24f28b61cd1d8ee1c27557090d4adee1cf937f497677d061a",
+      "count": 450
+    },
+    {
+      "name": "corpus-11.json.gz",
+      "sha256": "d1cc00d20df443c77ee2f2aac7caa1c3a98f2998c39f0235fad95c17e240c052",
+      "count": 450
+    },
+    {
+      "name": "corpus-12.json.gz",
+      "sha256": "93c9481b1ab8ad424e3ba12d510fcd93945d5614c2210c5717ef3c2b625434ef",
+      "count": 450
+    },
+    {
+      "name": "corpus-13.json.gz",
+      "sha256": "1a9f507eab8ec69c60b19951bb80c27065a25bf4989d9d43aba1e22c16fe7193",
+      "count": 450
+    },
+    {
+      "name": "corpus-14.json.gz",
+      "sha256": "ff7cf6e071b87349c5134c2b9b01df9a4c899633105a14c033d96abcf910d000",
+      "count": 450
+    },
+    {
+      "name": "corpus-15.json.gz",
+      "sha256": "ee8213e1bb00dec061fd479e78d7a60d4fd3988a90b654ba08104b3e5c2d7fe6",
+      "count": 450
+    },
+    {
+      "name": "corpus-16.json.gz",
+      "sha256": "39a433bcaaa2d56531a3e5723ef448535249dabcbf2ce62e8feb3acd7040ffc9",
+      "count": 450
+    },
+    {
+      "name": "corpus-17.json.gz",
+      "sha256": "874c60f0e644ece5c7fa6af4535a6b8844ce480241a8a82f88720a9f7f7439f7",
+      "count": 450
+    },
+    {
+      "name": "corpus-18.json.gz",
+      "sha256": "e38317a75bb15ff201cb62e1219f94b976132dddf30a64d25cc3d797f887d81f",
+      "count": 450
+    },
+    {
+      "name": "corpus-19.json.gz",
+      "sha256": "1f7eecd5980b581568886ce7b558119dbf1ccfc9675b243b681ab424d6a59397",
+      "count": 450
+    },
+    {
+      "name": "corpus-20.json.gz",
+      "sha256": "282573895b04b05aa744705471a4dcdcbe619e49ccb1407539f5eb9174441d18",
+      "count": 450
+    },
+    {
+      "name": "corpus-21.json.gz",
+      "sha256": "ab78727403bf3bae8e9a08e10defc79340dd2431c8362445f7d0ba6c1dc0e456",
+      "count": 450
+    },
+    {
+      "name": "corpus-22.json.gz",
+      "sha256": "235b777d2f531f610334b7e4bcddb9d5ecc62a919a05aa06f0e4f79b9d71d7ac",
+      "count": 450
+    },
+    {
+      "name": "corpus-23.json.gz",
+      "sha256": "df231f6e88eff49c549830b57bac4f73688c5cb78a1ad705cc27f1e7829a3d16",
+      "count": 450
+    },
+    {
+      "name": "corpus-24.json.gz",
+      "sha256": "195ef74743449d8085220afb7389ce67d4b8f23f51e3cfa969155bdd9f7513de",
+      "count": 450
+    },
+    {
+      "name": "corpus-25.json.gz",
+      "sha256": "b50993a288e8c08ec4db4cf948010d9f4e222f901acc400a69795cf7720ca19e",
+      "count": 450
+    },
+    {
+      "name": "corpus-26.json.gz",
+      "sha256": "d9305e5b58d3aebb28bdac9aaef5820042457ebb38c49d322e57d4570aa18bb4",
+      "count": 450
+    },
+    {
+      "name": "corpus-27.json.gz",
+      "sha256": "17c6d3ee4e4621af470138a04d5d8a2db8b0f61b987114bc279516bcc84b02c9",
+      "count": 450
+    },
+    {
+      "name": "corpus-28.json.gz",
+      "sha256": "c598073a11cade94738847187492b3009f727600aff7ca4b2a446c6f504f4b79",
+      "count": 450
+    },
+    {
+      "name": "corpus-29.json.gz",
+      "sha256": "27ed02df8d130d18dc620d8b2fe1c6b37ed78fbdcefdb0e514e135a36cffea57",
+      "count": 450
+    },
+    {
+      "name": "corpus-30.json.gz",
+      "sha256": "c4e437ec1b9997a9f5e2cdaed287a985d4d1aacc2676cc73aea79b75bd71abc0",
+      "count": 450
+    },
+    {
+      "name": "corpus-31.json.gz",
+      "sha256": "13508459b265660d281ddb9a4113a86bf57d3cf4cd65226f24fa1ac790fd14a1",
+      "count": 450
+    },
+    {
+      "name": "corpus-32.json.gz",
+      "sha256": "050cb6c7abde3ed18dd400db910acfdae7a987b3997e88447f6206392997383f",
+      "count": 450
+    },
+    {
+      "name": "corpus-33.json.gz",
+      "sha256": "ce00bf3458bf350ebdd274ecb9dd3e5db5bee30422dcd00d242bbabf61e5e6f4",
+      "count": 450
+    },
+    {
+      "name": "corpus-34.json.gz",
+      "sha256": "72eb7c8c697c8e69568e74a652320bae714f36a5152c4e9d9749b82b2a677b3e",
+      "count": 450
+    },
+    {
+      "name": "corpus-35.json.gz",
+      "sha256": "4c69c9f18a969eba66e7ee058d34fd9ce487dab5f764ff9904e6fbf552aee698",
+      "count": 450
+    },
+    {
+      "name": "corpus-36.json.gz",
+      "sha256": "b801a1b1274b748fbf8abf150c30aae94b7fa688f384de4929de04af035a08fc",
+      "count": 450
+    },
+    {
+      "name": "corpus-37.json.gz",
+      "sha256": "8563c3d61f5483ca9bd83d5167e77a90fc2d970a75ba47442d26e940139195fc",
+      "count": 450
+    },
+    {
+      "name": "corpus-38.json.gz",
+      "sha256": "b2cb56f4874dfa73675911a1007d0083bcdefdda3429a70741ab9c8b1cb5b942",
+      "count": 450
+    },
+    {
+      "name": "corpus-39.json.gz",
+      "sha256": "8e81742c7e7746f8078fd9a98ea3c1becf0ce38752c2ec7683b96bf74e11f171",
+      "count": 450
+    },
+    {
+      "name": "corpus-40.json.gz",
+      "sha256": "42dba5e3f9280fa0745939c9dd9200a991b11dddcb1695c56076ebd27650ac0f",
+      "count": 450
+    },
+    {
+      "name": "corpus-41.json.gz",
+      "sha256": "fcd22f3f8d54e8843dd26a31a54c21c72ab1610a40781d00552cb0b779429f5b",
+      "count": 450
+    },
+    {
+      "name": "corpus-42.json.gz",
+      "sha256": "a5177c957a5fd35cb70d143d554bb5095721ff27f11387c88c75f35bc06a9792",
+      "count": 450
+    },
+    {
+      "name": "corpus-43.json.gz",
+      "sha256": "686b9cac6dbd964a6f72160aef1c263f824ae0e5b77f567b357638a516c28c3d",
+      "count": 450
+    },
+    {
+      "name": "corpus-44.json.gz",
+      "sha256": "0a7bc0354e42afa9e6daa5f1bd964cf58be43914bf0e56a1ee0c500bd6f0dece",
+      "count": 450
+    },
+    {
+      "name": "corpus-45.json.gz",
+      "sha256": "b7e5a155e7a63614ec0d18b3e4b25b3ddc00941e00c798c24ce0a24026c7c1aa",
+      "count": 450
+    },
+    {
+      "name": "corpus-46.json.gz",
+      "sha256": "950de9f01aa3ef311d7da37c8ee283e926f15befc9a7922df063779621b5fe34",
+      "count": 450
+    },
+    {
+      "name": "corpus-47.json.gz",
+      "sha256": "bdd325b8f492ec70278ae4a51a8ff43409ebfa23fd36c433847505cb67e3ed76",
+      "count": 450
+    },
+    {
+      "name": "corpus-48.json.gz",
+      "sha256": "487058478d5c87857e1663573fe2de8fc69e4699cbd062591cc559ecdd860a56",
+      "count": 450
+    },
+    {
+      "name": "corpus-49.json.gz",
+      "sha256": "44ce718b7d8b4a8832705fa58f842cc4f46159a806517b76706034a06145e7a8",
+      "count": 450
+    },
+    {
+      "name": "corpus-50.json.gz",
+      "sha256": "324aff1da85c8eaf464c2e690111930071b0e2e6c5adce7d7617e910245ecfa1",
+      "count": 450
+    },
+    {
+      "name": "corpus-51.json.gz",
+      "sha256": "b33aca5cf74e2979c25ff590bee78c649e18a0da6338eb3320ce3f9855209683",
+      "count": 450
+    },
+    {
+      "name": "corpus-52.json.gz",
+      "sha256": "45b2bcb6917d52b7322f0adee8950cf31c26001870707e930aff2c2fbaa7c328",
+      "count": 450
+    },
+    {
+      "name": "corpus-53.json.gz",
+      "sha256": "9b97530b405100f6c6fc72b318bc730c4878c52265a8104ac38f47a916ea8ddb",
+      "count": 450
+    },
+    {
+      "name": "corpus-54.json.gz",
+      "sha256": "36a565f7ea83bbb4d7d1fb5c3c6ccb64eab5678bfdb86a732b19d0767e8b4237",
+      "count": 413
+    }
+  ],
+  "months": {
+    "2026-01": 1244,
+    "2026-02": 1105,
+    "2026-03": 2383,
+    "2026-04": 1821,
+    "2026-05": 1891,
+    "2026-06": 2547,
+    "2026-07": 1409,
+    "2026-08": 2336,
+    "2026-09": 1433,
+    "2026-10": 1712,
+    "2026-11": 2313,
+    "2026-12": 4069
+  },
+  "excludedOnePly": 44,
+  "excludedDuplicateGames": 11,
+  "excludedOutsideYearOrUnknownDate": 84,
+  "excludedInvalid": 0,
+  "gamesByDateMonth": {
+    "2026-01": 1271,
+    "2026-02": 1124,
+    "2026-03": 2489,
+    "2026-04": 1743,
+    "2026-05": 1892,
+    "2026-06": 2606,
+    "2026-07": 1382,
+    "2026-08": 2296,
+    "2026-09": 1438,
+    "2026-10": 1730,
+    "2026-11": 2303,
+    "2026-12": 3989
+  },
+  "sourceSha256": {
+    "https://database.lichess.org/broadcast/lichess_db_broadcast_2026-01.pgn.zst": "9abf10d106a8bf5ecd41359825b3bf55c2f124c8a790a380cb98844c2cca5dca",
+    "https://database.lichess.org/broadcast/lichess_db_broadcast_2026-02.pgn.zst": "ea977569917718b33940ba5379db2adad77d58876c29084294d357f15fe6a31b",
+    "https://database.lichess.org/broadcast/lichess_db_broadcast_2026-03.pgn.zst": "1a5ad83fc9f440dcdadde17b11cc81a953f4895aaf8b8588470b3078209dc7fc",
+    "https://database.lichess.org/broadcast/lichess_db_broadcast_2026-04.pgn.zst": "97b036f3a3639ae3be59c1508b1e18c76ac1b2e8fada4587d1b5c5a93c438d5d",
+    "https://database.lichess.org/broadcast/lichess_db_broadcast_2026-05.pgn.zst": "d212987f7972a70268809ff6c726acff8bf0987161aacd7647b160f8564f6a53",
+    "https://database.lichess.org/broadcast/lichess_db_broadcast_2026-06.pgn.zst": "65905d611c0d78d90ab57cd9edd3821f4119b46c22b5489fd7e265a74c6767b3",
+    "https://database.lichess.org/broadcast/lichess_db_broadcast_2026-07.pgn.zst": "714d0eb99f99fca8d791142038b6c59b5ca6a51b3339bd3891a92f4bdffcbf0c",
+    "https://database.lichess.org/broadcast/lichess_db_broadcast_2026-08.pgn.zst": "e227c35c3207ebade754849c1825982e2717ae82c013013d896778e27be77724",
+    "https://database.lichess.org/broadcast/lichess_db_broadcast_2026-09.pgn.zst": "27a39d035767a30901b89602f33f2a7b27d4ab5025842071165fa079f8fff1df",
+    "https://database.lichess.org/broadcast/lichess_db_broadcast_2026-10.pgn.zst": "d9c0c78c7ed8cd200723c9972b01a1cd35fd8568dd4b6324fbcc3ee7c07374c9",
+    "https://database.lichess.org/broadcast/lichess_db_broadcast_2026-11.pgn.zst": "b6803dbb689344ada45fd0562a4f921a0b344596918774a1dddc09503977812d",
+    "https://database.lichess.org/broadcast/lichess_db_broadcast_2026-12.pgn.zst": "990784db2a030f9be9ad11816a7bf02e3611320ccc02f17088b0f7b7acf177c6"
+  }
+}

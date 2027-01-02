@@ -51,7 +51,7 @@ export interface UserProfile {
   ratingBlitz: number;
   ratingRapid: number;
   ratingBullet: number;
-  countryCode: string;
+  countryCode?: string;
   role: string;
   createdAt?: string;
   rating_blitz?: number;

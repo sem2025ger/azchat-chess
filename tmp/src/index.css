@@ -2449,30 +2449,39 @@ aside nav{padding-top:12px!important}
 @media(min-width:1280px) and (prefers-contrast:more){aside .site-nav-link .site-nav-label--bronze{animation:none}}
 
 
-/* Schach-Treff only: keep the outlined bubble and pulse its small decorative center dot. */
+/* Schach-Treff only: a still, platinum/champagne with petrol chat outline. */
 aside .site-nav-link--schach-treff .schach-treff-chat-dot {display:none}
+@media (min-width:1024px) {
+  aside .site-nav-link--schach-treff .schach-treff-chat-icon > path {fill:none;stroke:url(#sidebar-chat-dot-gradient)}
+  aside .site-nav-link--schach-treff #sidebar-chat-dot-gradient > stop:nth-child(1) {stop-color:#EEDDC3}
+  aside .site-nav-link--schach-treff #sidebar-chat-dot-gradient > stop:nth-child(2) {stop-color:#DFC7A3}
+  aside .site-nav-link--schach-treff #sidebar-chat-dot-gradient > stop:nth-child(3) {stop-color:#739B9B}
+  aside .site-nav-link--schach-treff #sidebar-chat-dot-gradient > stop:nth-child(4) {stop-color:#315F64}
+}
 @media (min-width:1280px) {
   aside .site-nav-link--schach-treff .site-nav-copy {margin-left:4px}
-  aside .site-nav-link--schach-treff .site-nav-label {font-size:18px;line-height:22px}
-  aside .site-nav-link--schach-treff .schach-treff-chat-icon > path {fill:none}
-  aside .site-nav-link--schach-treff .schach-treff-chat-icon > path {stroke:rgb(var(--chessaz-bronze-frame))}
-  aside .site-nav-link--schach-treff .schach-treff-chat-dot {display:inline;fill:url(#sidebar-chat-dot-gradient);stroke:none;opacity:1;pointer-events:none}
+  aside .site-nav-link--schach-treff .site-nav-label {font-size:18px;line-height:22px;font-weight:650}
 }
-@media (min-width:1280px) and (prefers-reduced-motion:no-preference) and (prefers-contrast:no-preference) {
-  aside .site-nav-link--schach-treff .schach-treff-chat-dot {animation:schachTreffChatDotPulse 2.8s ease-in-out infinite}
-  aside .site-nav-link--schach-treff #sidebar-chat-dot-gradient > stop {animation:schachTreffChatDotColor 8.4s ease-in-out infinite}
-  aside .site-nav-link--schach-treff #sidebar-chat-dot-gradient > stop:nth-child(2) {animation-delay:-.6s}
-  aside .site-nav-link--schach-treff #sidebar-chat-dot-gradient > stop:nth-child(3) {animation-delay:-1.2s}
-  aside .site-nav-link--schach-treff #sidebar-chat-dot-gradient > stop:nth-child(4) {animation-delay:-1.8s}
+/* Schach-Treff only: clear warm platinum/champagne with a crisp petrol accent, no moving sheen or geometry changes. */
+@media (min-width:1024px) and (prefers-contrast:no-preference) and (forced-colors:none) {
+  aside .site-nav-link--schach-treff .site-nav-label {
+    color:#DFC7A3;
+    background-image:linear-gradient(180deg,#EEDDC3 0%,#DFC7A3 43%,#739B9B 65%,#739B9B 100%);
+    background-size:100% 100%;
+    background-position:center;
+    -webkit-background-clip:text;
+    background-clip:text;
+    -webkit-text-fill-color:transparent;
+    -webkit-text-stroke:0;
+    animation:none;
+    filter:none;
+    text-shadow:none;
+  }
+  aside .site-nav-link--schach-treff.sidebar-item-active .site-nav-label {
+    background-image:linear-gradient(180deg,#F0E2CC 0%,#E5CDA8 43%,#83AAAA 65%,#83AAAA 100%);
+  }
 }
-@keyframes schachTreffChatDotPulse {0%,100%{opacity:.45}50%{opacity:1}}
-@keyframes schachTreffChatDotColor {
-  0%,100% {stop-color:#3153A3}
-  33.333% {stop-color:#AD85ED}
-  66.667% {stop-color:#C49242}
-}
-@media (min-width:1280px) and (prefers-contrast:more) {
-  aside .site-nav-link--schach-treff .schach-treff-chat-dot {fill:currentColor;animation:none;opacity:1}
+@media (min-width:1024px) and (prefers-contrast:more), (min-width:1024px) and (forced-colors:active) {
   aside .site-nav-link--schach-treff .schach-treff-chat-icon > path {stroke:currentColor}
 }
 
@@ -2518,7 +2527,8 @@ aside .site-nav-link--schach-treff .schach-treff-chat-dot {display:none}
   #root .desktop-analysis-screen .desktop-analysis-panel :is(.desktop-analysis-workspace-tabs, .desktop-analysis-transport-stack, .analysis-redesign-header) :is(button, summary):not(:disabled):hover {border-color:rgba(214,222,231,.5)!important;color:#ebeae5;box-shadow:0 0 0 0 rgba(120,168,204,0),0 0 0 0 rgba(120,168,204,0);}
   #root .desktop-analysis-screen .desktop-analysis-panel :is(.desktop-analysis-workspace-tabs, .desktop-analysis-transport-stack, .analysis-redesign-header) :is(button, summary):not(:disabled):active {transform:scale(.975);}
   /* Tabs: every fill is the smoke grey of the Play lobby buttons, darker; only a steel-blue frame marks the open section. */
-  #root .desktop-analysis-screen .desktop-analysis-workspace-tabs > button[aria-pressed] {background:linear-gradient(180deg,#32353a 0%,#232528 46%,#191b1d 54%,#27292d 100%)!important;border-color:rgba(214,222,231,.22)!important;color:#c3c5c8;}
+  #root .desktop-analysis-screen .desktop-analysis-workspace-tabs > button[aria-pressed],
+  #root .desktop-analysis-screen .desktop-analysis-tree-entry > button {background:linear-gradient(180deg,#32353a 0%,#232528 46%,#191b1d 54%,#27292d 100%)!important;border-color:rgba(214,222,231,.22)!important;color:#c3c5c8;}
   #root .desktop-analysis-screen .desktop-analysis-panel :is(.desktop-analysis-workspace-tabs, .desktop-analysis-transport-stack, .analysis-redesign-header) :is(button, summary)[aria-pressed="true"],
   #root .desktop-analysis-screen .desktop-analysis-panel :is(.desktop-analysis-workspace-tabs, .desktop-analysis-transport-stack, .analysis-redesign-header) :is(button, summary)[aria-pressed="true"]:not(:disabled):hover {border-color:#6b89a0!important;color:#f3f4f5;box-shadow:0 0 0 1px rgba(107,137,160,.45),0 0 0 0 rgba(120,168,204,0);}
   @media (prefers-reduced-motion:reduce) {
@@ -2558,6 +2568,7 @@ aside .site-nav-link--schach-treff .schach-treff-chat-dot {display:none}
 }
 @media (min-width:1280px) {
   #root aside {width:240px;min-width:240px;max-width:240px;}
+  #root aside[data-site-sidebar] {width:224px;min-width:224px;max-width:224px;}
   #root aside .site-nav-link .site-nav-label {white-space:nowrap;}
 }
 
@@ -2701,4 +2712,144 @@ aside .site-nav-link--schach-treff .schach-treff-chat-dot {display:none}
   /* The Impressum and Datenschutz row stands in that free space. */
   aside[data-eight-items]>div:last-child:has([data-legal-links]) {padding-bottom:8px}
   aside[data-eight-items]:has([data-legal-links]) nav .site-nav-link.sidebar-item {height:clamp(38px,calc((100dvh - 344px)/8),54px)}
+}
+
+/* Registered colour stops let the existing metallic edge cross-fade and the
+   surface brighten gently under a press, without moving the row. */
+@property --desktop-nav-surface-top {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: #211c18;
+}
+@property --desktop-nav-rim-top {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: #373632;
+}
+@property --desktop-nav-rim-bottom {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: #373632;
+}
+
+/* Desktop side menu: smoky near-black graphite with a restrained chocolate undertone, shared by every section.
+   The open section keeps the same surface; only its thin dark-champagne edge glows. */
+@media (min-width: 1024px) {
+  #root aside .site-nav-link.sidebar-item {
+    color: #c7c4c0;
+    --desktop-nav-surface-top: #211c18;
+    background: linear-gradient(128deg, var(--desktop-nav-surface-top) 0%, #1c1917 46%, #141416 78%, #181614 100%);
+    box-shadow: none;
+    animation: none;
+    transition: color 180ms ease-in-out, box-shadow 180ms ease-in-out, --desktop-nav-surface-top 180ms ease-out;
+  }
+  #root aside .site-nav-link.sidebar-item:active {
+    --desktop-nav-surface-top: #28221e;
+    transform: none;
+    transition-duration: 180ms, 180ms, 90ms;
+  }
+  /* A whole-surface press pulse, with no travelling highlight or geometry change. */
+  #root aside .site-nav-link.sidebar-item::after {
+    content: '';
+    position: absolute;
+    inset: 1px;
+    border-radius: inherit;
+    pointer-events: none;
+    background: rgba(209,181,146,.10);
+    opacity: 0;
+    transition: opacity 240ms ease-out;
+  }
+  #root aside .site-nav-link.sidebar-item:active::after {
+    opacity: 1;
+    transition-duration: 55ms;
+  }
+  #root aside .site-nav-link.sidebar-item::before {
+    --desktop-nav-rim-top: #373632;
+    --desktop-nav-rim-bottom: #373632;
+    background: linear-gradient(180deg, var(--desktop-nav-rim-top), var(--desktop-nav-rim-bottom)) border-box;
+    transition: --desktop-nav-rim-top 180ms ease-in-out, --desktop-nav-rim-bottom 180ms ease-in-out;
+  }
+  #root aside .site-nav-link.sidebar-item:not(.sidebar-item-active):not(:hover) .site-nav-label:not(.site-nav-label--bronze) { color: #c7c4c0; }
+  #root aside .site-nav-link.sidebar-item:hover { color: #f3f4f5; }
+  #root aside .site-nav-link.sidebar-item:hover::before {
+    --desktop-nav-rim-top: #6d6053;
+    --desktop-nav-rim-bottom: #50473e;
+  }
+  #root aside .site-nav-link.sidebar-item-active {
+    color: #e2d5bf;
+    box-shadow: inset 0 0 10px rgba(199,167,123,.06), 0 0 9px rgba(194,171,135,.32);
+  }
+  #root aside .site-nav-link.sidebar-item-active::before,
+  #root aside .site-nav-link.sidebar-item-active:hover::before {
+    --desktop-nav-rim-top: #c0aa86;
+    --desktop-nav-rim-bottom: #c0aa86;
+  }
+  #root aside .site-nav-link.sidebar-item:focus-visible { outline: 2px solid #b49b77; outline-offset: 2px; }
+}
+@media (min-width: 1024px) and (prefers-reduced-motion: reduce) {
+  #root aside .site-nav-link.sidebar-item,
+  #root aside .site-nav-link.sidebar-item::before { transition: none; }
+  #root aside .site-nav-link.sidebar-item::after { display: none; transition: none; }
+}
+@media (min-width: 1024px) and (forced-colors: active) {
+  #root aside .site-nav-link.sidebar-item::after { display: none; }
+  #root aside .site-nav-link.sidebar-item-active { outline: 2px solid Highlight; }
+}
+
+/* Opening tree: docked under the two middle workspace tabs, desktop review only. */
+@media (min-width:1024px) {
+  .desktop-analysis-screen .desktop-analysis-tree-entry {width:50%;margin-inline-start:25%;margin-top:-1px;margin-bottom:6px;min-width:0;}
+  #root .desktop-analysis-screen .desktop-analysis-tree-entry > button {box-shadow:none;border-top-left-radius:0;border-top-right-radius:0;white-space:nowrap;transition:border-color 140ms ease,color 140ms ease;}
+  #root .desktop-analysis-screen .desktop-analysis-tree-entry > button:hover {border-color:rgba(214,222,231,.5)!important;color:#ebeae5;}
+  #root .desktop-analysis-screen .desktop-analysis-tree-entry > button[aria-expanded="true"] {border-color:#6b89a0!important;color:#f3f4f5;}
+  .desktop-analysis-screen .analysis-engine-indicator + .analysis-stockfish-name {margin-inline-start:-7px;}
+}
+@media (min-width:1024px) and (prefers-reduced-motion:reduce) {
+  #root .desktop-analysis-screen .desktop-analysis-tree-entry > button {transition:none;}
+}
+
+/* Desktop review: a stable notation grid does not reflow when SAN width changes. */
+@media (min-width:1024px) {
+  .desktop-analysis-screen .desktop-analysis-move-scroll {scrollbar-gutter:stable;}
+  .desktop-analysis-screen .desktop-analysis-move-table {table-layout:fixed;}
+  .desktop-analysis-screen .desktop-analysis-move-table thead th:first-child {width:51px;}
+}
+/* Desktop Analysis: one restrained silver-metal/champagne frame for persistent selections. */
+@media (min-width:1024px) {
+  #root .desktop-analysis-screen .desktop-analysis-panel :is(
+    .desktop-analysis-workspace-tabs > button[aria-pressed="true"],
+    .desktop-analysis-tree-entry > button[aria-expanded="true"],
+    .computer-v2-split > button[aria-pressed="true"],
+    .computer-v2-strength > button[aria-pressed="true"],
+    .desktop-analysis-flip-button[aria-pressed="true"]
+  ):not(:disabled),
+  #root .desktop-analysis-screen .desktop-analysis-panel :is(
+    .desktop-analysis-workspace-tabs > button[aria-pressed="true"],
+    .desktop-analysis-tree-entry > button[aria-expanded="true"],
+    .computer-v2-split > button[aria-pressed="true"],
+    .computer-v2-strength > button[aria-pressed="true"],
+    .desktop-analysis-flip-button[aria-pressed="true"]
+  ):not(:disabled):hover {
+    border-color:#b8b2a1!important;
+    box-shadow:0 0 0 1px rgba(184,178,161,.28),inset 0 1px 0 rgba(231,225,209,.07);
+  }
+  /* Momentary press uses the same rim, only on bordered panel controls, not SAN or the board. */
+  #root .desktop-analysis-screen .desktop-analysis-panel :is(
+    button[class~="border"], summary[class~="border"],
+    .desktop-analysis-workspace-tabs > button, .desktop-analysis-tree-entry > button,
+    .desktop-analysis-transport > button, .desktop-analysis-bottom-actions > button,
+    .desktop-analysis-save-menu-root > summary, .analysis-redesign-menu > summary,
+    .computer-v2 button, .computer-v2-result-nav button,
+    .analysis-tool-button, .position-map-plan
+  ):not(:disabled, .az-move, .az-opening button):active {
+    border-color:#b8b2a1!important;
+    box-shadow:0 0 0 1px rgba(184,178,161,.28),inset 0 1px 0 rgba(231,225,209,.07);
+    transform:none!important;
+  }
+  #root .desktop-analysis-screen .desktop-analysis-tree-entry > button {
+    transition:border-color 140ms ease,color 140ms ease,box-shadow 140ms ease;
+  }
+}
+@media (min-width:1024px) and (prefers-reduced-motion:reduce) {
+  #root .desktop-analysis-screen .desktop-analysis-tree-entry > button {transition:none;}
 }

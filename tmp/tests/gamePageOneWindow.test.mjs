@@ -649,6 +649,60 @@ test('desktop Analysis: every tab name and the score stay inside their frames in
           return text.left < frame.left || text.right > frame.right ? [`${el.textContent} ${text.width.toFixed(1)} in ${frame.width.toFixed(1)}`] : [];
         }));
         assert.deepEqual(outside, [], `${language} ${width}px`);
+        const rail = await f.page.evaluate(() => {
+          const box = el => el.getBoundingClientRect();
+          const aside = document.querySelector('#root aside[data-site-sidebar]'), frame = box(aside);
+          const brand = aside.querySelector('[aria-label="Chessaz.de"]');
+          const visible = el => box(el).width > 0 && box(el).height > 0;
+          const fits = el => box(el).left >= frame.left && box(el).right <= frame.right;
+          const flags = aside.querySelector('[role="img"][aria-label="Germany • Azerbaijan"]');
+          const labels = [...aside.querySelectorAll('a.site-nav-link .site-nav-label')].filter(visible).map(label => {
+            const range = document.createRange(); range.selectNodeContents(label);
+            const text = range.getBoundingClientRect(), row = box(label.closest('a.site-nav-link'));
+            return {text:label.textContent, fits:text.left >= row.left && text.right <= row.right - 10};
+          });
+          return {width:frame.width, brandFits:[...brand.children].filter(visible).every(fits), flagsVisible:visible(flags), flagsFit:!visible(flags)||fits(flags), labels};
+        });
+        assert.equal(rail.width, width >= 1280 ? 224 : 5 * await f.page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize)));
+        assert.ok(rail.brandFits && rail.flagsFit && rail.flagsVisible === (width >= 1280), JSON.stringify(rail));
+        assert.ok(width >= 1280 ? rail.labels.length > 0 && rail.labels.every(l => l.fits) : rail.labels.length === 0, JSON.stringify(rail));
+        const opening = await f.page.evaluate(() => {
+          const tabs = [...document.querySelectorAll('.desktop-analysis-workspace-tabs > button')];
+          const entry = document.querySelector('.desktop-analysis-tree-entry > button');
+          const map = tabs[1], games = tabs[2];
+          const rect = el => el.getBoundingClientRect();
+          const name = document.querySelector('.desktop-analysis-stockfish .analysis-stockfish-name');
+          const indicator = document.querySelector('.desktop-analysis-stockfish .analysis-engine-indicator');
+          const text = entry.querySelector('span');
+          return {
+            tabs: tabs.map(tab => tab.dataset.analysisTab),
+            leftError: Math.abs(rect(entry).left - rect(map).left),
+            rightError: Math.abs(rect(entry).right - rect(games).right),
+            dockError: Math.abs(rect(entry).top - rect(map.parentElement).bottom),
+            sameMetal: getComputedStyle(entry).backgroundImage === getComputedStyle(map).backgroundImage,
+            textFits: rect(text).left >= rect(entry).left && rect(text).right <= rect(entry).right,
+            engineGap: rect(name).left - rect(indicator).right,
+            engineSeparate: rect(name).top > rect(entry).bottom
+          };
+        });
+        assert.deepEqual(opening.tabs, ['analysis','map','games','multiverse']);
+        assert.ok(opening.leftError <= 1 && opening.rightError <= 1 && opening.dockError <= 2, JSON.stringify(opening));
+        assert.ok(opening.sameMetal && opening.textFits && opening.engineSeparate, JSON.stringify(opening));
+        assert.ok(opening.engineGap >= 0 && opening.engineGap <= 3, JSON.stringify(opening));
+      }
+      if (language === 'ru') {
+        const tree = f.page.locator('.desktop-analysis-tree-entry > button');
+        await tree.click();
+        await f.page.locator('#analysis-opening-tree').waitFor();
+        await f.page.locator('[data-analysis-tab="analysis"]').click();
+        await f.page.locator('.desktop-analysis-stockfish .analysis-stockfish-name').waitFor();
+        assert.equal(await tree.getAttribute('aria-expanded'), 'false');
+        await f.page.locator('[data-analysis-tab="multiverse"]').click();
+        await f.page.getByTestId('multiverse-play').waitFor();
+        await f.page.locator('[data-analysis-tab="analysis"]').click();
+        await f.page.locator('.desktop-analysis-stockfish .analysis-stockfish-name').waitFor();
+        await f.page.setViewportSize({width:390,height:844});
+        await tree.waitFor({state:'detached'});
       }
     } finally { await f.page.context().close(); }
   }

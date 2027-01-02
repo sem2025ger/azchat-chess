@@ -6,7 +6,7 @@ import ChessBoard, { type ChessBoardMoveRefusal } from '../components/ChessBoard
 import GameResultDialog from '../components/GameResultDialog';
 import LiveGameView, { CopyMovesButton, type GameScore } from './LiveGameView';
 import './LiveGameLayout.css';
-import { Flag, Handshake, ChevronLeft, ChevronRight, FastForward, Rewind, History, Cpu, RotateCcw, Clock, Map, FolderOpen, Pencil, X, ArrowUpDown, Undo2 } from 'lucide-react';
+import { BookOpen, Flag, Handshake, ChevronLeft, ChevronRight, FastForward, Rewind, History, Cpu, RotateCcw, Clock, Map, FolderOpen, Pencil, X, ArrowUpDown, Undo2 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
 import { clsx } from 'clsx';
@@ -41,10 +41,13 @@ import { useThemeContext } from '../context/ThemeContext';
 import { createTimeoutManager } from '../utils/timeoutManager';
 import { emptyAnalysisSession, loadAnalysisSession, saveAnalysisSession } from '../utils/analysisSession';
 import { analysisMovePairs, playAnalysisMoveAtView, positionDraft, placeDraftPiece, analysisFromFen, analysisFromMoves, type PositionDraft, type AnalysisLoad } from '../utils/analysisWorkspace';
+import { stepOpeningTreeView, captureOpeningTreeReturn, type OpeningTreeReturnSnapshot, type OpeningTreeSelection } from '../utils/openingTree';
 import { analysisCopy } from '../components/analysis/copy';
 import { attachLiveRecovery, decodeLiveSnapshot } from '../utils/liveGameRecovery';
 import { displayPlayerName } from '../utils/displayPlayerName';
 import { fetchLivePlayerCards, readPlayerIds, type PlayerIds } from '../services/playerNames';
+const OpeningTree = lazy(() => import('../components/analysis/OpeningTree'));
+const openingTitles = { ru: 'Дерево дебютов', en: 'Opening tree', de: 'Eröffnungsbaum', az: 'Debüt ağacı', tr: 'Açılış ağacı', ua: 'Дерево дебютів' };
 const PositionMap = lazy(() => import('../components/analysis/PositionMap'));
 const PositionMapVariations = lazy(() => import('../components/analysis/PositionMapVariations'));
 const SavedGamesPanel = lazy(() => import('../components/analysis/SavedGamesPanel'));
@@ -347,7 +350,12 @@ export default function GameScreen({ mode }: GameScreenProps) {
     setPositionDraftValue(positionDraftUndo[positionDraftUndo.length - 1]);
     setPositionDraftUndo(previous => previous.slice(0, -1));
   };
-  const { user, profile } = useAuth();
+  const { user, profile, session } = useAuth();
+  const [treeOpen, setTreeOpen] = useState(false);
+  const treeEntryRef = useRef<HTMLDivElement>(null);
+  const workspaceTabsRef = useRef<HTMLElement>(null);
+  const [treeReturn, setTreeReturn] = useState<OpeningTreeReturnSnapshot | null>(null);
+  const [treeInitialSelection, setTreeInitialSelection] = useState<OpeningTreeSelection>();
   const [initialAnalysis] = useState(() => {
     if (mode !== 'review') return emptyAnalysisSession();
     const params = new URLSearchParams(window.location.search);
@@ -875,6 +883,9 @@ export default function GameScreen({ mode }: GameScreenProps) {
 
   const loadWorkspaceAnalysis = (analysis: AnalysisLoad, title = '', details?: { white: string; black: string; timeControl?: string }) => {
     if (mode !== 'review') return;
+    setTreeReturn(null);
+    setTreeInitialSelection(undefined);
+    setTreeOpen(false);
     endComputer();
     engineRef.current?.stop();
     setEvaluations({});
@@ -899,6 +910,9 @@ export default function GameScreen({ mode }: GameScreenProps) {
   };
 
   const startNewAnalysis = () => {
+    setTreeOpen(false);
+    setTreeReturn(null);
+    setTreeInitialSelection(undefined);
     endComputer();
     engineRef.current?.stop();
     setEvaluations({});
@@ -1658,6 +1672,32 @@ export default function GameScreen({ mode }: GameScreenProps) {
     setPlanHighlight(selection);
     if (selection) setMobileTool(null);
   }, []);
+  const canExplore = isWideDesktop && mode === 'review' && !isLiveMultiplayer && !computerBranch && !drillGame && !showPracticeOnly;
+  // Dock the new entry to the existing middle tabs without redistributing their widths.
+  useLayoutEffect(() => {
+    const nav = workspaceTabsRef.current;
+    const entry = treeEntryRef.current;
+    if (!nav || !entry) return;
+    const map = nav.querySelector<HTMLElement>('[data-analysis-tab="map"]');
+    const games = nav.querySelector<HTMLElement>('[data-analysis-tab="games"]');
+    if (!map || !games) return;
+    const align = () => {
+      const row = nav.getBoundingClientRect();
+      const left = map.getBoundingClientRect().left - row.left;
+      const right = games.getBoundingClientRect().right - row.left;
+      if (right > left) {
+        entry.style.marginInlineStart = `${left}px`;
+        entry.style.width = `${right - left}px`;
+      }
+    };
+    align();
+    const observer = new ResizeObserver(align);
+    observer.observe(nav);
+    observer.observe(map);
+    observer.observe(games);
+    return () => observer.disconnect();
+  }, [canExplore, isDesktop, workspaceTab, language, multiverseReview]);
+
   if (isMultiplayer) {
     const currentTurn = isLiveMultiplayer && syncedRoom === roomId ? game.turn() : null;
     const board = <div className="live-game-board-frame">
@@ -1719,6 +1759,55 @@ export default function GameScreen({ mode }: GameScreenProps) {
         practiceLabel: multiverseFlag && finishedPractice ? computerPlayCopy[language].launcher : undefined} : undefined} practice={multiversePanel} practiceStage={!finishedPractice ? 'closed' : computerBranch ? 'playing' : practiceChosen ? 'chosen' : 'closed'}
       onPractice={() => setPracticeChosenRoom(practiceChosen ? null : roomId)} analysisMode={isPostGameAnalysis} />;
   }
+
+  const showTree = canExplore && treeOpen && (!isWideDesktop || workspaceTab === 'analysis');
+  const analyzeHere = () => {
+    setTreeOpen(false);
+    setActiveTab('analysis');
+    setWorkspaceTab('analysis');
+    if (!isDesktop) requestAnimationFrame(() => document.getElementById('mobile-analysis-details')?.scrollIntoView({block:'nearest'}));
+  };
+  const treeSnapshot = (selection?: OpeningTreeSelection) => captureOpeningTreeReturn({
+    moves: moveHistory, start: positionHistory[0], view: viewMoveIndex,
+    title: loadedGameTitle, players: loadedGameDetails || undefined, selection,
+  });
+  const treeRestoreButton = treeReturn && <button type="button" className="w-full min-h-12 text-sm text-amber-100 flex items-center justify-center gap-1" onClick={() => {
+    const original = analysisFromMoves(treeReturn.moves, treeReturn.start);
+    loadWorkspaceAnalysis({ ...original, viewMoveIndex: treeReturn.view }, treeReturn.title, treeReturn.players);
+    setTreeInitialSelection(treeReturn.selection);
+    setTreeOpen(true);
+  }}><ChevronLeft size={24} aria-hidden="true" className="shrink-0" />{openingTitles[language]} · {words.analysis}</button>;
+  const treeSection = canExplore && (
+    <>
+      {!showTree && treeRestoreButton}
+      <div id="analysis-opening-tree" hidden={!showTree} className="min-h-0 max-lg:max-h-[48dvh] overflow-y-auto custom-scrollbar">
+        {showTree && <Suspense fallback={<p role="status">{words.loading}</p>}>
+          <OpeningTree fen={displayedGame.fen()} history={positionHistory}
+            ply={viewMoveIndex === -1 ? moveHistory.length : viewMoveIndex}
+            language={language} token={session?.access_token || ''} accountId={user?.id}
+            initialSelection={treeInitialSelection}
+            onFirst={() => setViewMoveIndex(current => stepOpeningTreeView(current, moveHistory.length, 'first'))}
+            onBack={() => setViewMoveIndex(current => stepOpeningTreeView(current, moveHistory.length, 'back'))}
+            onForward={() => setViewMoveIndex(current => stepOpeningTreeView(current, moveHistory.length, 'forward'))}
+            onMove={(from, to, promotion) => {
+              const moved = handleGameMove(from, to, promotion);
+              if (moved === true) {
+                if (viewMoveIndex !== -1 && viewMoveIndex < moveHistory.length) setTreeReturn(treeReturn || treeSnapshot());
+                document.getElementById('analysis-opening-tree')?.scrollTo(0, 0);
+              }
+              return moved;
+            }} onAnalyze={analyzeHere}
+            onGame={(parsed, record, selection) => {
+              const restore = treeSnapshot(selection);
+              loadWorkspaceAnalysis(parsed, record.white + ' – ' + record.black, { white: record.white, black: record.black });
+              setTreeReturn(restore);
+              analyzeHere();
+            }} />
+        </Suspense>}
+        {showTree && treeRestoreButton}
+      </div>
+    </>
+  );
 
   return (
     <div data-computer-analysis-three={mobilePracticeAnalysis && !showPracticeOnly ? "" : undefined} data-live-game-layout={isMultiplayer ? "" : undefined} data-postgame-analysis={isPostGameAnalysis ? "" : undefined} ref={reviewWorkspaceRef} style={mode === 'review' && reviewGeometry ? {
@@ -2230,9 +2319,10 @@ export default function GameScreen({ mode }: GameScreenProps) {
 
         {mode === 'review' && (
           <>
-            <nav aria-label={words.analysis} className="desktop-analysis-workspace-tabs hidden lg:flex shrink-0 items-center gap-1 border-b border-white/[0.06] bg-black/15 p-2">
+            <nav ref={workspaceTabsRef} aria-label={words.analysis} className="desktop-analysis-workspace-tabs hidden lg:flex shrink-0 items-center gap-1 border-b border-white/[0.06] bg-black/15 p-2">
               {([...(['analysis', 'map', 'games'] as const), ...(multiverseReview ? (['multiverse'] as const) : [])]).map(tab => (
-                <button key={tab} type="button" aria-pressed={workspaceTab === tab} onClick={() => {
+                <button key={tab} type="button" data-analysis-tab={tab} aria-pressed={workspaceTab === tab} onClick={() => {
+                  setTreeOpen(false);
                   if (activeDrill && tab !== 'multiverse') setPracticeDrill(null);
                   setEditingPosition(false);
                   setPlanHighlight(null);
@@ -2246,14 +2336,25 @@ export default function GameScreen({ mode }: GameScreenProps) {
                 </button>
               ))}
             </nav>
+            {canExplore && isDesktop && workspaceTab === 'analysis' && (
+              <div ref={treeEntryRef} className="desktop-analysis-tree-entry shrink-0">
+                <button type="button" aria-expanded={showTree} aria-controls="analysis-opening-tree"
+                  className="flex items-center justify-center gap-1.5 w-full min-h-8 rounded-b-xl border px-1 text-xs font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+                  onClick={() => setTreeOpen(!showTree)}>
+                  <BookOpen size={14} aria-hidden="true" />
+                  <span>{openingTitles[language]}</span>
+                  <ChevronRight className={cx('transition-transform', showTree && 'rotate-90')} size={13} aria-hidden="true" />
+                </button>
+              </div>
+            )}
             <Suspense fallback={<p role="status" className="hidden lg:block p-4 text-xs text-neutral-400">{words.loading}</p>}>
             {workspaceTab === 'multiverse' && multiversePanel && isWideDesktop && <div className="hidden lg:block min-h-0 flex-1 overflow-y-auto custom-scrollbar p-2">{multiversePanel}</div>}
             {workspaceTab === 'games'  && <div className="hidden lg:flex min-h-0 flex-1 flex-col"><SavedGamesPanel key={user?.id || 'guest'} userId={user?.id} language={language} words={words} onLoad={loadWorkspaceAnalysis} /></div>}
             {workspaceTab === 'map' && <div className="hidden lg:flex min-h-0 flex-1 flex-col">
-              {mapSnapshot?.frozen && <button type="button" className="mx-4 mt-3 rounded-lg border border-amber-200/20 px-3 py-2 text-xs font-semibold text-amber-100 hover:bg-white/5" onClick={() => {
-                setMapSnapshot({ ...createPositionMapSnapshot(displayedGame.fen(), moveHistory, viewMoveIndex), result: currentEngineResult });
-              }}>{({ru:'Новые варианты текущей позиции',en:'New lines for current position',de:'Neue Varianten der aktuellen Stellung',az:'Cari mövqe üçün yeni variantlar',tr:'Geçerli konum için yeni varyantlar',ua:'Нові варіанти поточної позиції'} as const)[language]}</button>}
               <PositionMapVariations key={mapSnapshot?.fen || displayedGame.fen()} fen={mapSnapshot?.fen || displayedGame.fen()} result={mapSnapshot?.result || null} language={language} failed={engineFailed}
+                refreshAction={mapSnapshot?.frozen && <button type="button" className="w-full mt-3 rounded-lg border border-amber-200/20 px-3 py-2 text-xs font-semibold text-amber-100 hover:bg-white/5" onClick={() => {
+                  setMapSnapshot({ ...createPositionMapSnapshot(displayedGame.fen(), moveHistory, viewMoveIndex), result: currentEngineResult });
+                }}>{({ru:'Новые варианты текущей позиции',en:'New lines for current position',de:'Neue Varianten der aktuellen Stellung',az:'Cari mövqe üçün yeni variantlar',tr:'Geçerli konum için yeni varyantlar',ua:'Нові варіанти поточної позиції'} as const)[language]}</button>}
                 onSelectLine={(moves) => { if (!mapSnapshot) return; try {
                   const { analysis, snapshot } = selectPositionMapVariation(mapSnapshot, mapSnapshot.result, moves, positionHistory[0]);
                   loadWorkspaceAnalysis(analysis);
@@ -2266,7 +2367,9 @@ export default function GameScreen({ mode }: GameScreenProps) {
             </Suspense>
           </>
         )}
-        <div className={cx("hidden md:flex flex-1 min-h-0 flex-col overflow-hidden bg-black/[0.05]", !isMultiplayer && "xl:bg-white/[0.015]", mode === 'review' && workspaceTab !== 'analysis' && "lg:hidden", showPracticeOnly && "!hidden")}>
+        {canExplore && isDesktop && (!isWideDesktop || workspaceTab === 'analysis') &&
+          <div className={cx('mx-2 flex min-h-0 flex-col', showTree ? 'flex-1' : 'shrink-0')}>{treeSection}</div>}
+        <div className={cx("hidden md:flex flex-1 min-h-0 flex-col overflow-hidden bg-black/[0.05]", showTree && "!hidden", !isMultiplayer && "xl:bg-white/[0.015]", mode === 'review' && workspaceTab !== 'analysis' && "lg:hidden", showPracticeOnly && "!hidden")}>
           {mode === 'review' && loadedGameTitle && <p role="status" className="hidden lg:block truncate px-4 pt-2 text-[11px] text-amber-100/60" title={loadedGameTitle}>{loadedGameTitle}</p>}
 
 

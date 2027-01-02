@@ -5,9 +5,11 @@ import { readFileSync } from 'node:fs';
 const layout = readFileSync(new URL('../src/components/Layout.tsx', import.meta.url), 'utf8');
 const css = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8');
 
-test('desktop rail is 240px with matching override and compact internal spacing', () => {
-  assert.match(layout, /hidden md:flex w-20 xl:w-\[240px\]/);
+test('desktop rail is 224px with matching override and compact internal spacing', () => {
+  assert.match(layout, /hidden md:flex w-20 xl:w-\[224px\]/);
   assert.match(css, /#root aside \{width:240px;min-width:240px;max-width:240px;\}/);
+  assert.match(css, /#root aside\[data-site-sidebar\] \{width:224px;min-width:224px;max-width:224px;\}/);
+  assert.match(layout, /<aside data-site-sidebar=""/);
   assert.match(layout, /xl:justify-start px-2 xl:px-4 border-b/);
   assert.match(layout, /<nav className="px-3 xl:px-4 pt-10/);
   assert.match(layout, /<div className="p-2 xl:p-4 space-y-3 border-t/);

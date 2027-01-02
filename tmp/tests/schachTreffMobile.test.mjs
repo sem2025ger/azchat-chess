@@ -67,15 +67,16 @@ test('missing pin migration disables admin/moderator controls while chat still l
   const refreshBody = wrapped.slice(wrapped.indexOf('{') + 1, wrapped.lastIndexOf('}'));
   const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
   for (const code of ['42703', 'PGRST204', 'PGRST205', null]) {
-    for (const [role, mobileV2] of ['admin', 'moderator', 'member'].flatMap(role => [false, true].map(mobile => [role, mobile]))) {
+    for (const [role, mobileV2, chatVisibleSince] of ['admin', 'moderator', 'member'].flatMap(role => [false, true].flatMap(mobile => [null, '2026-12-29T00:00:00.000Z'].map(since => [role, mobile, since])))) {
       const state = {};
-      const calls = [];
+      const calls = [], cutoffs = [];
       const setters = [...new Set(current.match(/set[A-Z]\w+(?=\()/g))];
       const supabase = { from(table) {
         let columns;
         const query = {
           select(value) { columns = value; return query; },
           eq() { return query; }, order() { return query; }, limit() { return query; }, in() { return query; },
+          gte(column, value) { cutoffs.push([table, column, value]); return query; },
           maybeSingle() { return query; },
           then(resolve) {
             calls.push([table, columns]);
@@ -88,14 +89,15 @@ test('missing pin migration disables admin/moderator controls while chat still l
         return query;
       } };
       // No room id is known in advance here, so this exercises the lookup-first path.
-      await new AsyncFunction('worldChat', 'voiceEnabled', 'boardEnabled', 'supabase', 'user', 'warned', 'console', 'moderationEnabled', 'refreshVersion', 'v2Enabled', 'mobileV2', 'isMissingSchema', 'loadV2Extras', 'knownClubId', 'rememberClubId', ...setters, refreshBody)(
-        false, false, false, supabase, { id: 'user' }, new Set(), { warn() {} }, false, { current: 0 }, false, mobileV2, () => false, async () => null, () => undefined, () => {},
+      await new AsyncFunction('worldChat', 'voiceEnabled', 'boardEnabled', 'supabase', 'user', 'warned', 'console', 'moderationEnabled', 'refreshVersion', 'v2Enabled', 'mobileV2', 'isMissingSchema', 'loadV2Extras', 'knownClubId', 'rememberClubId', 'chatVisibleSince', ...setters, refreshBody)(
+        false, false, false, supabase, { id: 'user' }, new Set(), { warn() {} }, false, { current: 0 }, false, mobileV2, () => false, async () => null, () => undefined, () => {}, chatVisibleSince,
         ...setters.map(name => value => { state[name] = value; }),
       );
       assert.equal(state.setPinAvailable, code === null);
       assert.equal(state.setCanPin, code === null && role !== 'member');
       assert.equal(state.setMessages[0].body, 'Chat works');
       assert.ok(calls.some(([table]) => table === 'chess_club_messages'));
+      assert.deepEqual(cutoffs, chatVisibleSince ? [['chess_club_messages','created_at',chatVisibleSince]] : [], 'Only guest sessions apply the agreed date filter, without changing pin controls');
       if (code) { assert.equal(state.setPin, null); assert.equal(state.setPinEdit, false); }
     }
   }
@@ -158,7 +160,7 @@ test('desktop chats overlap independent loading stages after fresh membership; m
     } };
     const inputs = { mobileV2, worldChat, supabase, user: { id: 'user' }, voiceEnabled: false,
       boardEnabled: false, moderationEnabled: false, v2Enabled: true, refreshVersion: { current: 0 },
-      knownClubId: () => undefined, rememberClubId() {},
+      knownClubId: () => undefined, rememberClubId() {}, chatVisibleSince: null,
       async loadV2Extras(club, ids) {
         assert.ok(approved);
         assert.equal(club, 'club');
