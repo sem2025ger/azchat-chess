@@ -68,6 +68,9 @@ test('a player chooses, changes and removes the country in the profile', { timeo
       for (const [language, label] of Object.entries({ en: 'Choose country', ru: 'Выбрать страну', ua: 'Вибрати країну', az: 'Ölkə seç', tr: 'Ülke seç' })) {
         await open('?flag=true', language);
         assert.match(await picker.innerText(), new RegExp(label));
+        const own = { en: 'Germany', ru: 'Германия', ua: 'Німеччина', az: 'Almaniya', tr: 'Almanya' }[language];
+        assert.equal(await select.locator('option[value=DE]').textContent(), own);
+        assert.equal(await select.locator('option').count(), 251);
         await select.selectOption('GS'); // one of the longest names
         await p.waitForFunction(() => document.querySelector('[data-country-picker]').textContent.includes('🇬🇸'));
         assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${language} ${width}`);
