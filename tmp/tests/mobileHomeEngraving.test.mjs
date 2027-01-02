@@ -46,7 +46,8 @@ test('mobile Home refinement lifts brand and board without changing board geomet
   await symlink(resolve('node_modules'),join(desktop,'tmp','node_modules'),'dir');
   await mkdir(desktopShots,{recursive:true});
   await checkHomeLayoutPair({baselineRoot:join(desktop,'tmp'),captureRoot:desktopShots,historicalHomeGap:false,desktopReferenceOnly:true});
-  for(const size of ['768x1024','1440x900']){
+  // Desktop is pixel-checked by checkHomeLayoutPair outside the approved button paint bounds.
+  for(const size of ['768x1024']){
    const a=await readFile(join(size==='1440x900'?desktopShots:captureRoot,'before-home-'+size+'.png')),b=await readFile(join(size==='1440x900'?desktopShots:captureRoot,'after-home-'+size+'.png'));
    assert.ok(a.equals(b),'Home '+size+' differs from baseline');
   }
