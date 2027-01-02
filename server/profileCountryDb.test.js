@@ -35,4 +35,33 @@ test('a country is never preset: old presets are cleared, new accounts start wit
   assert.equal(await country(preset), null);
   assert.equal(await country(other), 'DE');
   assert.equal(await country(await signUp()), null);
+
+  for (const file of files.filter(f => f > own)) await apply(file);
+  const choose = async (user, code, role = 'authenticated') => {
+    await db.query('BEGIN');
+    try {
+      await db.query("SELECT set_config('request.jwt.claim.sub', $1, true), set_config('request.jwt.claims', $2, true)", [user ?? '', JSON.stringify(user ? { sub: user } : {})]);
+      await db.query('SET LOCAL ROLE ' + role);
+      await db.query('SELECT public.set_my_country($1)', [code]);
+      await db.query('COMMIT');
+    } catch (error) { await db.query('ROLLBACK'); throw error; }
+  };
+  await choose(preset, 'tr');
+  assert.equal(await country(preset), 'TR');
+  assert.equal(await country(other), 'DE', 'only the own account changes');
+  for (const wrong of ['XX', 'Germany', 'D', 'DE AT', '🇩🇪']) await assert.rejects(choose(preset, wrong), /unknown_country/, wrong);
+  assert.equal(await country(preset), 'TR');
+  await choose(preset, null);
+  assert.equal(await country(preset), null);
+  await assert.rejects(choose(null, 'DE'), /not_allowed/);
+  await assert.rejects(choose(preset, 'DE', 'anon'), /permission denied/);
+  await db.query("UPDATE public.profiles SET role='deleted' WHERE id=$1", [preset]);
+  await assert.rejects(choose(preset, 'DE'), /not_allowed/);
+  assert.equal(await country(preset), null);
+});
+
+test('the site and the database know the same countries', () => {
+  const list = text => text.match(/'(AD AE [A-Z ]+)'/)[1];
+  assert.equal(list(readFileSync(join(__dirname, '../tmp/src/utils/country.ts'), 'utf8')),
+    list(readFileSync(join(dir, '20270102160000_profile_set_country.sql'), 'utf8')));
 });
