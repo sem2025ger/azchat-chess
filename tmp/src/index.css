@@ -2449,24 +2449,24 @@ aside nav{padding-top:12px!important}
 @media(min-width:1280px) and (prefers-contrast:more){aside .site-nav-link .site-nav-label--bronze{animation:none}}
 
 
-/* Schach-Treff only: a still, champagne platinum with blued steel chat outline. */
+/* Schach-Treff only: a still, platinum/champagne with petrol chat outline. */
 aside .site-nav-link--schach-treff .schach-treff-chat-dot {display:none}
 @media (min-width:1024px) {
   aside .site-nav-link--schach-treff .schach-treff-chat-icon > path {fill:none;stroke:url(#sidebar-chat-dot-gradient)}
-  aside .site-nav-link--schach-treff #sidebar-chat-dot-gradient > stop:nth-child(1) {stop-color:#EFDFC5}
+  aside .site-nav-link--schach-treff #sidebar-chat-dot-gradient > stop:nth-child(1) {stop-color:#EEDDC3}
   aside .site-nav-link--schach-treff #sidebar-chat-dot-gradient > stop:nth-child(2) {stop-color:#DFC7A3}
-  aside .site-nav-link--schach-treff #sidebar-chat-dot-gradient > stop:nth-child(3) {stop-color:#54708C}
-  aside .site-nav-link--schach-treff #sidebar-chat-dot-gradient > stop:nth-child(4) {stop-color:#324E68}
+  aside .site-nav-link--schach-treff #sidebar-chat-dot-gradient > stop:nth-child(3) {stop-color:#739B9B}
+  aside .site-nav-link--schach-treff #sidebar-chat-dot-gradient > stop:nth-child(4) {stop-color:#315F64}
 }
 @media (min-width:1280px) {
   aside .site-nav-link--schach-treff .site-nav-copy {margin-left:4px}
   aside .site-nav-link--schach-treff .site-nav-label {font-size:18px;line-height:22px;font-weight:650}
 }
-/* Schach-Treff only: clear warm platinum/champagne with a crisp blued-steel accent, no moving sheen or geometry changes. */
+/* Schach-Treff only: clear warm platinum/champagne with a crisp petrol accent, no moving sheen or geometry changes. */
 @media (min-width:1024px) and (prefers-contrast:no-preference) and (forced-colors:none) {
   aside .site-nav-link--schach-treff .site-nav-label {
     color:#DFC7A3;
-    background-image:linear-gradient(180deg,#EFDFC5 0%,#DFC7A3 54%,#D0B28B 100%);
+    background-image:linear-gradient(180deg,#EEDDC3 0%,#DFC7A3 43%,#739B9B 65%,#739B9B 100%);
     background-size:100% 100%;
     background-position:center;
     -webkit-background-clip:text;
@@ -2474,10 +2474,11 @@ aside .site-nav-link--schach-treff .schach-treff-chat-dot {display:none}
     -webkit-text-fill-color:transparent;
     -webkit-text-stroke:0;
     animation:none;
-    filter:drop-shadow(0 1px 0 #3B5D7A);
+    filter:none;
+    text-shadow:none;
   }
   aside .site-nav-link--schach-treff.sidebar-item-active .site-nav-label {
-    background-image:linear-gradient(180deg,#F0E2CC 0%,#E5CDA8 54%,#DBBC93 100%);
+    background-image:linear-gradient(180deg,#F0E2CC 0%,#E5CDA8 43%,#83AAAA 65%,#83AAAA 100%);
   }
 }
 @media (min-width:1024px) and (prefers-contrast:more), (min-width:1024px) and (forced-colors:active) {

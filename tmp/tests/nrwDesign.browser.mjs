@@ -313,7 +313,7 @@ export const supabase={from(table){window.nrwDbReads=(window.nrwDbReads||0)+1;le
        assert.equal(chatAccent.dotCount,1,'decorative dot retained in markup');
        assert.ok(chatAccent.dotDecorative&&chatAccent.dotHidden,'hide decorative light, not a notification badge');
        assert.ok(chatAccent.motion.every(v=>v==='none'),'no blinking or moving icon accents');
-       assert.deepEqual(chatAccent.stops,['rgb(239, 223, 197)','rgb(223, 199, 163)','rgb(84, 112, 140)','rgb(50, 78, 104)'],'champagne blued-steel metallic outline');
+       assert.deepEqual(chatAccent.stops,['rgb(238, 221, 195)','rgb(223, 199, 163)','rgb(115, 155, 155)','rgb(49, 95, 100)'],'champagne petrol metallic outline');
        assert.ok(chatAccent.contrast||chatAccent.stroke.includes('sidebar-chat-dot-gradient'),'still metallic gradient on the outline');
        assert.ok(chatAccent.fits,'enlarged Schach-Treff label stays clear of the active indicator');
       const bronzeLabels=await evaluate(`(()=>{const labels=[...document.querySelectorAll('aside .site-nav-label')].filter(e=>e.getClientRects().length);return labels.map(el=>({label:el.textContent,metal:el.classList.contains('site-nav-label--bronze'),gradient:getComputedStyle(el).backgroundImage.includes('linear-gradient')}));})()`);
@@ -322,7 +322,9 @@ export const supabase={from(table){window.nrwDbReads=(window.nrwDbReads||0)+1;le
       assert.ok(bronzeLabels.filter(v=>!v.metal).every(v=>!v.gradient),'other menu labels unchanged');
       const chatTextMetal=await evaluate(`(()=>{const label=document.querySelector('aside .site-nav-link--schach-treff .site-nav-label');return getComputedStyle(label).backgroundImage;})()`);
       // Chromium serializes the default 180deg direction without an explicit angle.
-      assert.match(chatTextMetal,/^linear-gradient\((?:180deg, |to bottom, )?rgb\(239, 223, 197\) 0%, rgb\(223, 199, 163\) 54%, rgb\(208, 178, 139\) 100%\)$/,'Schach-Treff retains the exact vertical platinum/champagne gradient');
+      assert.match(chatTextMetal,/^linear-gradient\((?:180deg, |to bottom, )?rgb\(238, 221, 195\) 0%, rgb\(223, 199, 163\) 43%, rgb\(115, 155, 155\) 65%, rgb\(115, 155, 155\) 100%\)$/,'Schach-Treff retains the exact vertical platinum/champagne/petrol gradient');
+      const chatTextEffects=await evaluate(`(()=>{const s=getComputedStyle(document.querySelector('aside .site-nav-link--schach-treff .site-nav-label'));return [s.filter,s.textShadow,s.webkitTextStrokeWidth,s.animationName];})()`);
+      assert.deepEqual(chatTextEffects,['none','none','0px','none'],'crisp stationary Schach-Treff text without blur');
       const nrwHeadings=await evaluate(`(()=>[...document.querySelectorAll('.nrw-card-head h2')].map(el=>getComputedStyle(el).backgroundImage.includes('linear-gradient')))()`);
       assert.ok(nrwHeadings.length===3 && nrwHeadings.every(value=>!value),'three solid headings in the approved cards');
      }
